@@ -33,6 +33,13 @@ sentence (`ws_keeper_left_untold()`): an assistant reads that log.
 It is a kind of its own because the writer did not read them: `ws_link_preview_opened()` counts `source_read` alone.
 The words searched for are for people; nothing hands them to the writer.
 
+## What does a run say of addresses it had no room left to check?
+
+- Nothing of them is used. `pass_read` says `no_room`, apart from `unjudged`, a check that did not answer.
+- The job's config keeps them (`no_room`, `ws_keeper_no_room_with()`): each once, and none that was checked later.
+- The number stands on the work card's line, in the record's last line (`ended`) and in a trial's
+  (`ws_keeper_no_room_said()`). A run without a card tells it in its record alone.
+
 ## Where are the "Sources" on the work card?
 
 On the row of the text: of each form or page the change that waits, else the one applied. They are the sheet's

@@ -432,7 +432,7 @@ function ws_keeper_publish_after_words($job, $change)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | undone (its kind is paused, undone in two runs) | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | source_gone | service | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | undone (its kind is paused, undone in two runs) | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | source_gone | service | day | mailed | second_waits | unchecked | second | alone_waits | unasked | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -559,14 +559,14 @@ function ws_keeper_stop_holds($job, $change, $stop, $now)
     // The ceilings of opened records and of tool calls carry the same code.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
 
-    return ws_keeper_context_full($job) || in_array(ws_keeper_apply_why($job, $change, $now), array('second_waits', 'unchecked'), true);
+    return ws_keeper_context_full($job) || in_array(ws_keeper_apply_why($job, $change, $now), array('second_waits', 'unchecked', 'alone_waits'), true);
 }
 
 /**
  * A reason as the card and the job's journal say it. Pure but for lang().
  *
  * @param string $why ws_keeper_apply_why()
- * @return string '' for a change the duty only proposes, or that waits for the second check
+ * @return string '' for a change the duty only proposes, or that waits for the second check or a source's own question
  */
 function ws_keeper_why_said($why)
 {
@@ -605,9 +605,13 @@ function ws_keeper_why_said($why)
         'factless'   => lang('The sources of this gave no facts, or too few, to check it by. The second check is not asked, so it waits for a person.'),
         'apart'      => lang('A source of this says two different things about the same matter, so it waits for a person.'),
         'unchecked'  => lang('No other assistant on this site can check it, so it waits for a person.'),
+        'unasked'    => lang('The site could not ask about a source of this once more, so it waits for a person.'),
         'quiet'      => lang('The quiet hours hold it; it is written when they end.'),
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
         'repeated'   => lang('This duty did the same before.'),
+        'own_words'  => lang('It repeats a source word for word, outside quotation marks, so it waits for a person.'),
+        'own_words_quoted' => lang('It quotes too much of one source word for word, so it waits for a person.'),
+        'own_words_unread' => lang('The site could not compare its words with its sources, so it waits for a person.'),
     );
 
     return $said[(string) $why] ?? '';
@@ -663,6 +667,8 @@ function ws_keeper_write_refused($change)
     }
 
     $why = ws_keeper_apply_why($job, $change, time(), true);
+    // Nothing is asked here, and nobody comes back to it.
+    $why = ($why === 'alone_waits') ? 'unasked' : $why;
     $said = ($why === '') ? '' : (ws_keeper_why_said($why) ?: ws_keeper_why_said('permission')) . ws_keeper_why_whose($job, $why);
 
     if ($said !== '') {
@@ -685,6 +691,18 @@ function ws_keeper_write_refused($change)
 function ws_keeper_apply($job, $actor, $change, $item)
 {
     $why = ws_keeper_apply_why($job, $change, time());
+
+    // All else is settled: the last question is asked now, and the whole looked at again.
+    if ($why === 'alone_waits') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_alone.php');
+        $why = ws_keeper_news_alone_ask($job, $change, $item);
+
+        if ($why === '') {
+            $why = ws_keeper_apply_why($job, $change, time());
+            $why = ($why === 'alone_waits') ? 'unasked' : $why;
+        }
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
 
@@ -698,7 +716,9 @@ function ws_keeper_apply($job, $actor, $change, $item)
         return false;
     }
 
-    $error = ws_keeper_why_said($why) . ws_keeper_why_whose($job, $why);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_words.php');
+    $runs = in_array($why, array('own_words', 'own_words_quoted'), true) ? (array) ws_keeper_own_words_found($job, $change) : array();
+    $error = ws_keeper_why_said($why) . ws_keeper_why_whose($job, $why) . ws_keeper_own_words_named($runs);
 
     if ($why === '') {
         ws_assist_applying(true);
@@ -717,6 +737,7 @@ function ws_keeper_apply($job, $actor, $change, $item)
             // With the fields as they were written: a publication may have
             // got its Status and its date (ws_publish_change()).
             ws_keeper_written($job, array('fields' => (string) db_value("SELECT fields FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'")) + $change);
+            ws_keeper_own_words_told($job, $change, $why, $item);
             ws_keeper_after_web_follow($job, $actor, $change, $item);
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
             ws_keeper_article_wake_set($job, $change, time());
@@ -736,8 +757,10 @@ function ws_keeper_apply($job, $actor, $change, $item)
 
     if ($error !== '') {
         ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'],
-            'record_id' => (int) $change['record_id'], 'error' => mb_substr($error, 0, 255)) + (($why === '') ? array() : array('why' => 'keeper_' . $why)), $item);
+            'record_id' => (int) $change['record_id'], 'error' => mb_substr($error, 0, 255)) + (($why === '') ? array() : array('why' => 'keeper_' . $why)) + ($runs ? array('own_words' => $runs[0]['words'], 'quoted' => ws_keeper_own_words_counted($runs)['quoted']) : array()), $item);
     }
+
+    ws_keeper_own_words_told($job, $change, $why, $item);
 
     return false;
 }

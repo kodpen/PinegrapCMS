@@ -222,7 +222,7 @@
             return;
         }
 
-        post('counts', {}).then(function (data) {
+        return post('counts', {}).then(function (data) {
             if ((pick.value === asked) && (countsDrawn === drawn)) {
                 showCounts(data);
             }
@@ -823,9 +823,7 @@
         loadList(false);
     });
 
-    document.addEventListener('visibilitychange', readCounts);
-
-    window.setInterval(readCounts, 15000);
+    window.pg_poll_while_visible(readCounts, 15000);
 
     if (pick.value !== '') {
         choose();

@@ -2961,8 +2961,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $jsonld['mpn'] = $item['mpn'];
                             }
 
-                            if ($item['gtin'] != '') {
-                                $jsonld['gtin'] = $item['gtin'];
+                            // Digits with a right check digit, or none:
+                            // an ISBN is stored with its dashes.
+                            $jsonld_gtin = pg_product_feed_gtin($item['gtin']);
+
+                            if ($jsonld_gtin !== '') {
+                                $jsonld['gtin'] = $jsonld_gtin;
                             }
 
                             // The offer price everybody gets is the price
@@ -4494,14 +4498,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 					
                     if ($cm_bs) {
                         $output_comments =
-                            '<a name="software_comments"></a>
+                            '<a id="software_comments"></a>
                             <div class="comments_heading d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                                 <h2 class="title h5 mb-0">' . $output_title . '</h2>
                                 <div class="links d-flex flex-wrap align-items-center gap-3 small">' . str_replace(' &nbsp; &nbsp; ', '', $output_switch) . $output_add_comment_link . '</div>
                             </div>';
                     } else {
                         $output_comments =
-                            '<a name="software_comments"></a>
+                            '<a id="software_comments"></a>
                             <div class="comments_heading">
                                 <table width="100%" border="0">
                                     <tr>
@@ -4805,7 +4809,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     }
                     
                     $output_allow_new_comments_form =
-                        '<a name="software_allow_or_disallow_new_comments"></a>
+                        '<a id="software_allow_or_disallow_new_comments"></a>
                         <form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/allow_or_disallow_new_comments.php" method="post" style="margin-top: 1em; margin-bottom: 1em">
                             ' . get_token_field() . '
                             ' . $liveform_allow_or_disallow_new_comments->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>get_request_uri())) . '
@@ -4879,11 +4883,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
 
                     $output_comment_form = $cm_bs
-                        ? '<a name="software_add_comment"></a>
+                        ? '<a id="software_add_comment"></a>
                         ' . $liveform->output_errors() . '
                         <h3 class="add_comment_heading h6 mt-4 mb-2">' . $add_comment_heading . '</h3>
                         ' . ($system_region_properties['comments_message'] !== '' ? '<p class="add_comment_message small text-body-secondary mb-2">' . h($system_region_properties['comments_message']) . '</p>' : '')
-                        : '<a name="software_add_comment"></a>
+                        : '<a id="software_add_comment"></a>
                         ' . $liveform->output_errors() . '
                         <div class="add_comment_heading">'.$add_comment_heading.':</div>
                         <div class="add_comment_message">' . h($system_region_properties['comments_message']) . '</div>';
@@ -5529,7 +5533,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 						$output_watcher_input_button ='<input type="submit" name="submit" value="' . lang('Add Watcher') . '" class="software_input_submit_small_secondary' . $cm_btn_secondary . '" />';
                         $output_watcher_container =
                             '<div class="watcher_container' . ($cm_bs ? ' small border-top pt-3 mt-4' : '') . '">
-                                <a name="software_watcher"></a>
+                                <a id="software_watcher"></a>
                                 ' . $liveform_add_or_remove_watcher->output_errors() . '
                                 ' . $liveform_add_or_remove_watcher->output_notices() . '
                                 ' . $output_watcher_count . '
@@ -5625,7 +5629,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         
                         $output_watcher_container =
                             '<div class="watcher_container' . ($cm_bs ? ' small border-top pt-3 mt-4 d-flex flex-column gap-2' : '') . '">
-                                <a name="software_watcher"></a>
+                                <a id="software_watcher"></a>
                                 ' . $liveform_add_or_remove_watcher->output_notices() . '
                                 ' . $output_watcher_count . '
                                 ' . $output_watcher_question . '
@@ -6825,9 +6829,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     }
 
     // On paper a page is its content. A design without the look engine gets
-    // the print stylesheet ahead of its theme, whose own print rules win.
+    // the print stylesheet ahead of its theme, whose own print rules win. In a
+    // contrast theme its ticks and chosen parts stay seen.
     if (!$email && function_exists('pg_design_print_link')) {
         $stylesheet = pg_design_print_link($pg_theme_links) . $stylesheet;
+        $stylesheet = pg_design_contrast_style() . $stylesheet;
     }
 
     // On a dark page without a palette coloured words get a readable ink.
@@ -7048,10 +7054,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // Loop through all email links in order to replace them with JavaScript.
         foreach ($email_links as $email_link) {
             // Replace email link with JavaScript.  We rot13 and then base64 encode the email link.
-            // We include an id on the script tag so that we can delete the script tag after execution,
+            // The script takes its own tag off the page after it ran (software.output_email_link()),
             // in order to avoid a bug, where a blank white page appears, if this content is located in a dynamic area
-            // that is processed by jQuery (e.g. tab content).
-            $content = str_replace($email_link[0], '<script id="software_email_link_script">software.output_email_link(\'' . base64_encode(str_rot13($email_link[0])) . '\')</script><noscript>' . lang('You may enable JavaScript to see this email address.') . '</noscript>', $content);
+            // that is processed by jQuery (e.g. tab content). It carries no id: a page with several
+            // addresses would have the same one several times.
+            $content = str_replace($email_link[0], '<script>software.output_email_link(\'' . base64_encode(str_rot13($email_link[0])) . '\')</script><noscript>' . lang('You may enable JavaScript to see this email address.') . '</noscript>', $content);
         }
     }
 

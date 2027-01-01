@@ -26,6 +26,8 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 
 $user = validate_user();
 validate_ecommerce_access($user);
@@ -91,12 +93,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($result['result'] === 'done') {
+        $ends = ($action === 'cancel') && pg_subscription_cancelled_is_over(db_item(pg_subscription_with_skip_facts_sql($subscription_id)), time());
         $notices = array(
             'pause'  => lang('The subscription was paused. Nothing is charged until it is resumed.'),
             'resume' => lang('The subscription was resumed. It is charged again from its next charge date.'),
             'skip'   => lang('The next delivery is skipped. The subscription is charged again from its new next charge date.'),
             'unskip' => lang('The skip is taken back. The subscription is charged again from its next charge date.'),
-            'cancel' => lang('The subscription was cancelled. Nothing more is charged; it runs until the end of the period already paid.'),
+            'cancel' => $ends ? lang('The subscription was cancelled. Nothing more is charged and it ends.')
+                : lang('The subscription was cancelled. Nothing more is charged; it runs until the end of the period already paid.'),
         );
         $liveform->add_notice(h($notices[$action]));
     } else {
@@ -160,14 +164,15 @@ if ($subscription_id > 0) {
 
     $moved = pg_subscription_card_moved_from($row, $record['events']);
 
-    // What a skip leaves without access, asked before it and said beside its
-    // new date.
+    // What a skip or a resume leaves without access, asked before it and said
+    // beside the next charge.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
     $skip_date = function ($time) {
         return get_absolute_time(array('timestamp' => $time, 'type' => 'date', 'format' => 'plain_text'));
     };
     $row['skip_ends'] = pg_subscription_skip_ends(array($row))[(int) $row['id']] ?? array();
-    $skip_ends = pg_subscription_skip_ends_beside($row, $skip_date);
+    $row['resume_ends'] = pg_subscription_resume_ends(array($row))[(int) $row['id']] ?? array();
+    $skip_ends = pg_subscription_skip_ends_shop_beside($row, $skip_date);
 
     $facts = array(
         array(lang('Customer'), $output_customer($row)),
@@ -212,7 +217,10 @@ if ($subscription_id > 0) {
     $tax_fact = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_tax_fact_of($row, $pending) : '';
 
     if ($tax_fact !== '') {
-        $facts[] = array(lang('Tax'), h($tax_fact));
+        // The ways left when no other number of the customer counts.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
+        $tax_ways = pg_subscription_vat_ways_of($row);
+        $facts[] = array(lang('Tax'), h($tax_fact) . (($tax_ways === '') ? '' : '<div class="small fg-secondary">' . h($tax_ways) . '</div>'));
     }
 
     // A renewal is an order like any other to the product's maximum for one
@@ -249,14 +257,13 @@ if ($subscription_id > 0) {
     // Each move is its own small form beside the others, never in a table.
     // The first is the bar's primary action; the others stand in its tools,
     // which a phone scrolls sideways, as the head row holds one action.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
     $buttons = array(
         'pause'  => array('label' => lang('Pause'), 'icon' => 'pause-circle', 'class' => 'pg-button-quiet', 'confirm' => lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.')),
-        'resume' => array('label' => lang('Resume'), 'icon' => 'play-circle', 'class' => 'pg-button-fill', 'confirm' => lang('The subscription is charged again from its next charge date.')),
+        'resume' => array('label' => lang('Resume'), 'icon' => 'play-circle', 'class' => 'pg-button-fill', 'confirm' => pg_subscription_resume_shop_question($row, $skip_date)),
         'skip'   => array('label' => lang('Skip next delivery'), 'icon' => 'skip-end-circle', 'class' => 'pg-button-quiet', 'confirm' => !in_array('skip', $actions, true) ? '' : pg_subscription_skip_shop_question($row, $skip_date)),
         'unskip' => array('label' => lang('Take back the skip'), 'icon' => 'arrow-counterclockwise', 'class' => 'pg-button-quiet', 'confirm' => !in_array('unskip', $actions, true) ? '' : pg_subscription_skip_back_shop_question($row, $skip_date)),
-        'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'pg-button-danger', 'confirm' => ($status !== 'past_due')
-            ? lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.')
-            : lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.')),
+        'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'pg-button-danger', 'confirm' => pg_subscription_cancel_shop_question($row)),
     );
     $output_primary = '';
     $output_secondary = '';

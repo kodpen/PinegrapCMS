@@ -33,6 +33,7 @@ require $pg_dir . "/../tests/helpers/sqlite.php";
 $pdo = pg_test_sqlite();
 function e($text) { return str_replace("\'", "\'\'", (string) $text); }
 function escape_like($text) { return $text; }
+function pg_trim_letters($text, $letters) { return trim($text, $letters); }
 function lang($text) { return ($text === "T") ? "G" : $text; }
 function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_values($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_COLUMN); }

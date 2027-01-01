@@ -501,6 +501,15 @@ function api_validate_input($route, $input) {
 
 	$checked = api_validate_collect($route, $input, api_request_body_keys());
 
+	// A route the MCP endpoint runs has no form of its own.
+	$part = (!empty($route['form_file']) && (api_send_hook() === null)) ? api_form_part_name_error($route, $_FILES, $checked['values']) : null;
+
+	if ($part !== null) {
+
+		$checked['errors'][] = $part;
+
+	}
+
 	if (!empty($checked['errors'])) {
 
 		api_fail_field_errors($checked['errors']);
@@ -525,7 +534,10 @@ function api_validate_input($route, $input) {
 
 	}
 
-	return $checked['values'];
+	// 'permanent' deletes past the Recycle Bin only for a caller who may.
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/permanent_delete.php');
+
+	return api_permanent_gate($route, $checked['values']);
 
 }
 
@@ -929,6 +941,17 @@ function api_validate_collect($route, $input, $body_keys) {
 
 		}
 
+		// Before the value is used anywhere: the patterns that read text (tags,
+		// links) give false on broken bytes, and the handler ended in a 500
+		// or stored question marks.
+		if (!api_value_is_utf8($raw)) {
+
+			$errors[] = api_utf8_error($name);
+
+			continue;
+
+		}
+
 		// A nullable parameter takes an empty value as an instruction to clear
 		// the field. The type check would refuse it - an empty string is not a
 		// number - so it is answered before the type is looked at, and the
@@ -999,6 +1022,60 @@ function api_validate_collect($route, $input, $body_keys) {
 
 }
 
+
+// Whether every text of a value, keys included, is valid UTF-8. JSON always
+// is; a form field or a query string holds whatever bytes the client put
+// there, and a Windows shell puts its own code page (Windows-1254). Pure.
+function api_value_is_utf8($value) {
+
+	if (is_array($value)) {
+
+		foreach ($value as $key => $item) {
+
+			if (!api_value_is_utf8($key) || !api_value_is_utf8($item)) {
+
+				return false;
+
+			}
+
+		}
+
+		return true;
+
+	}
+
+	return !is_string($value) || mb_check_encoding($value, 'UTF-8');
+
+}
+
+// The refusal of a field whose text is not valid UTF-8.
+function api_utf8_error($name) {
+
+	return api_field_error($name, 'not_utf8', lang(array(
+		'string' => '{var:1} is not valid UTF-8 text. A Windows shell sends typed letters in its own code page: send the text from a file saved as UTF-8, or in a JSON body.',
+		'vars'   => $name
+	)));
+
+}
+
+// The refusal of a form part's own file name that is not valid UTF-8, null
+// for none. A name sent beside the part takes its place, so then the part's
+// own is not read. Pure but for the translation.
+function api_form_part_name_error($route, $files, $values) {
+
+	$field = isset($route['form_file']) ? (string)$route['form_file'] : '';
+
+	$sent = (($field !== '') && isset($files[$field]['name'])) ? $files[$field]['name'] : '';
+
+	if (api_value_is_utf8($sent) || (isset($values['name']) && is_string($values['name']) && (trim($values['name']) !== ''))) {
+
+		return null;
+
+	}
+
+	return api_utf8_error($field);
+
+}
 
 // The most rows error.errors carries: enough for any form a client sends,
 // small enough that a body of a thousand unknown keys is not echoed back.

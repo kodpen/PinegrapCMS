@@ -613,6 +613,29 @@ function api_storefront_cart_preorder_messages($rows) {
 
 }
 
+// The lines whose several pieces add their days up for one account, in the
+// words of the cart page. $lines: pg_order_access_quantity_lines(). Pure but
+// for lang() and the site's number format.
+function api_storefront_cart_access_messages($lines) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+
+	$messages = array();
+
+	foreach ($lines as $line) {
+
+		foreach (pg_order_access_quantity_rows(array($line)) as $row) {
+
+			$messages[] = api_storefront_cart_message('info', 'access_adds_up', h(pg_order_access_quantity_text($row)), 'lines.' . (int)$line['id']);
+
+		}
+
+	}
+
+	return $messages;
+
+}
+
 // The active lines of a cart with their pre-order note.
 function api_storefront_cart_preorder_lines($order_id) {
 
@@ -707,6 +730,11 @@ function api_storefront_cart_refresh($order_id) {
 	update_order_item_prices();
 	apply_offers_to_cart();
 
-	return array_merge($messages, api_storefront_cart_preorder_messages(api_storefront_cart_preorder_lines($order_id)));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+
+	return array_merge(
+		$messages,
+		api_storefront_cart_preorder_messages(api_storefront_cart_preorder_lines($order_id)),
+		api_storefront_cart_access_messages(pg_order_access_quantity_lines($order_id)));
 
 }

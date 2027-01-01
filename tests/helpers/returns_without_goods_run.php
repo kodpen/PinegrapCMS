@@ -28,6 +28,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '1');
 date_default_timezone_set('Europe/Istanbul');
 
+define('ECOMMERCE_REWARD_PROGRAM', false);
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 require_once(__DIR__ . '/contact_since_none.php');
 define('DB_DATABASE', 'shop');
@@ -52,8 +53,13 @@ class db
 	public static $sent_to = null;
 	public static $unsent = array();
 	public static $refund_locks = false;
+	public static $worth = null;
+	public static $paid_back = 0;
+	public static $follows = false;
 }
 
+// Of an order cancelled meanwhile: tests/helpers/order_refund_attempts_run.php.
+function pg_order_cancelled_paid_back($order_id, $reference) {}
 function e($value) { return str_replace("'", "''", (string) $value); }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 
@@ -116,11 +122,17 @@ function pg_shipment_label_create_for_return($return, $user_id) { throw new \Exc
 function pg_tr_data_text($text) { return $text; }
 
 // The refund: its plan, the payment service and what follows a refund.
+// With a worth set, a refunded return can give the rest of it.
 function pg_return_refund_plan($return)
 {
-	return array('order' => array('id' => 5, 'order_number' => '1042', 'status' => db_value("SELECT status FROM orders WHERE id = 5"), 'payment_method' => 'Card', 'charged_currency' => ''),
+	$given = ((int) $return['refunded_at'] > 0) ? (int) $return['refund_amount'] : 0;
+	$second = ($given > 0) && !pg_return_exchange_freed($return);
+	$left = 5000 - (int) db_value("SELECT refunded_amount FROM orders WHERE id = 5");
+
+	return ($second ? array('second' => true, 'paid_back' => db::$paid_back, 'given' => $given, 'rest' => max(0, (int) db::$worth - $given), 'remaining' => $left, 'credit_remaining' => $left, 'service_left' => $left) : array()) + array('order' => array('id' => 5, 'order_number' => '1042', 'status' => db_value("SELECT status FROM orders WHERE id = 5"), 'payment_method' => 'Card', 'charged_currency' => ''),
 		'refunded' => 0, 'remaining' => 5000, 'payment_waiting' => false, 'gift_card_owed' => 0, 'credit_remaining' => 5000, 'driver' => 'bank', 'driver_label' => 'Bank', 'erp' => array(),
-		'given' => 0, 'exchanged' => 0, 'rest' => 5000);
+		'given' => 0, 'exchanged' => 0, 'rest' => 5000, 'service_left' => 5000 - db::$paid_back, 'paid_by_hand' => db::$paid_back,
+		'credit_left' => 5000 - db::$paid_back, 'credit_by_hand' => db::$paid_back);
 }
 // So none settled its return, and the buyer is told of none.
 function pg_return_exchange_settled($return)
@@ -150,6 +162,7 @@ function pg_return_exchange_order($return)
 
 // The exchange order it paid was cancelled: every one there is.
 function pg_order_return_paid_freed($order_id, $refunded_at) { return (int) $order_id > 0; }
+function pg_order_erp_paid_back_text($amount, $money) { return $money . ' was paid back from the ERP.'; }
 function pg_return_money_text($cents, $order = null) { return number_format($cents / 100, 2); }
 function pg_payment_refund_locks_take($names, $wait) { return db::$refund_locks = true; }
 function pg_payment_refund_locks_release($names) { db::$refund_locks = false; }
@@ -176,6 +189,7 @@ function pg_event_tickets_return_refunded($order_id, $lines, $return) { db::$fol
 function pg_review_refresh_products($ids) {}
 function pg_return_order_fully_refunded($order_id) { return false; }
 function pg_review_order_refunded($order_id) {}
+function pg_order_auto_receipt_follows($order) { return db::$follows; }
 function pg_order_auto_receipt_back($order_id) { db::$followed['receipt'] = $order_id; }
 function pg_order_cancel_commissions($order_id, $user_id) { db::$followed['commissions'] = (int) $order_id; return array('voided' => 1, 'stopped' => 0); }
 function pg_booking_deposit_order_refunded($order_id) { return false; }
@@ -190,7 +204,7 @@ function pg_audit_record($action, $table, $id, $before) {}
 
 // What the refund does with the units that never left: one of line 11 did not.
 require_once __DIR__ . '/function_text.php';
-\pg_test_functions_define(array('includes/fn/return_refund_unsent.php' => array('pg_return_unsent_keep', 'pg_return_unsent_clear')), 'PgReturnsWithoutGoods');
+\pg_test_functions_define(array('includes/fn/return_refund_unsent.php' => array('pg_return_unsent_keep', 'pg_return_unsent_clear'), 'includes/fn/return_never_left.php' => array('pg_return_never_left', 'pg_return_never_left_lines', 'pg_return_never_left_gone_text', 'pg_return_never_left_approval_refusal')), 'PgReturnsWithoutGoods');
 function pg_return_unsent_ready() { return true; }
 function pg_return_unsent_count($return)
 {
@@ -254,7 +268,7 @@ eval('function pg_returns_ready() { return true; }');
 // counts as recorded.
 eval('function pg_order_list_ids($ids) { return array(); }');
 
-foreach (array('order_line_apart', 'returns', 'return_pieces', 'return_exchange', 'order_refund_attempts', 'return_mail_tick') as $module) {
+foreach (array('order_line_apart', 'returns', 'return_pieces', 'return_exchange', 'order_refund_attempts', 'order_rights_waiting', 'return_mail_tick', 'return_refund_less') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	// The parts that read the whole shop have a stand-in above.
 	$source = preg_replace('/^function (pg_return_(pieces_lines|order_lines|delivery_state|refund_plan|money_text|refund_lock_names|customer_id|order_fully_refunded|came_back))\(/m', 'function shop_$1(', $source);
@@ -379,6 +393,88 @@ foreach (array('manual', 'credit', 'driver') as $method) {
 	db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-9', 'error' => '', 'raw' => array());
 	$out['refund'][$method] = told(pg_return_refund(1, array('method' => $method) + $money, 3)) + array('followed' => db::$followed);
 }
+
+// The payment service gives back less than it was asked for, as much, more
+// than is known of, and names no sum. All of the order's money is asked for.
+foreach (array('less' => 2000, 'same' => 5000, 'more' => 6000, 'unnamed' => null) as $said => $sum) {
+	shop(array('status' => 'received', 'received_at' => 350));
+	db::$followed = array();
+	db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-9', 'error' => '', 'raw' => array()) + (($sum === null) ? array() : array('amount' => $sum));
+	$answer = pg_return_refund(1, array('amount' => 5000, 'method' => 'driver'), 3);
+	$out['given'][$said] = told($answer) + array('amount' => $answer['amount'], 'amount_text' => $answer['amount_text'], 'short' => $answer['short'], 'followed' => array_keys(db::$followed),
+		'refunded' => (int) db_value("SELECT refunded_amount FROM orders"), 'on_return' => (int) db_value("SELECT refund_amount FROM order_returns"), 'attempt' => db_item("SELECT amount, status FROM order_refund_attempts"));
+}
+
+// The rest of a return that paid an exchange order: what went back before
+// stays beside what the service gave now.
+shop(array('status' => 'refunded', 'received_at' => 350, 'refunded_at' => 400, 'refund_amount' => 1000, 'refund_method' => 'manual', 'refund_reference' => 'By hand', 'exchange_order_id' => 77));
+db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-9', 'error' => '', 'raw' => array(), 'amount' => 1500);
+pg_return_refund(1, array('amount' => 2259, 'method' => 'driver'), 3);
+$out['given']['freed'] = (int) db_value("SELECT refund_amount FROM order_returns");
+
+// 15.00 of 50.00 paid back by hand before the first refund: the service is
+// asked for 35.00 at most, a recorded refund is not held to it.
+db::$paid_back = 1500;
+db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-9', 'error' => '', 'raw' => array());
+
+foreach (array('driver 3501', 'driver 3500', 'manual 5000', 'credit 3501', 'credit 3500') as $said) {
+	list($method, $sum) = explode(' ', $said);
+	shop(array('status' => 'received', 'received_at' => 350));
+	db::$followed = array();
+	$out['paid_by_hand'][$said] = told(pg_return_refund(1, array('amount' => (int) $sum, 'method' => $method), 3)) + array('followed' => array_keys(db::$followed), 'attempts' => (int) db_value("SELECT COUNT(*) FROM order_refund_attempts"));
+}
+
+db::$paid_back = 0;
+
+// A return the service gave less for gives the rest: 20.00 of 50.00, then
+// more than the rest, nothing, and the rest.
+$gives = function ($sum) { db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-' . $sum, 'error' => '', 'raw' => array(), 'amount' => $sum); };
+$row = function () { return array_values(db_item("SELECT status, refunded_at, refund_amount, refund_method, refund_reference, refund_unclear FROM order_returns WHERE id = 1")); };
+$short = function () { $return = pg_return_load(1); return pg_return_fell_short($return, pg_return_refund_plan($return)); };
+$first = function ($sum, $asked = 5000) use ($gives) {
+	shop(array('status' => 'received', 'received_at' => 350));
+	$gives($sum);
+	$answer = pg_return_refund(1, array('amount' => $asked, 'method' => 'driver'), 3);
+	db_q("UPDATE order_returns SET refunded_at = 400 WHERE id = 1");
+	db::$followed = db::$mails = db::$events = db::$log = array();
+
+	return $answer;
+};
+db::$worth = 5000;
+$answer = $first(2000);
+$out['rest']['first'] = told($answer) + array('short' => $answer['short'], 'fell_short' => $short(), 'details' => db_value("SELECT details FROM order_refund_attempts"));
+$out['rest']['more'] = told(pg_return_refund(1, array('amount' => 3001, 'method' => 'manual'), 3)) + array('row' => $row());
+$out['rest']['nothing'] = told(pg_return_refund(1, array('amount' => 0, 'method' => 'manual'), 3));
+$gives(3000);
+$out['rest']['second'] = told(pg_return_refund(1, array('amount' => 3000, 'method' => 'driver'), 3)) + array('row' => $row(), 'fell_short' => $short(), 'followed' => db::$followed,
+	'refunded' => (int) db_value("SELECT refunded_amount FROM orders"));
+$out['rest']['third'] = told(pg_return_refund(1, array('amount' => 1, 'method' => 'manual'), 3));
+// Money paid back by hand from the order's ERP card closes it, until that
+// payment is cancelled.
+$first(2000);
+db::$paid_back = 1500;
+$out['rest']['by_hand'] = told(pg_return_refund(1, array('amount' => 100, 'method' => 'manual'), 3)) + array('row' => $row(), 'text' => pg_return_not_refundable_text(pg_return_load(1)));
+// Where the order's refunds leave the till by themselves it stays open.
+db::$follows = true;
+$out['rest']['beside_by_hand'] = array(pg_return_can_refund(pg_return_load(1)), pg_return_rest_by_hand_text(pg_return_load(1)));
+db::$follows = false;
+db::$paid_back = 0;
+$out['rest']['by_hand_cancelled'] = pg_return_can_refund(pg_return_load(1));
+// Staff asked for less themselves; refunded by an amount on the order's screen.
+$first(2000, 2000);
+$out['rest']['typed'] = array($short(), pg_return_can_refund(pg_return_load(1)));
+$first(2000);
+db_q("INSERT INTO order_refunds (order_id, amount_cents, refund_type, notes) VALUES (5, 1000, 'refund', ''), (5, 700, 'refund', 'lines:11=1')");
+$out['rest']['on_the_order'] = $short()['owed'];
+// Closed since: no clear answer, and the money did not go out.
+$first(2000);
+pg_return_staff_move(1, 'closed', array('status_was' => 'refunded'), 3);
+db::$answer = array('success' => false, 'unclear' => true, 'log' => array(), 'refund_reference' => '', 'error' => 'No answer', 'raw' => array());
+$out['rest']['closed_open'] = told(pg_return_refund(1, array('amount' => 3000, 'method' => 'driver'), 3)) + array('row' => $row());
+db_q("UPDATE order_refund_attempts SET created_at = created_at - 4000");
+pg_refund_attempt_settle((int) db_value("SELECT MAX(id) FROM order_refund_attempts"), false, array('by' => 'person', 'user_id' => 2));
+$out['rest']['closed_not_paid'] = told(array('ok' => true, 'error' => '')) + array('row' => $row());
+db::$worth = null;
 
 // All of the order's money.
 shop();
@@ -560,6 +656,32 @@ db::$unsent = array();
 db::$answer = array('success' => false, 'unclear' => false, 'log' => array(), 'refund_reference' => '', 'error' => 'No money', 'raw' => array());
 pg_return_refund(1, array('method' => 'driver') + $money, 3);
 $out['unsent']['refused'] = $unsent();
+
+// Staff said before that the two bulbs never left the shop.
+$said = function () { db_q("UPDATE order_return_items SET unsent_quantity = quantity WHERE order_item_id = 11"); };
+shop($back, $rows);
+$said();
+pg_return_refund(1, array('method' => 'driver') + $money, 3);
+$out['unsent']['said_refused'] = $unsent()[1];
+
+foreach (array('paid' => true, 'not_paid' => false) as $name => $paid) {
+	shop($back, $rows);
+	$said();
+	db::$answer = array('success' => false, 'unclear' => true, 'log' => array(), 'refund_reference' => '', 'error' => 'No answer', 'raw' => array());
+	pg_return_refund(1, array('method' => 'driver') + $money, 3);
+	$settle($paid);
+	$out['unsent']['said_' . $name] = $unsent()[1];
+}
+
+// And what the approval, and goods that come all the same, make of it.
+shop(array('status' => 'requested'));
+$said();
+$asked = pg_return_staff_move(1, 'approved', array('note' => 'Send it'), 3);
+$waived = pg_return_waive_goods(1, array(), 3);
+$told = end(db::$mails)['body'];
+$out['unsent']['said_moves'] = array($asked['code'], db_value("SELECT status FROM order_returns WHERE id = 1"), $waived['ok'], $unsent()[1], strpos($told, 'Never sent: nothing to send back') !== false);
+pg_return_staff_move(1, 'received', array(), 3);
+$out['unsent']['said_received'] = $unsent()[1];
 
 // Refunded again after its exchange order was cancelled: the figure stands.
 foreach (array('paid' => true, 'not_paid' => false) as $name => $paid) {

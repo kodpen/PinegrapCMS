@@ -104,7 +104,10 @@ function test_privacy_gift_states()
 	pg_assert_same('waiting', $state('incomplete', array($line), array()), 'a cart');
 	pg_assert_same('untracked', $state('complete', array($sent), array()), 'sent without a tracked parcel');
 
-	foreach (array('cancelled' => true, 'arrived' => true, 'untracked' => true, 'on_way' => false, 'waiting' => false) as $of => $clears) {
+	pg_assert_same('renews', pg_privacy_gift_state(array('status' => 'complete'), array('lines' => array($line), 'parcels' => array('delivered')), true), 'delivered, and the next one goes there too');
+	pg_assert_same('renews', pg_privacy_gift_state(array('status' => 'cancelled'), array('lines' => array($line), 'parcels' => array()), true), 'cancelled, its subscription not');
+
+	foreach (array('cancelled' => true, 'arrived' => true, 'untracked' => true, 'on_way' => false, 'waiting' => false, 'renews' => false) as $of => $clears) {
 		pg_assert_same($clears, pg_privacy_gift_clears($of), $of);
 	}
 }

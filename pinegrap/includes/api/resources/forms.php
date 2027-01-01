@@ -743,9 +743,9 @@ function api_form_html_max_length() {
 }
 
 // The HTML a rich text answer keeps, from the lists the sanitiser reads
-// (pg_rich_text_allow_list()), under the visitor profile the site prints with:
-// class is removed, style keeps the listed properties, an image must be on
-// one of image_hosts or relative, and a link's rel is set by the site.
+// (pg_rich_text_allow_list()), under the visitor profile an answer is stored
+// with: class is removed, style keeps the listed properties, an image must be
+// on one of image_hosts or relative, and a link's rel is set by the site.
 // Anything outside is removed (dropped_tags with their content) or unwrapped.
 // Pure: $host is the site's host name.
 function api_form_html_allowed($host) {
@@ -756,7 +756,7 @@ function api_form_html_allowed($host) {
 
 	unset($attributes['class']);
 
-	// rel is not listed: the site writes its own on every link.
+	// rel is not listed: the site writes its own on a link that leads out.
 	$tag_attributes = array_map(function ($tag, $names) {
 
 		unset($names['rel']);

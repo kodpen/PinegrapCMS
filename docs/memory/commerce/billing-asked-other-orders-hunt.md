@@ -23,7 +23,7 @@ module: order_preview_billing, order_sent_again
 - An unpaid booking deposit is no cart (`cart-comes-back.md`); it is paid in the booking widget, not here.
 
 ## What was left?
-- An order for another person carries the signed-in buyer's tax number and is invoiced to their firm: #24009, needs a decision.
+- An order for another person carried the signed-in buyer's tax number and was invoiced to their firm (#24009): without a company it goes by no number now (`order-own-tax-number.md`), and its automatic invoice waits (#24028).
 - A guest here gets no reminder: nobody asks about marketing mail (`order-opt-in-nobody-asked.md`), and the reminder is one.
 - A VAT number confirmed on a billing page that is taken away while the cart is open stays for up to a day, also for another country typed here. Read only.
 - Not walked: an event's reservation with places, a deposit in the booking widget.

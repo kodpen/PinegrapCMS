@@ -742,6 +742,8 @@ function pg_audit_view_labels($kind)
             // An event place that came back (includes/fn/reservation_spots.php).
             'place_covered'   => lang('Event place received'),
             'place_passed'    => lang('Event place passed on'),
+            // Whose points and folder a counter sale gave (includes/fn/order_rights_given.php).
+            'rights_given'    => lang('Points and access given'),
         ),
         'source' => array(
             'panel' => lang('Panel'),

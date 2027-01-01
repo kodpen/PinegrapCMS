@@ -406,7 +406,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // the sealed token alone (nothing is asked of Paraşüt while it is drawn).
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
     $parasut_connection = parasut_connection_status();
-    $parasut_card_connection = pg_edoc_card_connection_html('parasut', 'Paraşüt', !empty($parasut_connection['connected']) || !empty($parasut_connection['renewable']));
+    $parasut_card_connection = pg_edoc_card_connection_html('parasut', 'Paraşüt', !empty($parasut_connection['connected']) || !empty($parasut_connection['renewable']), 'pgsub-parasut-connection');
 
     // The e-document provider (4.61): which one carries the ERP's invoices,
     // and each provider's connection, kept on its page of Connections (the

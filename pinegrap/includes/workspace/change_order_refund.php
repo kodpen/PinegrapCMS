@@ -50,6 +50,12 @@ function ws_order_refund_plan($order, $facts, $values)
     }
 
     if ($facts['left'] <= 0) {
+        if (($facts['paid_back'] ?? 0) > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
+
+            return $no(pg_order_refund_paid_back_text($order, $facts));
+        }
+
         return $no(lang('There is nothing left to refund on this order.'));
     }
 
@@ -109,8 +115,9 @@ function ws_order_refund_left($order)
  * @param array $viewer
  * @param array $order  orders row
  * @param array $values
- * @return array ready, left, cents, code and error (pg_order_refund_plan()),
- *               by_lines, whole (the order is cancelled with it), service,
+ * @return array ready, left, paid_back (of pg_order_refund_open()), cents, code and error (pg_order_refund_plan()),
+ *               by_lines, whole (pg_order_refund_cancels()), cards (gift
+ *               cards or store credit paid a part that is not back), service,
  *               ask
  */
 function ws_order_refund_facts($viewer, $order, $values)
@@ -121,11 +128,13 @@ function ws_order_refund_facts($viewer, $order, $values)
     return array(
         'ready'    => pg_refund_attempts_ready(),
         'left'     => (int) $plan['remaining'],
+        'paid_back' => (int) ($plan['paid_back'] ?? 0),
         'cents'    => (int) $plan['cents'],
         'code'     => $plan['ok'] ? '' : (string) $plan['code'],
         'error'    => (string) $plan['error'],
         'by_lines' => isset($ask['quantities']),
-        'whole'    => ($plan['cents'] > 0) && (((int) round((float) ($order['refunded_amount'] ?? 0)) + $plan['cents']) >= (int) $order['total']),
+        'whole'    => !empty($plan['cancels']),
+        'cards'    => pg_order_gift_card_owed((int) $order['id']) > 0,
         'service'  => ($plan['driver'] !== '') ? pg_payment_provider_label($plan['driver']) : '',
         'ask'      => $ask,
     );
@@ -148,8 +157,17 @@ function ws_order_refund_warning($viewer, $read, $values)
     $id = (int) $read['state']['order']['id'];
     $texts = array(lang(array('string' => '{var:1} is sent back through {var:2}, which took the payment.', 'vars' => array(ws_order_money_out($read['state']['order'], $read['facts']['cents']), $read['facts']['service']))));
 
+    if ($read['facts']['paid_back'] > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
+        $texts[] = pg_order_refund_paid_back_text($read['state']['order'], $read['facts'], false);
+    }
+
     if ($read['facts']['whole']) {
-        $texts[] = lang('The full amount goes back, so the order is cancelled too.');
+        $texts[] = $read['facts']['cards']
+            ? lang('The order is cancelled too, with the lines gift cards or store credit paid for. What they paid is then still to be returned.')
+            : lang('The full amount goes back, so the order is cancelled too.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_state_warning.php');
+        $texts = array_merge($texts, ws_order_cancel_subscriptions_texts($viewer, $id));
         $texts[] = ws_order_booking_warning($viewer, $id, $values);
     } elseif (!$read['facts']['by_lines']) {
         $texts[] = pg_order_refund_amount_text($id);
@@ -219,7 +237,7 @@ function ws_order_refund_write($viewer, $order_id, $values)
     }
 
     return array('ok' => true, 'error' => '', 'made' => null)
-        + ws_change_said_told(ws_order_refund_told($done, pg_order_refund_follow($done, $mail, (int) $viewer['id'], $before, '', $booking), (int) $order_id));
+        + ws_change_said_told(ws_order_refund_told($done, pg_order_refund_follow($done, $mail, (int) $viewer['id'], $before, '', $booking), (int) $order_id, !empty($viewer['erp_readonly'])));
 }
 
 /**
@@ -254,14 +272,21 @@ function ws_order_refund_failed_text($done)
  * @param array $done     pg_order_refund_send(), ok
  * @param array $followed pg_order_refund_follow()
  * @param int   $order_id
+ * @param bool  $readonly whoever applied it reads the ERP and issues nothing
  * @return array[] kinds, sentences (ws_change_said_told())
  */
-function ws_order_refund_told($done, $followed, $order_id)
+function ws_order_refund_told($done, $followed, $order_id, $readonly = false)
 {
     $cancelled = is_array($followed['cancelled']) ? $followed['cancelled'] : array();
     $order = array('order' => (int) $order_id);
     $more = array();
     $told = array(lang(array('string' => '{var:1} was sent back through {var:2}.', 'vars' => array(pg_order_money($done['order'], (int) $done['cents']), pg_payment_provider_label((string) $done['driver'])))));
+
+    $short = pg_order_refund_short_text($done);
+
+    if ($short !== '') {
+        $told[] = $short;
+    }
 
     if (is_array($followed['told'])) {
         $told[] = $followed['told']['mailed'] ? lang('The buyer was told by e-mail.') : pg_order_refund_told_failure($followed['told']);
@@ -272,6 +297,17 @@ function ws_order_refund_told($done, $followed, $order_id)
         $told[] = lang('The refund was made, but the order was not cancelled.') . ' ' . $cancelled['message'];
     } elseif (($cancelled['status'] ?? '') === 'success') {
         $told[] = lang('The order was cancelled.');
+        // The gift card and store credit part goes back by hand.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
+        $row = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+
+        if ($row && (pg_order_cancel_refund_owed($row)['gift_card'] > 0)) {
+            foreach (pg_order_cancel_parts_lines(pg_order_cancel_parts_of($row), function ($cents) use ($row) {
+                return ws_order_money_out($row, $cents);
+            }, false) as $line) {
+                $told[] = lang($line);
+            }
+        }
     }
 
     if ((int) ($cancelled['stock_put_back'] ?? 0) + (int) ($done['stock_put_back'] ?? 0) > 0) {
@@ -292,14 +328,16 @@ function ws_order_refund_told($done, $followed, $order_id)
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
 
-        foreach (pg_order_subscriptions_cancel_notices($cancelled['subscriptions'] ?? array()) as $notice) {
-            $more[] = array($order, array($notice['html']));
+        foreach (pg_order_subscriptions_cancel_texts($cancelled['subscriptions'] ?? array()) as $subscription) {
+            $more[] = array($order + array('subscription' => $subscription['id']), array($subscription['text']));
         }
     }
 
     // The amount was worked out from the lines of an invoice.
     if (is_array($done['source'] ?? null) && ($done['source']['source'] === 'invoice')) {
-        $more[] = array($order + array('invoice' => 0), array(lang('Issue the return invoice for the same lines to finish.')));
+        $more[] = array($order + array('invoice' => 0), array($readonly
+            ? lang(array('string' => 'The return invoice for {var:1} is not issued here: someone who uses the ERP must issue it after the refund.', 'vars' => array((string) $done['source']['invoice_number'])))
+            : lang('Issue the return invoice for the same lines to finish.')));
     }
 
     return array_merge(array(array($order, $told)), $more);

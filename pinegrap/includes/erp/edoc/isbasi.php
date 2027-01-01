@@ -41,6 +41,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/order_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/lira_rate.php');
 
 // Where a call starts. Live is the host the Swagger file names (the platform
 // call then answers with the real API base for the account); test is the
@@ -797,6 +798,8 @@ function erp_edoc_isbasi_send_invoice($invoice, $lines, $options = array())
         return $fail(lang(array('string' => 'İşbaşı accepted the invoice but returned no invoice id (fields: {var:1}).', 'vars' => erp_edoc_isbasi_key_names($result['body']))), true);
     }
 
+    erp_edoc_lira_rate_log($invoice['full_number'] ?? '', 'İşbaşı', $invoice['currency'], (float) $payload['exchangeRate'], erp_edoc_lira_rate($invoice)['date']);
+
     return array(
         'success' => true,
         'external_id' => $external_id,
@@ -1398,12 +1401,18 @@ function erp_edoc_isbasi_invoice_payload($invoice, $lines, $options = array())
     // Shipping, surcharges and gift cards are lines of their own on the
     // Pinegrap invoice (the bridge writes them so); nothing to add here.
     $currency = strtoupper(trim((string) $invoice['currency']));
+    $lira = erp_edoc_lira_rate($invoice);
+
+    if ($lira['error'] !== '') {
+        return array('error' => $lira['error']);
+    }
+
     $payload = array(
         'invoiceId' => 0,
         'customer' => $customer,
         'invoiceDate' => date('Y-m-d H:i:s', strtotime((string) $invoice['issue_date'] . ' 12:00:00')),
         'currency' => ($currency === 'TRY') ? 'TL' : $currency,
-        'exchangeRate' => ($currency === 'TRY') ? 1 : (float) $invoice['exchange_rate'],
+        'exchangeRate' => ($currency === 'TRY') ? 1 : $lira['rate'],
         'description' => erp_edoc_document_description($invoice),
         'vatIncluded' => false,
         'salesInvoiceDetails' => $details,

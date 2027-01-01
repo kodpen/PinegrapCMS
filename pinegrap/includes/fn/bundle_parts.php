@@ -202,6 +202,24 @@ function pg_bundle_part_gift_note($product)
 }
 
 /**
+ * When the file a bundle gives opens, for the Bundle card: an order line has
+ * one day, so the file follows the last of the products. '' for a bundle that
+ * opens no private folder and for one with no part on pre-order. HTML.
+ *
+ * @param array $bundle     a product row with the private access columns
+ * @param bool  $part_waits whether a product in it is on pre-order now
+ * @return string
+ */
+function pg_bundle_file_note($bundle, $part_waits)
+{
+    if (!$part_waits || empty($bundle['grant_private_access']) || ((int) ($bundle['private_folder'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    return h(lang('The file this bundle gives opens when the last product in it is out. To let it open on a day of its own, sell it as a product beside the others with an offer, not in a bundle.'));
+}
+
+/**
  * What a product's own screen says while bundles hold it and it gives
  * something: the bundles by name with a link to each, and what their buyers
  * do not get. HTML, '' when there is nothing to say.
@@ -408,7 +426,10 @@ function pg_bundle_price_gaps_note($bundle_id)
 {
     $user = isset($GLOBALS['user']) ? $GLOBALS['user'] : null;
 
-    return pg_bundle_price_gaps_html(pg_bundle_price_gaps($bundle_id), pg_return_erp_hand_off($user));
+    // The accounts' names are for whoever may read the ERP.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
+    return pg_bundle_price_gaps_html(pg_bundle_price_gaps($bundle_id), pg_picker_erp_rights($user, defined('ERP_ENABLED') && ERP_ENABLED));
 }
 
 /**

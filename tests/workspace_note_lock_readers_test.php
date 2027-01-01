@@ -73,6 +73,7 @@ function workspace_note_lock_readers()
 		'includes/workspace/changes.php'            => 'none: names the table for a new note',
 		'includes/workspace/files.php'              => 'none: the folder ids of notes that are there, no text',
 		'includes/fn/image.php'                     => 'none: folder ids for image cleanup, no text',
+		'includes/explorer/file_in_use.php'         => 'none: asks whether a note, a locked one too, names a file before it is deleted; shows nothing of a note',
 		'includes/explorer/recycle_bin.php'         => 'none: the folder ids kept from the bin, no text',
 		'includes/fn/note_docx.php'                 => 'ws_note_lock_closed(',
 		'includes/fn/site_address_move.php'         => 'none: writes the site\'s new address into the file links after a move, answers a count, no title and no text',

@@ -82,6 +82,17 @@ function test_phone_width_order_flow_step_without_buttons_has_no_button_box()
 	pg_assert_same(0, substr_count($html, '<div class="d-flex flex-wrap gap-3">'), 'no empty button box');
 }
 
+// A document's number stays on one line; a title in words wraps inside the card.
+function test_phone_width_order_flow_step_title_in_words_wraps()
+{
+	$step = array('label' => 'Return or cancellation', 'state' => 'done', 'title' => 'The refunds are covered by return invoices', 'facts' => array(), 'links' => array(), 'action' => '', 'reason' => '');
+	$html = erp_order_flow_card(17, array('steps' => array('reverse' => $step), 'next' => ''));
+	pg_assert_contains('<span>The refunds are covered by return invoices</span>', $html);
+
+	$html = erp_order_flow_card(17, array('steps' => array('invoice' => array('title' => 'EAR2026000000001') + $step), 'next' => ''));
+	pg_assert_contains('<span class="text-nowrap">EAR2026000000001</span>', $html);
+}
+
 function test_phone_width_edit_user_sign_in_rows_wrap()
 {
 	$source = phone_width_rows_test_source('edit_user.php');

@@ -44,6 +44,7 @@ function log_activity($text) { db::$log[] = $text; }
 function pg_schema_has($table, $column = '') { return true; }
 // A module the product requires asks the global one.
 eval('function pg_schema_has($table, $column = "") { return true; }');
+require_once(__DIR__ . '/contact_merged_none.php');
 function pg_order_log_number($order) { return $order['order_number']; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function pg_preorder_access_ready() { return true; }
@@ -82,9 +83,11 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 	'includes/fn/order_completion.php' => array('pg_order_complete_line_folder_access', 'pg_order_folder_access_lines', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_restored'),
 	'includes/fn/subscriptions.php' => array('pg_subscription_set_status'),
 	'includes/fn/subscriptions_account.php' => array('pg_subscription_cancelled_ends_run'),
+	'includes/fn/subscription_skip.php' => array('pg_subscription_skip_facts_sql', 'pg_subscription_skip_day_come_sql'),
 	'includes/fn/subscription_renewal.php' => array('pg_subscription_renewal_plan', 'pg_subscription_renewal_save', 'pg_subscription_renewal_hold_end_plan'),
 	'includes/fn/subscription_folder_access.php' => array('pg_subscription_folder_access_end'),
 	'includes/fn/subscription_folder_access_change.php' => array('pg_subscription_folder_access_charged', 'pg_subscription_folder_access_left'),
+	'includes/fn/subscription_folder_access_skip.php' => array('pg_subscription_folder_access_skip_written'),
 	'includes/fn/order_access_account.php' => array('pg_order_access_over_folders'),
 ), __NAMESPACE__);
 
@@ -93,7 +96,7 @@ function insert($table, array $row)
 	db_q('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')', array_values($row));
 }
 
-function event($id, $kind, $order_id = 0) { insert('subscription_events', array('subscription_id' => $id, 'kind' => $kind, 'order_id' => $order_id, 'created_at' => time())); }
+function event($id, $kind, $order_id = 0, $detail = '') { insert('subscription_events', array('subscription_id' => $id, 'kind' => $kind, 'order_id' => $order_id, 'detail' => $detail, 'created_at' => time())); }
 
 // An order of customer 7, its lines (id => product) completed as they sell.
 function order($id, array $lines, array $row = array(), array $item = array())
@@ -119,14 +122,14 @@ function shop(array $row = array(), $payments = 0, $product = 1)
 
 	foreach (array(
 		"orders (id INT, order_number TEXT, status TEXT, type TEXT, user_id INT, contact_id INT, order_date INT, follows_kind TEXT)",
-		"order_items (id INT, order_id INT, product_id INT, quantity INT, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT '', recurring_profile_enabled TEXT DEFAULT '0', access_from TEXT,
+		"order_items (id INT, order_id INT, product_id INT, quantity INT, ship_to_id INT DEFAULT 0, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT '', recurring_profile_enabled TEXT DEFAULT '0', access_from TEXT,
 			preorder_date TEXT, recurring_number_of_payments INT DEFAULT 0, recurring_start_date TEXT DEFAULT '0000-00-00')",
 		"products (id INT, grant_private_access INT, private_folder INT, private_days INT DEFAULT 0, send_to_page INT DEFAULT 0, recurring_profile_disabled_perform_actions INT DEFAULT 0,
 			recurring_profile_disabled_revoke_private_access INT DEFAULT 0)",
 		"aclfolder (aclfolder_user INT, aclfolder_folder INT, aclfolder_rights INT, expiration_date TEXT)",
 		"user (user_id INT, user_contact INT, user_home INT)",
 		"subscriptions (id INT, order_id INT, order_item_id INT, user_id INT, status TEXT, period TEXT, next_charge_at INT, retry_count INT, created_at INT, updated_at INT, cancelled_at INT DEFAULT 0, ended_at INT DEFAULT 0)",
-		"subscription_events (id INTEGER PRIMARY KEY, subscription_id INT, kind TEXT, order_id INT, created_at INT)",
+		"subscription_events (id INTEGER PRIMARY KEY, subscription_id INT, kind TEXT, order_id INT, detail TEXT, created_at INT)",
 	) as $table) {
 		db::$con->exec('CREATE TABLE ' . $table);
 	}
@@ -197,6 +200,31 @@ shop(array('next_charge_at' => time() + 86400));
 pg_subscription_set_status(1, 'cancelled');
 pg_subscription_cancelled_ends_run(time());
 $out['cancelled_runs'] = told();
+// A skip left a day out and the charge stands a month later: the day left out
+// ends it, unless the skip was taken back or a charge came after it.
+foreach (array(
+	'skip_day_gone'  => array(-2, array()),
+	'skip_day_ahead' => array(2, array()),
+	'skip_back'      => array(-2, array('skip_taken_back')),
+	'skip_renewed'   => array(-2, array('renewed')),
+) as $story => $skip) {
+	shop(array('status' => 'cancelled', 'next_charge_at' => time() + 30 * 86400));
+	$day = date('Y-m-d', strtotime($skip[0] . ' days')) . ' customer';
+	event(1, 'skipped', 0, $day);
+	pg_subscription_folder_access_skip_written(1);
+
+	foreach ($skip[1] as $kind) {
+		if ($kind === 'renewed') {
+			order(9, array(91 => 1));
+		}
+
+		event(1, $kind, ($kind === 'renewed') ? 9 : 0, ($kind === 'skip_taken_back') ? $day : '');
+		pg_subscription_folder_access_skip_written(1);
+	}
+
+	$out[$story] = array('ended' => pg_subscription_cancelled_ends_run(time())) + told();
+}
+
 // A stale move: the row was charged meanwhile.
 shop(array('status' => 'past_due', 'retry_count' => 3));
 $stale = row();

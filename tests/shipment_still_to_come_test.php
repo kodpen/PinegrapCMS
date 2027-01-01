@@ -23,7 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_anchors.php');
 
 function shipment_still_to_come_test_line($ship_to_id, $units, $name, $day = '')
 {
-	return array('ship_to_id' => (string) $ship_to_id, 'units' => $units, 'name' => $name, 'day' => $day);
+	return array('ship_to_id' => (string) $ship_to_id, 'units' => $units, 'name' => $name, 'day' => $day, 'preorder_ships' => '1');
 }
 
 function shipment_still_to_come_test_addresses()
@@ -51,6 +51,7 @@ $held = 0;
 function e($text) { return addslashes($text); }
 function lang($text) { return $text['string']; }
 function pg_preorder_address_ready() { return false; }
+function pg_preorder_ships_sql($table) { return '1'; }
 function pg_preorder_today() { return '2026-12-28'; }
 function pg_preorder_date_text($day) { return $day; }
 function pg_auto_campaign_lang($order_id, $build) { $GLOBALS['held'] = $order_id; return $build(); }

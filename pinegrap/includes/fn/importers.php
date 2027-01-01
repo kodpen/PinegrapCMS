@@ -528,6 +528,24 @@ function pg_import_folder_row($what)
 }
 
 /**
+ * The mapping row of the product group a file's categories go under. Its
+ * first choice, the empty value, is the top of the catalogue, which a shop
+ * page for a group below it does not show.
+ *
+ * @return array
+ */
+function pg_import_product_group_row()
+{
+    return array(
+        'label'    => lang('Product group the categories go under'),
+        'type'     => 'product_group',
+        'required' => false,
+        'first'    => lang('At the top of the catalog'),
+        'help'     => lang('A shop page lists one group and what is below it: choose the group your shop page lists, or its visitors do not see the products.'),
+    );
+}
+
+/**
  * The value of a mapping row that leaves its kind out: a folder row's own
  * choice, any other row's empty one. Pure.
  *
@@ -702,6 +720,27 @@ function pg_import_report_tax_exempt($report, $contact_id)
 }
 
 /**
+ * What the check says of the prices in a shop's file before they are taken as
+ * they stand: no file tells whether they hold their tax, and a price that
+ * does would be taxed a second time where the tax is added at the checkout.
+ * Pure but for lang().
+ *
+ * @param bool $tax_on  the shop charges tax
+ * @param bool $include its prices hold their tax
+ * @return string '' for a shop that charges none
+ */
+function pg_import_price_tax_sentence($tax_on, $include)
+{
+    if (!$tax_on) {
+        return '';
+    }
+
+    return $include
+        ? lang('The file does not say whether its prices hold their tax. This shop\'s prices do: a customer pays the price in the file. If the old shop added the tax at the checkout, look at Prices include tax in Site Settings › Ecommerce › Store before you start.')
+        : lang('The file does not say whether its prices hold their tax. This shop adds the tax to them at the checkout. If the old shop\'s prices held it already, customers would pay it twice: look at Prices include tax in Site Settings › Ecommerce › Store before you start.');
+}
+
+/**
  * What the screen says of an exemption the old shop had: none is taken over,
  * and where staff leave the tax off a sale.
  *
@@ -716,9 +755,11 @@ function pg_import_tax_exempt_sentence()
  * The sentences of what the report counted.
  *
  * @param array $report
+ * @param bool  $undone the import was undone: what was said of the articles,
+ *                      links and redirects it had made is left out
  * @return string[]
  */
-function pg_import_report_counted($report)
+function pg_import_report_counted($report, $undone = false)
 {
     $erased = pg_import_erased_count_text($report['counted']['erased'] ?? 0);
     $yes = (int) ($report['counted']['sms_yes_lost'] ?? 0);
@@ -727,6 +768,20 @@ function pg_import_report_counted($report)
     $sms_held = (int) ($report['counted']['sms_held'] ?? 0);
     $gave_way = (int) ($report['counted']['undone_gave_way'] ?? 0);
     $sentences = ($erased !== '') ? array($erased) : array();
+    $in_use = (int) ($report['counted']['files_in_use'] ?? 0);
+    $unsure = (int) ($report['counted']['files_unsure'] ?? 0);
+
+    if ($in_use > 0) {
+        $sentences[] = lang(array('string' => 'Files of this import that stay, because something else on the site shows them: {var:1}', 'vars' => array(pg_format_number($in_use, 0))));
+    }
+
+    if ($unsure > 0) {
+        $sentences[] = lang(array('string' => 'Files of this import that stay, because it could not be checked whether something shows them: {var:1}', 'vars' => array(pg_format_number($unsure, 0))));
+    }
+
+    if (!$undone) {
+        $sentences = array_merge($sentences, pg_import_report_made($report));
+    }
 
     if ($gave_way > 0) {
         $sentences[] = lang(array('string' => 'Products of an undone import that gave their SKU to a new one: {var:1}. They stay in the Recycle Bin with their orders.', 'vars' => array(pg_format_number($gave_way, 0))));
@@ -748,6 +803,39 @@ function pg_import_report_counted($report)
         'string' => 'Answers to marketing SMS not kept, because the row has no mobile number a message can go to: {var:1} (yes: {var:2}, no: {var:3})',
         'vars'   => array(pg_format_number($yes + $no, 0), pg_format_number($yes, 0), pg_format_number($no, 0)),
     ));
+
+    return $sentences;
+}
+
+/**
+ * The sentences about what an import made: articles without an owner and the
+ * screen where one is given by hand, links turned to the files brought in,
+ * and redirects from the files' old addresses.
+ *
+ * @param array $report
+ * @return string[]
+ */
+function pg_import_report_made($report)
+{
+    $no_owner = (int) ($report['counted']['no_owner'] ?? 0);
+    $links = (int) ($report['counted']['links_turned'] ?? 0);
+    $redirects = (int) ($report['counted']['file_redirects'] ?? 0);
+    $sentences = array();
+
+    if ($no_owner > 0) {
+        $sentences[] = lang(array(
+            'string' => 'Articles without an owner, because no account that an import made for their author was found: {var:1}. To give one an owner by hand, open it in {var:2} and use "{var:3}".',
+            'vars'   => array(pg_format_number($no_owner, 0), lang('Submitted Forms'), lang('Give this record to an account')),
+        ));
+    }
+
+    if ($links > 0) {
+        $sentences[] = lang(array('string' => 'Links in the imported texts that now lead to the files brought in: {var:1}', 'vars' => array(pg_format_number($links, 0))));
+    }
+
+    if ($redirects > 0) {
+        $sentences[] = lang(array('string' => 'Old addresses of files, pictures aside, that now send visitors to the file here (301): {var:1}', 'vars' => array(pg_format_number($redirects, 0))));
+    }
 
     return $sentences;
 }
@@ -1321,6 +1409,12 @@ function pg_import_write($import, $related, $item)
             item_id = '" . (int) $answer['id'] . "',
             source_key = '" . e($key) . "'");
 
+        // Counted, not a line for each: one missing account can leave every
+        // article of a file without an owner.
+        if (($kind === 'record') && function_exists('pg_import_record_ownerless') && pg_import_record_ownerless($item, $related)) {
+            $answer['counted'] = trim(($answer['counted'] ?? '') . ' no_owner');
+        }
+
         // The general job works an import outside a signed-in request, and
         // most writers announce nothing the page cache hears.
         if (pg_import_kind_dirties_pages($kind) && function_exists('pg_page_cache_mark_dirty')) {
@@ -1413,14 +1507,22 @@ function pg_import_run($import_id, $budget)
     $stop = microtime(true) + max(1, (int) $budget);
     $finished = false;
 
-    while (microtime(true) < $stop) {
+    // Once the reader is through, only the links are left (below).
+    while (!isset($state['links']) && (microtime(true) < $stop)) {
 
         $cursor = $state['cursor'];
         $item = $next($cursor);
         $state['cursor'] = (array) $cursor;
 
         if ($item === null) {
-            $finished = true;
+            $cut = pg_import_cut($kind, $state['cursor']);
+
+            if ($cut !== null) {
+                $state['report']['cut'] = $cut;
+            }
+
+            $state['links'] = 0;
+            pg_import_cursor_write($import_id, $state);
             break;
         }
 
@@ -1448,9 +1550,21 @@ function pg_import_run($import_id, $budget)
             foreach (pg_import_redirect_after($import, (array) $item, (int) $result['id']) as $redirect) {
                 $state['counts'] = pg_import_tally($state['counts'], 'redirect', $redirect['result']);
                 $state['report'] = pg_import_report_add($state['report'], $redirect['result'], array('kind' => 'redirect') + (array) $item, $redirect['reason']);
+                $state['report'] = pg_import_report_count($state['report'], (($redirect['result'] === 'made') && ($item['kind'] === 'file')) ? 'file_redirects' : '');
             }
         }
 
+        pg_import_cursor_write($import_id, $state);
+    }
+
+    // The links of the texts made are turned to the files brought in, now that
+    // every file of the export is here.
+    if (isset($state['links'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/import/file_links.php');
+        $links = pg_import_links_turn($import, $related, (int) $state['links'], $stop);
+        $state['links'] = $links['after'];
+        $state['report']['counted']['links_turned'] = (int) ($state['report']['counted']['links_turned'] ?? 0) + $links['turned'];
+        $finished = $links['done'];
         pg_import_cursor_write($import_id, $state);
     }
 
@@ -1467,12 +1581,6 @@ function pg_import_run($import_id, $budget)
     );
 
     if ($finished) {
-        $cut = pg_import_cut($kind, $state['cursor']);
-
-        if ($cut !== null) {
-            $state['report']['cut'] = $cut;
-        }
-
         $columns['status'] = 'done';
         $columns['finished_at'] = time();
         $columns['report'] = $state['report'];
@@ -1696,15 +1804,26 @@ function pg_import_undo($import_id, $budget = 10)
     $kept_kinds = array();
     $kept_rows = 0;
     $binned_rows = 0;
+    $ahead = 5;
     pg_contact_left_behind_batch(true);
 
     while (microtime(true) < $stop) {
 
         $not_kinds = $kept_kinds ? " AND kind NOT IN ('" . implode("','", array_map('e', $kept_kinds)) . "')" : '';
-        $rows = db_items("SELECT id, kind, item_id FROM import_items WHERE import_id = '" . $import_id . "'" . $not_kinds . " ORDER BY id DESC LIMIT 100");
+
+        // Files last: until they are gone, the import's own articles, pages
+        // and products show them.
+        $rows = db_items("SELECT id, kind, item_id FROM import_items WHERE import_id = '" . $import_id . "'" . $not_kinds . " ORDER BY (kind = 'file'), id DESC LIMIT 100");
 
         if (!$rows) {
             break;
+        }
+
+        if (((string) $rows[0]['kind'] === 'file') && pg_import_writer_load('file')) {
+            $asked = microtime(true);
+            $answer['removed'] += pg_import_undo_files($import_id, array_slice(array_unique(array_map('intval', array_column($rows, 'item_id'))), 0, $ahead), $report);
+            $ahead = pg_import_undo_files_ahead($ahead, microtime(true) - $asked);
+            continue;
         }
 
         // Where the translation store uses the records' texts, read once for all.
@@ -1716,6 +1835,11 @@ function pg_import_undo($import_id, $budget = 10)
         foreach ($rows as $row) {
 
             $kind = (string) $row['kind'];
+
+            if ($kind === 'file') {
+                break;
+            }
+
             $unwrite = 'pg_import_unwrite_' . $kind;
 
             if (!pg_import_writer_load($kind) || !function_exists($unwrite)) {
@@ -1773,6 +1897,24 @@ function pg_import_undo($import_id, $budget = 10)
     db("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
     return $answer;
+}
+
+/**
+ * How many files the next question of an undo is for: more while the site's
+ * texts are searched quickly, fewer where they are so many that a question
+ * comes near a web server's own time limit. Pure.
+ *
+ * @param int   $ahead
+ * @param float $seconds what the last question and its deletes took
+ * @return int 1 to 100
+ */
+function pg_import_undo_files_ahead($ahead, $seconds)
+{
+    if ($seconds > 4) {
+        return max(1, (int) floor($ahead / 2));
+    }
+
+    return ($seconds < 1) ? min(100, $ahead * 2) : $ahead;
 }
 
 /**

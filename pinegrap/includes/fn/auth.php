@@ -2151,7 +2151,7 @@ function pg_require_current_schema()
         return;
     }
 
-    $is_background = (PHP_SAPI === 'cli')
+    $is_background = pg_command_line()
         || (strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest')
         || defined('API_USERNAME');
 
@@ -4946,8 +4946,6 @@ function pg_captcha_answer_box($liveform, $answer_id)
                         'type' => 'number',
                         'name' => 'captcha_submitted_answer',
                         'id' => $answer_id,
-                        'maxlength' => '2',
-                        'size' => '2',
                         'required' => 'true',
                         'min' => '0',
                         'max' => '18',
@@ -5105,6 +5103,7 @@ function get_captcha_info($form)
     pg_captcha_questions($captcha_question['key'], array('key' => $captcha_question['key'], 'words' => h($question)));
     // set the value for the submitted answer field to blank
     $form->assign_field_value('captcha_submitted_answer', '');
+    // For a layout whose answer box is a text field; a number field gets none.
     $form->set('captcha_submitted_answer', 'maxlength', 2);
     $form->set('captcha_submitted_answer', 'required', true);
     // The body field is a honeypot field which we will use to determine if the submitter is a bot.

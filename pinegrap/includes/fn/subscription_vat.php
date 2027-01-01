@@ -318,7 +318,8 @@ function pg_subscription_notice_reason($today, $charged, array $notices, $date)
 
 /**
  * The sentence that tells the customer why the amount moves, and what they
- * can do.
+ * can do. A subscription is asked through pg_subscription_notice_reason_of():
+ * not every one goes by the number in the profile.
  *
  * @param string $reason pg_subscription_notice_parts()
  * @param string $vat_id
@@ -372,29 +373,58 @@ function pg_subscription_notice_reason_code($reason)
 /**
  * The running subscriptions sold under the reverse charge whose next charge
  * is inside the window, the nearest first, with the latest answer, the tax
- * number the order keeps (order_tax_number) and the one the customer's
- * contact holds now (tax_number). A donation keeps the giver's
- * amount and is left out. Placeholder: the window's last second.
+ * number the order keeps (order_tax_number) and what
+ * pg_subscription_vat_card_number() reads: who the order names, and the
+ * number and the name on the account's contact (account_) and on the order's
+ * (contact_). A donation keeps the giver's amount and is left out.
+ * Placeholder: the window's last second.
  *
  * @return string
  */
 function pg_subscription_vat_rows_sql()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
+
+    $cards = pg_subscription_vat_cards_sql();
+
     return "SELECT s.id, s.next_charge_at, o.tax_exempt, o.vat_id, o.vat_checked_at, o.vat_request_id, o.billing_country,
             " . (pg_schema_has('orders', 'tax_number') ? 'o.tax_number' : "''") . " AS order_tax_number,
-            COALESCE(NULLIF(uc.tax_number, ''), oc.tax_number, '') AS tax_number,
+            " . $cards['columns'] . ",
             (SELECT e.detail FROM subscription_events AS e
                 WHERE (e.subscription_id = s.id) AND (e.kind = 'vat_check')
                 ORDER BY e.id DESC LIMIT 1) AS vat_detail
         FROM subscriptions AS s
         INNER JOIN orders AS o ON o.id = s.order_id
         INNER JOIN products AS p ON p.id = s.product_id
-        LEFT JOIN user AS u ON (u.user_id = s.user_id) AND (s.user_id > 0)
-        LEFT JOIN contacts AS uc ON (uc.id = u.user_contact) AND (u.user_contact > 0)
-        LEFT JOIN contacts AS oc ON (oc.id = o.contact_id) AND (o.contact_id > 0)" . pg_contact_since_sql('orders', null, 'o') . "
+        " . $cards['joins'] . "
         WHERE s.status IN ('active', 'past_due') AND (s.next_charge_at > 0) AND (s.next_charge_at <= ?)
             AND (o.tax_exempt = 1) AND (o.vat_id NOT IN ('', '" . PG_VAT_ID_ERASED . "')) AND (p.selection_type <> 'donation')
         ORDER BY s.next_charge_at ASC, s.id ASC";
+}
+
+/**
+ * The tax number on the customer's card that a subscription may be asked
+ * about: the account's contact, else the order's. A card whose person the
+ * order does not name, with no company written on it, gives none
+ * (pg_order_tax_names_other()): the order does not go by that number either.
+ * Pure.
+ *
+ * @param array $row of pg_subscription_vat_rows_sql()
+ * @return string '' for none
+ */
+function pg_subscription_vat_card_number(array $row)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+    foreach (array('account_', 'contact_') as $card) {
+        $number = trim((string) ($row[$card . 'tax_number'] ?? ''));
+
+        if (($number !== '') && !pg_order_tax_names_other($row, array('first_name' => $row[$card . 'first_name'] ?? '', 'last_name' => $row[$card . 'last_name'] ?? ''))) {
+            return $number;
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -417,11 +447,11 @@ function pg_subscription_vat_asked_now(array $state, $next_charge_at)
  * order's own tax number and the customer's present one, each when it is
  * another id of the same member state. The order's stands before the card's:
  * a buyer with two companies is asked about as the one that bought. The
- * card's is still asked, as a customer gives a new id there. Once the first
- * has ended, it comes last. Pure.
+ * card's (pg_subscription_vat_card_number()) is still asked, as a customer
+ * gives a new id there. Once the first has ended, it comes last. Pure.
  *
  * @param array $state           pg_subscription_vat_state()
- * @param array $tax_numbers     the order's own, the contact's
+ * @param array $tax_numbers     the order's own, the card's
  * @param string $billing_country ISO code of the first order
  * @return string[] cleaned ids
  */
@@ -628,7 +658,7 @@ function pg_subscription_vat_run($now, array $io, array $vat_io, $seconds)
     foreach (array_merge($first, $again) as $row) {
         $state = $row['state'];
         $country = (string) $row['billing_country'];
-        $new = pg_subscription_vat_answered($state, pg_subscription_vat_candidates($state, array($row['order_tax_number'] ?? '', $row['tax_number']), $country), $country, $site_country,
+        $new = pg_subscription_vat_answered($state, pg_subscription_vat_candidates($state, array($row['order_tax_number'] ?? '', pg_subscription_vat_card_number($row)), $country), $country, $site_country,
             function ($id) use ($ask, $country) {
                 return call_user_func($ask, $id, $country);
             });

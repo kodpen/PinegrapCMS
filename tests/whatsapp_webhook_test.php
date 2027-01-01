@@ -210,7 +210,7 @@ function test_whatsapp_inbox_bell_and_history()
 function test_whatsapp_webhook_wiring()
 {
 	$receiver = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
-	pg_assert_contains('pg_whatsapp_webhook_apply(pg_whatsapp_webhook_events(json_decode($body, true), $app[\'phone_number_id\']), $app);', $receiver, 'a signed post is read');
+	pg_assert_contains('pg_whatsapp_webhook_apply(pg_whatsapp_webhook_events(pg_outside_json($body), $app[\'phone_number_id\']), $app);', $receiver, 'a signed post is read');
 
 	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
 	pg_assert_contains('pg_whatsapp_inbox_sweep(time());', $job, 'two years');

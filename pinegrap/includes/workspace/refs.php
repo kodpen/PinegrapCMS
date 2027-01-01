@@ -2260,7 +2260,7 @@ function ws_refs_resolve($viewer, $tokens)
     // The meta as the assistant reads it, the date with its day of the week
     // (ws_ai_ref_about()).
     $about = function ($type, $id, $text) use (&$out) {
-        $out[$type . ':' . (int) $id]['about'] = trim((string) $text, ' ·');
+        $out[$type . ':' . (int) $id]['about'] = pg_trim_letters((string) $text, ' ·');
     };
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
@@ -2359,7 +2359,7 @@ function ws_refs_resolve($viewer, $tokens)
             $label = ws_order_ref_label($row);
 
             if ($viewer['ecommerce']) {
-                $meta = trim(ws_order_ref_customer($row) . ' · ' . ws_order_money_out($row, $row['total']), ' ·');
+                $meta = pg_trim_letters(ws_order_ref_customer($row) . ' · ' . ws_order_money_out($row, $row['total']), ' ·');
 
                 $order_statuses = array(
                     'incomplete' => lang('Incomplete'),
@@ -2449,7 +2449,7 @@ function ws_refs_resolve($viewer, $tokens)
                 );
 
                 $put('invoice', $row['id'], lang('Invoice') . ' ' . $number, $base . 'edit_erp_invoice.php?id=' . (int) $row['id'],
-                    trim((string) $row['account_title'] . ' · ' . ws_erp_money_out($row['grand_total'], $row['currency']), ' ·'),
+                    pg_trim_letters((string) $row['account_title'] . ' · ' . ws_erp_money_out($row['grand_total'], $row['currency']), ' ·'),
                     $invoice_statuses[$row['status']] ?? (string) $row['status'], true, 'bi-receipt');
                 $finish('invoice', $row['id'], ws_erp_money_out($row['grand_total'], $row['currency']), $row['status'], $row['updated_at']);
             } else {
@@ -2578,7 +2578,7 @@ function ws_refs_resolve($viewer, $tokens)
         foreach ($rows as $row) {
             if ($viewer['erp']) {
                 $balance = ws_erp_balance_out($row['balance']);
-                $meta = trim(($kinds[$row['kind']] ?? '') . ' · ' . $balance . ' · ' . ($deposits[(int) $row['id']] ?? ''), ' ·');
+                $meta = pg_trim_letters(($kinds[$row['kind']] ?? '') . ' · ' . $balance . ' · ' . ($deposits[(int) $row['id']] ?? ''), ' ·');
 
                 $put('erp_account', $row['id'], $row['title'], $base . 'edit_erp_account.php?id=' . (int) $row['id'], $meta,
                     ($row['status'] === 'passive') ? lang('Passive') : '', true, 'bi-building');
@@ -2603,7 +2603,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $number = ((string) $row['full_number'] !== '') ? $row['full_number'] : lang('Draft');
 
                 $put('waybill', $row['id'], lang('Delivery Note') . ' ' . $number, $base . 'edit_erp_waybill.php?id=' . (int) $row['id'],
-                    trim((string) $row['account_title'] . ' · ' . $date_out($row['issue_date']), ' ·'),
+                    pg_trim_letters((string) $row['account_title'] . ' · ' . $date_out($row['issue_date']), ' ·'),
                     $statuses[$row['status']] ?? (string) $row['status'], true, 'bi-truck');
                 $finish('waybill', $row['id'], '', $row['status'], $row['updated_at']);
             } else {
@@ -2628,7 +2628,7 @@ function ws_refs_resolve($viewer, $tokens)
                 // Only an active label has a document to open.
                 $put('label', $row['id'], lang('Shipping Label') . ' ' . (((string) $row['number'] !== '') ? $row['number'] : '#' . (int) $row['id']),
                     $base . (($row['state'] === 'active') ? 'shipment_label.php?id=' . (int) $row['id'] : 'view_order.php?id=' . (int) $row['order_id']),
-                    trim(pg_shipment_label_driver_name($row['driver']) . (((string) $row['order_number'] !== '') ? ' · ' . lang('Order') . ' #' . $row['order_number'] : ''), ' ·'),
+                    pg_trim_letters(pg_shipment_label_driver_name($row['driver']) . (((string) $row['order_number'] !== '') ? ' · ' . lang('Order') . ' #' . $row['order_number'] : ''), ' ·'),
                     $statuses[$row['state']] ?? (string) $row['state'], true, 'bi-upc-scan');
                 $finish('label', $row['id'], '', $row['state']);
             } else {
@@ -2653,7 +2653,7 @@ function ws_refs_resolve($viewer, $tokens)
 
             if ($viewer['erp_cash']) {
                 $put('receipt', $row['id'], $title, $base . 'erp_receipt.php?id=' . (int) $row['id'],
-                    trim((string) $row['account_title'] . ' · ' . ws_erp_money_out($row['amount'], $row['currency']) . ' · ' . $date_out($row['doc_date']), ' ·'),
+                    pg_trim_letters((string) $row['account_title'] . ' · ' . ws_erp_money_out($row['amount'], $row['currency']) . ' · ' . $date_out($row['doc_date']), ' ·'),
                     '', true, 'bi-cash-coin');
                 $finish('receipt', $row['id'], ws_erp_money_out($row['amount'], $row['currency']), '');
             } else {
@@ -2672,7 +2672,7 @@ function ws_refs_resolve($viewer, $tokens)
         foreach ($rows as $row) {
             if ($viewer['erp']) {
                 $put('edoc', $row['id'], lang('Incoming e-invoice') . ' ' . $row['gib_number'], $base . 'erp_inbox_document.php?id=' . (int) $row['id'],
-                    trim((string) $row['supplier_title'] . ' · ' . ws_erp_money_out($row['total'], $row['currency']), ' ·'),
+                    pg_trim_letters((string) $row['supplier_title'] . ' · ' . ws_erp_money_out($row['total'], $row['currency']), ' ·'),
                     $statuses[$row['status']] ?? (string) $row['status'], true, 'bi-envelope-paper');
                 $finish('edoc', $row['id'], ws_erp_money_out($row['total'], $row['currency']), $row['status'], $row['updated_at']);
             } else {
@@ -2709,7 +2709,7 @@ function ws_refs_resolve($viewer, $tokens)
                 // currency, as the quote screens print it; ws_money_out()
                 // would show it under the base symbol.
                 $put('erp_quote', $row['id'], lang('Sales quote') . ' ' . $number, $base . 'edit_erp_quote.php?id=' . (int) $row['id'],
-                    trim((string) $row['account_title'] . ' · ' . erp_money_out_currency((int) $row['grand_total'], (string) $row['currency']), ' ·'),
+                    pg_trim_letters((string) $row['account_title'] . ' · ' . erp_money_out_currency((int) $row['grand_total'], (string) $row['currency']), ' ·'),
                     $statuses[$state][0] ?? $state, true, 'bi-file-earmark-text');
                 $finish('erp_quote', $row['id'], erp_money_out_currency((int) $row['grand_total'], (string) $row['currency']), $state);
             } else {
@@ -2739,7 +2739,7 @@ function ws_refs_resolve($viewer, $tokens)
                 list($label, $code) = ws_form_ref_name($name, $row['reference_code'], $row['title']);
 
                 $put('form', $row['id'], $label, ws_record_address('form', $row['id'], $base),
-                    trim($code . ' · ' . $date_out($row['submitted_timestamp']), ' ·'), ((int) $row['complete'] === 1) ? pg_order_made_state_text($tickets[(int) $row['id']] ?? null) : lang('Incomplete'), true, 'bi-ui-checks');
+                    pg_trim_letters($code . ' · ' . $date_out($row['submitted_timestamp']), ' ·'), ((int) $row['complete'] === 1) ? pg_order_made_state_text($tickets[(int) $row['id']] ?? null) : lang('Incomplete'), true, 'bi-ui-checks');
                 $opened[] = (int) $row['id'];
             } else {
                 $put('form', $row['id'], lang('Form'), '', '', '', false, 'bi-ui-checks');
@@ -2779,7 +2779,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $when = ($time > 0) ? pg_short_time_text($time, ((int) $row['all_day'] === 1) ? 'date' : 'date_and_time') : '';
 
                 $put('calendar_event', $row['id'], $row['name'], $base . 'edit_calendar_event.php?id=' . (int) $row['id'],
-                    trim($when . ' · ' . (string) $row['location'], ' ·'), ((int) $row['published'] === 1) ? '' : lang('Unpublished'), true, 'bi-calendar-event');
+                    pg_trim_letters($when . ' · ' . (string) $row['location'], ' ·'), ((int) $row['published'] === 1) ? '' : lang('Unpublished'), true, 'bi-calendar-event');
                 $about('calendar_event', $row['id'], (($time > 0) ? ws_day_label(date('Y-m-d', $time), true) . (((int) $row['all_day'] === 1) ? '' : ' ' . pg_short_time_text($time, 'time')) : '') . ' · ' . (string) $row['location']);
             } else {
                 $put('calendar_event', $row['id'], lang('Calendar Event'), '', '', '', false, 'bi-calendar-event');
@@ -2844,7 +2844,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $to = pg_short_time_text((int) $row['ends_at'], 'date');
 
                 $put('plan', $row['id'], $row['title'], $base . 'workspace_board.php?from=' . date('Y-m-d', (int) $row['starts_at']),
-                    trim(($kinds[$row['kind']] ?? '') . ' · ' . $from . (($to !== $from) ? ' – ' . $to : ''), ' ·'), '', true, 'bi-calendar-week');
+                    pg_trim_letters(($kinds[$row['kind']] ?? '') . ' · ' . $from . (($to !== $from) ? ' – ' . $to : ''), ' ·'), '', true, 'bi-calendar-week');
                 $about('plan', $row['id'], ($kinds[$row['kind']] ?? '') . ' · ' . ws_day_label(date('Y-m-d', (int) $row['starts_at']), true)
                     . (($to !== $from) ? ' – ' . ws_day_label(date('Y-m-d', (int) $row['ends_at']), true) : ''));
             } else {
@@ -3283,10 +3283,10 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
             }
 
             foreach (ws_ref_search($viewer, $key, $query, 2) as $item) {
-                $item['meta'] = trim($info['label'] . ' · ' . $item['meta'], ' ·');
+                $item['meta'] = pg_trim_letters($info['label'] . ' · ' . $item['meta'], ' ·');
 
                 if (isset($item['about'])) {
-                    $item['about'] = trim($info['label'] . ' · ' . $item['about'], ' ·');
+                    $item['about'] = pg_trim_letters($info['label'] . ' · ' . $item['about'], ' ·');
                 }
 
                 $out[] = $item;
@@ -3488,10 +3488,10 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
             'type'  => $ref['type'],
             'id'    => $ref['id'],
             'label' => $ref['label'],
-            'meta'  => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'),
+            'meta'  => pg_trim_letters($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'),
             'icon'  => $ref['icon'],
             'badge' => (string) ($ref['badge'] ?? ''),
-        ) + (isset($ref['about']) ? array('about' => trim($ref['about'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·')) : array()) + ws_ref_search_row($ref);
+        ) + (isset($ref['about']) ? array('about' => pg_trim_letters($ref['about'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·')) : array()) + ws_ref_search_row($ref);
 
         if (count($out) >= $limit) {
             $cut = $cut || (count($tokens) > $limit);
@@ -3533,7 +3533,7 @@ function ws_record_ref_where($channel, $other_name)
 
 /**
  * The namers ws_record_ref_sender() reads a message's writer with, one per
- * sender kind; an e-mail's are read once for all the messages given.
+ * sender kind (an application's takes the line's time too); an e-mail's are read once for all the messages given.
  *
  * @param array $messages ws_messages rows (id, sender_kind, sender_id)
  * @return callable[] sender kind => function (int id): string
@@ -3544,7 +3544,7 @@ function ws_record_ref_senders($messages)
 
     return array(
         'user'  => 'ws_person_name',
-        'app'   => function ($id) { return function_exists('ws_app_sender') ? ws_app_sender($id)['name'] : ''; },
+        'app'   => function ($id, $at = 0) { return function_exists('ws_app_sender') ? ws_app_sender($id, $at)['name'] : ''; },
         'guest' => function ($id) { return function_exists('ws_guest_sender') ? ws_guest_sender($id)['name'] : ''; },
         'mail'  => function ($id) use ($mails) { return function_exists('ws_mail_sender') ? ws_mail_sender($mails[$id] ?? null)['name'] : ''; },
     );
@@ -3564,7 +3564,9 @@ function ws_record_ref_sender($message, $by_kind)
     $kind = (string) ($message['sender_kind'] ?? '');
     $kind = ($kind !== '') ? $kind : 'user';
 
-    return isset($by_kind[$kind]) ? (string) call_user_func($by_kind[$kind], (int) ($message['sender_id'] ?? 0)) : '';
+    return isset($by_kind[$kind]) ? (string) (($kind === 'app')
+        ? call_user_func($by_kind[$kind], (int) ($message['sender_id'] ?? 0), (int) ($message['created_at'] ?? 0))
+        : call_user_func($by_kind[$kind], (int) ($message['sender_id'] ?? 0))) : '';
 }
 
 /**

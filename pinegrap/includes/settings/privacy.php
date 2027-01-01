@@ -211,6 +211,7 @@ $privacy_parts['cookies'] = array('html' => '
                                                 <input type="checkbox" class="pg-switch" value="1"' . ($cookie_consent ? ' checked="checked"' : '') . ' id="cookie_consent" name="cookie_consent" aria-describedby="cookie_consent_help"/>
                                                 <label class="pg-text-2" for="cookie_consent">' . lang('Ask visitors for cookie consent') . '</label>
                                             </div>
+                                            ' . pg_privacy_cookie_switch_hidden_note() . '
                                             <div class="form-text" id="cookie_consent_help">' . pg_privacy_cookie_consent_help(pg_ga_cookieless_active(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_lead_url('google_analytics', 'privacy', 'pgset-cookies')) . '</div>
                                         </div>
                                         <div class="col-12">

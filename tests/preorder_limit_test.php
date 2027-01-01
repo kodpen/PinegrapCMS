@@ -88,8 +88,9 @@ function test_preorder_limit_ends_with_the_preorder()
 // Before the upgrade a reader gets the names it got before.
 function test_preorder_limit_select()
 {
-	pg_assert_same(', p.preorder, p.preorder_date', pg_preorder_select_sql('p', true, false, false));
-	pg_assert_same(', p.preorder, p.preorder_date, p.preorder_limit, p.id AS preorder_product_id', pg_preorder_select_sql('p', true, false, true));
+	$ships = ', ' . pg_preorder_ships_sql('p', false) . ' AS preorder_ships';
+	pg_assert_same(', p.preorder, p.preorder_date' . $ships, pg_preorder_select_sql('p', true, false, false));
+	pg_assert_same(', p.preorder, p.preorder_date' . $ships . ', p.preorder_limit, p.id AS preorder_product_id', pg_preorder_select_sql('p', true, false, true));
 }
 
 // Sold: lines of placed orders that keep their pre-order date, less what
@@ -221,6 +222,44 @@ function test_preorder_limit_sold_keeps_what_was_not_handed_over()
 	pg_assert_same(1, $sold(16, array($waits + array('ship_to' => 5))), 'neither opened nor sent');
 }
 
+// A part of a set keeps its place whatever it took from the stock: goods that
+// came in early would else let more be sold than the limit says.
+function test_preorder_limit_sold_counts_every_part_of_a_set()
+{
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE orders (id INT, status TEXT)');
+	$db->exec('CREATE TABLE products (id INT, bundle INT)');
+	$db->exec('CREATE TABLE order_items (id INT, order_id INT, product_id INT, quantity INT, shipped_quantity INT, preorder_date TEXT, stock_taken INT)');
+	$db->exec('CREATE TABLE order_item_components (order_item_id INT, product_id INT, quantity INT, stock_taken INT)');
+	$db->exec('INSERT INTO products VALUES (12, 0), (14, 1)');
+	$db->exec("INSERT INTO orders VALUES (1, 'complete'), (2, 'complete')");
+	// 30 sets with one shirt each, and 30 shirts alone.
+	$db->exec("INSERT INTO order_items VALUES (1, 1, 14, 30, 0, '2026-11-20', NULL), (2, 2, 12, 30, 0, '2026-11-20', 0)");
+	$db->exec('INSERT INTO order_item_components VALUES (1, 12, 1, NULL)');
+
+	$sold = function ($today) use ($db) {
+		return array_map(function ($query) use ($db) {
+			return (int) $db->query(str_replace('GREATEST(', 'MAX(', $query))->fetchColumn();
+		}, pg_preorder_sold_sql(12, $today, array('parts' => true)));
+	};
+
+	pg_assert_same(array(30, 30), $sold('2026-11-10'));
+
+	// 40 come in early: the older order takes 30 of them, the other 10.
+	$db->exec('UPDATE order_item_components SET stock_taken = 30');
+	$db->exec('UPDATE order_items SET stock_taken = 10 WHERE id = 2');
+	pg_assert_same(array(30, 30), $sold('2026-11-10'), 'the goods are here, the places are still taken');
+	pg_assert_same(40, pg_preorder_units_left(100, array_sum($sold('2026-11-10')), 0));
+
+	$db->exec('UPDATE order_items SET shipped_quantity = quantity WHERE id = 1');
+	pg_assert_same(array(30, 30), $sold('2026-11-10'), 'sent before its day: the same pre-order');
+	pg_assert_same(array(30, 0), $sold('2026-11-25'), 'sent, and its day has come: an earlier one');
+
+	$db->exec("UPDATE orders SET status = 'cancelled' WHERE id = 1");
+	pg_assert_same(array(30, 0), $sold('2026-11-10'), 'cancelled');
+}
+
 // How many of a product may be had: a bundle is stopped by its own limit and
 // by those of its products, whole bundles only.
 function test_preorder_limit_most()
@@ -313,4 +352,34 @@ function test_preorder_limit_copy_and_order_form()
 	pg_assert_contains('preorder_limit = ', preorder_limit_test_body('includes/fn/product_copy_parts.php', 'pg_product_copy_parts'));
 	pg_assert_same(3, substr_count(preorder_limit_test_source('order_form.php'), 'pg_preorder_add_refusal('));
 	pg_assert_contains("'preorder_product_id' => $" . "_vr['preorder_product_id']", preorder_limit_test_source('includes/fn/widgets_catalog.php'));
+}
+
+// What a cancelled order takes again when it is restored: the units that were
+// not given back, by the same count as the limit's.
+function test_preorder_limit_sold_of_one_order_alone()
+{
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE orders (id INT, status TEXT)');
+	$db->exec('CREATE TABLE products (id INT, bundle INT)');
+	$db->exec('CREATE TABLE order_items (id INT, order_id INT, product_id INT, quantity INT, shipped_quantity INT, preorder_date TEXT)');
+	$db->exec('CREATE TABLE order_item_components (order_item_id INT, product_id INT, quantity INT)');
+	$db->exec('CREATE TABLE order_returns (id INT, received_at INT, refunded_at INT, status TEXT)');
+	$db->exec('CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)');
+	$db->exec('INSERT INTO products VALUES (12, 0), (14, 1)');
+	$db->exec("INSERT INTO orders VALUES (1, 'cancelled'), (2, 'complete')");
+	// Two sets of two and one alone, a set of them given back before the cancellation.
+	$db->exec("INSERT INTO order_items VALUES (1, 1, 14, 2, 0, '2026-11-20'), (2, 1, 12, 1, 0, '2026-11-20'), (3, 2, 12, 9, 0, '2026-11-20')");
+	$db->exec('INSERT INTO order_item_components VALUES (1, 12, 2)');
+	$db->exec("INSERT INTO order_returns VALUES (1, 0, 5, 'refunded')");
+	$db->exec('INSERT INTO order_return_items VALUES (1, 1, 1)');
+
+	$sold = function ($order_id) use ($db) {
+		return array_map(function ($query) use ($db) {
+			return (int) $db->query(str_replace(array('GREATEST(', ' AS SIGNED'), array('MAX(', ' AS INT'), $query))->fetchColumn();
+		}, pg_preorder_sold_sql(12, '2026-11-10', array('returns' => true, 'parts' => true), $order_id));
+	};
+
+	pg_assert_same(array(9, 0), $sold(0), 'a cancelled order holds no place');
+	pg_assert_same(array(1, 2), $sold(1), 'restored it takes the set that is left and the one alone');
 }

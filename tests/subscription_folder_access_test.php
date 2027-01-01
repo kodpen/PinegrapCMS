@@ -69,6 +69,17 @@ function test_subscription_folder_access_ends_on_every_road()
 	}
 }
 
+function test_subscription_folder_access_ends_with_the_paid_period_after_a_skip()
+{
+	$runs = array('cancelled', array(20 => ''));
+	_subscription_folder_access_check(array(
+		'skip_day_gone'  => array('ended', array(20 => -2)),
+		'skip_day_ahead' => array('cancelled', array(20 => 2)),
+		'skip_back'      => $runs,
+		'skip_renewed'   => $runs,
+	));
+}
+
 function test_subscription_folder_access_stays_while_it_has_not_ended()
 {
 	_subscription_folder_access_check(array(

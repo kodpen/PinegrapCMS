@@ -106,7 +106,9 @@ function mp_webhook_receive() {
 
 	}
 
-	$decoded = json_decode($body, true);
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+
+	$decoded = pg_outside_json($body);
 
 	if (!is_array($decoded)) {
 

@@ -1632,7 +1632,14 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     // connection, so a request the web server cuts off lets it go too.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
 
+    // Too many requests of the site wait for an assistant already.
+    if (!ws_run_slot_take()) {
+        return array('status' => 'busy');
+    }
+
     if (!ws_run_lock_take('ai')) {
+        ws_run_slot_leave();
+
         return array('status' => 'busy');
     }
 
@@ -1653,6 +1660,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     if (($license === 'invalid') || ($license === 'expired')) {
         ws_ai_fail_waiting(ws_ai_premium_sentence());
         ws_run_lock_leave('ai');
+        ws_run_slot_leave();
 
         return array('status' => 'failed');
     }
@@ -1722,6 +1730,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     } while (((time() - $started) < $budget) && (++$guard < 20));
 
     ws_run_lock_leave('ai');
+    ws_run_slot_leave();
 
     return array('status' => $status);
 }
@@ -2117,6 +2126,8 @@ function ws_ai_step($row)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_model.php');
     ws_keeper_model_answered($row, $response['json'] ?? null, time());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_step_room.php');
+    ws_keeper_step_cost($row, $response['json'] ?? null);
     $problem = ws_ai_response_problem($response);
 
     if (!empty($state['looked']) && ($problem === '')) {
@@ -2398,13 +2409,17 @@ function ws_ai_step($row)
             if (!empty($inside) && ($steps < $most - 2)) {
                 $ran = array();
 
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_form_answers.php');
+
                 foreach ($inside as $written) {
                     if ($ran && ws_request_step_ends($row)) {
                         return 'done';
                     }
 
+                    $put = ws_ai_form_answers_call($row, $state, $written['name'], $written['args']);
+                    $written['args'] = $put['args'];
                     $rules = ws_ai_test_site($row) ? '' : ws_content_rules_hold($state, $written['name'], (array) $written['args'], $steps, $most, null, $rules_for);
-                    $result = ($rules !== '') ? array('rules' => $rules) : ws_ai_permission_tool_run($row, $state, $written['name'], $written['args']);
+                    $result = ($rules !== '') ? array('rules' => $rules) : (($put['error'] !== '') ? array('error' => $put['error']) : ws_ai_permission_tool_run($row, $state, $written['name'], $written['args']));
 
                     if ($rules === '') {
                         ws_content_rules_answer_read($row, $state, $written['name'], (array) $written['args'], $result);
@@ -2537,6 +2552,12 @@ function ws_ai_step($row)
             return 'done';
         }
 
+        // A form's fields by their own names go under answers before any
+        // check reads the call (ai_form_answers.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_form_answers.php');
+        $put = ws_ai_form_answers_call($row, $state, $name, $call['args']);
+        $call['args'] = $put['args'];
+
         // The site's own rules for what visitors read come before the first
         // call that writes it (content_rules.php).
         $rules = ws_ai_test_site($row) ? '' : ws_content_rules_hold($state, $name, $call['args'], $steps, $most, null, $rules_for);
@@ -2549,7 +2570,7 @@ function ws_ai_step($row)
 
         // A stop for a permission of the application is kept for the card
         // under the answer (assistant_permission_needs.php).
-        $result = ws_ai_permission_tool_run($row, $state, $name, $call['args']);
+        $result = ($put['error'] !== '') ? array('error' => $put['error']) : ws_ai_permission_tool_run($row, $state, $name, $call['args']);
 
         ws_content_rules_answer_read($row, $state, $name, (array) $call['args'], $result);
 
@@ -4094,7 +4115,11 @@ function ws_ai_deliver($row, $text, $proposals)
     // The Site keeper's words rest on what its run read (site_keeper_proof.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
-        $text = pg_user_id_is_keeper($row['requested_by']) ? ws_keeper_words_said($row, $text) : $text;
+
+        if (pg_user_id_is_keeper($row['requested_by'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_run.php');
+            $text = ws_keeper_research_closing($row, ws_keeper_words_said($row, $text), $proposals['changes'] ?? array());
+        }
     }
 
     $text = ws_answer_tags_said($text, (int) $row['requested_by'], (int) $row['channel_id']);
@@ -5349,7 +5374,7 @@ function ws_ai_author($row, $mail = null, $tags = true)
     }
 
     if ($row['sender_kind'] === 'app') {
-        return ws_ai_author_words('app', (string) ws_app_sender((int) $row['sender_id'])['name']);
+        return ws_ai_author_words('app', (string) ws_app_sender((int) $row['sender_id'], (int) ($row['created_at'] ?? 0))['name']);
     }
 
     if (($row['sender_kind'] === 'guest') && function_exists('ws_guest_sender')) {
@@ -7274,9 +7299,9 @@ function ws_ai_tools($row)
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
             'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'issue', 'accept', 'reject', 'reopen', 'email', 'payment', 'paid', 'credit', 'refund', 'remind', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
-            'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
-            'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),
-            'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it. One refused refuses the call and names every field to put right.'),
+            'field'  => array('type' => 'string', 'description' => 'In place of fields, for one field; empty for delete and invoice, and ship with nothing to name; product_ids for add and remove.'),
+            'value'  => array('type' => 'string', 'description' => 'With field: its value as text; a form\'s answers, field answers, a JSON object of name => answer; a list comma-separated; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, a JSON list of objects.'),
+            'fields' => array('type' => 'string', 'description' => 'All the call sets: a JSON object of field => value, each as value takes it. One refused refuses all and names every field to put right.'),
             'chain'  => array('type' => 'string', 'description' => 'action chain only: 2 to 8 changes of one record and what hangs on it, in the order asked for, a task about it among them: a JSON list of {type, action, id, fields, reason}. A record an earlier step makes is step:1, in an id field or as id.'),
             'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
         ) + $currency + ws_ai_new_params($talk), array('type', 'action'));

@@ -23,7 +23,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * account's customer record, money in minor units, moments in ISO-8601 UTC,
  * and what the event adds (order_id, order_number and amount_used, expired_amount). The
  * values a store credit mail fills ride along as single values: source (the
- * kind's name) and name (the customer's, '' when unknown).
+ * kind's name) and name (the customer's, '' when unknown). The flows read the
+ * name as it is; an application without customers:read is sent it empty
+ * (api_webhook_event_field_scopes()).
  *
  * @param array $card   gift_cards row: id, user_id, kind, reason, amount,
  *                      balance, expires_at, and customer_id (user.user_contact);

@@ -218,6 +218,19 @@ function test_erp_order_flow_part_refund_ends()
 	pg_assert_same(0, erp_order_flow_money_count($in, $out, 7000, 0, 'EUR', 'erp_order_flow_test_rate')['owed'], 'after it');
 }
 
+// 100.00 EUR paid with ¥16,251: of 30.00 EUR that came back ¥4,875 are owed,
+// where ¥4,875.30 was asked for.
+function test_erp_order_flow_money_share_in_whole_yen()
+{
+	$in = array(array('currency' => 'JPY', 'amount' => 1625100, 'amount_base' => 11000, 'doc_date' => '2030-01-02'));
+	$rate = function ($code) { return array('EUR' => 1.1, 'JPY' => 0.0067688)[$code] ?? 1.0; };
+	$money = erp_order_flow_money_count($in, array(), 7000, 0, 'EUR', $rate);
+
+	pg_assert_same(array('JPY', 1625100), array($money['currency'], $money['in']));
+	pg_assert_same(0, $money['owed'] % 100, 'whole yen');
+	pg_assert_true(abs($money['owed'] - 487500) <= 100, 'the share of what came back');
+}
+
 // A till in another currency: the payment counts at the rate of its day.
 function test_erp_order_flow_refund_from_another_till()
 {
@@ -323,4 +336,15 @@ function test_erp_order_flow_says_what_the_seller_lacks()
 	pg_assert_contains('address', pg_invoice_seller_gaps_text(array('address')));
 	pg_assert_contains('tax number', pg_invoice_seller_gaps_text(array('number')));
 	pg_assert_contains('pg_invoice_seller_gaps(', pg_test_function_source('erp_order_flow_state'));
+}
+
+// Site Settings open from the manager role up: below it the step draws no way
+// there and says who fills the gap in.
+function test_erp_order_flow_leads_to_the_organization_only_who_may_open_it()
+{
+	$flow = preg_replace('/\s+/', ' ', pg_test_function_source('erp_order_flow_state'));
+
+	pg_assert_contains("\$settings_open = defined('USER_ROLE') && is_numeric(USER_ROLE) && ((int) USER_ROLE < 3);", $flow);
+	pg_assert_contains("if (\$settings_open) { \$step['links'][] = array('label' => lang('Organization')", $flow, 'the link');
+	pg_assert_contains("!\$settings_open && !empty(\$_SESSION['sessionuserid'])) { \$seller .= ' ' . lang('A manager can fix this.');", $flow, 'the sentence, never in the background');
 }

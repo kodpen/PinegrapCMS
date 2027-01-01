@@ -68,15 +68,18 @@ function pg_payment_log_name($key) { return 'Stripe'; }
 function pg_payment_call($key, $operation, $args) { $GLOBALS['calls'][] = $args[1]; return $GLOBALS['case']['answer']; }
 function pg_payment_refund_lock_name($id) { return 'lock'; }
 function pg_payment_refund_locks_take($names, $wait) { return !$GLOBALS['case']['locked']; }
-function pg_payment_refund_locks_release($names) { $GLOBALS['sql'][] = 'released'; }
+function pg_payment_refund_lock_wait() { return 0; }
+function pg_payment_refund_locks_release($names) { if ($names === array('lock')) { $GLOBALS['sql'][] = 'released'; } }
 function pg_order_refund_moved_error($was, $order) { return ((int) $was === (int) $order['refunded_amount']) ? '' : 'moved'; }
 function pg_order_refunded_add_expr($cents) { return 'COALESCE(refunded_amount, 0) + ' . (int) $cents; }
 function pg_order_touch_sql() { return 'last_modified_timestamp = 1'; }
+function pg_order_money_step($id) { return 1; }
 function pg_order_log_number($order) { return $order['order_number']; }
 function pg_order_money($order, $cents) { return '$' . number_format($cents / 100, 2); }
 function pg_event_tickets_return_refunded($id, $lines) { return 0; }
 function pg_referral_order_refunded($id) {}
 function pg_shipment_rows_ready() { return false; }
+function pg_credit_refund_cancel_owed($order, $owed) { return array('sent' => min($GLOBALS['case']['order']['paid_back'] ?? 0, $owed['payment'])); }
 function pg_review_order_refunded($id) { $GLOBALS['sql'][] = 'reviews ' . $id; }
 require $pg_dir . '/includes/fn/order_refund.php';
 $done = pg_order_refund_send(9, $case['ask']);
@@ -252,7 +255,7 @@ function db_items($q) { return array(); }
 function pg_schema_has($t, $c) { return false; }
 function process_order_cancellation(...$arguments) { $GLOBALS['given'] = $arguments; return array('status' => 'success', 'booking' => array('kept' => 1)); }
 require $pg_dir . '/includes/fn/order_refund.php';
-$done = array('order' => array('id' => 9, 'total' => 10000), 'cents' => 1000, 'refunded_total' => $total, 'by_lines' => null, 'source' => null, 'elsewhere' => array('amount' => 0));
+$done = array('order' => array('id' => 9, 'total' => 10000), 'cents' => 1000, 'refunded_total' => $total, 'cancels' => $total >= 10000, 'by_lines' => null, 'source' => null, 'elsewhere' => array('amount' => 0));
 $followed = pg_order_refund_follow($done, array('send' => false, 'message' => 'Sorry'), 74, array(), '', $booking);
 echo json_encode(array('given' => ($given === null) ? null : array('reason' => $given[1](), 'user' => $given[3], 'void' => $given[4], 'booking' => array_key_exists(8, $given) ? $given[8] : 'lost'), 'answer' => $followed['cancelled']));
 PHP

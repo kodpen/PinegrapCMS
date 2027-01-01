@@ -186,7 +186,7 @@
     "Kept aside": "Apartado",
     "Kept at the old address: {var:1}": "Conservado en la dirección anterior: {var:1}",
     "Kept by hand": "Mantenido a mano",
-    "Kept by hand since {var:1}": "Mantenido a mano desde el {var:1}",
+    "Kept by hand, rate of {var:1}": "Mantenido a mano, tipo de cambio del {var:1}",
     "Kept by the buyer": "Se lo queda el comprador",
     "Kept by the buyer: {var:1}": "Se lo quedó el comprador: {var:1}",
     "Kept by {var:1}": "Conservado por {var:1}",

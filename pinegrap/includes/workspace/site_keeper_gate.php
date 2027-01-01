@@ -479,6 +479,13 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
         return $article;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_run.php');
+    $factless = ws_keeper_research_refused($job, $name, (array) $args);
+
+    if ($factless !== '') {
+        return $factless;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
     $same = ws_keeper_source_twin_refused($job, $state, $name, $args);
 
@@ -528,10 +535,16 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
         return $unread;
     }
 
-    // Last, as it is said once in a run.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_sources.php');
+    $gone = ws_keeper_sources_refused($job, $name, (array) $args);
 
-    return ws_keeper_sources_refused($job, $name, (array) $args);
+    if ($gone !== '') {
+        return $gone;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_words.php');
+
+    return ws_keeper_own_words_refused($job, $state, $name, (array) $args);
 }
 
 /**

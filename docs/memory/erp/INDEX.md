@@ -44,6 +44,7 @@
 - erp-aging-same-name.md: Two ERP accounts of one name on the aging report, its CSV and Excel files, the ERP dashboard's overdue list and the Invoices list opened from a figure: the words that tell them apart
 - erp-alerts.md: ERP bell and device notices (4.91): money in, low stock, quotes running out (and their Workspace follow-up), refused automatic invoice; the actor rule, who gets banners, what a new notice needs.
 - erp-amount-box-filled.md: How an ERP amount box is filled and read back: erp_money_input() with the site's separators, erp_kurus() takes a comma or a point; the Allocate boxes of a receipt.
+- erp-amount-box-width.md: How many characters an ERP amount box holds (receipt, transfer, expense, cheque, till's opening balance, a deposit given back) and the refusal of a figure past the largest one
 - erp-api-allocate-receipt.md: The Site API and MCP put a receipt's open money on invoices, take an allocation off and free what a return left: allocate, unallocate, free-over-allocated; no money mark, all or nothing (#19869) [decision: here]
 - erp-api-documents-hunt.md: Bug hunt of ERP invoices and quotes through the site API (2026-12-19): dry runs that answered 200 where the call is refused, a lost race answered 422; what read clean, what was left
 - erp-api-dry-run.md: Which ERP API writes take X-Dry-Run (MCP dry_run); the account (PR #1850), receipt (PR #1870) and expense (PR #1891) rehearsals: their checks, the *_check() functions, the tests
@@ -130,6 +131,7 @@
 - erp-edoc-driver-layer.md: ERP e-document driver layer (4.61): registry gate, adding a provider, contract and capabilities, credentials, one active provider, no provider, endpoints never guessed. [decision: decisions-made-product-208.md]
 - erp-edoc-incoming-hunt.md: Bug hunt of ERP incoming e-invoices (2026-12-18): the zip reader, the DOCTYPE refusal, the XML size limit, set aside under the row lock; what read clean and what is left
 - erp-edoc-incoming-invoices.md: Incoming e-invoices (4.67): reading the provider's list into erp_edoc_inbox, the UBL reader, taking a document in as a purchase draft, what is refused, decisions a read never overwrites.
+- erp-edoc-lira-rate.md: The lira rate on a Paraşüt or İşbaşı invoice of a shop whose home currency is not the lira: where it comes from, its day, when the document is refused, what the record of the sending says [decision: decisions-made-product-498.md]
 - erp-edoc-overview.md: Start file of the ERP e-document notes (e-invoice through a provider, GİB): the driver layer, sending and cancelling, incoming invoices, account sync, settings, which note holds what
 - erp-edoc-registry-and-service.md: Shared e-document helpers in edoc/registry.php (settings, session, http, mask, log) and edoc/service.php, owner of the invoice's e-document columns, statuses and list views.
 - erp-edoc-send-and-cancel.md: How an ERP invoice goes through the e-document provider: the send gate, a send that stopped, create then hand to GİB (autosend, 4.63), status on request, taking a document back before the cancel.
@@ -235,7 +237,7 @@
 - erp-manual-invoice-hunt.md: The bug hunt of the ERP invoice typed by hand (PR #16167): a purchase order or late fee draft switched side, a due date left on the old account's term; what read clean, what was left [decision: here]
 - erp-manual-invoice-issue-checks.md: What issuing a typed ERP invoice draft checks again: the e-document buyer on the account card (not the draft's copy), a delivery note's account and side, the enabled currency.
 - erp-module-basics.md: ERP module switch and gate areas, the four permission columns, defensive constants, why tables always install, step names, menu slot 22 and titles, naming traps, where open ERP work is tracked.
-- erp-money-and-currency.md: ERP money storage (integer minor units), the single rounding point in money.php, tax-inclusive splits, home-currency rule, *_base columns, opt-in FX switch, rate history and the fx_diff ledger line.
+- erp-money-and-currency.md: ERP money storage (integer minor units), the single rounding point in money.php, tax-inclusive splits, home-currency rule, *_base columns, opt-in FX switch, rate history and the fx_diff ledger line. [decision: here]
 - erp-money-on-account.md: Money an ERP account holds that no document has taken: how it is measured per currency, when it stops the overdue reminder, where Aging and the invoice screen show it [decision: decisions-made-product-351.md]
 - erp-money-overflow.md: ERP amounts too large for an integer: the typed figure, the exchange rate bound and the home-currency total bound, checked where a document is saved or issued
 - erp-money-screens-hunt.md: The bug hunt of the ERP Expenses, Bank statements, Purchase orders and Quotes list screens (2026-12-10): three silent list limits fixed, what was read clean and what was left
@@ -244,7 +246,7 @@
 - erp-named-tax-parts.md: How an ERP invoice made from an order names its taxes (GST + QST, CGST + SGST): erp_invoice_tax_parts, its one module, returns, papers, export and API, and what happens to the rows [decision: here]
 - erp-negative-price-lines.md: An order line of a product priced below zero: how the checkout, the ERP invoice, ERP returns and Paraşüt treat it (Paraşüt refuses it, #1297), and where such a line can still come from
 - erp-next-number-typed.md: "The Next invoice number box in Site Settings › Accounting › Documents: a firm moving in mid-year keeps its own invoice numbers; when it locks, what it refuses, a first invoice at the same moment" [decision: here]
-- erp-no-till-hint.md: What the ERP till pickers say when no usable till is set up (erp_no_till_hint()): the screens that call it, the transfer and cheque variants, why the save's refusal texts stay.
+- erp-no-till-hint.md: What the ERP till pickers say when no usable till is set up (erp_no_till_hint()): the screens, who reads the link Open a Till and who a sentence, why the save's refusals stay.
 - erp-not-built-on-purpose.md: What the ERP deliberately does not do today (auto matching, e-waybill, order split, payment link, payout imports, bank API, legal income statement) and what the Paraşüt driver has not seen live. [decision: decisions-made-product.md, decisions-made-schema-31.md]
 - erp-notice-texts.md: ERP bell rows keep their own words as a key (walk-in sale, web store, why an order was not invoiced), so each reader reads them in their own language; adding a refusal reason
 - erp-number-input-and-display.md: How the ERP reads typed quantities, amounts and rates and writes figures back: decimal comma by store country, separators by panel language, percent text, CSV delimiter, paper size.
@@ -264,7 +266,7 @@
 - erp-opening-lines-reminders.md: The overdue reminders of an opening balance's open lines: stamps on the ledger, what the first run after the update writes to nobody, one mail a day with the invoices, putting a line off
 - erp-order-cancel-and-refund.md: How a cancelled or refunded order reaches the ERP: the order card's two reverse steps, cancel or return invoice, the money owed per order (4.66), the card refund by line, orders writes.
 - erp-order-card-invoice-cancel-rules.md: The order documents card's invoice cancel (cash right with allocations, confirm), re-invoicing after a cancel (the note moves over) and its notices.
-- erp-order-card-returns.md: The order screen's documents card lists every return invoice of the order's invoice (number, day, amount, state, View) under the invoice, for whoever may open the ERP
+- erp-order-card-returns.md: The order screen's documents card lists the return invoices of the order's invoice, on a shared one its own alone (number, day, amount, state, View) under the invoice, for whoever may open the ERP
 - erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98) [decision: decisions-made-product-371.md]
 - erp-order-documents-flow.md: The order screen's documents card (includes/erp/order_flow.php): the four documents, step states, the one Next button, and why a step only calls its own screen's function.
 - erp-order-invoice-currency.md: An order's ERP invoice in the currency the order was charged in, at the order's own rate (PR #12291): the header, the ledger, the gift card credit, the refusal when the rate is not known [decision: decisions-made-product-296.md]
@@ -414,7 +416,7 @@
 - erp-restored-order.md: A cancelled order restored after the ERP answered the cancel: money paid back from the order's card, an invoice returned in full, the new invoice and the receipt that closes it (#23946) [decision: here]
 - erp-return-documents.md: ERP return (credit) documents: series naming, full vs partial return arithmetic, currency and date of a return, line VAT rate, returned_qty and parent_line_id.
 - erp-return-quantities-and-currency.md: An ERP return's currency, rate and date, and how returned quantities are tracked on the parent (returned_qty, parent_line_id 4.50, the product-match fallback, withholding and second tax caps).
-- erp-return-refund-hand-off.md: View Return and View Order hand the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, a lost session, the warning when less money went back
+- erp-return-refund-hand-off.md: View Return and View Order hand the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, a lost session, less money than the goods, the shipping given back too
 - erp-return-running-repeat.md: A return of an invoice that a running repeat wrote or started from names that repeat, its next date and the way to it; which invoices are recognised and what is not covered
 - erp-return-screen.md: Which invoice the return screen opens for (erp_return_refusal(): issued invoices only) and how it writes quantities and fits a phone (PR #5708), event tickets and goods not sent. [decision: decisions-made-product-467.md]
 - erp-return-store-credit.md: A return given back as store credit on the ERP account, its opposite entries, when they are written, what a cancel reverses, an old record corrected by hand (#18436)

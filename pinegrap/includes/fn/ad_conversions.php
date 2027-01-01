@@ -834,7 +834,7 @@ function pg_ad_conversion_after_attempt(array $row, array $outcome, $now)
     $values = array(
         'attempts' => min(255, $attempts),
         'last_status_code' => max(0, min(65535, $status)),
-        'last_error' => substr((string) ($outcome['error'] ?? ''), 0, 500),
+        'last_error' => mb_substr((string) ($outcome['error'] ?? ''), 0, 500, 'UTF-8'),
     );
 
     if (!empty($outcome['ok'])) {

@@ -22,7 +22,7 @@ module: order_state_mails
 ## Does the customer hear of a restore? (#19131)
 - Yes, "Your order #… stands" (with what is missing, `order-restored-mail-missing.md`), when the cancellation mailed them: the same conditions (the setting, not a marketplace order, an address, the site's sender), and no cancellation e-mail of that cancel that the queue keeps as failed or blocked (`pg_order_state_cancel_mail_refused()`). Nothing otherwise.
 - In the language the customer ordered in (`pg_order_mail_lang()`), queued with the source `order:<id>`.
-- A mail that could not go never stops the restore: the Site Log has a line and View Order shows a warning (`pg_order_state_restored_unsent()`). The API and the Workspace leave the Site Log line only.
+- A mail that could not go never stops the restore: the Site Log has a line and View Order shows a warning (`pg_order_state_restored_unsent()`). The Workspace's card says it too; the API leaves the Site Log line only.
 
 ## When is a buyer who pays at the door asked for a review? (#19400)
 - When the payment is recorded: `pg_order_paid_steps()` calls `pg_order_state_review_on_payment()`, which starts the request (`pg_review_request_start()`, once per order) if the order still counts as shipped and has an `order_shipped` e-mail that went out or waits. At the shipment the order was unpaid, which is no purchase, and nothing asked again.

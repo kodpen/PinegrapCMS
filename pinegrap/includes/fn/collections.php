@@ -240,6 +240,9 @@ function pg_coll_ref_value($spec, $fields, $loaded)
             $out = $value;
         } else {
             $out['data'] .= ', ' . $value['data'];
+            // Texts of several records go through one filter: the visitor's,
+            // unless the team wrote every one.
+            if (($value['rich_profile'] ?? '') !== 'staff') unset($out['rich_profile']);
         }
     }
     return $out;
@@ -313,7 +316,8 @@ function pg_coll_ref_load($page_id, $codes)
                    AND form_fields.office_use_only = 0"
             );
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
-            $have['records'] = pg_sw_index_form_data(pg_cf_option_rows_today($data_rows)) + $have['records'];
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
+            $have['records'] = pg_sw_index_form_data(pg_record_rich_text_rows(pg_cf_option_rows_today($data_rows))) + $have['records'];
         }
     }
 

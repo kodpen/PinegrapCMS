@@ -232,11 +232,12 @@ function pg_legal_document_item_name($short_description, $product_name)
 
 /**
  * The sentence printed for ^^preorder_delivery^^: each product of the order
- * sold as a pre-order with the day it is delivered from, in the order of the
- * lines. The same product with the same day on two lines (two addresses) is
+ * sold as a pre-order with the day it is delivered from or, when it is not
+ * shipped, available from, in the order of the lines. The same product with the same day on two lines (two addresses) is
  * named once. Plain text; '' when no line is a pre-order.
  *
- * @param array $lines  each: title, preorder_day (as the site prints it, '' for goods in stock)
+ * @param array $lines  each: title, preorder_day (as the site prints it, '' for goods in stock),
+ *                      preorder_ships beside a day (pg_preorder_ships())
  * @return string
  */
 function pg_legal_document_preorder_text(array $lines)
@@ -247,7 +248,10 @@ function pg_legal_document_preorder_text(array $lines)
         $day = trim((string) ($line['preorder_day'] ?? ''));
 
         if ($day !== '') {
-            $products[] = lang(array('string' => '{var:1}, delivered from {var:2}', 'vars' => array(trim((string) ($line['title'] ?? '')), $day)));
+            $vars = array(trim((string) ($line['title'] ?? '')), $day);
+            $products[] = pg_preorder_ships($line)
+                ? lang(array('string' => '{var:1}, delivered from {var:2}', 'vars' => $vars))
+                : lang(array('string' => '{var:1}, available from {var:2}', 'vars' => $vars));
         }
     }
 
@@ -1316,7 +1320,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         ORDER BY order_items.id"
     );
 
-    // The buyer agrees to the day a pre-order ships from. The documents are
+    // The buyer agrees to the day of a pre-order. The documents are
     // made before the order's lines take stock, so its product still says it.
     $preorders = pg_preorder_labels(array_column($items, 'product_id'), false);
 
@@ -1355,7 +1359,8 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
     $preorder_days = $preorders ? pg_preorder_days_text(array_column($lines, 'product_id')) : array();
 
     foreach ($lines as $line_id => $line) {
-        $lines[$line_id]['preorder_day'] = $preorder_days[$line['product_id']] ?? '';
+        $lines[$line_id]['preorder_day'] = $preorder_days[$line['product_id']]['day'] ?? '';
+        $lines[$line_id]['preorder_ships'] = $preorder_days[$line['product_id']]['ships'] ?? null;
     }
 
     $ship_tos = array();
@@ -1396,7 +1401,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             ) + $ship_to)),
             // In the site's language, as the order summary names it.
             'method'       => pg_tr_data_text((string) $ship_to['shipping_method_name']),
-            'arrival_date' => (($arrival !== '') && ($arrival !== '0000-00-00')) ? prepare_form_data_for_output($arrival, 'date', false) : '',
+            'arrival_date' => (($arrival !== '') && ($arrival !== '0000-00-00')) ? pg_tr_day_text($arrival) : '',
             'cost'         => $shipping_costs[(int) $ship_to['id']]['cost'],
         );
     }
@@ -1449,7 +1454,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         pg_legal_document_seller(),
         array(
             'payment_method' => pg_legal_document_payment_label((string) $order['payment_method']),
-            'today'          => prepare_form_data_for_output(date('Y-m-d'), 'date', false),
+            'today'          => pg_tr_day_text(date('Y-m-d')),
         ),
         $money
     );

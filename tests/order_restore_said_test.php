@@ -112,6 +112,9 @@ function test_order_restore_said_list()
 	pg_assert_same(array('stock', 'places', 'booking', 'subscription', 'preorder'), array_column($seen['question'], 'kind'), 'the question');
 	pg_assert_same(array('stock' => array('product' => 0), 'places' => array('calendar_event' => 3), 'booking' => array('booking' => 9), 'subscription' => array('subscription' => 0), 'preorder' => array('product' => 0), 'key_code' => array(), 'withdrawal' => array(), 'mail' => array()), array_column($seen['all'], 'names', 'kind'), 'the records each names');
 	pg_assert_same(array('calendar_event' => 0), $seen['two events'][0]['names'], 'two events: none in particular');
+	pg_assert_same(array('access' => false), array_column($seen['before'], 'warning', 'kind'), 'cancelled before the update: the access it kept is said, not warned of');
+	pg_assert_same(array('gift_cards' => true), array_column($seen['before, cards'], 'warning', 'kind'), 'its cards wait for a person');
+	pg_assert_same(array(), $seen['before, none']);
 	pg_assert_same('Lamp: 3 asked, 1 in stock now.', $seen['question'][0]['text']);
 	pg_assert_same(array('erp_money' => array('receipt' => 0), 'erp_invoice' => array('invoice' => 0)), array_column($seen['erp'], 'names', 'kind'), 'what the ERP already took back, read by who reads its receipts and invoices');
 	pg_assert_same($booking . ' <a href="edit_booking.php?id=9">Open the booking</a>', $seen['opens'][0]['html'], 'who may open it gets the link');

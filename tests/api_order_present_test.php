@@ -229,6 +229,24 @@ function test_api_order_present_paid_with()
 // "Payment pending" state tell it (pg_order_awaiting_payment()). Without them
 // a client asked for the paid orders cannot tell a bank transfer still to come
 // from a card already charged.
+function test_api_order_present_an_order_without_a_transaction_number()
+{
+	$row = api_order_present_test_row();
+
+	pg_assert_same('TY-55', api_order_present($row)['payment']['transaction_id']);
+
+	// A counter sale keeps none: null, as in every release before the mark.
+	$row['transaction_id'] = null;
+	pg_assert_same(null, api_order_present($row)['payment']['transaction_id']);
+
+	$row['transaction_id'] = '';
+	pg_assert_same('', api_order_present($row)['payment']['transaction_id']);
+
+	// The mark of a payment without an answer is no transaction number.
+	$row['transaction_id'] = 'unanswered-sage-1798700000';
+	pg_assert_same('', api_order_present($row)['payment']['transaction_id']);
+}
+
 function test_api_order_present_the_payment_state()
 {
 	$row = api_order_present_test_row();

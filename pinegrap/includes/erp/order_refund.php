@@ -35,12 +35,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_lines.php');
  * an invoice issued while such lines were still put on it may carry them.
  *
  * @param int $order_id
+ * @param int $return_id pg_order_refund_lines()
  * @return array|null  as pg_order_refund_lines_own(), with source 'invoice',
  *                     invoice_id, invoice_number and shared (the order, on an
  *                     invoice of several orders alone, else 0) on an invoice;
  *                     null when the order cannot be read
  */
-function erp_order_refund_lines($order_id)
+function erp_order_refund_lines($order_id, $return_id = 0)
 {
     $order_id = (int) $order_id;
     $read = pg_order_refund_lines_read($order_id);
@@ -54,7 +55,7 @@ function erp_order_refund_lines($order_id)
         : null;
 
     if (!is_array($invoice) || ((string) $invoice['doc_type'] !== 'invoice') || in_array((string) $invoice['status'], array('draft', 'cancelled'), true)) {
-        return pg_order_refund_lines_own($read);
+        return pg_order_refund_lines_own($read, (int) $return_id);
     }
 
     // On an invoice of several orders, this one's lines alone.
@@ -743,9 +744,12 @@ function erp_order_refund_table_html($source)
  * @param bool  $till            A counter sale's money, given from the till and
  *                               recorded (order_refund_till.php): the sum is
  *                               the server's, and lines may come to 0
+ * @param bool  $issues          Whether the reader issues the return invoice
+ *                               (pg_return_erp_hand_off()); who only reads the
+ *                               ERP is told that somebody else has to
  * @return string  HTML; empty when no line is left to refund
  */
-function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining_cents, $currency_code = '', $till = false)
+function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining_cents, $currency_code = '', $till = false, $issues = true)
 {
     $currency_code = ((string) $currency_code !== '') ? (string) $currency_code : (defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
     $money_out = function ($kurus) use ($currency_code) {
@@ -775,7 +779,9 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                             <p class="small fg-secondary">' . ($till
                                 ? lang('Choose what the buyer does not take. The amount is worked out from the lines. Goods that come back are recorded with Record a Return instead.')
                                 : lang('Choose what came back. The amount is worked out from the lines, the same way the return invoice will be.')) . '</p>
-                            ' . (($refund_uncovered > 0) ? '<div class="alert theme-warning small py-3">' . lang(array('string' => '{var:1} refunded earlier has no return invoice yet. Issue it before refunding more, so the same goods are not refunded twice.', 'vars' => h($money_out($refund_uncovered)))) . ' <a href="add_erp_return.php?invoice_id=' . (int) $source['invoice_id'] . '&back_order=' . (int) $order_id . '">' . lang('Issue the return invoice') . '</a></div>' : '') . '
+                            ' . (($refund_uncovered > 0) ? '<div class="alert theme-warning small py-3">' . ($issues
+                                ? lang(array('string' => '{var:1} refunded earlier has no return invoice yet. Issue it before refunding more, so the same goods are not refunded twice.', 'vars' => h($money_out($refund_uncovered)))) . ' <a href="add_erp_return.php?invoice_id=' . (int) $source['invoice_id'] . '&back_order=' . (int) $order_id . '">' . lang('Issue the return invoice') . '</a>'
+                                : lang(array('string' => '{var:1} refunded earlier has no return invoice yet. Someone who uses the ERP must issue it before more is refunded, so the same goods are not refunded twice.', 'vars' => h($money_out($refund_uncovered))))) . '</div>' : '') . '
                             ' . erp_order_refund_table_html($source) . '
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                                 <button type="button" class="pg-button pg-button-quiet" id="payment_refund_all">' . lang('Everything') . '</button>
@@ -787,8 +793,12 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                             <ul class="list-unstyled small fg-secondary mt-3 mb-0 d-none text-break" id="payment_refund_back" aria-live="polite"></ul>
                             ' . pg_order_refund_stock_switch_html() . '
                             <p class="form-text fg-secondary mt-3">' . (($source['source'] === 'invoice')
-                                ? lang(array('string' => 'After the refund, the return invoice against {var:1} opens with the same lines filled in; check it and save.', 'vars' => h($source['invoice_number'])))
-                                : lang('The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order\'s document card.')) . '</p>
+                                ? ($issues
+                                    ? lang(array('string' => 'After the refund, the return invoice against {var:1} opens with the same lines filled in; check it and save.', 'vars' => h($source['invoice_number'])))
+                                    : lang(array('string' => 'The return invoice for {var:1} is not issued here: someone who uses the ERP must issue it after the refund.', 'vars' => h($source['invoice_number']))))
+                                : ($issues
+                                    ? lang('The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order\'s document card.')
+                                    : lang('The order has no invoice yet. Once it is invoiced, someone who uses the ERP must issue a return invoice for these lines.'))) . '</p>
                             <script>
                             (function () {
                                 var prices = ' . json_encode($refund_prices, JSON_HEX_TAG | JSON_HEX_AMP) . ';

@@ -48,13 +48,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/import/collection.php');
 /**
  * The source key prefix of a record waiting for its featured image: the
  * import_items row (kind record, the record's id) the file writer looks for
- * when it fetches that attachment.
+ * when it fetches that attachment (pg_import_record_wait_key()).
  */
 define('PG_IMPORT_PICTURE_WAIT', 'picture-wait:');
 
 /**
  * HTML as plain text: paragraphs, list items and headings end in a blank
- * line, a <br> in a line break, entities decoded, runs of blank lines
+ * line, a <br> and a table's row in a line break, a cell in a tab, a block
+ * inside another starts a line, entities decoded, runs of blank lines
  * folded. Pure.
  *
  * @param string $html
@@ -64,12 +65,55 @@ function pg_import_record_plain_text($html)
 {
     $text = str_replace(array("\r\n", "\r"), "\n", (string) $html);
     $text = preg_replace('#<br\s*/?>#i', "\n", $text);
-    $text = preg_replace('#</(p|div|li|h[1-6]|blockquote)\s*>#i', "\n\n", $text);
+    $text = preg_replace('#</(td|th)\s*>\s*(?=<t[dh]\b)#i', "\t", $text);
+    $text = preg_replace('#<(ul|ol|dl|dd|table|p|div|h[1-6]|blockquote|pre)\b[^>]*>|</(tr|dt|dd)\s*>\s*#i', "\n", $text);
+    $text = preg_replace('#</(p|div|li|h[1-6]|blockquote|table|caption|figcaption|pre)\s*>#i', "\n\n", $text);
     $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $text = preg_replace("/[ \t]+\n/", "\n", $text);
     $text = preg_replace("/\n{3,}/", "\n\n", $text);
 
     return trim($text);
+}
+
+/**
+ * The players of a text as links: a rich text field holds no <iframe>, and
+ * the cleaner takes it away with everything in it, so a video or a map would
+ * go without a trace. The link reads the player's title, else its address.
+ * Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_import_record_players($html)
+{
+    return (string) preg_replace_callback('#<iframe\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>(?:.*?</iframe\s*>)?#is', function ($match) {
+        $of = function ($name) use ($match) {
+            return preg_match('/(?:^|\s)' . $name . '\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))/i', $match[1], $found)
+                ? trim(html_entity_decode((string) end($found), ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+                : '';
+        };
+        $url = preg_replace('#^//#', 'https://', $of('src'));
+        $title = $of('title');
+
+        if (preg_match('#^https?://#i', $url) !== 1) {
+            return '';
+        }
+
+        return '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars(($title !== '') ? $title : $url, ENT_QUOTES, 'UTF-8') . '</a>';
+    }, (string) $html);
+}
+
+/**
+ * A text as a rich text field of a record keeps it: what the panel's record
+ * editor lets through, the site's own addresses behind {path}, as the editor
+ * saves them.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_import_record_html($html)
+{
+    return prepare_rich_text_editor_content_for_input(pg_sanitize_rich_text(pg_import_record_players($html), 'editor'));
 }
 
 /**
@@ -279,6 +323,13 @@ function pg_import_record_rows($item, $mapping, $fields, $context)
 
             if ($text !== '') {
                 $add($field, ($field['type'] === 'text box') ? trim(preg_replace('/\s+/u', ' ', $text)) : $text);
+            }
+
+            // What the text cannot hold does not go without a word.
+            $pictures = preg_match_all('/<img\b/i', $html);
+
+            if ($pictures > 0) {
+                $notes[] = lang(array('string' => '{var:1} takes plain text, so the pictures of the post ({var:2}) are not in it.', 'vars' => array((string) $field['name'], $pictures)));
             }
         }
     }
@@ -592,6 +643,20 @@ function pg_import_record_author_id($item, $related)
 }
 
 /**
+ * Whether a post names its author and no account these imports made for them
+ * is known, so that its record belongs to nobody: the row that leads to the
+ * account goes 30 days after its import (pg_import_swept_kinds()).
+ *
+ * @param array $item
+ * @param int[] $related
+ * @return bool
+ */
+function pg_import_record_ownerless($item, $related)
+{
+    return (pg_import_record_author_key($item) !== '') && (pg_import_record_author_id($item, $related) === 0);
+}
+
+/**
  * Why a post is not made a record, asked by the check and by the writer
  * (pg_import_refusal()). The form is chosen after the check, which so says
  * nothing of a form that is gone by the time of the run.
@@ -645,7 +710,7 @@ function pg_import_write_record($item, $import)
             $media_notes = $local['notes'];
         }
 
-        $context[$part] = pg_sanitize_rich_text($html, 'editor');
+        $context[$part] = pg_import_record_html($html);
     }
 
     // The featured image: the attachment's file when it came before the
@@ -676,7 +741,7 @@ function pg_import_write_record($item, $import)
         if (($field['type'] === 'text area') && !empty($field['wysiwyg']) && pg_import_record_cell_is_html((string) $cell)) {
             $local = pg_import_media_localize($import, $related, (string) $cell);
             $media_notes = array_merge($media_notes, $local['notes']);
-            $context['columns'][$column] = array('html' => pg_sanitize_rich_text($local['html'], 'editor'));
+            $context['columns'][$column] = array('html' => pg_import_record_html($local['html']));
         } elseif ($field['type'] === 'file upload') {
             $address = pg_import_record_cell_address((string) $cell);
             $fetched = ($address !== '') ? pg_import_media_fetch($import, $related, $address) : array('ok' => false, 'id' => 0, 'reason' => lang('The address is not a web address.'));
@@ -698,11 +763,17 @@ function pg_import_write_record($item, $import)
     $time = (int) ($data['time'] ?? 0);
     $editor_id = (int) ($import['user_id'] ?? 0);
 
-    $saved = db_q("INSERT INTO forms (page_id, complete, user_id, reference_code, submitted_timestamp, last_modified_user_id, last_modified_timestamp)
-        VALUES (?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())", array(
+    $author_id = pg_import_record_author_id($item, $related);
+
+    // The contact holds the author's name, which a byline reads.
+    $contact_id = ($author_id > 0) ? (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . $author_id . "'") : 0;
+
+    $saved = db_q("INSERT INTO forms (page_id, complete, user_id, contact_id, reference_code, submitted_timestamp, last_modified_user_id, last_modified_timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())", array(
         (string) $page_id,
         pg_import_record_complete($item) ? '1' : '0',
-        (string) pg_import_record_author_id($item, $related),
+        (string) $author_id,
+        (string) $contact_id,
         (string) generate_form_reference_code(),
         (string) (($time > 0) ? $time : time()),
         (string) $editor_id,
@@ -721,11 +792,7 @@ function pg_import_write_record($item, $import)
     }
 
     if ($picture_wait) {
-        db("INSERT IGNORE INTO import_items SET
-            import_id = '" . (int) $import['id'] . "',
-            kind = 'record',
-            item_id = '" . $form_id . "',
-            source_key = '" . e(mb_substr(PG_IMPORT_PICTURE_WAIT . $picture_key, 0, 191)) . "'");
+        pg_import_record_wait_keep($import, $picture_key, $form_id);
     }
 
     // An incomplete record gets its address when it is completed.
@@ -742,9 +809,32 @@ function pg_import_write_record($item, $import)
 }
 
 /**
- * Gives a record that waited for its featured image the file just fetched
- * for that attachment, in the mapping's picture field, and drops the wait.
- * Called by the file writer.
+ * What the keys of the records waiting for an attachment begin with. Each
+ * ends in # and the record's id: one picture may be the featured image of
+ * many posts, and a key stands once in an import. Pure.
+ *
+ * @param string $file_key the attachment's source key
+ * @return string
+ */
+function pg_import_record_wait_key($file_key)
+{
+    return mb_substr(PG_IMPORT_PICTURE_WAIT . $file_key, 0, 170);
+}
+
+// Notes that a record waits for the file of an attachment.
+function pg_import_record_wait_keep($import, $file_key, $form_id)
+{
+    db("INSERT IGNORE INTO import_items SET
+        import_id = '" . (int) $import['id'] . "',
+        kind = 'record',
+        item_id = '" . (int) $form_id . "',
+        source_key = '" . e(pg_import_record_wait_key($file_key) . '#' . (int) $form_id) . "'");
+}
+
+/**
+ * Gives the records that waited for their featured image the file just
+ * fetched for that attachment, in the mapping's picture field, and drops the
+ * waits. Called by the file writer.
  *
  * @param array  $import
  * @param int[]  $related
@@ -753,29 +843,36 @@ function pg_import_write_record($item, $import)
  */
 function pg_import_record_attach_picture($import, $related, $file_key, $file_id)
 {
-    $wait_key = mb_substr(PG_IMPORT_PICTURE_WAIT . $file_key, 0, 191);
-    $form_id = pg_import_item_id($related, 'record', $wait_key);
+    $wait_key = pg_import_record_wait_key($file_key) . '#';
     $field_id = (int) ($import['mapping']['picture'] ?? 0);
+    $imports = implode(',', array_map('intval', (array) $related));
 
-    if (($form_id <= 0) || ($field_id <= 0) || ((int) $file_id <= 0)) {
+    if (($file_key === '') || ($field_id <= 0) || ((int) $file_id <= 0) || ($imports === '')) {
         return;
     }
 
-    $field = db_item("SELECT form_fields.id, form_fields.name, form_fields.type
-        FROM forms
-        JOIN form_fields ON form_fields.page_id = forms.page_id
-        WHERE forms.id = '" . $form_id . "' AND form_fields.id = '" . $field_id . "'");
+    $waiting = (array) db_items("SELECT id, item_id FROM import_items
+        WHERE import_id IN (" . $imports . ") AND kind = 'record'
+            AND source_key LIKE '" . e(escape_like($wait_key)) . "%'
+        ORDER BY id");
 
-    $taken = (int) db_value("SELECT COUNT(*) FROM form_data WHERE form_id = '" . $form_id . "' AND form_field_id = '" . $field_id . "'");
+    foreach ($waiting as $wait) {
+        $form_id = (int) $wait['item_id'];
+        $field = db_item("SELECT form_fields.id, form_fields.name, form_fields.type
+            FROM forms
+            JOIN form_fields ON form_fields.page_id = forms.page_id
+            WHERE forms.id = '" . $form_id . "' AND form_fields.id = '" . $field_id . "'");
 
-    if (is_array($field) && ($field['type'] === 'file upload') && ($taken === 0)) {
-        db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, ?, '', ?, 'standard')", array(
-            (string) $form_id, (string) $field_id, (string) (int) $file_id, (string) $field['name'],
-        ));
+        $taken = (int) db_value("SELECT COUNT(*) FROM form_data WHERE form_id = '" . $form_id . "' AND form_field_id = '" . $field_id . "'");
+
+        if (is_array($field) && ($field['type'] === 'file upload') && ($taken === 0)) {
+            db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, ?, '', ?, 'standard')", array(
+                (string) $form_id, (string) $field_id, (string) (int) $file_id, (string) $field['name'],
+            ));
+        }
+
+        db("DELETE FROM import_items WHERE id = '" . (int) $wait['id'] . "'");
     }
-
-    db("DELETE FROM import_items
-        WHERE import_id IN (" . implode(',', array_map('intval', $related)) . ") AND kind = 'record' AND source_key = '" . e($wait_key) . "'");
 }
 
 /**

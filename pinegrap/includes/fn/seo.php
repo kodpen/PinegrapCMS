@@ -3813,15 +3813,21 @@ function pg_product_jsonld_availability($inventory, $inventory_quantity, $backor
  * with its day as availabilityStarts, as the shopping feed gives it
  * (pg_product_feed_google_row()), so a merchant's page and feed agree. Without
  * one, pg_product_jsonld_availability(): a product with stock in hand, or one
- * whose day has come, is no longer on pre-order.
+ * whose day has come, is no longer on pre-order. A pre-order whose limit is
+ * reached cannot be ordered, so it is out of stock, as in the feed.
  *
- * @param array  $product inventory, inventory_quantity, backorder and the
- *                        columns of pg_preorder_select_sql()
- * @param string $today   Y-m-d
+ * @param array     $product inventory, inventory_quantity, backorder and the
+ *                           columns of pg_preorder_select_sql()
+ * @param string    $today   Y-m-d
+ * @param bool|null $full    null reads pg_preorder_full()
  * @return array availability and, on pre-order, availabilityStarts
  */
-function pg_product_jsonld_stock($product, $today)
+function pg_product_jsonld_stock($product, $today, $full = null)
 {
+    if (($full === null) ? pg_preorder_full($product, $today) : $full) {
+        return array('availability' => 'https://schema.org/OutOfStock');
+    }
+
     $date = pg_preorder_active_date($product, $today);
 
     if ($date !== '') {
@@ -7142,7 +7148,7 @@ function perf_monitor_init()
     }
 
     // Skip CLI / cron contexts: no useful URL, and they distort percentile views.
-    if (PHP_SAPI === 'cli') {
+    if (pg_command_line()) {
         return;
     }
 
@@ -7223,16 +7229,12 @@ function perf_monitor_shutdown()
     // Flush the response before doing DB work, so logging never sits on the
     // user-visible path.
     //
-    // fastcgi_finish_request() is PHP-FPM only. Under mod_php, CGI or IIS it
-    // does not exist, and everything below runs BEFORE the response is
+    // Only PHP-FPM and LiteSpeed can (pg_finish_request()). Under mod_php, CGI
+    // or IIS everything below runs BEFORE the response is
     // finished — the monitor then costs the visitor real milliseconds. Track
     // which case we are in so the expensive housekeeping can be skipped when
     // the visitor is still waiting.
-    $flushed = false;
-
-    if (function_exists('fastcgi_finish_request')) {
-        $flushed = (bool) @fastcgi_finish_request();
-    }
+    $flushed = pg_finish_request();
 
     if (!isset(db::$con) || !db::$con) {
         return;
@@ -7397,7 +7399,7 @@ function perf_monitor_shutdown()
     // Probed once, and only where the answer can change anything: a back-end
     // screen is not a scored record and a failure has already been folded into
     // a '[404]' label that identifies nothing. Under mod_php, CGI and IIS
-    // there is no fastcgi_finish_request(), so everything here still runs while
+    // the answer cannot leave first, so everything here still runs while
     // the visitor waits - a metadata round trip on every request would be new
     // cost on the public path for no answer.
     $has_entity_columns = false;

@@ -703,6 +703,7 @@ function pg_order_access_over_folders($order_id)
     $lines = array_filter(pg_order_folder_access_lines($order_id), function ($line) {
         return (int) $line['quantity'] > 0;
     });
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
     $ended = pg_subscription_folder_access_ended_lines($lines, $order_id);
     $over = array();
 
@@ -773,7 +774,7 @@ function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled,
         } elseif (isset($refunded[$product_id])) {
             $sentence = lang('The access you bought was refunded.');
         } elseif (isset($ended[$folder_id])) {
-            $sentence = ($ended[$folder_id] === '') ? lang('Your access to what you bought has ended.') : lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($ended[$folder_id], 'date', false))));
+            $sentence = ($ended[$folder_id] === '') ? lang('Your access to what you bought has ended.') : lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(pg_tr_day_text($ended[$folder_id]))));
         } else {
             $message = trim((string) ($line['order_receipt_message'] ?? ''));
 
@@ -1016,7 +1017,7 @@ function pg_order_access_page_reorders($url)
 function pg_order_access_ended_html($until, $order_number, $order_url)
 {
     $date = preg_match('/^[1-9]\d{3}-\d{2}-\d{2}$/', (string) $until)
-        ? prepare_form_data_for_output((string) $until, 'date', false)
+        ? pg_tr_day_text((string) $until)
         : '';
 
     $text = ($date !== '')
@@ -1192,7 +1193,7 @@ function pg_order_access_bought_rows(array $rows, $today)
 
         $list[] = array(
             'name' => (string) $row['name'],
-            'until' => $dated ? prepare_form_data_for_output((string) $row['expiration_date'], 'date', false) : '',
+            'until' => $dated ? pg_tr_day_text((string) $row['expiration_date']) : '',
             'ended' => $dated && ((string) $row['expiration_date'] < (string) $today));
     }
 

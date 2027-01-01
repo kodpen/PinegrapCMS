@@ -31,7 +31,6 @@ description: Bug hunt of a bookshop with the ERP (2026-12-29, #23389): price-bou
 - A gift card in the order takes a share of the shipping's VAT, #23376; a unit refunded before the parcel is asked for again, #23110.
 - A back order older than 90 days no longer counts as waiting, as everywhere (`PG_PICK_WAITING_DAYS`); its withdrawal date is then the sale's own again.
 - Store credit given for used books writes nothing in the ERP; the purchase from a private person is entered there by hand.
-- JSON-LD and RSS print a ten-digit ISBN as typed.
 - Read only: the purchase that brings the ordered book in, a pre-order put off twice. Not walked: the book club; its gift membership and end are in `monthly-box-year-hunt.md`, another title each month is #20546.
 
 Tests: `tests/isbn_search_test.php`, `tests/product_feeds_test.php`, `tests/back_order_return_window_test.php`.

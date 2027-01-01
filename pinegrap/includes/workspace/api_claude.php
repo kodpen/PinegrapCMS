@@ -4015,7 +4015,7 @@ function ws_api_channel_context($params)
         }
 
         if ($row['sender_kind'] === 'app') {
-            return (string) ws_app_sender((int) $row['sender_id'])['name'];
+            return (string) ws_app_sender((int) $row['sender_id'], (int) $row['created_at'])['name'];
         }
 
         // A guest and a mail's sender, named as from outside the team.

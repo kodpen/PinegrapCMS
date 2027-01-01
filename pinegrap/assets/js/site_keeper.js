@@ -433,12 +433,8 @@
 
     // An agent works out the plan: drawn again once it answered.
     if (waiting) {
-        window.setInterval(function () {
-            if (document.hidden) {
-                return;
-            }
-
-            window.pgTokenFetch({ action: 'ws_site_keeper_question' }).then(function (answer) {
+        window.pg_poll_while_visible(function () {
+            return window.pgTokenFetch({ action: 'ws_site_keeper_question' }).then(function (answer) {
                 if (answer && (answer.status === 'success') && (!answer.data.waits || (String(answer.data.id) !== waiting.getAttribute('data-ws-keeper-waiting')))) {
                     window.location.reload();
                 }

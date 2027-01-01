@@ -31,14 +31,18 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param array $found  pg_privacy_export_find()
  * @return array  what pg_privacy_people_choice() gives, with own; for one
- *                person also one, emails and called (their names, folded)
+ *                person also one, emails and called (their names, folded);
+ *                former: table => ids, when there are any
  */
 function pg_privacy_whose(array $found)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
 
+    // What was found at an address they had before (privacy_former.php).
+    $former = !empty($found['former']['rows']) ? array('former' => $found['former']['rows']) : array();
+
     if (is_array($found['meant'] ?? null)) {
-        return $found['meant'];
+        return $former + $found['meant'];
     }
 
     $called = array();
@@ -47,7 +51,7 @@ function pg_privacy_whose(array $found)
         $called[] = pg_privacy_name_fold(pg_privacy_contact_name($contact));
     }
 
-    return array(
+    return $former + array(
         'one'          => true,
         'contact_ids'  => array_map('intval', $found['person']['contact_ids'] ?? array()),
         'user_ids'     => array_map('intval', $found['person']['user_ids'] ?? array()),
@@ -96,6 +100,20 @@ function pg_privacy_row_is_tied(array $row, array $whose, array $live, $name_fir
  */
 function pg_privacy_tied_ids($table, array $rows, array $whose)
 {
+    return _pg_privacy_export_ids(array_column(pg_privacy_tied_rows($table, $rows, $whose), 'id'));
+}
+
+/**
+ * Of records with whose they are, those tied to somebody else, each with the
+ * contact it has by its own day.
+ *
+ * @param string  $table
+ * @param array[] $rows
+ * @param array   $whose
+ * @return array[]
+ */
+function pg_privacy_tied_rows($table, array $rows, array $whose)
+{
     $owners = pg_privacy_address_owners()[$table] ?? array();
 
     if (!$rows || (($owners['by_address'] ?? false) === true)) {
@@ -107,15 +125,10 @@ function pg_privacy_tied_ids($table, array $rows, array $whose)
         'contacts' => _pg_privacy_people_live('contacts', 'id', array_column($rows, 'contact_id')),
         'users'    => _pg_privacy_people_live('user', 'user_id', array_column($rows, 'user_id')),
     );
-    $ids = array();
 
-    foreach ($rows as $row) {
-        if (pg_privacy_row_is_tied($row, $whose, $live, !empty($owners['name_first']))) {
-            $ids[] = (int) $row['id'];
-        }
-    }
-
-    return _pg_privacy_export_ids($ids);
+    return array_values(array_filter($rows, function ($row) use ($whose, $live, $owners) {
+        return pg_privacy_row_is_tied($row, $whose, $live, !empty($owners['name_first']));
+    }));
 }
 
 /**
@@ -130,6 +143,20 @@ function pg_privacy_tied_ids($table, array $rows, array $whose)
  * @return int[]
  */
 function pg_privacy_tied_by_value($table, $column, array $values, array $whose)
+{
+    return _pg_privacy_export_ids(array_column(pg_privacy_tied_rows_by_value($table, $column, $values, $whose), 'id'));
+}
+
+/**
+ * The same as rows (pg_privacy_tied_rows()).
+ *
+ * @param string $table
+ * @param string $column
+ * @param array  $values
+ * @param array  $whose
+ * @return array[]
+ */
+function pg_privacy_tied_rows_by_value($table, $column, array $values, array $whose)
 {
     $owners = pg_privacy_address_owners()[$table] ?? array();
     $ties = array();
@@ -151,7 +178,106 @@ function pg_privacy_tied_by_value($table, $column, array $values, array $whose)
         $ties[] = "(" . $owners['about'] . " LIKE '%:%')";
     }
 
-    return $ties ? pg_privacy_tied_ids($table, _pg_privacy_address_rows($table, $column, $values, '(' . implode(' OR ', $ties) . ')'), $whose) : array();
+    return $ties ? pg_privacy_tied_rows($table, _pg_privacy_address_rows($table, $column, $values, '(' . implode(' OR ', $ties) . ')'), $whose) : array();
+}
+
+/**
+ * Of records tied to somebody else who still exists, whose they are, where
+ * that one has another name: a sign that the address or number the records
+ * were found by is or was not one person's alone. A record that carries a
+ * name of the person asked for is none, whoever opened it.
+ *
+ * @param array[]  $rows    pg_privacy_tied_rows(): value, contact_id,
+ *                          user_id, name; about_name and profile
+ * @param string[] $called  the person's names, folded
+ * @return array[]  value, name
+ */
+function pg_privacy_tied_signs(array $rows, array $called)
+{
+    $rows = array_filter($rows, function ($row) use ($called) {
+        foreach (array('name', 'about_name', 'profile') as $key) {
+            $name = pg_privacy_name_fold($row[$key] ?? '');
+
+            if (($name !== '') && in_array($name, $called, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    });
+    $of_user = _pg_privacy_export_in('user_id', array_filter(_pg_privacy_export_column($rows, 'user_id')));
+    $users = ($of_user !== '') ? array_column((array) db_items("SELECT user_id, user_username, user_contact FROM user WHERE " . $of_user), null, 'user_id') : array();
+    $of_contact = _pg_privacy_export_in('id', array_filter(array_merge(_pg_privacy_export_column($rows, 'contact_id'), _pg_privacy_export_column($users, 'user_contact'))));
+    $contacts = ($of_contact !== '') ? array_column((array) db_items("SELECT id, first_name, last_name FROM contacts WHERE " . $of_contact), null, 'id') : array();
+    $signs = array();
+
+    foreach ($rows as $row) {
+        $user = $users[(int) $row['user_id']] ?? array();
+        // The contact decides, as it does for the record.
+        $contact = $contacts[(int) $row['contact_id']] ?? ($contacts[(int) ($user['user_contact'] ?? 0)] ?? array());
+        $name = pg_privacy_contact_name($contact);
+        $name = (($name === '') && !isset($contacts[(int) $row['contact_id']])) ? (string) ($user['user_username'] ?? '') : $name;
+
+        if (($name !== '') && !in_array(pg_privacy_name_fold($name), $called, true)) {
+            $signs[] = array('value' => (string) $row['value'], 'name' => $name);
+        }
+    }
+
+    return $signs;
+}
+
+/**
+ * The signs among the records of some addresses (pg_privacy_tied_signs()):
+ * those of each table that says whose a record is, and the submissions sent
+ * with one of them as the sender's own address.
+ *
+ * @param string[] $emails
+ * @param array    $whose   contact_ids, user_ids and called of everybody who
+ *                          has one of the addresses
+ * @return array[]  folded name => name, emails
+ */
+function pg_privacy_address_signs(array $emails, array $whose)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
+
+    $places = array_map(function ($place) {
+        return array($place[0], $place[1]);
+    }, pg_privacy_value_places(array('emails')));
+
+    foreach (pg_privacy_address_owners() as $table => $owners) {
+        if (isset($owners['email']) && pg_schema_has($table, $owners['email'])) {
+            $places[] = array($table, $owners['email']);
+        }
+    }
+
+    $rows = array();
+
+    foreach (array_unique($places, SORT_REGULAR) as $place) {
+        $rows = array_merge($rows, pg_privacy_tied_rows_by_value($place[0], $place[1], $emails, $whose));
+    }
+
+    $where = _pg_privacy_export_in('data', $emails);
+    $cells = ($where !== '') ? (array) db_items("SELECT form_id, form_field_id, data FROM form_data WHERE (form_id > 0) AND " . $where . " LIMIT 5000") : array();
+    $forms = $cells ? pg_privacy_tied_rows('forms', _pg_privacy_form_rows(_pg_privacy_export_column($cells, 'form_id')), $whose) : array();
+    $fields = $forms ? pg_privacy_sender_fields(array_column($forms, 'id')) : array();
+
+    foreach ($forms as $form) {
+        foreach ($cells as $cell) {
+            if (((int) $cell['form_id'] === (int) $form['id']) && in_array((int) $cell['form_field_id'], $fields[(int) $form['id']] ?? array(), true)) {
+                $rows[] = array('value' => $cell['data']) + $form;
+            }
+        }
+    }
+
+    $names = array();
+
+    foreach (pg_privacy_tied_signs($rows, $whose['called']) as $sign) {
+        $key = pg_privacy_name_fold($sign['name']);
+        $names[$key]['name'] = $names[$key]['name'] ?? $sign['name'];
+        $names[$key]['emails'] = array_values(array_unique(array_merge($names[$key]['emails'] ?? array(), array(pg_privacy_normalize_email($sign['value'])))));
+    }
+
+    return $names;
 }
 
 /**
@@ -427,13 +553,15 @@ function pg_privacy_revised_not_tied(array $form_ids, array $whose)
  * number (pg_contact_account_holder()) is linked to nobody.
  *
  * @param array $scope  meant (pg_privacy_whose()), emails
- * @return int[]  none where several people share the address
+ * @return int[]
  */
 function pg_privacy_tied_accounts(array $scope)
 {
-    if (empty($scope['meant']['one']) || empty($scope['emails']) || !pg_schema_has('erp_accounts', 'contact_id')) {
+    if (!is_array($scope['meant'] ?? null) || empty($scope['emails']) || !pg_schema_has('erp_accounts', 'contact_id')) {
         return array();
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
 
     $where = _pg_privacy_export_any(array(
         _pg_privacy_export_in('email', $scope['emails']),

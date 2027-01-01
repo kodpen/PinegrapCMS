@@ -172,6 +172,92 @@ function test_returns_without_goods_refund()
 	pg_assert_contains('still approved', end($refused['log']));
 }
 
+// What the payment service gave back is booked and told, not what it was asked.
+function test_return_refund_books_what_the_service_gave()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = returns_without_goods_test_run()['given'];
+	$less = $run['less'];
+
+	pg_assert_same(array(true, 2000, '20.00', 2000, 2000, array('amount' => '2000', 'status' => 'done')),
+		array($less['ok'], $less['amount'], $less['amount_text'], $less['refunded'], $less['on_return'], $less['attempt']), 'the order, the return and the attempt hold the sum the service named');
+	pg_assert_same(array(array(2000, 'return')), $less['refunds']);
+	pg_assert_contains('gave back 20.00 of the 50.00 asked for', $less['short']);
+	pg_assert_contains($less['short'], end($less['log']), 'the log tells it too');
+	pg_assert_contains('20.00', implode(' ', $less['mails'][0]), 'and the customer reads it');
+	pg_assert_false(strpos(implode(' ', $less['mails'][0]), '50.00'));
+	pg_assert_false(in_array('commissions', $less['followed'], true), 'the order still holds money');
+
+	foreach (array('same', 'more', 'unnamed') as $said) {
+		pg_assert_same(array(5000, 5000, 5000, ''), array($run[$said]['amount'], $run[$said]['refunded'], $run[$said]['on_return'], $run[$said]['short']), $said);
+		pg_assert_true(in_array('commissions', $run[$said]['followed'], true), $said . ': all of the money went back');
+	}
+
+	pg_assert_same(2500, $run['freed'], 'beside what went back before');
+}
+
+// Money paid back by hand before the first refund.
+function test_returns_without_goods_first_refund_beside_a_payment_by_hand()
+{
+	$run = returns_without_goods_test_run()['paid_by_hand'];
+
+	pg_assert_same(array(false, 'amount_exceeds', 'received', array(), 0), array($run['driver 3501']['ok'], $run['driver 3501']['code'], $run['driver 3501']['status'], $run['driver 3501']['refunds'], $run['driver 3501']['attempts']), 'the service is not asked');
+	pg_assert_contains('15.00 of this order was paid back by hand', $run['driver 3501']['error']);
+	pg_assert_same(array(true, array(array(3500, 'return'))), array($run['driver 3500']['ok'], $run['driver 3500']['refunds']));
+	pg_assert_true(in_array('commissions', $run['driver 3500']['followed'], true), 'the last of the order\'s money');
+	pg_assert_same(array(true, array(array(5000, 'return_manual'))), array($run['manual 5000']['ok'], $run['manual 5000']['refunds']), 'only recorded: as ever');
+
+	pg_assert_same(array(false, 'amount_exceeds', 'received', array()), array($run['credit 3501']['ok'], $run['credit 3501']['code'], $run['credit 3501']['status'], $run['credit 3501']['refunds']), 'no card is written');
+	pg_assert_contains('At most 35.00 can be given as store credit.', $run['credit 3501']['error']);
+	pg_assert_same(array(true, array(array(3500, 'return_credit'))), array($run['credit 3500']['ok'], $run['credit 3500']['refunds']));
+	pg_assert_true(in_array('commissions', $run['credit 3500']['followed'], true), 'the last of the order\'s money');
+}
+
+// A refund that gave less than the goods are worth is followed by one for the
+// rest: the money is booked again and nothing else, never more than the rest.
+function test_return_refund_gives_the_rest()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = returns_without_goods_test_run()['rest'];
+
+	$first = $run['first'];
+	pg_assert_true($first['refundable'], 'the rest can go back');
+	pg_assert_contains('another refund on the return', $first['short']);
+	pg_assert_same(array('given' => 2000, 'asked' => 5000, 'owed' => 3000), $first['fell_short']);
+	pg_assert_same('{"asked":5000,"ceiling":true}', $first['details'], 'the settled attempt keeps the sum asked for, and that it asked what was left, alone');
+
+	pg_assert_same(array(false, array('refunded', '400', '2000', 'driver', 'R-2000', '0')), array($run['more']['ok'], $run['more']['row']), 'more than the rest');
+	pg_assert_contains('at most 30.00', $run['more']['error']);
+	pg_assert_same(false, $run['nothing']['ok']);
+
+	$second = $run['second'];
+	pg_assert_same(array(true, 5000, array(array(2000, 'return'), array(3000, 'return'))), array($second['ok'], $second['refunded'], $second['refunds']));
+	pg_assert_same(array('refunded', '400', '5000', 'driver', 'R-3000', '0'), $second['row'], 'the day of its first refund stays');
+	pg_assert_same(array('commissions', 'receipt', 'referral'), (function ($names) { sort($names); return $names; })(array_keys($second['followed'])), 'no points, access, tickets or stock a second time');
+	pg_assert_contains('30.00', implode(' ', $second['mails'][0]), 'the customer reads the sum given now');
+	pg_assert_same(array(1, null, false), array(count($second['events']), $second['fell_short'], $second['refundable']));
+	pg_assert_same(false, $run['third']['ok']);
+
+	$by_hand = $run['by_hand'];
+	pg_assert_same(array(false, false, '2000'), array($by_hand['ok'], $by_hand['refundable'], $by_hand['row'][2]), 'nothing goes out beside a payment by hand');
+	pg_assert_contains('15.00 of this order was paid back by hand', $by_hand['error']);
+	pg_assert_same(array(true, ''), $run['beside_by_hand'], 'a refund that leaves the till by itself is told from that payment');
+	pg_assert_same($by_hand['error'], $by_hand['text'], 'every door says the same');
+	pg_assert_true($run['by_hand_cancelled'], 'open again');
+
+	pg_assert_same(array(null, true), $run['typed'], 'less asked for by staff is no debt, and can be added to');
+	pg_assert_same(2000, $run['on_the_order'], 'an amount given on the order since may be the rest, lines are not');
+	pg_assert_same(array('closed', '400', '5000', 'driver', '', '1'), $run['closed_open']['row']);
+	pg_assert_same(false, $run['closed_open']['refundable'], 'nothing while the answer is not clear');
+	pg_assert_same(array('closed', '400', '2000', 'driver', 'R-2000', '0'), $run['closed_not_paid']['row'], 'as the first refund left it, and closed');
+}
+
 /**
  * The units that never left: counted before the return counts as refunded,
  * put back once the refund stands and its locks are free, and forgotten when
@@ -201,6 +287,11 @@ function test_returns_without_goods_units_that_never_left()
 	}
 
 	pg_assert_same(array(array($counted), array(null, null)), $run['refused']);
+	pg_assert_same(array('2', null), $run['said_refused'], 'what staff said before stands again');
+	pg_assert_same(array('2', null), $run['said_not_paid'], 'also where the answer came later');
+	pg_assert_same(array('1', null), $run['said_paid'], 'the refund has the last word');
+	pg_assert_same(array('never_left', 'approved', true, array('2'), true), $run['said_moves'], 'nothing can be sent back, and the mail says why');
+	pg_assert_same(array(null), $run['said_received'], 'goods that are here had left');
 	pg_assert_same(array(array(), array('2')), $run['freed_paid'], 'its goods were settled by the first refund');
 	pg_assert_same(array(array(), array('2')), $run['freed_not_paid']);
 }

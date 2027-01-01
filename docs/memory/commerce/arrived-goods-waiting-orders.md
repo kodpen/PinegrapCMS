@@ -32,7 +32,7 @@ module: stock_waiting
 
 ## What are its limits?
 - A line sold while its product tracked no stock records 0 taken (`order-stock-taken.md`), so once tracking is on it reads as waiting for up to 90 days unless its sending was recorded.
-- An order older than 90 days with nothing recorded is not served, unless it was a pre-order (above).
+- An order older than 90 days with nothing recorded is not served, unless it was a pre-order (above) or is wanted later.
 
 Tests: `tests/stock_waiting_test.php`.
 

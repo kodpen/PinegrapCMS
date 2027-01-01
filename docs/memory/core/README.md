@@ -22,10 +22,10 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 
 - `application-review-*`: 16 files; start at `application-review.md`.
 - `audit-trail-*`: 12 files; start at `audit-trail-overview.md`.
-- `campaign-profile-*`: 15 files; start at `campaign-profile-overview.md`.
+- `campaign-profile-*`: 16 files; start at `campaign-profile-overview.md`.
 - `code-editor-*`: 8 files.
 - `contact-import-*`: 6 files.
-- `contact-merge-*`: 8 files.
+- `contact-merge-*`: 9 files.
 - `content-translation-*`: 24 files; start at `content-translation-overview.md`.
 - `email-campaign-*`: 9 files.
 - `lang-pack-*`: 9 files.
@@ -33,7 +33,8 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 - `mail-transport-*`: 6 files; start at `mail-transports.md`.
 - `personal-data-*`: 9 files.
 - `picture-text-*`: 35 files; start at `picture-text-overview.md`.
-- `privacy-request-*`: 7 files; start at `privacy-requests.md`.
+- `privacy-erasure-*`: 6 files.
+- `privacy-request-*`: 8 files; start at `privacy-requests.md`.
 - `social-sign-*`: 9 files.
 
 ## Files

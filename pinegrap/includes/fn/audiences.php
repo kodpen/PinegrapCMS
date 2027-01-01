@@ -991,7 +991,8 @@ function pg_audience_sql_did($sub, $did, array $values, array &$params)
  * The contacts with a booking of a kind, or without one. A booking holds no
  * contact: it is of the contacts with its e-mail address, and of the contact
  * of the account it was made with when no contact has that address, as Edit
- * Booking's customer card is found. One without an address and an account is
+ * Booking's customer card is found; one whose address went in a merge is of
+ * the contact that stayed (pg_contact_booking_merged_of()). One without an address and an account is
  * of the contact with its phone number and name (pg_audience_booked_by_phone()).
  * "Without" leaves out every contact of the address (pg_audience_sql_did()).
  * Both select nobody on a site with no booking and no service switched on.
@@ -1012,12 +1013,16 @@ function pg_audience_sql_booked($where, $did, array $values, array &$params)
         . "EXISTS (SELECT 1 FROM bookings WHERE bookings.email <> '' AND "
         . pg_email_address_outer_sql('bookings.email', 'contacts.email_address', 'contacts.id') . ' AND ' . $where . '))';
     $phone_ids = pg_audience_booked_by_phone($where, $values);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_booking_addresses.php');
+    $merged_ids = pg_contact_booking_merged_of($where, $values);
     $by_account = pg_audience_sql_did("SELECT user.user_contact FROM bookings"
         . " INNER JOIN user ON user.user_id = bookings.user_id"
         . " LEFT JOIN contacts AS named ON " . pg_email_address_columns_sql('named.email_address', 'bookings.email') . " AND named.email_address <> ''"
-        . " WHERE bookings.user_id <> 0 AND user.user_contact IS NOT NULL AND named.id IS NULL AND " . $where, $did, $values, $params);
+        . " WHERE bookings.user_id <> 0 AND user.user_contact IS NOT NULL AND named.id IS NULL" . ($merged_ids ? " AND bookings.id NOT IN (" . implode(', ', array_keys($merged_ids)) . ")" : '') . " AND " . $where, $did, $values, $params);
 
     $parts = array($by_address, $by_account);
+
+    $phone_ids = array_unique(array_merge($phone_ids, $merged_ids));
 
     if ($phone_ids) {
         $parts[] = pg_audience_sql_did(implode(', ', $phone_ids), $did, array(), $params);

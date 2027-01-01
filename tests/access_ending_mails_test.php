@@ -290,6 +290,30 @@ $GLOBALS["store"]["access_ending_mails_at"] = (string) strtotime("2027-05-06 23:
 	}
 }
 
+// A flow that takes the place of a profile with a time of day still to come:
+// the day it starts on has begun, so it is told of that day now.
+function test_access_ending_day_begun_for_a_new_flow()
+{
+	$setup = '
+$source = str_replace("\r\n", "\n", file_get_contents($pg_dir . "/includes/fn/campaign_profile_switch.php"));
+preg_match("/^function pg_profile_flow_access_day_begun\(.*?^\}/ms", $source, $match);
+eval(preg_replace("/^\s*require_once\(.*$/m", "", $match[0]));
+$GLOBALS["rows"] = array(array("user_id" => "11", "folder_id" => "5", "folder_name" => "Yoga", "expiration_date" => "2027-05-14"), array("user_id" => "12", "folder_id" => "5", "folder_name" => "Yoga", "expiration_date" => "2027-05-15"));
+$GLOBALS["lines"][12] = $GLOBALS["lines"][11] ?? array();
+$at = function ($last, $time) { $GLOBALS["store"]["access_ending_mails_at"] = (string) strtotime($last); $GLOBALS["events"] = array(); pg_profile_flow_access_day_begun(7, $time, strtotime("2027-05-07 09:05:00")); return array_map(function ($event) { return $event[1]["_key"]; }, $GLOBALS["events"]); };
+';
+	$out = access_ending_mails_test_run($setup, 'echo json_encode(array($at("2027-05-07 09:00:00", "10:00:00"), $at("2027-05-07 09:00:00", "08:00:00"), $at("2027-05-06 23:55:00", "10:00:00")));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_false(isset($out['error']), $out['error'] ?? '');
+	pg_assert_same(array('11:5:2027-05-14:7'), $out[0], 'the one whose day it is');
+	pg_assert_same(array(), $out[1], 'the profile has written already');
+	pg_assert_same(array(), $out[2], 'the next pass tells of it');
+}
+
 // What keeps the mail from a customer keeps the event back too.
 function test_access_ending_pass_tells_no_flow()
 {

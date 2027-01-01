@@ -116,6 +116,9 @@ define('WS_MCP_AGENT_CONVERSATION_NAMES', 'conversation_id,conversationId,contex
 /** A task an agent works on in the background is stopped after this many seconds. */
 define('WS_MCP_AGENT_TASK_LIMIT', 86400);
 
+/** How many choices inside one another (anyOf, oneOf) an argument's schema is read into. */
+define('WS_MCP_AGENT_SCHEMA_DEPTH', 4);
+
 /**
  * Seconds between two questions about a task: what the server asks for,
  * within these bounds, and what is waited when it does not say.
@@ -258,7 +261,8 @@ function ws_mcp_agent_on($server)
  * take a message alone: it requires something else too, or it has no
  * argument that takes any text - one with a fixed list of values or a
  * format (a date, an address) does not, nor does a paging cursor or a
- * filter the tool happens to have.
+ * filter the tool happens to have. A text written as a choice comes after
+ * the ones that are a text by their type, whatever its name.
  *
  * @param array $tool as the client keeps it (schema is its inputSchema as JSON)
  * @return string
@@ -267,47 +271,106 @@ function ws_mcp_agent_argument($tool)
 {
     $schema = json_decode((string) ($tool['schema'] ?? ''), true);
     $properties = (is_array($schema) && isset($schema['properties']) && is_array($schema['properties'])) ? $schema['properties'] : array();
-    $required = (is_array($schema) && isset($schema['required']) && is_array($schema['required'])) ? array_values(array_unique(array_map('strval', $schema['required']))) : array();
-    $texts = array();
-
-    foreach ($properties as $name => $property) {
-        if (ws_mcp_agent_takes_text($property)) {
-            $texts[] = (string) $name;
-        }
-    }
+    $required = (is_array($schema) && isset($schema['required']) && is_array($schema['required'])) ? array_values(array_unique(array_map('strval', array_filter($schema['required'], 'is_scalar')))) : array();
 
     if (count($required) > 1) {
         return '';
     }
 
     if (count($required) === 1) {
-        return in_array($required[0], $texts, true) ? $required[0] : '';
+        return ws_mcp_agent_takes_text($properties[$required[0]] ?? null) ? $required[0] : '';
     }
 
-    foreach (explode(',', WS_MCP_AGENT_ARGUMENT_NAMES) as $name) {
-        if (in_array($name, $texts, true)) {
+    return ws_mcp_agent_text_named($properties, explode(',', WS_MCP_AGENT_ARGUMENT_NAMES));
+}
+
+/**
+ * The first of these names that is an argument taking any text. One that is
+ * a text by its type comes before one written as a choice (anyOf, oneOf).
+ *
+ * @param array    $properties the arguments of an input schema
+ * @param string[] $names      the likeliest first
+ * @return string '' for none
+ */
+function ws_mcp_agent_text_named($properties, $names)
+{
+    $choice = '';
+
+    foreach ($names as $name) {
+        $property = $properties[$name] ?? null;
+
+        if (!ws_mcp_agent_takes_text($property)) {
+            continue;
+        }
+
+        if (isset($property['type'])) {
             return $name;
         }
+
+        $choice = ($choice === '') ? $name : $choice;
     }
 
-    return '';
+    return $choice;
 }
 
 /**
  * Does an argument of a tool's input schema take any text: a string, or a
- * string that may be null, without a fixed list of values or a format.
+ * string that may be null, without a fixed list of values or a format. Both
+ * may be written as a choice (anyOf, oneOf) of texts and null. What cannot
+ * be read here ($ref, allOf) does not count as a text. Pure.
  *
  * @param mixed $property
+ * @param int   $depth    how many choices it stands inside
  * @return bool
  */
-function ws_mcp_agent_takes_text($property)
+function ws_mcp_agent_takes_text($property, $depth = 0)
 {
-    $type = is_array($property) ? ($property['type'] ?? '') : '';
+    if (!is_array($property) || isset($property['enum']) || isset($property['const']) || isset($property['format'])) {
+        return false;
+    }
 
-    // A text argument that may also be null still takes a text.
-    $text = ($type === 'string') || (is_array($type) && in_array('string', $type, true) && !array_diff($type, array('string', 'null')));
+    if (isset($property['type'])) {
+        // A text argument that may also be null still takes a text.
+        $types = is_array($property['type']) ? $property['type'] : array($property['type']);
 
-    return $text && !isset($property['enum']) && !isset($property['const']) && !isset($property['format']);
+        foreach ($types as $type) {
+            if (($type !== 'string') && ($type !== 'null')) {
+                return false;
+            }
+        }
+
+        return in_array('string', $types, true);
+    }
+
+    foreach (array('$ref', 'allOf', 'not', 'if') as $key) {
+        if (isset($property[$key])) {
+            return false;
+        }
+    }
+
+    $one = isset($property['oneOf']);
+    $choices = $property[$one ? 'oneOf' : 'anyOf'] ?? null;
+
+    if (($one && isset($property['anyOf'])) || !is_array($choices) || ($depth >= WS_MCP_AGENT_SCHEMA_DEPTH)) {
+        return false;
+    }
+
+    $texts = 0;
+
+    foreach ($choices as $choice) {
+        if (is_array($choice) && (($choice['type'] ?? '') === 'null')) {
+            continue;
+        }
+
+        if (!ws_mcp_agent_takes_text($choice, $depth + 1)) {
+            return false;
+        }
+
+        $texts++;
+    }
+
+    // A value that fits two choices of oneOf fits none of them.
+    return $one ? ($texts === 1) : ($texts > 0);
 }
 
 /**
@@ -324,16 +387,9 @@ function ws_mcp_agent_conversation_argument($tool)
 {
     $schema = json_decode((string) ($tool['schema'] ?? ''), true);
     $properties = (is_array($schema) && isset($schema['properties']) && is_array($schema['properties'])) ? $schema['properties'] : array();
-    $required = (is_array($schema) && isset($schema['required']) && is_array($schema['required'])) ? array_map('strval', $schema['required']) : array();
-    $message = ws_mcp_agent_argument($tool);
+    $required = (is_array($schema) && isset($schema['required']) && is_array($schema['required'])) ? array_map('strval', array_filter($schema['required'], 'is_scalar')) : array();
 
-    foreach (explode(',', WS_MCP_AGENT_CONVERSATION_NAMES) as $name) {
-        if (($name !== $message) && isset($properties[$name]) && !in_array($name, $required, true) && ws_mcp_agent_takes_text($properties[$name])) {
-            return $name;
-        }
-    }
-
-    return '';
+    return ws_mcp_agent_text_named($properties, array_diff(explode(',', WS_MCP_AGENT_CONVERSATION_NAMES), $required, array(ws_mcp_agent_argument($tool))));
 }
 
 /**
@@ -1115,6 +1171,36 @@ function ws_mcp_agent_result($server, $result, $conversation = '')
 }
 
 /**
+ * What a request is told when its time ran out: the agent was asked and may
+ * go on with the work, so asking again at once may have it done twice.
+ *
+ * @param string $alias
+ * @return string
+ */
+function ws_mcp_agent_late_text($alias)
+{
+    return lang(array('string' => '@{var:1} did not answer in time. It may still be working on this: look on its own side before you ask again.', 'vars' => (string) $alias));
+}
+
+/**
+ * Why a call brought no answer: its time ran out after it was sent, or the
+ * server was not reached or refused it.
+ *
+ * @param array $server
+ * @param array $out    pg_mcp_client_call_tool(), not ok
+ * @param bool  $person the call went with a person's own account
+ * @return string
+ */
+function ws_mcp_agent_call_error($server, $out, $person)
+{
+    if (!empty($out['late'])) {
+        return ws_mcp_agent_late_text($server['alias']);
+    }
+
+    return lang(array('string' => '@{var:1} could not be reached: {var:2}', 'vars' => array($server['alias'], ws_mcp_error_text($server, $out['status'] ?? 0, $out['error'], $person))));
+}
+
+/**
  * The record of the call a request made (ws_mcp_calls).
  *
  * @param array $row
@@ -1442,7 +1528,7 @@ function ws_mcp_agent_run($row, $timeout)
     $kept = '';
 
     if (!$out['ok']) {
-        $error = lang(array('string' => '@{var:1} could not be reached: {var:2}', 'vars' => array($server['alias'], ws_mcp_error_text($server, $out['status'] ?? 0, $out['error'], $conn['person']))));
+        $error = ws_mcp_agent_call_error($server, $out, $conn['person']);
     } elseif ($task) {
         $error = '';
     } else {
@@ -1675,7 +1761,7 @@ function ws_mcp_agent_approved($viewer, $change, $call, $server)
     $kept = '';
 
     if (!$out_call['ok']) {
-        $error = lang(array('string' => '@{var:1} could not be reached: {var:2}', 'vars' => array($server['alias'], ws_mcp_error_text($server, $out_call['status'] ?? 0, $out_call['error'], true))));
+        $error = ws_mcp_agent_call_error($server, $out_call, true);
     } elseif ($task) {
         $error = '';
     } else {
@@ -1981,7 +2067,7 @@ function ws_mcp_agent_watchdog()
         WHERE agent = 'mcp' AND status = 'running' AND claimed_at < '" . ($now - WS_MCP_AGENT_STALE) . "'" . ($tasks ? " AND mcp_task = ''" : '') . "
         LIMIT 50") as $row) {
         $server = ws_mcp_server((int) $row['mcp_server_id']);
-        ws_mcp_agent_fail($row, lang(array('string' => '@{var:1} did not answer in time.', 'vars' => $server ? $server['alias'] : 'mcp')));
+        ws_mcp_agent_fail($row, ws_mcp_agent_late_text($server ? $server['alias'] : 'mcp'));
     }
 
     foreach ((array) db_items("SELECT * FROM ws_ai_requests
@@ -2016,7 +2102,11 @@ function ws_mcp_agent_watchdog()
  *
  * @param int $budget  seconds after which no new request is started
  * @param int $timeout seconds one call may take
- * @return array status (idle | working)
+ * At most WS_RUN_SLOTS web requests wait for an assistant or an agent at a
+ * time (run_lock.php): past them nothing is taken, and the screen's next
+ * call finds the request still waiting.
+ *
+ * @return array status (idle | working | busy)
  */
 function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
 {
@@ -2030,6 +2120,29 @@ function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
         pg_ignore_user_abort(true);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
+
+    if (!ws_run_slot_take()) {
+        return array('status' => 'busy');
+    }
+
+    try {
+        return ws_mcp_agent_rounds($budget, $timeout);
+    } finally {
+        ws_run_slot_leave();
+    }
+}
+
+/**
+ * The questions and requests of one ws_mcp_agent_kick(), which holds the
+ * place it waits in.
+ *
+ * @param int $budget
+ * @param int $timeout
+ * @return array status (idle | working)
+ */
+function ws_mcp_agent_rounds($budget, $timeout)
+{
     $started = time();
     $status = 'idle';
 

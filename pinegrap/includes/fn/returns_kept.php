@@ -287,12 +287,21 @@ function pg_return_kept_anew(array $natural, array $stored, array $settled, $lef
  * cancelled, the return would give that part back though the buyer has it.
  * A return whose return invoice stands gives what that paper credits.
  *
+ * The return reads as changed either way: its answer in the API names the
+ * exchange order only while that one stands.
+ *
  * @param int $order_id the exchange order
  * @return int returns whose amounts changed
  */
 function pg_return_kept_exchange_changed($order_id)
 {
-    if (((int) $order_id <= 0) || !pg_return_stock_parts_ready() || !pg_schema_has('order_returns', 'exchange_order_id')) {
+    if (((int) $order_id <= 0) || !pg_schema_has('order_returns', 'exchange_order_id')) {
+        return 0;
+    }
+
+    db("UPDATE order_returns SET id = id" . pg_return_touch_sql() . " WHERE exchange_order_id = '" . (int) $order_id . "'");
+
+    if (!pg_return_stock_parts_ready()) {
         return 0;
     }
 
@@ -316,7 +325,6 @@ function pg_return_kept_exchange_changed($order_id)
         }
 
         if ($changed) {
-            db("UPDATE order_returns SET id = id" . pg_return_touch_sql() . " WHERE id = '" . (int) $return_id . "'");
             $count++;
         }
     }
@@ -710,9 +718,10 @@ function pg_return_refund_quantities(array $return)
 
 /**
  * What returned units of an order come to, before a kept part is taken off:
- * with the ERP on, its own figure for the same lines
- * (erp_order_refund_rest()), else pg_return_refund_estimate(). Earlier
- * refunds of the order are counted, the return's own is not.
+ * the figure the order screen's refund has for the same lines
+ * (erp_order_refund_rest()), or pg_return_refund_estimate() where the lines
+ * cannot be read or matched. Earlier refunds of the order are counted, the
+ * return's own is not.
  *
  * @param int   $return_id  left out of the earlier refunds, 0 for none
  * @param array $order      the orders row, pg_order_in_move()
@@ -761,16 +770,17 @@ function pg_return_refund_figures($return_id, array $order, array $quantities)
     );
     $built = array('error' => 'none', 'lines' => array());
 
-    if (defined('ERP_ENABLED') && ERP_ENABLED) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_invoice_found.php');
+    // The order screen prices its refund by lines on the same lines: figures
+    // of another kind left a cent or two of an order given back by both.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_lines.php');
 
-        $source = erp_order_refund_lines($order_id);
+    if (pg_order_refund_erp_on() || pg_schema_has('order_refunds', 'notes')) {
+        $source = pg_order_refund_lines($order_id, (int) $return_id);
         $map = ($source !== null) ? pg_return_erp_line_map($products, $source) : null;
         $figures['source'] = $source;
         $figures['map'] = $map;
         $chosen = array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_invoice_found.php');
         // The document stands already: the refund that follows it, after a
         // cancelled exchange, gives what it credits.
         $paper = (is_array($source) && ($source['source'] === 'invoice')) ? pg_return_invoice_paper($return_id, $source) : null;

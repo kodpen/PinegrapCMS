@@ -28,6 +28,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_signup.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_certificate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/print_paper.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteer_hours.php');
 
 // A code in the address is not passed on as the referrer, kept by a proxy

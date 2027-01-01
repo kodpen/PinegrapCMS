@@ -143,6 +143,7 @@ function _form_paid_link_give(array $state = array(), array $wait = array())
 			function pg_form_payment_ended_sql($table) { return "\'\'"; }
 			function pg_form_payment_taken_back_sql($table) { return "taken_back"; }
 			function pg_log_lang($text) { return $text; }
+			function pg_record_give_claimed($form_id, $claim) { return $claim(); }
 			function pg_contact_since_of($table, $id, $contact_id) { return !empty($GLOBALS["_paid_link"]["earlier"]) ? 0 : $contact_id; }
 			function log_activity($text) { $GLOBALS["_paid_link"]["log"][] = $text; }
 			function e($text) { return addslashes((string) $text); }

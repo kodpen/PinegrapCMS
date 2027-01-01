@@ -169,7 +169,7 @@ function pg_order_view_line_fact($label, $value_html, $for = '', $strong = false
  * @param int  $order_id
  * @param bool $counter only the lines with no address, as a counter sale's:
  *                      no pack tells of those (pg_pack_order_view_states())
- * @return array order_items.id => "Pre-order, ships from <date>", plain text
+ * @return array order_items.id => pg_preorder_text(), plain text
  */
 function pg_order_view_preorders($order_id, $counter = false)
 {
@@ -181,12 +181,12 @@ function pg_order_view_preorders($order_id, $counter = false)
     $lines = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, order_items.quantity, order_items.shipped_quantity, " . pg_preorder_line_day_sql() . " AS day
+        "SELECT order_items.id, order_items.quantity, order_items.shipped_quantity, " . pg_preorder_line_day_sql() . " AS day, " . pg_preorder_ships_sql('products') . " AS preorder_ships
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . (int) $order_id . "'" . ($counter ? " AND order_items.ship_to_id = 0" : '') . pg_order_item_active_sql() . "
-            AND order_items.shipped_quantity < order_items.quantity
+            AND order_items.shipped_quantity < order_items.quantity" . pg_preorder_line_closed_sql() . "
             AND " . pg_preorder_line_waits_sql(pg_preorder_today())) as $line) {
         $lines[(int) $line['id']] = $line;
     }
@@ -208,7 +208,7 @@ function pg_order_view_preorders($order_id, $counter = false)
             continue;
         }
 
-        $notes[$id] = lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text(substr((string) $line['day'], 0, 10)))));
+        $notes[$id] = pg_preorder_text(substr((string) $line['day'], 0, 10), pg_preorder_ships($line));
     }
 
     return $notes;
@@ -2160,6 +2160,8 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *                  refund dialog can give it as store credit; '' otherwise
  *   'labels'       bought labels whose parcel has not left, each text (the
  *                  number) and href (its address's labels on the screen)
+ *   'pickup'       what is said of a parcel closed for pickup
+ *                  (pg_order_cancel_pickup_line()), null when none is
  *   'mails'        the customer is e-mailed (the setting, the order's kind,
  *                  an address and the site's sender)
  *   'gift_cards'   gift cards the order issued that are still usable
@@ -2235,6 +2237,10 @@ function pg_order_cancel_effects(array $facts)
             ? 'A shipping label was bought for this order. Cancel it with the carrier.'
             : 'Shipping labels were bought for this order. Cancel them with the carrier.'));
         $effects[count($effects) - 1]['links'] = $labels;
+    }
+
+    if (isset($facts['pickup'])) {
+        $add('pickup', 'warning', 'bi-box-seam', $facts['pickup']);
     }
 
     $add('mail', 'secondary', 'bi-envelope', array('string' => !empty($facts['mails']) ? 'The customer gets an e-mail.' : 'No e-mail is sent.'));

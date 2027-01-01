@@ -12,8 +12,8 @@
  * - The link goes through the short link rules (includes/fn/short_link_redirects.php):
  *   the name rule, a name no page, file or link holds, and the loop checks.
  *   A name in use is skipped and named in the report; nothing is replaced.
- * - A page or product is the link's destination itself, so it follows the
- *   page or product when it is renamed; a record is sent to its address.
+ * - A page, product or file is the link's destination itself, so it follows
+ *   it when it is renamed; a record is sent to its address.
  * - An incomplete record (a draft) gets none: it is not on the site.
  * - Each link is an import_items row of kind redirect, written right after
  *   its item, so undo (newest first) removes it before what it leads to.
@@ -41,7 +41,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/import/item_page.php');
  * a Squarespace product at both of its addresses (data.addresses: the file
  * does not say whether the site ran 7.0 or 7.1), a Webflow product at
  * /product/<handle> (data.addresses), a Webflow collection item
- * at the collection's address the mapping gives, then its slug. The
+ * at the collection's address the mapping gives, then its slug, and a file of
+ * a WordPress or Squarespace export (pg_import_redirect_file_address()). The
  * WooCommerce products export and Wix's collection file carry no address.
  * Two addresses with one name are one. Pure.
  *
@@ -57,6 +58,8 @@ function pg_import_redirect_old_addresses($import_kind, $item, $mapping = array(
 
     if (in_array($import_kind, array('wordpress', 'squarespace'), true) && in_array($kind, array('record', 'page'), true)) {
         $addresses[] = (string) ($item['data']['link'] ?? '');
+    } elseif (in_array($import_kind, array('wordpress', 'squarespace'), true) && ($kind === 'file')) {
+        $addresses[] = pg_import_redirect_file_address($item);
     } elseif (($import_kind === 'shopify') && ($kind === 'product')) {
         $key = (string) ($item['source_key'] ?? '');
         $addresses[] = (strpos($key, 'shopify:product:') === 0) ? '/products/' . substr($key, strlen('shopify:product:')) : '';
@@ -80,6 +83,28 @@ function pg_import_redirect_old_addresses($import_kind, $item, $mapping = array(
     }
 
     return $kept;
+}
+
+/**
+ * A file's old address, '' for one that gets no redirect: a picture (a site
+ * has thousands, shown inside its pages and not opened by their address), and
+ * a file the old site kept on another host (a CDN), whose visitors do not
+ * come here with the domain. Pure.
+ *
+ * @param array $item
+ * @return string
+ */
+function pg_import_redirect_file_address($item)
+{
+    $url = trim((string) ($item['data']['url'] ?? ''));
+    $host = preg_replace('/^www\./', '', strtolower((string) parse_url($url, PHP_URL_HOST)));
+    $path = (string) parse_url($url, PHP_URL_PATH);
+
+    if (($host === '') || preg_match('/\.(?:jpe?g|jfif|png|gif|webp|avif|hei[cf]|bmp|ico|tiff?|svg)$/i', $path)) {
+        return '';
+    }
+
+    return (preg_replace('#[/:].*$#s', '', (string) ($item['source_key'] ?? '')) === $host) ? $url : '';
 }
 
 /**
@@ -235,7 +260,9 @@ function pg_import_redirect_destination($kind, $id)
             return lang('The form has no page that shows its records.');
         }
 
-        return array('destination_type' => 'url', 'url' => pg_import_redirect_record_url($page['page_name'], $record['reference_code'], $record['address_name'], pg_sw_record_named_on_page($page['page_id'], $record['page_id']), defined('PATH') ? PATH : '/'));
+        $named = (trim((string) $record['address_name']) !== '') ? pg_import_item_named_page($page, $record['page_id']) : '';
+
+        return array('destination_type' => 'url', 'url' => pg_import_redirect_record_url(($named !== '') ? $named : $page['page_name'], $record['reference_code'], $record['address_name'], $named !== '', defined('PATH') ? PATH : '/'));
     }
 
     return '';
@@ -278,7 +305,10 @@ function pg_import_redirect_after($import, $item, $item_id)
         return array(array('result' => 'failed', 'id' => 0, 'reason' => lang('The database is not up to date.')));
     }
 
-    $destination = pg_import_redirect_destination((string) $item['kind'], $item_id);
+    // A file is the link's destination itself, so it is followed when renamed.
+    $destination = ((string) $item['kind'] === 'file')
+        ? array('destination_type' => 'file', 'file_id' => (int) $item_id)
+        : pg_import_redirect_destination((string) $item['kind'], $item_id);
 
     if ($destination === '') {
         return array();
@@ -288,17 +318,22 @@ function pg_import_redirect_after($import, $item, $item_id)
         return array(array('result' => 'skipped', 'id' => 0, 'reason' => $destination));
     }
 
-    $page_name = ($destination['destination_type'] === 'page')
-        ? (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $destination['page_id'] . "'")
-        : '';
+    $own_name = '';
+
+    if ($destination['destination_type'] === 'page') {
+        $own_name = (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $destination['page_id'] . "'");
+    } elseif ($destination['destination_type'] === 'file') {
+        $own_name = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $destination['file_id'] . "'");
+    }
+
     $answers = array();
 
     foreach ($addresses as $index => $address) {
         $name = pg_import_redirect_name($address);
 
-        // The page made under its old address answers there itself, as does
-        // a record shown at its old address.
-        if (($page_name !== '') && pg_import_redirect_is_own_address($name, $page_name)) {
+        // The page or file made under its old address answers there itself, as
+        // does a record shown at its old address.
+        if (($own_name !== '') && pg_import_redirect_is_own_address($name, $own_name)) {
             continue;
         }
 
@@ -575,6 +610,7 @@ function pg_import_redirect_add($import, $name, $destination)
         "destination_type = '" . e($destination['destination_type']) . "'",
         "page_id = '" . (int) ($destination['page_id'] ?? 0) . "'",
         "product_id = '" . (int) ($destination['product_id'] ?? 0) . "'",
+        "file_id = '" . (isset($destination['file_id']) ? (int) $destination['file_id'] : '') . "'",
         "url = '" . e((string) ($destination['url'] ?? '')) . "'",
         "created_user_id = '" . $user_id . "'",
         "created_timestamp = UNIX_TIMESTAMP()",
@@ -602,6 +638,77 @@ function pg_import_redirect_add($import, $name, $destination)
 }
 
 /**
+ * Where a reader's own redirect item leads.
+ *
+ * @param array $data the item's data
+ * @return array|string as pg_import_redirect_destination(), the reason when there is none
+ */
+function pg_import_redirect_item_destination($data)
+{
+    if (!isset($data['product'])) {
+        return array('destination_type' => 'url', 'url' => trim((string) ($data['to'] ?? '')));
+    }
+
+    $product_id = pg_import_redirect_woo_product((array) $data['product']);
+
+    return ($product_id > 0)
+        ? pg_import_redirect_destination('product', $product_id)
+        : lang('No WooCommerce products file imported here made its product. If such a file holds it, import that one first, then this one again.');
+}
+
+/**
+ * The product a WooCommerce products file made of a post of the WordPress
+ * export, 0 for none. Both number it by the post; as every shop counts from
+ * 1, the SKU or the name has to be the product's too. The rows that hold the
+ * number go 30 days after the import (pg_import_swept_kinds()): from then on
+ * the SKU alone tells it.
+ *
+ * @param array $asked key (the products file's source key), sku, name
+ * @return int
+ */
+function pg_import_redirect_woo_product($asked)
+{
+    $rows = (array) db_items("SELECT products.id, products.name, products.short_description
+        FROM import_items
+        JOIN imports ON imports.id = import_items.import_id
+        JOIN products ON products.id = import_items.item_id
+        WHERE import_items.kind = 'product' AND import_items.source_key = '" . e((string) ($asked['key'] ?? '')) . "'
+            AND imports.kind = 'woocommerce' AND imports.status <> 'undone'" . pg_catalog_bin_live_sql('products') . "
+        ORDER BY import_items.id DESC");
+
+    foreach ($rows as $row) {
+        if (pg_import_redirect_is_product($row, (string) ($asked['sku'] ?? ''), (string) ($asked['name'] ?? ''))) {
+            return (int) $row['id'];
+        }
+    }
+
+    $sku = trim((string) ($asked['sku'] ?? ''));
+
+    return ($sku !== '')
+        ? (int) db_value("SELECT id FROM products WHERE name = '" . e($sku) . "'" . pg_catalog_bin_live_sql('products') . " ORDER BY id LIMIT 1")
+        : 0;
+}
+
+/**
+ * Whether a product is the one a post names: by its SKU, or by its name,
+ * which a variation follows with its options ("Tee - Blue"). Pure.
+ *
+ * @param array  $product name (its SKU) and short_description (its name)
+ * @param string $sku
+ * @param string $name
+ * @return bool
+ */
+function pg_import_redirect_is_product($product, $sku, $name)
+{
+    $sku = mb_strtolower(trim($sku));
+    $name = mb_strtolower(trim($name));
+    $has = mb_strtolower(trim((string) $product['short_description']));
+
+    return (($sku !== '') && ($sku === mb_strtolower(trim((string) $product['name']))))
+        || (($name !== '') && (($name === $has) || (strpos($has, $name . ' - ') === 0)));
+}
+
+/**
  * Why a reader's own redirect item is skipped, '' when it is written: the
  * reason the reader gave (data.error), such as a wildcard line. The check
  * asks the short link rules here too; the run asks them as it adds the link
@@ -620,17 +727,24 @@ function pg_import_precheck_redirect($item, $import = array())
         return $error;
     }
 
+    $destination = pg_import_redirect_item_destination($data);
+
+    if (is_string($destination)) {
+        return $destination;
+    }
+
     if (!function_exists('pg_short_link_redirects_ready') || !pg_short_link_redirects_ready()) {
         return lang('The database is not up to date.');
     }
 
-    return pg_import_redirect_problem(pg_import_redirect_name((string) ($data['from'] ?? '')), array('destination_type' => 'url', 'url' => trim((string) ($data['to'] ?? ''))), $import['check']);
+    return pg_import_redirect_problem(pg_import_redirect_name((string) ($data['from'] ?? '')), $destination, $import['check']);
 }
 
 /**
  * A redirect item a reader hands over itself: data from (the old address)
- * and to (an address on this site); one the reader gave a reason against
- * (data.error) is skipped with it.
+ * and to (an address on this site) or product (a WooCommerce product, which
+ * another import made); one the reader gave a reason against (data.error) is
+ * skipped with it.
  *
  * @param array $item
  * @param array $import
@@ -649,8 +763,13 @@ function pg_import_write_redirect($item, $import)
     }
 
     $data = (array) ($item['data'] ?? array());
+    $destination = pg_import_redirect_item_destination($data);
 
-    return pg_import_redirect_add($import, pg_import_redirect_name((string) ($data['from'] ?? '')), array('destination_type' => 'url', 'url' => trim((string) ($data['to'] ?? ''))));
+    if (is_string($destination)) {
+        return array('result' => 'skipped', 'id' => 0, 'reason' => $destination);
+    }
+
+    return pg_import_redirect_add($import, pg_import_redirect_name((string) ($data['from'] ?? '')), $destination);
 }
 
 /**
@@ -682,12 +801,15 @@ function pg_import_redirect_links($import_id)
             short_links.tracking_code,
             short_links.page_id,
             short_links.redirect_code,
+            short_links.file_id,
             page.page_name,
-            products.address_name AS product_address_name
+            products.address_name AS product_address_name,
+            files.name AS file_name
         FROM import_items
         JOIN short_links ON short_links.id = import_items.item_id
         LEFT JOIN page ON short_links.page_id = page.page_id
         LEFT JOIN products ON short_links.product_id = products.id
+        LEFT JOIN files ON short_links.file_id = files.id
         WHERE import_items.import_id = '" . (int) $import_id . "' AND import_items.kind = 'redirect'
         ORDER BY short_links.name");
 }

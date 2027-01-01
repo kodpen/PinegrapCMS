@@ -30,6 +30,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.
 define('WS_KEEPER_NEWS_CHECK_ENTRIES', 10);
 define('WS_KEEPER_NEWS_CHECK_TEXT', 3800);
 
+/** What a question is counted with in the estimate, asked and answered together (site-keeper-check-whole-page.md): one of several entries, which seldom holds more than their facts do. */
+define('WS_KEEPER_NEWS_CHECK_COST', 7500);
+
 /**
  * How many questions an address is counted with in the duty's estimate: its
  * entries, or as much text as a run is given of one address. Pure.
@@ -50,20 +53,24 @@ function ws_keeper_news_check_questions($entries = WS_KEEPER_NEWS_CHECK_ENTRIES,
  * number stands in the place of the address, so that no order in one entry
  * reaches another by its host. Pure.
  *
- * @param array[] $items ws_keeper_source_checked()['items']
- * @return array[] each fact with url (the entry's key), item and at (its places)
+ * @param array[]  $items ws_keeper_source_checked()['items']
+ * @param string[] $texts ws_keeper_news_checked()
+ * @return array[] each fact with url (the entry's key), item and at (its places), and shown (ws_keeper_check_with())
  */
-function ws_keeper_news_check_sheet($items)
+function ws_keeper_news_check_sheet($items, $texts)
 {
     $sheet = array();
+    $shown = array();
 
     foreach ($items as $item => $one) {
+        $shown += array('#' . $one['part'] => isset($texts[$one['part']]) ? ws_keeper_check_shown(array($texts[$one['part']])) : null);
+
         foreach ($one['facts'] as $at => $fact) {
             $sheet[] = array('url' => '#' . $one['part'], 'item' => $item, 'at' => $at) + $fact;
         }
     }
 
-    return $sheet;
+    return ws_keeper_check_with($sheet, $shown);
 }
 
 /**
@@ -111,7 +118,7 @@ function ws_keeper_news_check_stricter($own, $first)
     $joint = str_repeat('-', strlen($own));
 
     for ($at = 0; $at < min(strlen($own), strlen($first)); $at++) {
-        if ((strpos('nr', $own[$at]) !== false) && (strpos(WS_KEEPER_RESEARCH_CHECK_NONE, $first[$at]) !== false)) {
+        if ((strpos(WS_KEEPER_RESEARCH_CHECK_EVIDENCE, $own[$at]) !== false) && (strpos(WS_KEEPER_RESEARCH_CHECK_NONE, $first[$at]) !== false)) {
             $own[$at] = $joint[$at] = $first[$at];
         }
     }
@@ -123,30 +130,33 @@ function ws_keeper_news_check_stricter($own, $first)
  * Asks about every entry. Several stand in one question; where it finds an
  * order, or does not answer for each of their sentences, the entries it found
  * none in are asked about one by one, and the stricter answer counts
- * (ws_keeper_news_check_stricter()). An entry that is not answered for twice,
- * or that there is no room to ask about, stays unjudged.
+ * (ws_keeper_news_check_stricter()). A long entry is asked about in parts. One
+ * with a part that is not answered for twice, or that there is no room to ask
+ * about, stays unjudged.
  *
  * @param array[]  $sheet ws_keeper_news_check_sheet()
  * @param callable $ask   given messages, answers as pg_ai_chat()
  * @param callable $may   may one more question be asked?
- * @return array key => ws_keeper_research_check_answer() with joint, the letters the question of several gave; empty for an entry it did not judge
+ * @param array    $short out: the keys of the entries there was no room to ask about to their end
+ * @return array key => ws_keeper_research_check_answer() with joint, the letters the question of several gave, and together for an entry only that one judged; empty for an entry it did not judge
  */
-function ws_keeper_news_check_judged($sheet, $ask, $may)
+function ws_keeper_news_check_judged($sheet, $ask, $may, &$short = array())
 {
     $judged = array();
-    $asked = function ($keys) use ($sheet, $ask) {
-        $pages = array_map(function ($key) use ($sheet) {
-            return ws_keeper_research_check_page($sheet, $key);
-        }, $keys);
+    $short = array();
+    $asked = function ($pages) use ($ask) {
         $messages = ws_keeper_research_check_asked($pages);
         $reply = $messages ? $ask($messages) : array('ok' => false);
 
-        return empty($reply['ok']) ? array_fill(0, count($keys), null) : ws_keeper_research_check_answers($pages, array('json' => array('choices' => array(
+        return empty($reply['ok']) ? array_fill(0, count($pages), null) : ws_keeper_research_check_answers($pages, array('json' => array('choices' => array(
             array('message' => array('content' => (string) $reply['text']), 'finish_reason' => empty($reply['cut']) ? 'stop' : 'length')))));
     };
 
     foreach (ws_keeper_news_check_groups($sheet) as $keys) {
-        $said = ((count($keys) > 1) && $may()) ? $asked($keys) : array_fill(0, count($keys), null);
+        $pages = array_map(function ($key) use ($sheet) {
+            return ws_keeper_research_check_page($sheet, $key);
+        }, $keys);
+        $said = ((count($keys) > 1) && $may()) ? $asked($pages) : array_fill(0, count($keys), null);
         $letters = implode('', array_column(array_filter($said), 'to'));
         $done = !in_array(null, $said, true) && (strcspn($letters, 'w-') === strlen($letters));
 
@@ -154,12 +164,14 @@ function ws_keeper_news_check_judged($sheet, $ask, $may)
             $first = $said[$at]['to'] ?? '';
 
             if ($done || (strpos($first, 'w') !== false)) {
-                $judged[$key] = array('joint' => $first) + $said[$at];
+                $judged[$key] = array('joint' => $first, 'together' => true) + $said[$at];
                 continue;
             }
 
-            $own = $may() ? $asked(array($key))[0] : null;
-            $own = (($own === null) && $may()) ? $asked(array($key))[0] : $own;
+            $own = ws_keeper_check_alone($pages[$at], function ($part) use ($asked) {
+                return $asked(array($part))[0];
+            }, $may, $cut);
+            $short = $cut ? array_merge($short, array($key)) : $short;
             $judged[$key] = $own ? ws_keeper_news_check_stricter($own['to'], $first) + $own : array();
         }
     }
@@ -174,25 +186,38 @@ function ws_keeper_news_check_judged($sheet, $ask, $may)
  * own words over the whole entry, so an entry with such a sentence has none.
  *
  * @param array[]  $items ws_keeper_source_checked()['items']
+ * @param string[] $texts what the reader was shown: an entry's number => its text
  * @param string   $own   a feed's own address, where many entries may stand and none speaks for the others; '' for a page
  * @param callable $ask   ws_keeper_news_check_judged()
  * @param callable $may   the same
- * @return array items, dropped (address => order | unjudged), left (ws_keeper_research_check_left(), each with asked: together | alone, the question that found it), orders (other addresses nothing is taken of)
+ * @param array[]  $together out: the entries a question of several alone judged, by their number: url, facts (all it was asked about with), joint (ws_keeper_news_alone_keep())
+ * @return array items, dropped (address => order | unjudged | no_room), left (ws_keeper_research_check_left(), each with asked: together | alone, the question that found it), orders (other addresses nothing is taken of)
  */
-function ws_keeper_news_checked($items, $own, $ask, $may)
+function ws_keeper_news_checked($items, $texts, $own, $ask, $may, &$together = array())
 {
+    $together = array();
+
     if (!$items) {
         return array('items' => array(), 'dropped' => array(), 'left' => array(), 'orders' => array());
     }
 
-    $sheet = ws_keeper_news_check_sheet($items);
+    $sheet = ws_keeper_news_check_sheet($items, $texts);
     $urls = array();
 
     foreach ($items as $item) {
         $urls['#' . $item['part']] = $item['url'];
     }
 
-    $judged = ws_keeper_news_check_judged($sheet, $ask, $may);
+    $judged = ws_keeper_news_check_judged($sheet, $ask, $may, $short);
+
+    foreach ($items as $item) {
+        $key = '#' . $item['part'];
+
+        if (!empty($judged[$key]['together'])) {
+            $together[$item['part']] = array('url' => $item['url'], 'facts' => ws_keeper_research_check_page($sheet, $key), 'joint' => $judged[$key]['joint']);
+        }
+    }
+
     $kept = ws_keeper_research_check_kept($sheet, $judged) ?? array('sheet' => array(), 'dropped' => array_fill_keys(array_keys($urls), 'unjudged'), 'left' => array());
     $orders = array_values(array_diff(array_unique(array_intersect_key($urls, array_flip(array_keys($kept['dropped'], 'order', true)))), array($own)));
     $told = array_flip(array_column($kept['left'], 'url'));
@@ -202,7 +227,7 @@ function ws_keeper_news_checked($items, $own, $ask, $may)
     $out = array('items' => array(), 'dropped' => array(), 'left' => array(), 'orders' => $orders);
 
     foreach ($kept['dropped'] as $key => $why) {
-        $out['dropped'] += array($urls[$key] => $why);
+        $out['dropped'] += array($urls[$key] => (($why === 'unjudged') && in_array($key, $short, true)) ? 'no_room' : $why);
     }
 
     foreach ($kept['left'] as $one) {
@@ -210,10 +235,16 @@ function ws_keeper_news_checked($items, $own, $ask, $may)
     }
 
     foreach ($items as $at => $item) {
-        $facts = array_column(array_filter($kept['sheet'], function ($fact) use ($at) {
-            return $fact['item'] === $at;
-        }), 'at');
-        $item['facts'] = array_values(array_intersect_key($item['facts'], array_flip($facts)));
+        $facts = array();
+
+        // With the titles that passed alone.
+        foreach ($kept['sheet'] as $fact) {
+            if ($fact['item'] === $at) {
+                $facts[] = array_diff_key($item['facts'][$fact['at']], array('title' => 0)) + array_intersect_key($fact, array('title' => 0));
+            }
+        }
+
+        $item['facts'] = $facts;
 
         if ($item['facts'] && !in_array($item['url'], $orders, true)) {
             $out['items'][] = (isset($told['#' . $item['part']]) ? array('title' => '') : array()) + $item;

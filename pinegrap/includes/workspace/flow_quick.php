@@ -544,6 +544,10 @@ function ws_flow_quick_after_order_days($graph)
 function ws_flow_quick_overlaps($recipes, $flows, $graphs)
 {
     $notes = array('thank_order' => '', 'ask_review' => '', 'win_back' => '');
+    // The recipes of the shop's automatic e-mails, by the start of each. Two
+    // flows on "A product is ordered" are for two products, so it has none.
+    $same = array('cart_left' => 'order.abandoned', 'review_due' => 'order.review_due', 'ask_review' => 'order.review_due', 'credit_ending_mail' => 'credit.expiring',
+        'access_ending' => 'access.ending', 'subscription_price' => 'subscription.price_changed', 'subscription_changed' => 'subscription.updated', 'order_shipped_mail' => 'order.shipped');
 
     foreach ((array) $flows as $flow) {
         $graph = $graphs[(int) $flow['id']] ?? null;
@@ -571,8 +575,20 @@ function ws_flow_quick_overlaps($recipes, $flows, $graphs)
         }
 
         foreach (ws_flow_quick_person_mails($graph, 'order.delivered') as $mail) {
-            if (($mail['purpose'] === 'marketing') && ($notes['ask_review'] === '')) {
-                $notes['ask_review'] = lang(array('string' => 'Your flow “{var:1}” already writes to the customer after a delivery. If that e-mail asks for a review, the customer is asked twice.', 'vars' => array($flow['name'])));
+            if ($mail['purpose'] !== 'marketing') {
+                continue;
+            }
+
+            foreach (array('ask_review', 'review_due') as $key) {
+                if (($notes[$key] ?? '') === '') {
+                    $notes[$key] = lang(array('string' => 'Your flow “{var:1}” already writes to the customer after a delivery. If that e-mail asks for a review, the customer is asked twice.', 'vars' => array($flow['name'])));
+                }
+            }
+        }
+
+        foreach ($same as $key => $event) {
+            if ((($notes[$key] ?? '') === '') && ws_flow_quick_person_mails($graph, $event)) {
+                $notes[$key] = lang(array('string' => 'Your flow “{var:1}” already sends the customer an e-mail for this. With this one the customer gets both.', 'vars' => array($flow['name'])));
             }
         }
     }

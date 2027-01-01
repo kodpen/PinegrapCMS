@@ -61,6 +61,7 @@ foreach (array(
 	'includes/fn/privacy.php'                 => array('_pg_privacy_erase_write', 'pg_privacy_erase_set'),
 	'includes/fn/privacy_copied_texts.php'    => array('pg_privacy_names_like'),
 	'includes/fn/privacy_gift_recipients.php' => array('pg_privacy_gift_person', 'pg_privacy_gift_find', 'pg_privacy_gift_states', 'pg_privacy_gift_places', 'pg_privacy_gift_write', 'pg_privacy_gift_papers'),
+	'includes/fn/subscription_first_orders.php' => array('pg_subscription_first_orders_running', 'pg_subscription_first_recipients_running'),
 ) as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
 
@@ -83,12 +84,13 @@ foreach (array(
 	'orders'                    => 'id, order_number, status, type, billing_first_name, billing_last_name, billing_address_1, billing_address_2, billing_district, billing_city, billing_state, billing_zip_code, billing_country, billing_phone_number, special_instructions',
 	'ship_tos'                  => 'id, order_id, ship_date, delivery_date, ' . $address,
 	'address_book'              => 'id, user_id_unused, user, ' . $address,
-	'order_items'               => 'id, order_id, ship_to_id, quantity, show_shipped_quantity, shipped_quantity',
+	'order_items'               => 'id, order_id, ship_to_id, quantity, show_shipped_quantity, shipped_quantity, recurring_profile_id, recurring_profile_enabled',
 	'shipping_tracking_numbers' => 'id, order_id, ship_to_id, number, status, status_at, source, shipped_at, delivered_at',
 	'shipment_labels'           => 'id, order_id, ship_to_id, label_file',
 	'erp_waybills'              => 'id, order_id, ship_to_id, account_title, account_address, ship_to_title, ship_to_address, ship_to_district, ship_to_city, ship_to_state, notes',
 	'form_data'                 => 'id, order_id, ship_to_id, data, file_id',
 	'order_documents'           => 'id, order_id',
+	'subscriptions'             => 'id, user_id, order_id, order_item_id, address_book_id, status',
 	'files'                     => 'id, erp_doc_type, erp_doc_id',
 ) as $table => $columns) {
 	$typed = array_map(function ($column) {
@@ -113,6 +115,7 @@ $gifts = pg_privacy_gift_choose($rows, $in['ticked'] ?? array());
 $out = array('states' => array_map(function ($row) { return $row['state']; }, $rows), 'papers' => pg_privacy_gift_papers($rows)) + $gifts;
 $out['done'] = pg_privacy_gift_write($gifts['chosen'], true, 'Deleted customer');
 $out['files'] = state::$files;
+$out['first_orders'] = array_map(function ($id) { return pg_subscription_first_orders_running(array((int) $id)); }, $in['first_orders'] ?? array());
 $out['again'] = array_keys(pg_privacy_gift_find($scope, array('contacts' => $in['contacts'] ?? array())));
 
 foreach (array('ship_tos', 'orders', 'shipment_labels', 'erp_waybills', 'form_data') as $table) {

@@ -81,6 +81,9 @@ function test_account_bought_access_stands_after_the_orders()
 		account_bought_access_test_el('responsive', array(account_bought_access_test_el('t', array(
 			account_bought_access_test_el('b', array(account_bought_access_test_loop('account.orders')), array('tag' => 'tbody'))), array('tag' => 'table')))))), 'outside a table');
 	pg_assert_same('yes [O *]', account_bought_access_test_shape(array(account_bought_access_test_loop('account.orders'))), 'a bare list');
+	pg_assert_same('yes [[when [head] [history]] * L]', account_bought_access_test_shape(array(
+		account_bought_access_test_el('when', array(account_bought_access_test_el('head'), $history), array('_bindings' => array('eo_visible_if' => 'has_orders'))),
+		account_bought_access_test_loop())), 'the section in a box shown with orders alone');
 }
 
 function test_account_bought_access_without_an_order_history()
@@ -97,7 +100,7 @@ function test_account_bought_access_without_an_order_history()
 function test_account_bought_access_wiring()
 {
 	$body = pg_test_function_source('_render_system_widget_my_account');
-	$place = strpos($body, 'pg_acct_place_bought_access($tree_decoded, pg_acct_bought_access_html(pg_order_access_bought($viewer[\'id\'], date(\'Y-m-d\'))));');
+	$place = strpos($body, 'pg_acct_bought_access_html(pg_order_access_bought($viewer[\'id\'], date(\'Y-m-d\')))));');
 
 	pg_assert_true($place !== false, 'the member\'s own rows');
 	pg_assert_true($place < strpos($body, 'pg_cf_apply_section_bindings('), 'before an empty order history is dropped');

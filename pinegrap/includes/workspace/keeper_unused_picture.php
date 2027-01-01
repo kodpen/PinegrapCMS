@@ -55,9 +55,9 @@ function ws_keeper_run_unused($config, $lines, $counts)
     foreach ((array) $lines as $line) {
         $why = (string) ($line['values']['why'] ?? '');
 
-        // An article on a subject the site has, a new record that rests on
-        // nothing read, a proposal that waits already or found no room.
-        if ((((string) $line['kind'] === 'refused') && (($why === 'twin') || in_array((string) ($line['values']['record_type'] ?? ''), array('record_new', 'product_new'), true)))
+        // An article on a subject the site has or without a fact, a new
+        // record that rests on nothing read, a proposal that waits already or found no room.
+        if ((((string) $line['kind'] === 'refused') && (in_array($why, array('twin', 'factless'), true) || in_array((string) ($line['values']['record_type'] ?? ''), array('record_new', 'product_new'), true)))
             || (((string) $line['kind'] === 'not_done') && in_array($why, array('full', 'waits'), true))) {
             return true;
         }

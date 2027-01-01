@@ -9,7 +9,9 @@
  * unless something else the buyer bought still gives the folder. A
  * subscription that ended because every payment on the receipt was made
  * closes nothing: the buyer paid for all of it. A product with days gave
- * them with each paid order; those run out on their own.
+ * them with each paid order; those run out on their own. A skipped delivery
+ * ends the access with the paid period, the day left out
+ * (subscription_folder_access_skip.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -48,23 +50,44 @@ function pg_subscription_folder_access_sql($where)
 {
     return "SELECT s.id, s.order_id, s.order_item_id, s.status, s.created_at,
             oi.product_id AS first_product_id, oi.recurring_number_of_payments, oi.recurring_start_date,
-            (SELECT COUNT(*) FROM subscription_events AS e WHERE (e.subscription_id = s.id) AND (e.kind = 'renewed')) AS renewed_count
+            (SELECT COUNT(*) FROM subscription_events AS e WHERE (e.subscription_id = s.id) AND (e.kind = 'renewed')) AS renewed_count,
+            " . pg_subscription_skip_last_sql() . "
         FROM subscriptions AS s
         LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
         WHERE " . $where;
 }
 
 /**
- * The order lines whose access ended with their subscription: lines without
- * days, of the first order or of a renewal, whose subscription is over
- * (pg_subscription_folder_access_over()) or was charged with another product
- * since (pg_subscription_folder_access_left()).
+ * The order lines whose access ended with their subscription
+ * (pg_subscription_folder_access_line_ends()), one whose day left out by a skip
+ * has gone by included: its next payment opens the folder again, no line of an
+ * earlier order does.
  *
  * @param array $lines    rows: order_item_id, private_days, order_id
  * @param int   $order_id the order of lines that do not name theirs
  * @return array order item id => true
  */
 function pg_subscription_folder_access_ended_lines(array $lines, $order_id = 0)
+{
+    $today = date('Y-m-d');
+
+    return array_fill_keys(array_keys(array_filter(pg_subscription_folder_access_line_ends($lines, $order_id), function ($end) use ($today) {
+        return $end < $today;
+    })), true);
+}
+
+/**
+ * The order lines without days whose access has an end, of the first order or
+ * of a renewal: '' for one whose subscription is over
+ * (pg_subscription_folder_access_over()) or was charged with another product
+ * since (pg_subscription_folder_access_left()), the day left out while a
+ * skip stands.
+ *
+ * @param array $lines    rows: order_item_id, private_days, order_id
+ * @param int   $order_id the order of lines that do not name theirs
+ * @return array order item id => '' or the last day, Y-m-d
+ */
+function pg_subscription_folder_access_line_ends(array $lines, $order_id = 0)
 {
     $items = array();
     $orders = array();
@@ -88,7 +111,9 @@ function pg_subscription_folder_access_ended_lines(array $lines, $order_id = 0)
         $renewals[(int) $event['subscription_id']][] = (int) $event['order_id'];
     }
 
-    $rows = (array) db_items(pg_subscription_folder_access_sql("(s.order_item_id IN (" . implode(', ', $items) . "))"
+    // By the line's order, which has an index: by the line alone every
+    // subscription of the shop is read.
+    $rows = (array) db_items(pg_subscription_folder_access_sql("((s.order_id IN (" . implode(', ', array_keys($orders)) . ")) AND (s.order_item_id IN (" . implode(', ', $items) . ")))"
         . ($renewals ? " OR (s.id IN (" . implode(', ', array_keys($renewals)) . "))" : '')));
     $ended = array();
 
@@ -102,14 +127,18 @@ function pg_subscription_folder_access_ended_lines(array $lines, $order_id = 0)
     foreach ($rows as $row) {
         $over = pg_subscription_folder_access_over($row);
         $left = pg_subscription_folder_access_left($row, $charged[(int) $row['id']] ?? array());
-
-        if ($over || isset($left[(int) $row['order_id']])) {
-            $ended[(int) $row['order_item_id']] = true;
-        }
+        $skipped = pg_subscription_skip_left_out($row);
+        $own = array((int) $row['order_id'] => array((int) $row['order_item_id']));
 
         foreach ($renewals[(int) $row['id']] ?? array() as $renewal_id) {
-            if ($over || isset($left[$renewal_id])) {
-                $ended += array_fill_keys($orders[$renewal_id], true);
+            $own[$renewal_id] = $orders[$renewal_id];
+        }
+
+        foreach ($own as $own_id => $own_items) {
+            if ($over || isset($left[$own_id])) {
+                $ended = array_fill_keys($own_items, '') + $ended;
+            } elseif ($skipped !== '') {
+                $ended += array_fill_keys($own_items, $skipped);
             }
         }
     }
@@ -118,7 +147,9 @@ function pg_subscription_folder_access_ended_lines(array $lines, $order_id = 0)
 }
 
 /**
- * The lines without those whose access ended with their subscription.
+ * The lines without those whose subscription is over or left their product.
+ * One whose subscription skips a delivery carries the last day it gives, also
+ * a past one, as until (pg_order_folder_access_bought_until()).
  *
  * @param array $lines    rows: order_item_id, private_days, order_id
  * @param int   $order_id the order of lines that do not name theirs
@@ -126,16 +157,25 @@ function pg_subscription_folder_access_ended_lines(array $lines, $order_id = 0)
  */
 function pg_subscription_folder_access_running_lines(array $lines, $order_id = 0)
 {
-    $ended = pg_subscription_folder_access_ended_lines($lines, $order_id);
+    $ends = pg_subscription_folder_access_line_ends($lines, $order_id);
+    $running = array();
 
-    return array_values(array_filter($lines, function ($line) use ($ended) {
-        return !isset($ended[(int) $line['order_item_id']]);
-    }));
+    foreach ($lines as $line) {
+        $end = $ends[(int) $line['order_item_id']] ?? null;
+
+        if ($end !== '') {
+            $running[] = ($end === null) ? $line : array('until' => $end) + $line;
+        }
+    }
+
+    return $running;
 }
 
 /**
  * Closes the folders a subscription that just ended gave its buyer, called
- * once by the write that ended it (pg_subscription_folder_access_close()).
+ * once by the write that ended it (pg_subscription_folder_access_close()). A
+ * skip that closed them already is not closed again: what the shop opened by
+ * hand since stays.
  *
  * @param int $id the subscription, written as ended already
  * @return int the folders closed or shortened
@@ -145,6 +185,12 @@ function pg_subscription_folder_access_end($id)
     $row = db_item(pg_subscription_folder_access_sql("s.id = '" . (int) $id . "'"));
 
     if (!is_array($row) || !pg_subscription_folder_access_over($row)) {
+        return 0;
+    }
+
+    $skipped = pg_subscription_skip_left_out($row);
+
+    if (($skipped !== '') && ($skipped < date('Y-m-d'))) {
         return 0;
     }
 
@@ -170,13 +216,14 @@ function pg_subscription_folder_access_gave($row, array $order_ids)
         ORDER BY id ASC") as $order) {
         $user_id = pg_order_rights_user_id($order);
 
-        foreach (($user_id > 0) ? pg_order_folder_access_lines($order['id']) : array() as $line) {
+        foreach (pg_order_folder_access_lines($order['id']) as $line) {
             $folder = (int) $line['private_folder'];
+            $account = (int) ($line['given_user_id'] ?? $user_id);
 
             // Beside the subscription's line the first order may hold others.
-            if (((int) $line['quantity'] > 0) && ((int) $line['private_days'] <= 0) && ($folder > 0) && ($folder !== (int) ECOMMERCE_PRIVATE_FOLDER_ID)
+            if (($account > 0) && ((int) $line['quantity'] > 0) && ((int) $line['private_days'] <= 0) && ($folder > 0) && ($folder !== (int) ECOMMERCE_PRIVATE_FOLDER_ID)
                 && (((int) $order['id'] !== (int) $row['order_id']) || ((int) $line['order_item_id'] === (int) $row['order_item_id']))) {
-                $gave += array($user_id . '-' . $folder => array('user_id' => $user_id, 'folder' => $folder, 'order' => $order));
+                $gave += array($account . '-' . $folder => array('user_id' => $account, 'folder' => $folder, 'order' => $order));
             }
         }
     }

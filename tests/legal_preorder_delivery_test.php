@@ -21,9 +21,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 /** A line of an order, sold on pre-order when it has a day. */
-function legal_preorder_line($name, $day = '')
+function legal_preorder_line($name, $day = '', $ships = true)
 {
-	return array('name' => $name . (($day !== '') ? ' - Pre-order, ships from ' . $day : ''), 'quantity' => 1, 'unit_price' => 1000, 'line_total' => 1000, 'title' => $name, 'preorder_day' => $day);
+	return array('name' => $name . (($day !== '') ? ' - Pre-order, ships from ' . $day : ''), 'quantity' => 1, 'unit_price' => 1000, 'line_total' => 1000, 'title' => $name, 'preorder_day' => $day, 'preorder_ships' => $ships);
 }
 
 /** The delivery part of a shipped document for these lines, as printed. */
@@ -70,6 +70,7 @@ function test_legal_preorder_sentence_names_each_product_with_its_day()
 	pg_assert_same('Pre-order in this order: Hydrangea, delivered from 10/4/2027; Rose, delivered from 10/4/2027.', pg_legal_document_preorder_text(array($plant, $rose)), 'the same day');
 	pg_assert_same('Pre-order in this order: Hydrangea, delivered from 10/4/2027; Fig, delivered from 1/5/2027.', pg_legal_document_preorder_text(array($plant, $fig)), 'two days');
 	pg_assert_same('Pre-order in this order: Hydrangea, delivered from 10/4/2027.', pg_legal_document_preorder_text(array($plant, $plant)), 'sent to two addresses');
+	pg_assert_same('Pre-order in this order: Hydrangea, delivered from 10/4/2027; Plant care, the e-book, available from 1/5/2027.', pg_legal_document_preorder_text(array($plant, legal_preorder_line('Plant care, the e-book', '1/5/2027', false))), 'a file is not delivered');
 }
 
 // Every shipped text says that the thirty days do not hold for a pre-order,
@@ -77,7 +78,7 @@ function test_legal_preorder_sentence_names_each_product_with_its_day()
 function test_legal_preorder_shipped_paragraphs()
 {
 	$limits = array('en' => 'within thirty days', 'tr' => 'otuz gün');
-	$except = array('en' => ' at the latest, except for a product sold as a pre-order, which is delivered from the day named for it and agreed with the order.', 'tr' => '; ön satış olarak satılan ürün bunun dışındadır, bu ürün kendisi için belirtilen ve siparişle kararlaştırılan günden itibaren teslim edilir.');
+	$except = array('en' => ' at the latest, except for a product sold as a pre-order, which is delivered, or made available if it is not shipped, from the day named for it and agreed with the order.', 'tr' => '; ön satış olarak satılan ürün bunun dışındadır, bu ürün kendisi için belirtilen ve siparişle kararlaştırılan günden itibaren teslim edilir, gönderilmeyen bir ürünse kullanıma açılır.');
 	$shipped = legal_preorder_shipped();
 
 	pg_assert_same(4, count($shipped), 'a new language brings its words here');

@@ -152,6 +152,8 @@
 - approval-guests-wait-send.md: An approval request an application makes to people outside the team is sent when a person of the staff presses Send; the card, the states of an e-mail, the API's fields, the bell (#21615)
 - approval-line-who-decided.md: The inbox and bell line of an approval request: what a reader who answered already sees, and the sentence naming who decided a closed one (#21088)
 - approvals-hunt.md: Bug hunt of Workspace approval requests (2026-12-19, #16624): a deadline past the column, Take back after the deadline, a deleted request message
+- assist-apply-none-whole-job.md: "Apply none" of a flow's assistant box holds approved changes for an open question and a request at work; a refusal closes what a later answer brings; whose that proposal is [decision: here]
+- assist-deciders-days-hunt.md: Bug hunt of a flow's assistant job that waits for days while its deciders change: what each change does to the card, the bell line and the decision; fixed, tried, left
 - assist-diff-record-picture.md: The drawer ("See the difference") and the work card of a flow's job show the picture an upload field gets - site file, canvas, made picture, photo - by the reader's right on it
 - assist-form-new-hunt.md: Second bug hunt of the assistant job's "Creating forms and fields" area (form_new, propose_form, the new form's drawer): what was read, fixed and left
 - assist-job-api-hunt.md: Bug hunt of an assistant job on the external API and the MCP server (api_assist_jobs.php): two faults fixed, what read clean, what was left [decision: decisions-made-workspace-86.md]
@@ -159,6 +161,7 @@
 - assist-notes-answers-hunt.md: Bug hunt of the assistant box's working notes and of the answers on its work card (2026-12-08): the rule offered in a non-Latin script was lost; what read clean, what is left
 - assist-outside-sources-hunt.md: Bug hunt of the assistant box's outside sources (includes/workspace/assist_outside.php, workspace_flow_assist_outside.js, 2026-12-19): the faults fixed, what was read clean
 - assist-picture-file-gone.md: A picture of a flow's assistant job whose file is gone from the disk or the storage: why the job stopped with a ValueError on PHP 8, what it answers now, how a picture's size is read safely
+- assist-stopped-job-closes.md: The proposals of a flow's assistant job whose run was cancelled, or whose flow was deleted, close when their decision time ends, always with Close; who runs the closing [decision: here]
 - assist-translations-hunt.md: Bug hunt of the translations an assistant's job writes (2026-12-19): a translation that shows nothing is refused; Undo puts an engine's text back with its engine; the 300-text cap left [decision: here]
 - assist-trial-second-hunt.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - assist-upkeep-hunt.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
@@ -169,6 +172,7 @@
 - assistant-answer-counts.md: Pinegrap AI's answer held against the proposals that are kept (AA1): which new record a call goes on, one card for a repeated one, what is left out, told once, the server's line under it
 - assistant-answer-inner.md: What is taken out of an assistant's answer before it is read (AT5): a card's id (c33), a bare record id, a half sentence taken back, a UTC time; what stays; where the filter runs
 - assistant-answer-readers.md: The rule for what an assistant's answer may draw on where others read it: the place itself and the public channels; how the place is put on the asker, which gates ask it, what is told instead (#21725) [decision: here]
+- assistant-answers-by-field-name.md: propose_change on a form record by the form's own field name: where code turns the call into "answers", which name wins, what is refused and how (ai_form_answers.php)
 - assistant-answers-others-hunt.md: Bug hunt over an assistant's answers in a channel, on a task and in a long talk: lists cut in silence, states of proposals, its own work (#22846)
 - assistant-answers-true-hunt.md: Bug hunt over plans/assistant-answers-true.md (AT1-AT9): what an assistant's tools and cards say of amounts, names, dates, undoing and screens; what was fixed, what read clean
 - assistant-asked-together-one-chain.md: Changes asked for in one sentence on one record and what hangs on it go as one chain in the order asked; where Pinegrap AI is told so, and which single cards a chain takes the place of
@@ -445,6 +449,8 @@
 - assistant-work-list-true-rows.md: What a proposing call leaves on the work list of an assistant's answer: "Prepared a proposal" only where one was, "Proposal not made" for a refused one, no row for rules (#22588)
 - assistant-writes-at-once.md: Once a person's own plans or memory were opened in a conversation, no assistant writes with no card where others read: which tools ask, which do not and why, the leave of a job, the card's sentence [decision: here]
 - assistants-pane-hunt.md: Bug hunt of the assistants pane, the permission window with its four stops and the row Do not touch (2026-12-31): what was fixed, what read clean, what was left
+- assistants-waited-for-at-once.md: At most three web requests wait for Pinegrap AI, a model assistant or an MCP agent at a time (WS_RUN_SLOTS, run_lock.php), so a small host's five PHP workers are never all taken; what happens past it
+- automatic-emails-as-flows-hunt.md: Bug hunt of the seven automatic e-mails kept and edited as flows (2027-01-01): an SMS box added, two flows, a pause, the owner disabled, the survey beside the review; fixed, read clean, left
 - automation-flows-api.md: Automation flows in the external API and MCP with the Workspace off (#9257): the flows module of api_modules(), what it merges, the scopes and their ceiling, how it is tested
 - automation-flows-bell.md: The bell with the Workspace off (#9288): the inbox lines flows, mail and Data write show and wake devices (#16047); no other Workspace line [decision: here]
 - automation-flows-decisions.md: Automation flows outside the Workspace (owner #8961, M1a): on at every site behind the right only, the one gate, the boxes that need the Workspace, what stays inside it, where each part is [decision: decisions-made-product-47.md, decisions-made-workspace-20.md, decisions-made-workspace-21.md, decisions-made-workspace-76.md]
@@ -535,6 +541,7 @@
 - change-kind-maintenance-page.md: Change kind maintenance_page: "Maintenance page on" as a card a person applies and undoes while the site is closed; its writer, its mark, when Undo refuses, how the Site keeper turns it on [decision: decisions-made-product-437.md]
 - change-list-refusals.md: Why a proposed list value (a form's fields, a poll's choices, answers, an offer's conditions, a product's options) is refused, told with the entry and what is wrong with it
 - change-order-cancel-money.md: What a card, a chain's step, a scheduled "cancel", the API and an assistant say of the money of an order a change cancelled: refunded, to give back by hand, no clear answer
+- change-order-state-card.md: What the card of a change that cancels or restores an order, or refunds a return, says before the press, which function gives each sentence, and when it says nothing (#24230)
 - change-tier-fields.md: Fields a kind marks as tier 3 (a file's folder, tax, offer dates, mail addresses), a contact's opt-in and replaced address, the journal's line of a held field, how a new field gets its tier [decision: decisions-made-product-444.md]
 - changes-29-december-hunt.md: The Workspace, panel and designer changes of 29 December 2026 walked together - which pairs were tried in the browser, what was fixed, read clean and left
 - channel-activity-hunt.md: Bug hunt of the channel Activity tab (2026-12-19): what was fixed, what read clean, what was left
@@ -659,6 +666,7 @@
 - data-tables-screen.md: The Data screen with the Workspace off (#15959): its gate, the screen's actions the switch lets through, the channel parts left out, the problem line of a table tied to a channel
 - data-view.md: A Data table shown on a site page (#15961): the description's check with columns and where, the site reader and the columns it hands out, the SVG chart, the HTML table, the staff line
 - data-window-refused-form.md: A refused form of the Data screen (New table, a table's name, a new or changed column, the import card) comes back open with what was typed and the field marked
+- deleted-agent-lines.md: What a deleted agent wrote stays under its old name on the guest page and the team's screen; what ws_agents_deleted keeps, and which lines of its application are an agent's [decision: decisions-made-schema-148.md]
 - department-split-hunt.md: Hunt of a department split in two and archived (#19051): what follows its people, tasks, repeats, channels, mail and days off, the faults fixed, what was left
 - design-collections-hunt.md: Every ready design's collections tried for an assistant (create, publish, seen by a visitor): what was found, starting values of draft_post, what was read clean
 - design-shop-events-hunt.md: Bug hunt of what an assistant adds to the ready designs' shops, calendars and bookings, as a visitor sees it: mended, read clean, decided [decision: decisions-made-product-469.md]
@@ -727,7 +735,7 @@
 - job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not [decision: here]
 - job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself [decision: decisions-made-product-435.md, decisions-made-product-449.md, decisions-made-product-451.md]
 - job-outside-words-missing-record.md: A read by a number no record has does not mark an assistant's job as knowing outside words (ws_outside_words_missing): what is asked, what still marks, what the answer says of a collection's number [decision: here]
-- job-outside-words-switch.md: After words from outside, what a job writes or publishes for people outside the team waits for a person unless the box's own switch (outside_texts) lets it; what the switch is and who turns it on
+- job-outside-words-switch.md: After words from outside, what a job writes or publishes for people outside the team waits for a person unless the box's own switch (outside_texts) lets it; what the switch is and who turns it on [decision: here]
 - job-post-with-cover.md: A job (the Site keeper's too) makes a post with its cover in one change: a cover that fails, the text first, two posts in one run, the alt text, what Undo takes (#22576)
 - keeper-asks-on-screen.md: "Run now" and "Tell the keeper" on the Site keeper's screen: when they are offered, why the answer says only that it started, one token for one press
 - keeper-cover-left-told.md: What the Site keeper says when an article has no cover, or its cover has no logo: the reasons, where they are kept, the run's sentence and the mail of a published article (#23661)
@@ -759,6 +767,7 @@
 - law-office-seams-hunt.md: Second bug hunt of a law office (2026-12-29, #23168), form to invoices, signatures, guest, calls, erasure: one fault fixed, what read clean and what was not tried
 - leave-bookings-other-ways.md: What /away, a holiday added in the settings, the API, a Pinegrap AI card and Edit User say when a leave or a switched-off account leaves bookings ahead
 - leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings [decision: here]
+- leave-given-twice.md: A leave over days the person is away on already is refused (every writer, same words), and the inbox line about a removed or shortened leave names only the days that became free [decision: here]
 - leave-names-bookings.md: A leave or day off saved on the Work Calendar, My calendar or the Planning Board over bookings already made: the notice with their number and its link, who gets it, where the count comes from
 - let-people-know-record-tags.md: A "Let people know" line draws the # tags of its text for its reader in the bell, the phone's notice, the Workspace inbox and the API's inbox (notice_words.php, PR #21448)
 - licence-card-allowance-hunt.md: Bug hunt of the licence card and the Pinegrap AI allowance of the day (#23921): six faults fixed (old key's hold, ended campaign, half answer, count of yesterday), what read clean, what was left
@@ -767,9 +776,10 @@
 - link-preview-written.md: Which message gets a link preview for which address (link_preview_written.php): a message an assistant or a flow wrote only for an address of the site, one a person listed or one the run opened [decision: here]
 - mail-add-sheet.md: Add a mailbox as the three-step sheet (EM5 #11175): Choose, Sign in, Details; the provider buttons on the site's own applications, the return, Test connection before the box is stored, Finish
 - mail-add-waiting.md: After Add a mailbox's Test connection: the answer, Details opened again on the page and in the settings dialog, the "waiting for its last step" row with Continue and Discard (#12696)
-- mail-answer-left.md: When a Workspace e-mail answer counts as an answer (#19034): a cancelled or failed one gives back "waiting" and "Answered", a Send later one counts from when it leaves; the functions
+- mail-answer-left.md: When a Workspace e-mail, WhatsApp or SMS counts as an answer: a cancelled or refused one gives back "waiting" and "Answered", a Send later one counts when it leaves; an unknown outcome
 - mail-api-html-files.md: HTML and files in Workspace e-mail sent or drafted over the API and MCP (MT5, #9541): html, file_ids, file right at Send, draft_files, draft_app_id [decision: decisions-made-schema-19.md]
 - mail-api-later-blocks-signature.md: Mail over the API since GO8 (#14550): send_at on a reply or new mail, the mail's send_at, cancel-send; a sender blocked and the block list; the person's own signature read and set (no tool)
+- mail-api-mailboxes.md: The mailboxes a caller may send from over the Workspace API and MCP (GET /workspace/mail/mailboxes), and the three refusals of a mailbox that cannot be sent from [decision: here]
 - mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation [decision: here]
 - mail-api-reading.md: A chat reading Workspace e-mail over the API and MCP (MT2): one mail whole, its cleaned HTML on request, its files listed and fetched as JSON, the outside mark, text_max
 - mail-api-reply.md: The API's plain-text answer to an e-mail conversation (POST …/reply without html or file_ids): sent at once by ws_mail_reply_send(), the bounce list and the hourly limit it keeps (#9674), its refusals
@@ -933,7 +943,9 @@
 - notice-places-hunt.md: Bug hunt of where Workspace notifications count in the main menu's Workspace list (2026-12-19): a concluded discussion's line stuck on its parent's row; what read clean, what was left
 - notifications-hunt.md: Bug hunt of Workspace notifications (2026-12-17): an edited direct message kept the other person's line, an agent's edit rang as its owner; what read clean, what was left
 - office-inner-site-hunt.md: Bug hunt of an office of forty that uses the site and the Workspace as its inner site for a quarter (2026-12-24): rules to read, requests with a yes, polls, notes, tables, a leaver
+- order-cards-pressed-hunt.md: Bug hunt of the change cards about orders, returns, subscriptions, form records and contacts, opened and pressed by people in the Workspace: what was fixed, what reads clean, what was left (#24230)
 - order-search-own-address.md: Ctrl+K and the Workspace's search find an order by its own e-mail address, phone, parcel, payment number, reference code or its invoice's number: when each is asked, what it costs
+- other-cards-pressed-hunt.md: Bug hunt of the change cards beside orders (ERP, campaigns, flows, store settings, pages, tasks), held against their own screens and pressed: fixed, read clean, left (#24258)
 - page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
 - panel-write-sent-again.md: A Workspace write whose answer was lost is sent again as the same write (send_key, includes/panel/sent_once.php): one message, task, note or file; which actions, where the answer is kept, how long
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]
@@ -1067,6 +1079,8 @@
 - site-keeper-ceilings.md: How far a run of the Site keeper goes: 50 records opened, 80 tool calls, when a run cut by a ceiling counts as failed, the plan's guess of tokens over a list, what was measured [decision: decisions-made-product-474.md]
 - site-keeper-changed-told.md: Every change the Site keeper applied by itself is told by the site (site_keeper_changed_told.php): one mail a run, at once or in the summary, what a line says, what cannot be told waits [decision: here]
 - site-keeper-check-count.md: Site keeper: what the check of sources gave with a real model (orders, rules for texts, clean pages and entries, tokens a question and an address), which figures were accepted, and what is still open [decision: here]
+- site-keeper-check-texts.md: Site keeper: the check of a source says of every sentence which text it speaks of, what the code makes of each answer, when a named work counts, and what a change of the wording needs [decision: here]
+- site-keeper-check-whole-page.md: Site keeper: the check of a source is asked about every sentence its reader was shown; how a long page is asked in parts, a part without an answer, and what it costs [decision: here]
 - site-keeper-checks-numbers.md: Which numbers and plain-text addresses of a Site keeper's text are asked about (order #777777, /no-such-page) and which stay free (3 steps, a year, 24/7), in which languages [decision: here]
 - site-keeper-checks-unread-kept.md: What the Site keeper does with a line for a later run, a feed, a title or an address a pattern could not read to its end; how a new pattern in a keeper file is held to that rule
 - site-keeper-checks-unread-parts.md: What the Site keeper's checks of a template page, a change's pictures, names, whose words, article fields, the closed list and repeated acts answer of a text a pattern could not read to its end
@@ -1075,6 +1089,7 @@
 - site-keeper-checks.md: What a run of the Site keeper may claim (site_keeper_proof.php): an unopened record, a made-up number, link or amount, a web text without "Sources" are refused; what is left out of its report [decision: here]
 - site-keeper-covered-numbers.md: When a run of digits in a visitor's text is covered for the Site keeper as a card's or an identity number, what that costs in lists of prices and tracking numbers, how far it may be narrowed [decision: here]
 - site-keeper-customers.md: How little of a customer reaches the Site keeper (site_keeper_customers.php): records about people by a closed list, a visitor's text covered and cut, where every answer passes [decision: here]
+- site-keeper-dangling-reference.md: Site keeper, a finding: some published articles hold an "according to it" that points at nothing, taken over from the source's own sentence; the second check does not look at it
 - site-keeper-date-line-count.md: The count of 2026-12-31 on the "Time: not known" line of the Site keeper's second check (#23850): wrong dates passed, real articles held, the two lists left unchanged [decision: here]
 - site-keeper-day-changes.md: What a run says and does when the site's "Changes a day" (Site Settings, Assistant jobs in flows) is used up: the one sentence for the Site keeper and a flow, a new record, "This week", the next day [decision: here]
 - site-keeper-days-hunt.md: Bug hunt of the Site keeper from its set-up to its removal, without publishing (2026-12-28): what was fixed, what was walked and held, how to move a sandbox's clock for it, what was not tried [decision: decisions-made-product-433.md]
@@ -1095,6 +1110,7 @@
 - site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo [decision: here]
 - site-keeper-look-own-answer.md: Only an answer the site signed itself says that a publication of the Site keeper is broken or in order; a front server's error, a cache or another site is "could not be looked at"
 - site-keeper-mysql-trial.md: The Site keeper run on MySQL 8.0 and 8.4 beside MariaDB, from the set-up to a publication, its Undo, a pause and the summary's mail: the same rows and mails, and how it was tried
+- site-keeper-news-alone.md: Site keeper: before a text that rests on news is written by itself, each entry judged only in a question of several is asked about once alone: which entries, which answers, who asks, without room [decision: here]
 - site-keeper-news-below.md: Site keeper, new entries of a followed feed that stand below the first 100 a look reads: counted as left unread up to a bound ("more than N"), once, and shown in the duty's row until a run told them
 - site-keeper-news-check.md: Site keeper: the check of a followed source's facts before the run is given them: how many entries one question holds, what an order in one does, what happens at the time and token limit [decision: here]
 - site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice [decision: here]
@@ -1107,6 +1123,7 @@
 - site-keeper-overview.md: Start file of the site-keeper-* cluster: an assistant that keeps the site by itself inside a permission a person gave; the binding decisions, the parts and which file holds each
 - site-keeper-own-draft.md: When the Site keeper publishes a draft it wrote itself without a person (site_keeper_own_draft.php): the proof from the journal's entry, what makes it wait, what was tried [decision: here]
 - site-keeper-own-quotes.md: Site keeper: the second check reads the quotes of the site's own earlier articles beside those of the sources (site_keeper_own_quotes.php): whose count, how much room, what still waits
+- site-keeper-own-words.md: Site keeper: an article with 15 words in a row of its source goes back once, then waits for a person; what counts as a word, how much may be quoted [decision: here]
 - site-keeper-page-design.md: Page design in the Site keeper's permission: held by the ready duty "Mend the pages" alone, given by a person who may design pages; what "Applies" and "Proposes" do with it [decision: decisions-made-product-423.md, decisions-made-product-424.md]
 - site-keeper-page-mending-mend.md: How "Mend the pages" writes a page's design by itself: what is asked first, the second check, the "Not done" line, Take back, and the look back by the hourly job after five whole days
 - site-keeper-page-mending-rules.md: The duty "Mend the pages" (SK18b): which element stands out in a week, which pages are never touched, the causes it may name, the look back on day 5; the site judges, not the assistant [decision: here]
@@ -1131,6 +1148,7 @@
 - site-keeper-removed.md: What a removed Site keeper leaves (site_keeper_removed.php): duties, permission history, notebook and run log read for 30 days, Download, "Keep the notebook" for a new keeper, what the sweep deletes
 - site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check [decision: here]
 - site-keeper-report.md: The Site keeper's report by e-mail (site_keeper_report.php): the mail at once and what it may say, once a day a matter, who gets it, in which language, quiet hours, the trial week [decision: decisions-made-product-421.md, decisions-made-product-436.md, decisions-made-product-451.md]
+- site-keeper-research-own-sources.md: A Site keeper's duty with addresses of its own and web search on: what the research pass is told of them, and when a run whose research found too little keeps or loses its right to publish [decision: here]
 - site-keeper-research-pass.md: The Site keeper's research pass (site_keeper_research.php): two tools, only addresses its own searches found, checked facts with quotes on the sheet, how it ends [decision: here]
 - site-keeper-research-published.md: When an article the Site keeper wrote from its own web search is published by itself and when it waits - the right "Publishes after reading the web", the reasons words, second, refused and factless
 - site-keeper-research-record.md: A researched run of the Site keeper in the work's list: lines for research, writing and check, its searches and pages under the first; "Sources" on the article's row of the work card
@@ -1154,7 +1172,10 @@
 - site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error [decision: here]
 - site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end [decision: here]
 - site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list [decision: decisions-made-product-451.md]
+- site-keeper-source-title.md: Site keeper: the title of a page that was read is words of that source for the last check, once the check for orders passed it [decision: here]
+- site-keeper-sources-heading.md: Site keeper: which heading over the sources of an article the site recognises ("Source", "Sources", Kaynak, Kaynaklar, Quelle ...), in which language, and why a good article was refused twice [decision: here]
 - site-keeper-sources-own-address.md: Site keeper: which address may stand under "Sources" of an article - a news item's own, not the feed or list it stood in; what the refusal gives the run, and what the check cannot tell [decision: here]
+- site-keeper-step-room.md: Site keeper: a step begins only where the tokens left cover the dearest of its kind, room stays for one article's check, new articles are checked one after another (site_keeper_step_room.php) [decision: here]
 - site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail [decision: here]
 - site-keeper-tell.md: What a run of the Site keeper tells at once (site_keeper_tell.php): the closing answer's yes and its lines of codes, what the site adds itself, the wait for the second check, the mail of a failed run [decision: here]
 - site-keeper-twins.md: No second article of the Site keeper beside its own draft, proposal or page, nor from the same news addresses; a draft of somebody else stops nothing; which titles a run is told [decision: here]
@@ -1418,6 +1439,9 @@
 - workspace-change-event-moved.md: A repeating calendar event moved to another day by a Workspace change: its cancelled dates are cleared, the card says how many, a new clock time keeps them, Undo cancels them again
 - workspace-change-event-reserved.md: The card that deletes or moves a calendar event somebody has reserved: the places it names, the person's switch to tell the people who reserved, what the decision says afterwards
 - workspace-change-field-labels.md: Which words name a field of a proposed change: the edit screen's label, one list for card, decision, assistant and its proposal's answer; a product's refused short_description
+- workspace-change-form-complete-fee-flow.md: The card that completes a submission with a fee names the e-mail of a live flow on the fee's order (order.created, order.product_ordered): when sure, when only possible
+- workspace-change-form-complete-fee-mail.md: The card that completes a submission of a form with a fee names the e-mail of the fee's product ("Email Page" on Edit Product), sent as completing writes the fee's order; when it goes, when not
+- workspace-change-form-complete-flows.md: What the card that completes a submission says of a live automation flow's e-mail to its sender, sure or only possible; the chain's mark, the Site keeper, a fee owed (#24126)
 - workspace-change-form-complete.md: An assistant's or application's change (kind form) that completes a submitted form: a person applies it, the screen's own function, an empty required field, what its card names, no Undo [decision: decisions-made-product-432.md]
 - workspace-change-form-reply.md: An assistant's reply to a form submission and a contact tied to a stored one (form kind, actions reply and contact): checks, card, chain, two contacts on one address, a failed mail
 - workspace-change-measures.md: A product's weight and sizes in the Workspace's record changes: the unit taken beside the figure ("300 g"), a bare figure stays pounds and inches, cards and drawers in the site's Units
@@ -1728,6 +1752,7 @@
 - workspace-flows-count-window.md: What a flow's counts "since the last run" (New orders, New form submissions) are counted between, in a Condition, a text and a report; first run, event start, failed run, pause, Try (#21114)
 - workspace-flows-counts-canvas.md: A live flow's counts on the Flows canvas (FE11b, #11380): Counts and the days in the bar, pills over boxes, a pill's runs in the panel with the box's pass and the record's name, Open all in Flow runs
 - workspace-flows-counts.md: The counts of a flow's boxes (ws_flow_counts(), FE11a): runs waiting now, passes done and failed in the days, one grouped read, rights as the runs list, panel action, API route
+- workspace-flows-customer-no-longer-due.md: When a flow's e-mail, SMS and WhatsApp boxes write to the customer no more: the order or booking was cancelled while the run waited, or the failed renewal ended the subscription [decision: here]
 - workspace-flows-decisions.md: Lasting decisions behind Workspace Flows ("Akışlar"): the three uses, the owner's answers 1-8 (editor, builders, record writes, AI drafts only), rights, data-passing rules (#2414) [decision: decisions-made-product-11.md, decisions-made-product-30.md, decisions-made-product-32.md, decisions-made-product-33.md, decisions-made-workspace-3.md, decisions-made-workspace-4.md, decisions-made-workspace-47.md]
 - workspace-flows-delay-after.md: The Wait box waits until a time after a date ("1 day after the event's end"): the side setting, calendar days over a clock change, the 90 days, a moved event, which campaign profiles it carries [decision: decisions-made-product-348.md]
 - workspace-flows-delay-box.md: The Wait box ("Bekle", kind delay) of a flow (F5b #2135, until mode B4): for a time or until a date from a value, at most 90 days, waits with wake_at, settles done, try, canvas
@@ -1932,6 +1957,7 @@
 - workspace-list-branches-drawing.md: The drawing of the Workspace list with discussion branches and one "Chats" section (#16210, #16237), in git at 8b737850ed: its boards, what the redraw settled and kept, what was not drawn [decision: decisions-made-workspace-80.md]
 - workspace-list-query-count.md: The Workspace list and the live look (ws_sync, every 4 s) read discussions and direct messages together: 305 queries to 63, the rule each read keeps, why the unread count is a UNION ALL
 - workspace-mail-settings-dialog.md: Site Settings › E-mail › Mailboxes (gate mail): what opens in drawers, the posted ws_mail names, the shared check and write, the .eml row's form of its own, a port never drawn as 0 [decision: decisions-made-product-78.md]
+- workspace-mcp-agent-conversation.md: How a Workspace MCP agent keeps its conversation: which argument of its tool counts as a text (anyOf / oneOf too), and what the channel says when its time runs out [decision: here]
 - workspace-mcp-agent-hunt.md: The bug hunt of a Workspace MCP server used as an agent (includes/workspace/mcp_agent.php, PR of 2026-12-05): the typed-mention fault fixed in its answer, what was read clean, what was left
 - workspace-mcp-agent-identity.md: One avatar and icon per MCP server asked by its alias ('mcp:<id>'), drawn the same by every server-side place (ws_mcp_agent_identity()); the catalogue entry found by URL; the name kept '@alias'
 - workspace-mcp-servers-api.md: The site's MCP servers in the Workspace API (api_mcp.php, PR #1800): list with state, add, probe, refresh, tool rules; administrators only, no MCP tool; checks and writes shared with the settings card

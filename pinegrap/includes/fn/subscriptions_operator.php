@@ -335,6 +335,8 @@ function pg_subscription_operator_action($user, $id, $action, $io = null, $shown
  */
 function pg_subscription_product_name_sql($own = true)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     $name = "COALESCE(NULLIF(" . pg_order_line_title_sql('oi', 'p') . ", ''), NULLIF(oi.product_name, ''), p.name, '')";
 
     return ($own && pg_subscription_line_ready())
@@ -350,6 +352,8 @@ function pg_subscription_product_name_sql($own = true)
  */
 function pg_subscription_product_code_sql()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     $code = "COALESCE(NULLIF(oi.product_name, ''), p.name, '')";
 
     return pg_subscription_line_ready()
@@ -402,6 +406,8 @@ function pg_subscription_operator_customer_text($row)
  */
 function pg_subscription_operator_select_sql()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     return "SELECT s.id, s.user_id, s.product_id, s.order_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
             " . pg_subscription_skip_facts_sql() . ",
@@ -439,7 +445,8 @@ function pg_subscription_operator_order_sql()
 
 /**
  * The next charge the row page shows (0 = none): a running row's next charge,
- * or the end of the paid period of a cancelled row; a row cancelled while past
+ * or the end of the paid period of a cancelled row
+ * (pg_subscription_paid_until()); a row cancelled while past
  * due is never charged again and ends on the next renewal run. A paused row
  * whose time has passed, even today, has none until it is resumed: a resume
  * then moves it a period on (pg_subscription_transition_fields()). One
@@ -452,7 +459,7 @@ function pg_subscription_operator_order_sql()
 function pg_subscription_operator_next_charge($row, $now = null)
 {
     $status = (string) ($row['status'] ?? '');
-    $next = (int) ($row['next_charge_at'] ?? 0);
+    $next = ($status === 'cancelled') ? pg_subscription_paid_until($row) : (int) ($row['next_charge_at'] ?? 0);
     $now = ($now === null) ? time() : (int) $now;
 
     if ((($status === 'paused') && ($next <= $now))
@@ -541,6 +548,8 @@ function pg_subscription_operator_deleted_accounts()
  */
 function pg_subscription_operator_product_html($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     $name = (string) ($row['product_name'] ?? '');
     $code = (string) ($row['product_code'] ?? '');
 

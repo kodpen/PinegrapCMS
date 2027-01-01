@@ -8675,15 +8675,15 @@
     // ws_agent_card_brief()). The state is drawn with the agents' one dot
     // (.ws-agent-dot, its colour map); ready, or a state the screen does not
     // know, draws no mark. Null for anything else: a person's, a guest's, Claude's,
-    // Pinegrap AI's, an MCP agent's, a plain application's, an agent's that
-    // is not in this channel. Pure.
+    // Pinegrap AI's, an MCP agent's, a plain application's, a deleted agent's,
+    // an agent's that is not in this channel. Pure.
     function messageAgentMarks(message, channel) {
         var sender = (message && message.sender) || {};
         var marked = ['working', 'waiting', 'late', 'paused'];
         var row = null;
 
         if (!message || (message.sender_kind !== 'app') || !sender.agent || !(sender.app_id > 0)
-            || sender.claude || sender.ai || sender.mcp || !channel) {
+            || sender.claude || sender.ai || sender.mcp || sender.deleted_agent || !channel) {
             return null;
         }
 
@@ -20881,8 +20881,9 @@
             var agentMarks = messageAgentMarks(message, self.channel);
             var picture = avatar(message.sender);
             // A registry agent of the channel: its name and picture open its
-            // card (agentCardHook()).
-            var cardAgent = (message.sender_kind === 'app' && message.sender) ? agentOfApp(self.channel, message.sender.app_id) : null;
+            // card (agentCardHook()). Not for a line of an agent deleted since,
+            // nor one its application wrote while it was no agent.
+            var cardAgent = (message.sender_kind === 'app' && message.sender && !message.sender.deleted_agent && message.sender.agent !== false) ? agentOfApp(self.channel, message.sender.app_id) : null;
 
             // An agent of this channel: its state dot in the picture's
             // corner, named for a screen reader and on hover.
@@ -20925,6 +20926,12 @@
             // An agent of this channel: its role in place of "(application)".
             if (agentMarks && agentMarks.role) {
                 meta.appendChild(el('span', 'pg-pill pg-tone-violet ws-msg-agent-role', agentMarks.role));
+            }
+
+            // An agent deleted since: what it was, and that it was deleted.
+            if (message.sender && message.sender.deleted_agent) {
+                meta.appendChild(el('span', 'pg-pill pg-tone-violet ws-msg-agent-role', message.sender.title));
+                meta.appendChild(el('span', '', message.sender.deleted_agent));
             }
 
             if (message.sender_kind === 'guest') {
@@ -22316,7 +22323,7 @@
 
                     edited.appendChild(link);
                     mark.appendChild(icon('bi-robot'));
-                    mark.appendChild(el('span', '', t('canvas_edited_by', file.canvas_edit.handle)));
+                    mark.appendChild(el('span', '', file.canvas_edit.handle ? t('canvas_edited_by', file.canvas_edit.handle) : t('canvas_edited_through')));
 
                     if (file.canvas_edit.can_undo) {
                         var undo = button('pg-button pg-button-ghost pg-button-sm', t('canvas_undo'), 'bi-arrow-counterclockwise');
@@ -41515,7 +41522,7 @@
         // Workspace list counts for the screen alone; its poll reads nothing.
         var listing = 0;
 
-        function loadList(opened) {
+        function loadList(opened, quiet) {
             var mine = ++listing;
 
             return api('ws_notes', { search: search, screen: opened ? 1 : 0 }).then(function (data) {
@@ -41539,7 +41546,7 @@
                 }
 
                 drawList();
-            }).catch(fail);
+            }).catch(quiet ? function () {} : fail);
         }
 
         function listed(note) {
@@ -41801,17 +41808,32 @@
 
         // Somebody else's change comes in while the note is open and nothing
         // was typed here since.
+        var pollAt = 0;
+
         function poll() {
             clearTimeout(pollTimer);
             pollTimer = setTimeout(poll, claudeWaiting ? 5000 : 15000);
+
+            // The last look is still out: no second one beside it. After two
+            // minutes it is taken for lost.
+            if (pollAt && ((Date.now() - pollAt) < 120000)) {
+                return;
+            }
 
             if (!current || !current.id || current.lockedPane || dirty || saving || document.hidden) {
                 return;
             }
 
             var note = current;
+            var asked = Date.now();
+
+            pollAt = asked;
 
             api('ws_note_get', { note_id: note.id, seen: 1 }).then(function (data) {
+                if (pollAt === asked) {
+                    pollAt = 0;
+                }
+
                 if (note !== current || dirty || saving) {
                     return;
                 }
@@ -41833,6 +41855,10 @@
 
                 claudeCheck(fresh.claude || []);
             }).catch(function (error) {
+                if (pollAt === asked) {
+                    pollAt = 0;
+                }
+
                 if (error.code === 'note_locked' && lockCtx() && note === current) {
                     drawLockPane(note.id, note.name || note.title);
                 }
@@ -44929,18 +44955,19 @@
 
         document.addEventListener('visibilitychange', function () {
             if (!document.hidden) {
+                // The look of before may have died while the phone slept.
+                if (pollAt && ((Date.now() - pollAt) > 15000)) {
+                    pollAt = 0;
+                }
+
                 poll();
-                loadList();
             }
         });
 
         // The list shows what changed in the other notes - somebody wrote in
         // one, Claude answered in one - without the page being reloaded.
-        window.setInterval(function () {
-            if (!document.hidden) {
-                loadList();
-            }
-        }, 30000);
+        // A look nobody asked for says nothing when it gets no answer.
+        window.pg_poll_while_visible(function () { return loadList(false, true); }, 30000);
     }
 
     // ═══════════════════════════════════════════════════════════════════

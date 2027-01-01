@@ -499,8 +499,8 @@ function ws_change_model_name($agent, $message_id)
     $name = $known ? (string) $known['name'] : '';
 
     if (($name === '') && ((int) $message_id > 0)) {
-        $app_id = (int) db_value("SELECT sender_id FROM ws_messages WHERE id = '" . (int) $message_id . "' AND sender_kind = 'app'");
-        $name = ($app_id > 0) ? (string) ws_app_sender($app_id)['name'] : '';
+        $row = db_item("SELECT sender_id, created_at FROM ws_messages WHERE id = '" . (int) $message_id . "' AND sender_kind = 'app'");
+        $name = $row ? (string) ws_app_sender((int) $row['sender_id'], (int) $row['created_at'])['name'] : '';
     }
 
     return ws_proposal_name_clean(($name !== '') ? $name : ws_assistant_name($agent));

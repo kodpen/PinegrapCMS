@@ -415,7 +415,7 @@ if ($preset_refusal !== '') {
                                     <span class="form-adorn-text" id="erp_receipt_currency_label" aria-hidden="true">' . (($fx_on || ($amount_currency !== erp_base_currency())) ? h($amount_currency) : BASE_CURRENCY_SYMBOL) . '</span>
                                     ' . $liveform->output_field(array(
                                         'type' => 'text', 'id' => 'amount', 'name' => 'amount',
-                                        'class' => 'form-ghost text-end', 'maxlength' => '15',
+                                        'class' => 'form-ghost text-end', 'maxlength' => (string) erp_amount_box_width(),
                                         'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => 'required')) . '
                                 </label>
                                 ' . $output_cash_rounding . '
@@ -733,6 +733,11 @@ if ($preset_refusal !== '') {
         $currency = strtoupper(trim((string) $liveform->get_field_value('currency')));
         $exchange_rate = 0.0;
         $rate_source = '';
+    }
+
+    if (($refusal = erp_amount_too_large_refusal(erp_kurus($liveform->get_field_value('amount'), $currency))) !== '') {
+        $liveform->mark_error('amount', h($refusal));
+        go($back);
     }
 
     // A typed fraction in a currency without decimals is refused, unless it

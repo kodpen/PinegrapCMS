@@ -60,9 +60,16 @@ function pg_refund_attempts_ready()
  *                       'invoice': whose line ids they are), invoice (its id),
  *                       units (order item id => units), cards (gift card id =>
  *                       the date it had), tell (bool), message,
- *                       cancel_booking and put_stock_back (bool or null), freed
+ *                       cancel_booking and put_stock_back (bool or null),
+ *                       never_left (order line ids of a return:
+ *                       pg_return_never_left_lines()), freed
  *                       (pg_return_refund_stood() of a return that was
- *                       refunded before, empty for any other)
+ *                       refunded before, empty for any other), asked (what
+ *                       was asked for where the service gave back less),
+ *                       ceiling (true: the amount was held to what is left
+ *                       beside money paid back by hand, pg_order_refund_left(),
+ *                       null where a return's refund did not ask it). These
+ *                       two alone are kept once the attempt is settled
  * @return string|null JSON; null when there is nothing to keep
  */
 function pg_refund_attempt_details_text(array $details)
@@ -98,7 +105,10 @@ function pg_refund_attempt_details(array $attempt)
         'message'        => is_string($read['message'] ?? null) ? $read['message'] : '',
         'cancel_booking' => isset($read['cancel_booking']) ? (bool) $read['cancel_booking'] : null,
         'put_stock_back' => isset($read['put_stock_back']) ? (bool) $read['put_stock_back'] : null,
+        'never_left'     => array_map('intval', $list('never_left')),
         'freed'          => $list('freed'),
+        'asked'          => (int) ($read['asked'] ?? 0),
+        'ceiling'        => !empty($read['ceiling']) ? true : null,
     );
 }
 
@@ -225,7 +235,7 @@ function pg_refund_attempt_words(array $answer)
 
 /**
  * Settles an open attempt: the only write that ends one. What it was for goes
- * with it.
+ * with it, but for the sum asked for where less went back.
  *
  * @param array $attempt
  * @param string $status done, refused or checked
@@ -235,7 +245,8 @@ function pg_refund_attempt_words(array $answer)
  */
 function pg_refund_attempt_close(array $attempt, $status, array $set = array())
 {
-    $fields = array("status = '" . e($status) . "'", "settled_at = '" . time() . "'", 'details = NULL');
+    $text = pg_refund_attempt_details_text(array_intersect_key(pg_refund_attempt_details($attempt), array('asked' => 0, 'ceiling' => 0)));
+    $fields = array("status = '" . e($status) . "'", "settled_at = '" . time() . "'", 'details = ' . (($text === null) ? 'NULL' : "'" . e($text) . "'"));
 
     foreach (array('order_refund_id', 'checked_user_id') as $name) {
         if (isset($set[$name])) {
@@ -253,6 +264,55 @@ function pg_refund_attempt_close(array $attempt, $status, array $set = array())
         WHERE (id = '" . (int) $attempt['id'] . "') AND (status IN ('asked', 'unclear'))");
 
     return mysqli_affected_rows(db::$con) === 1;
+}
+
+/**
+ * What a refund gave back: the sum the service names in its answer where that
+ * is less than was asked, and what was asked everywhere else. Pure.
+ *
+ * @param int      $asked minor units
+ * @param int|null $said  the answer's amount, null for a service that names none
+ * @param int      $step  the smallest unit of the order's currency in
+ *                        hundredths: less than one is no difference
+ * @return int minor units
+ */
+function pg_order_refund_given($asked, $said, $step = 1)
+{
+    return (((int) $said > 0) && ((int) $asked - (int) $said >= max(1, (int) $step))) ? (int) $said : (int) $asked;
+}
+
+/**
+ * Keeps on an open attempt the sum the service gave back, for what books it
+ * and for a refund that comes back later, and beside it the sum asked for.
+ *
+ * @param array $attempt
+ * @param int   $cents   pg_order_refund_given()
+ * @return array the row
+ */
+function pg_refund_attempt_given(array $attempt, $cents)
+{
+    if ((int) $attempt['amount'] !== (int) $cents) {
+        $attempt['details'] = pg_refund_attempt_details_text(array('asked' => (int) $attempt['amount']) + pg_refund_attempt_details($attempt));
+        db("UPDATE order_refund_attempts SET amount = '" . (int) $cents . "', details = '" . e($attempt['details']) . "' WHERE id = '" . (int) $attempt['id'] . "'");
+        $attempt['amount'] = (int) $cents;
+    }
+
+    return $attempt;
+}
+
+/**
+ * What is said of a refund that gave back less than was asked for. Plain text.
+ *
+ * @param array $done pg_order_refund_send(), ok: order, cents, asked
+ * @return string '' when all of it went back
+ */
+function pg_order_refund_short_text(array $done)
+{
+    $asked = (int) ($done['asked'] ?? 0);
+
+    return ($asked <= (int) $done['cents']) ? '' : lang(array(
+        'string' => 'The payment service gave back {var:1} of the {var:2} asked for. The rest is still on the order and can be refunded again.',
+        'vars'   => array(pg_order_money($done['order'], (int) $done['cents']), pg_order_money($done['order'], $asked))));
 }
 
 /**
@@ -413,6 +473,11 @@ function pg_refund_attempt_settle($attempt_id, $paid, array $how)
 
     if ($kind !== 'order') {
         pg_order_auto_receipt_back($order_id);
+
+        if ($kind === 'again') {
+            pg_refund_attempt_cancel_whole($attempt);
+        }
+
         pg_audit_record('refund', 'orders', $order_id, $audit_before);
 
         return $answer('', '', array('kind' => $kind));
@@ -457,20 +522,41 @@ function pg_refund_attempt_cards_back(array $attempt)
 
     $last_day = date('Y-m-d', strtotime('-1 day', (int) $attempt['created_at']));
 
-    foreach (pg_refund_attempt_details($attempt)['cards'] as $card_id => $date) {
+    $cards = pg_refund_attempt_details($attempt)['cards'];
+
+    foreach ($cards as $card_id => $date) {
         db("UPDATE gift_cards SET expiration_date = '" . e($date) . "' WHERE (id = '" . (int) $card_id . "') AND (expiration_date = '" . $last_day . "')");
+    }
+
+    if ($cards) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+        pg_order_refund_cards_cancelled((int) $attempt['order_id']);
     }
 }
 
 // The attempt ends and nothing is booked; a return goes back to where it was.
 function pg_refund_attempt_not_paid(array $attempt, array $order, $kind, array $how)
 {
+    // A cancellation at this moment reads the attempt and the return together.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
+    $unlock = ($kind === 'return') ? pg_order_rights_lock((int) $attempt['order_id']) : function () {};
+
     if (!pg_refund_attempt_close($attempt, pg_refund_attempt_settled_status(false, $how), pg_refund_attempt_settled_fields($how))) {
+        $unlock();
+
         return false;
     }
 
     if ($kind === 'return') {
-        pg_return_refund_undone((int) $attempt['return_id'], pg_refund_attempt_details($attempt)['freed']);
+        $details = pg_refund_attempt_details($attempt);
+        $freed = $details['freed'];
+        pg_return_refund_undone((int) $attempt['return_id'], $freed, $details['never_left']);
+        $unlock();
+
+        if (!$freed && ((string) $order['status'] === 'cancelled')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points_undone.php');
+            pg_credit_points_return_undone($order, (int) $attempt['return_id']);
+        }
     }
 
     pg_refund_attempt_log_settled($attempt, $order, false, $how);
@@ -505,7 +591,8 @@ function pg_refund_attempt_log_settled(array $attempt, array $order, $paid, arra
 }
 
 // A cancellation's void went through: the order says so as after a clear
-// answer. The void writes no refunded amount.
+// answer. The void writes no refunded amount, unless cards paid a part
+// (pg_order_void_beside_cards()).
 function pg_refund_attempt_book_cancel(array $attempt, array $how)
 {
     if (!pg_refund_attempt_close($attempt, pg_refund_attempt_settled_status(true, $how), pg_refund_attempt_settled_fields($how))) {
@@ -514,6 +601,9 @@ function pg_refund_attempt_book_cancel(array $attempt, array $how)
 
     $reference = ((string) $how['reference'] !== '') ? (string) $how['reference'] : (string) db_value("SELECT transaction_id FROM orders WHERE id = '" . (int) $attempt['order_id'] . "'");
     pg_refund_attempt_order_refunded((int) $attempt['order_id'], $reference);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
+    pg_order_void_beside_cards((int) $attempt['order_id'], (int) $attempt['amount'], $reference, $attempt);
 
     return true;
 }
@@ -814,12 +904,11 @@ function pg_refund_attempt_to_send_again(array $order, $return_id = 0)
         return null;
     }
 
-    // What a return paid, and what this order's returns paid others with, is
-    // not the payment service's to give back.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
-    $left = pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order);
+    // What a return paid, what this order's returns paid others with and what
+    // its ERP card paid back is not the payment service's to give back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 
-    return ((int) $attempt['amount'] <= $left) ? $attempt : null;
+    return ((int) $attempt['amount'] <= pg_order_refund_remaining($order)) ? $attempt : null;
 }
 
 /**
@@ -850,7 +939,7 @@ function pg_refund_attempt_return_came_back(array $return)
  * @param string $log_user
  * @return array ok, code ('' or busy, held, not_again, unavailable,
  *               not_written, refused, unclear), error (plain text), attempt (the
- *               open one, for held)
+ *               open one, for held), short (pg_order_refund_short_text())
  */
 function pg_refund_attempt_send_again($attempt_id, $user_id, $log_user = '')
 {
@@ -887,7 +976,7 @@ function pg_refund_attempt_send_again($attempt_id, $user_id, $log_user = '')
             return $answer('unavailable', pg_payment_provider_refund_refusal($order));
         }
 
-        $attempt = pg_refund_attempt_start($order, $driver, (int) $back['amount'], 'again', $user_id, array(),
+        $attempt = pg_refund_attempt_start($order, $driver, (int) $back['amount'], 'again', $user_id, array('ceiling' => true),
             array('return_id' => (int) $back['return_id'], 'order_refund_id' => (int) $back['order_refund_id']));
 
         if ($attempt === null) {
@@ -915,23 +1004,65 @@ function pg_refund_attempt_send_again($attempt_id, $user_id, $log_user = '')
             return $answer('refused', $said['error']);
         }
 
-        if (!pg_refund_attempt_book_again($attempt, $order, array('by' => 'service', 'user_id' => 0, 'reference' => (string) $said['refund_reference'], 'message' => ''))) {
+        $attempt = pg_refund_attempt_given($attempt, pg_order_refund_given((int) $back['amount'], $said['amount'] ?? null, pg_order_money_step($order_id)));
+
+        if (!pg_refund_attempt_book_again($attempt, $order, array('by' => 'service', 'user_id' => 0, 'reference' => (string) $said['refund_reference'], 'message' => ''), (int) $back['amount'] - (int) $attempt['amount'])) {
             return $answer('unclear', lang('The refund was made, but it could not be recorded.') . ' ' . pg_refund_attempt_held_text($order, $attempt), $attempt);
         }
 
-        log_activity(lang(array('string' => 'The refund of {var:1} that had come back for order #{var:2} was sent again.', 'vars' => array(pg_order_money($order, (int) $back['amount']), pg_order_log_number($order)))), $log_user);
+        log_activity(lang(array('string' => 'The refund of {var:1} that had come back for order #{var:2} was sent again.', 'vars' => array(pg_order_money($order, (int) $attempt['amount']), pg_order_log_number($order)))), $log_user);
+        $short = pg_order_refund_short_text(array('order' => $order, 'cents' => (int) $attempt['amount'], 'asked' => (int) $back['amount']));
+
+        if ($short !== '') {
+            log_activity(lang(array('string' => 'Order #{var:1}', 'vars' => array(pg_order_log_number($order)))) . ': ' . $short, $log_user);
+        }
     } finally {
         pg_payment_refund_locks_release(array($lock));
     }
 
     pg_order_auto_receipt_back($order_id);
+    pg_refund_attempt_cancel_whole($attempt);
     pg_audit_record('refund', 'orders', $order_id, $audit_before);
 
-    return $answer('');
+    return array('short' => $short) + $answer('');
 }
 
-// The money of a refund sent again: the row has its amount back.
-function pg_refund_attempt_book_again(array $attempt, array $order, array $how)
+/**
+ * Cancels the order whose last money went back with a refund sent again, as
+ * pg_order_refund_follow() does after every other one. A return's refund
+ * cancels nothing, the first time or later.
+ *
+ * @param array $attempt the one sent again, booked
+ * @return void
+ */
+function pg_refund_attempt_cancel_whole(array $attempt)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_stock.php');
+
+    $order = ((int) $attempt['return_id'] > 0) ? null : db_item("SELECT * FROM orders WHERE id = '" . (int) $attempt['order_id'] . "'");
+
+    if (!is_array($order) || !$order) {
+        return;
+    }
+
+    // The attempt forgot its lines once it was settled; its refund's row names
+    // them still.
+    $by_lines = pg_schema_has('order_refunds', 'notes')
+        && ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE (id = '" . (int) $attempt['order_refund_id'] . "') AND (notes LIKE '%lines:%')") > 0);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
+
+    if (pg_order_refund_cancels(array('order' => $order, 'refunded_total' => (int) $order['refunded_amount'], 'paid_back' => pg_order_refund_open($order)['paid_back'], 'by_lines' => $by_lines ? array() : null), true)) {
+        // Worded when it is written: in the buyer's language for their e-mail.
+        process_order_cancellation((int) $order['id'], function () {
+            return lang('The full amount was refunded.');
+        }, true, (int) $attempt['user_id'], false, null, null, null, null);
+    }
+}
+
+// The money of a refund sent again: the row has its amount back. $less is how
+// much less than the first time went out, which its return then reads too.
+function pg_refund_attempt_book_again(array $attempt, array $order, array $how, $less = 0)
 {
     db('START TRANSACTION');
 
@@ -952,7 +1083,7 @@ function pg_refund_attempt_book_again(array $attempt, array $order, array $how)
         // The return names the refund that reached the customer, not the one
         // that failed.
         if ((int) $attempt['return_id'] > 0) {
-            db("UPDATE order_returns SET refund_reference = '" . e($how['reference']) . "'" . pg_return_touch_sql() . "
+            db("UPDATE order_returns SET refund_reference = '" . e($how['reference']) . "'" . (($less > 0) ? ", refund_amount = refund_amount - LEAST(refund_amount, " . (int) $less . ")" : '') . pg_return_touch_sql() . "
                 WHERE (id = '" . (int) $attempt['return_id'] . "') AND (refund_method = 'driver') AND (refunded_at > 0)");
         }
     }
@@ -996,6 +1127,7 @@ function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
         'split'     => $split,
         'amount'    => $amount,
         'freed'     => ($freed !== array()),
+        'second'    => !empty($freed['second']),
         'given'     => (int) ($freed['given'] ?? 0),
         'method'    => 'driver',
         'reference' => pg_return_text((string) $how['reference'], 255),
@@ -1017,17 +1149,18 @@ function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
  * Puts a return back whose refund had no clear answer and did not go out:
  * received again, or approved when its goods were never wanted, also when
  * somebody closed it meanwhile. One that was refunded before stays refunded,
- * with what that refund wrote.
+ * with what that refund wrote; the rest of a refund leaves a closed one closed.
  *
  * @param int   $return_id
  * @param array $freed     pg_return_refund_stood(), empty for a first refund
+ * @param int[] $never_left pg_return_never_left_lines() before the refund
  * @return void
  */
-function pg_return_refund_undone($return_id, array $freed = array())
+function pg_return_refund_undone($return_id, array $freed = array(), array $never_left = array())
 {
     if ($freed) {
         db("UPDATE order_returns
-            SET status = 'refunded', closed_at = 0, refund_amount = '" . (int) ($freed['given'] ?? 0) . "', refund_method = '" . e($freed['method'] ?? '') . "',
+            SET " . (empty($freed['second']) ? "status = 'refunded', closed_at = 0, " : '') . "refund_amount = '" . (int) ($freed['given'] ?? 0) . "', refund_method = '" . e($freed['method'] ?? '') . "',
                 refund_reference = '" . e($freed['reference'] ?? '') . "', refund_unclear = 0" . pg_return_touch_sql() . "
             WHERE (id = '" . (int) $return_id . "') AND (status IN ('refunded', 'closed')) AND (refunded_at > 0)");
 
@@ -1040,7 +1173,7 @@ function pg_return_refund_undone($return_id, array $freed = array())
         WHERE (id = '" . (int) $return_id . "') AND (status IN ('refunded', 'closed')) AND (refunded_at > 0)");
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_unsent.php');
-    pg_return_unsent_clear($return_id);
+    pg_return_unsent_clear($return_id, $never_left);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
     pg_return_later_paid_clear($return_id);
 }

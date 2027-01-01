@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+
 /**
  * The order a subscription started with: whose record a run about it reads
  * when its customer has no contact. 0 when the subscription is gone.
@@ -77,7 +79,7 @@ function ws_flow_mail_subscription_person($payload, $email)
 function ws_flow_mail_subscription_build($event, $payload, $owner, $to, $now)
 {
     $id = (int) ($payload['id'] ?? 0);
-    $row = (($id > 0) && pg_subscriptions_ready()) ? db_item("SELECT * FROM subscriptions WHERE id = '" . $id . "'") : null;
+    $row = (($id > 0) && pg_subscriptions_ready()) ? db_item(pg_subscription_with_skip_facts_sql($id)) : null;
     $first = is_array($row) ? pg_subscription_renewal_first_order($row) : null;
 
     // Only the customer's own mail stops: a notice to anybody else says what

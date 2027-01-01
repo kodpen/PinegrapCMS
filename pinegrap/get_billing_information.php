@@ -287,9 +287,10 @@ function get_billing_information($properties) {
             $form->assign_field_value('referral_source', $contact['lead_source']);
         }
 
-        // The number typed for this order, else the contact's.
+        // The number typed for this order, else the contact's, unless the
+        // order names another person.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
-        $order_tax = pg_order_tax_pair(pg_order_tax_own((int) $order_id), $contact);
+        $order_tax = pg_order_tax_of(pg_order_tax_own((int) $order_id) + $order, $contact);
 
         foreach ($order_tax as $tax_field => $tax_value) {
             if ($tax_value !== '') {

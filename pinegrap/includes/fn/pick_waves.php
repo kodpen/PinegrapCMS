@@ -140,7 +140,8 @@ function pg_pick_waiting_ship_by($ship_date, $payable_from, $preorder_from, $han
 
 /**
  * Every address that could be picked now, as pg_pick_wave_rule_match()
- * reads them: of an order placed in the last PG_PICK_WAITING_DAYS days that
+ * reads them: of an order placed in the last PG_PICK_WAITING_DAYS days (a
+ * pre-order, or an address with a requested arrival date: for a day in them or ahead) that
  * is complete or exported and paid, free, cash on delivery or on the ERP account
  * (pg_pick_payment_ready_sql()), with a unit to send. Shipped, packed
  * and in an open wave are flags the rule reads, not left out here; an
@@ -189,8 +190,10 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
 
     // Advance orders: an address whose every line still waits for its
     // product's day is not picked, though a scanned order (ids given) opens;
-    // once out it counts from that day, however long ago it was placed.
+    // once out it counts from that day, however long ago it was placed. So
+    // does an address that asked for its goods on a later day.
     $now = time();
+    $later = array();
     $recent = "orders.order_date >= '" . ($now - PG_PICK_WAITING_DAYS * 86400) . "'";
     $preorder_from = '0';
 
@@ -198,16 +201,25 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         $active = pg_order_item_active_sql();
         $today = pg_preorder_today();
         $preorder_from = pg_preorder_address_from_sql($today, $now, $active);
-        $days = pg_preorder_order_days(PG_PICK_WAITING_DAYS, PG_PICK_WAITING_DAYS, $now);
 
-        if ($days > PG_PICK_WAITING_DAYS) {
-            $recent = "orders.order_date >= '" . ($now - $days * 86400) . "'
-            AND (" . $recent . " OR " . $preorder_from . " >= '" . ($now - PG_PICK_WAITING_DAYS * 86400) . "')";
+        if (pg_preorder_order_days(PG_PICK_WAITING_DAYS, PG_PICK_WAITING_DAYS, $now) > PG_PICK_WAITING_DAYS) {
+            $later[] = $preorder_from . " >= '" . ($now - PG_PICK_WAITING_DAYS * 86400) . "'";
         }
 
         if ($ship_to_ids === null) {
             $where .= " AND NOT " . pg_preorder_address_waits_sql($today, $active);
         }
+    }
+
+    // The addresses of named ids are few: whether such a day is there at all
+    // need not be asked first.
+    if (($ship_to_ids !== null) || pg_arrival_day_lately(PG_PICK_WAITING_DAYS, $now)) {
+        array_unshift($later, pg_arrival_day_recent_sql(PG_PICK_WAITING_DAYS, $now));
+    }
+
+    if ($later) {
+        $recent = "orders.order_date >= '" . ($now - PG_PREORDER_ORDER_DAYS * 86400) . "'
+            AND (" . $recent . " OR " . implode(' OR ', $later) . ")";
     }
 
     // An address with a line the buyer has not approved the proof of is
@@ -1089,6 +1101,11 @@ function pg_pick_wave_lines($wave_id, &$refunded = null)
 
     $lines = pg_pick_list_location_names(pg_pick_list_totals($rows, $gone), $names);
     $refunded = array();
+
+    if ($gone) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+        $titles = pg_pack_names_apart($titles, $rows);
+    }
 
     foreach ($gone as $product_id => $units) {
         $refunded[] = array('name' => $titles[$product_id], 'units' => $units);

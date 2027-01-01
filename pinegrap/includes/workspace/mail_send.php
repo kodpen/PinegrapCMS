@@ -263,6 +263,90 @@ function ws_mail_send_boxes($viewer)
 }
 
 /**
+ * The mailboxes an application may send from for this person: theirs
+ * (ws_mail_send_boxes()), held to the channels the reader of this call
+ * reaches. A new mail's draft and the API's list of mailboxes both ask it.
+ *
+ * @param array         $viewer
+ * @param callable|null $reached channel row => bool, the application's own reach
+ * @return array[] as ws_mail_send_boxes()
+ */
+function ws_mail_send_boxes_within($viewer, $reached = null)
+{
+    return ws_mail_send_boxes_reached(ws_mail_send_boxes($viewer), function ($channel) use ($viewer, $reached) {
+        return ws_can_read_channel($viewer, $channel) && (($reached === null) || call_user_func($reached, $channel));
+    });
+}
+
+/**
+ * The mailboxes of which at least one channel is reached. Pure.
+ *
+ * @param array[]  $entries ws_mail_send_boxes()
+ * @param callable $reached channel row => bool
+ * @return array[]
+ */
+function ws_mail_send_boxes_reached($entries, $reached)
+{
+    return array_values(array_filter((array) $entries, function ($entry) use ($reached) {
+        return (bool) array_filter((array) $entry['channels'], $reached);
+    }));
+}
+
+/**
+ * Which of three things is wrong when a mailbox cannot be sent from. Pure.
+ *
+ * @param int $site how many mailboxes the site has
+ * @param int $own  how many of them the person may send from
+ * @return string site_none | own_none | not_own
+ */
+function ws_mail_box_refused($site, $own)
+{
+    if ((int) $own > 0) {
+        return 'not_own';
+    }
+
+    return ((int) $site > 0) ? 'own_none' : 'site_none';
+}
+
+/**
+ * ws_mail_box_refused() for this person. A WhatsApp or SMS line is no
+ * mailbox here: no new e-mail leaves from one.
+ *
+ * @param array   $viewer
+ * @param array[] $entries the mailboxes they may send from
+ * @return string
+ */
+function ws_mail_box_refused_for($viewer, $entries)
+{
+    $site = 0;
+
+    foreach ($entries ? array() : (array) db_items("SELECT * FROM ws_mail_boxes") as $box) {
+        $site += ws_mail_box_is_phone($box) ? 0 : 1;
+    }
+
+    return ws_mail_box_refused($site, count($entries));
+}
+
+/**
+ * The words of ws_mail_box_refused(). Where a mailbox is added is named only
+ * to those who may open that screen.
+ *
+ * @param string $case
+ * @param bool   $settings whether they hold the Workspace settings right
+ * @return string
+ */
+function ws_mail_box_refused_text($case, $settings)
+{
+    if ($case === 'site_none') {
+        return $settings
+            ? lang('This site has no mailbox yet; add one in Site Settings › E-mail › Mailboxes.')
+            : lang('This site has no mailbox yet; an administrator can add one.');
+    }
+
+    return ($case === 'own_none') ? lang('There is no mailbox you may send from.') : lang('You cannot send from this mailbox.');
+}
+
+/**
  * Whether this person may send this mail: everything is checked before
  * anything is written. Reads the box, the channel, the bounce list and the
  * person's last hour; sends nothing.
@@ -306,15 +390,17 @@ function ws_mail_send_check($viewer, $mail)
         $box_id = (int) ($mail['box_id'] ?? 0);
         $channel_id = (int) ($mail['channel_id'] ?? 0);
         $found = null;
+        $entries = ws_mail_send_boxes($viewer);
 
-        foreach (ws_mail_send_boxes($viewer) as $entry) {
+        foreach ($entries as $entry) {
             if ((int) $entry['box']['id'] === $box_id) {
                 $found = $entry;
             }
         }
 
         if (!$found) {
-            return array_merge($out, array('error' => 'no_box'));
+            return array_merge($out, array('error' => 'no_box',
+                'detail' => ws_mail_box_refused_text(ws_mail_box_refused_for($viewer, $entries), !empty($viewer['settings']))));
         }
 
         $channel = null;
@@ -502,7 +588,8 @@ function ws_mail_send_error_field($error, $detail = '', $mail = array())
  * Words for a reason a mail is not sent.
  *
  * @param string $error
- * @param string $detail the address or file it is about, the server's words
+ * @param string $detail the address or file it is about, the server's words,
+ *                       which of three things is wrong with the mailbox
  * @return string
  */
 function ws_mail_send_error_text($error, $detail = '')
@@ -510,7 +597,7 @@ function ws_mail_send_error_text($error, $detail = '')
     $detail = (string) $detail;
     $texts = array(
         'not_ready'       => lang('The database has not been upgraded yet.'),
-        'no_box'          => lang('You cannot send from this mailbox.'),
+        'no_box'          => ($detail !== '') ? $detail : lang('You cannot send from this mailbox.'),
         'no_access'       => lang('You cannot write in this channel.'),
         'no_to'           => lang('Enter at least one address under To.'),
         'too_many'        => lang(array('string' => 'An e-mail goes to at most {var:1} addresses.', 'vars' => WS_MAIL_SEND_ADDRESSES)),
@@ -716,14 +803,8 @@ function ws_mail_send_outcome($outbox_id, $outcome, $ref, $error, $mime)
         ws_message_touch((int) $item['message_id']);
     }
 
-    // An answer that could not leave is no answer; one that left after all
-    // is one again (mail_later.php).
-    if (function_exists('ws_mail_answer_not_left')) {
-        if ($change['set']['send_state'] === 'failed') {
-            ws_mail_answer_not_left($item, time());
-        } elseif ((string) $item['send_state'] === 'failed') {
-            ws_mail_answer_leaves($item, time());
-        }
+    if (function_exists('ws_mail_answer_outcome')) {
+        ws_mail_answer_outcome($item, $change['set'], time());
     }
 
     $box = ws_mail_box((int) $item['box_id']);

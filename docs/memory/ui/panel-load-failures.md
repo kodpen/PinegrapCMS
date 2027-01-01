@@ -6,6 +6,8 @@ description: Dashboard cards and the SEO detail panel when a load fails: the car
 ## What does a dashboard card show when its request fails?
 - `pg_widget_failed(id)` in `welcome.php`: the skeleton (`.card-body-placeholder`) becomes a `.card-body.pg-widget-failed` with 'Something went wrong. Please try again.' and a 'Try again' button that puts the skeleton back and calls `pg_widgets_request([id])`.
 - Called from the `error` callback of `pg_widgets_one_by_one()`, from `pg_widget_apply()` on a refused answer (status not success, e.g. a widget's 'Access denied'), and for a card missing from a successful batch.
+- A batch the server was too busy for or that never arrived (0, 429, 502, 503, 504) is not asked for card by card: that made one request up to one a card. Only a batch answered with something else is (#24263).
+- The new dashboard (`pg_dash.js`): a timed refresh or the launch card's second look that fails leaves the drawn figures (`item.drawn`); a load somebody pressed shows "Try again" (#24263).
 - A card already drawn keeps its last content: only a card still holding the skeleton is changed. Before this, a failed card outside the refresh list pulsed until the page was reloaded.
 
 ## How does get_seo_analysis.php refuse?

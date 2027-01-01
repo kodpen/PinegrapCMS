@@ -403,7 +403,8 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer, oi.calendar_event_id, oi.recurrence_number,
                 p.name, " . pg_order_line_title_sql('oi', 'p') . " AS short_description, p.image_name, p.enabled,
-                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.form, p.price AS list_price" . (pg_bundles_ready() ? ', p.bundle' : '') . "
+                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.form, p.price AS list_price,
+                p.grant_private_access, p.private_folder, p.private_days, p.membership_renewal" . (pg_bundles_ready() ? ', p.bundle' : '') . "
          FROM order_items oi
          LEFT JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = '" . $order_id . "' AND oi.saved_for_later = '0'
@@ -2113,11 +2114,30 @@ function local_sale_doc_type_label($account_id)
 }
 
 /**
- * What a cart line says of its product under the stock: the day a pre-order
- * ships from, as nobody at the till can hand it over, and that the product's
- * form (a check of the buyer's age) is theirs to ask.
+ * That the days of several pieces add up for the sale's one customer. Pure
+ * but for lang() and the site's number format.
  *
- * @param array $line      product_id and form (products.form)
+ * @param array $row pg_order_access_quantity_rows() item
+ * @return string plain text
+ */
+function local_sale_adds_up_text(array $row)
+{
+    $vars = array(pg_format_number($row['quantity'], 0), pg_format_number($row['days'], 0));
+
+    return ($row['kind'] === 'membership')
+        ? lang(array('string' => '{var:1} × {var:2} days of membership, all for this one customer', 'vars' => $vars))
+        : lang(array('string' => '{var:1} × {var:2} days of access, all for this one customer', 'vars' => $vars));
+}
+
+/**
+ * What a cart line says of its product under the stock: the day a pre-order
+ * ships from, as nobody at the till can hand it over, that the product's form
+ * (a check of the buyer's age) is theirs to ask, and that the days of several
+ * pieces of a membership or an access add up for the sale's one customer, as
+ * the site's cart says it (pg_order_access_quantity_line()).
+ *
+ * @param array $line      product_id, form (products.form), quantity and what
+ *                         the product gives (pg_order_access_quantity_rows())
  * @param array $preorders pg_preorder_labels()
  * @return string HTML
  */
@@ -2127,6 +2147,14 @@ function local_sale_line_notes_html(array $line, array $preorders)
         (string) ($preorders[(int) $line['product_id']] ?? ''),
         ((int) ($line['form'] ?? 0) === 1) ? lang('Has a product form, which is not filled in here.') : '',
     ), 'strlen');
+
+    if ((int) ($line['quantity'] ?? 0) > 1) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+
+        foreach (pg_order_access_quantity_rows(array($line)) as $row) {
+            $notes[] = local_sale_adds_up_text($row);
+        }
+    }
 
     return implode('', array_map(function ($note) {
         return '<span class="pg-sale-psub">' . h($note) . '</span>';
@@ -2483,7 +2511,7 @@ function local_sale_render_invoice_note($user)
         ? lang('Due today; the amount is owed on the account.')
         : lang(array('string' => 'Due {var:1}; the amount is owed on the account.', 'vars' => array(get_absolute_time(array('timestamp' => strtotime($due), 'type' => 'date', 'format' => 'plain_text'))))));
 
-    return '<div class="pg-sale-inv"><i class="bi bi-receipt" aria-hidden="true"></i><span><b>' . lang('The invoice is issued') . '</b><small>' . h(trim($type . ' · ' . $party, ' ·')) . '</small></span></div>'
+    return '<div class="pg-sale-inv"><i class="bi bi-receipt" aria-hidden="true"></i><span><b>' . lang('The invoice is issued') . '</b><small>' . h(pg_trim_letters($type . ' · ' . $party, ' ·')) . '</small></span></div>'
         . '<div class="pg-sale-note" data-sale-when="later"><i class="bi bi-calendar3" aria-hidden="true"></i><span>' . h($due_text) . '</span></div>';
 }
 

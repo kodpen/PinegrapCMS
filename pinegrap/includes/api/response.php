@@ -813,6 +813,13 @@ function api_fail($status_code, $code, $message, $field = null, $errors = null, 
 
 	}
 
+	// Loaded by api_validate_input(); a refusal before it is none of its.
+	if (function_exists('api_permanent_fail_message')) {
+
+		$message = api_permanent_fail_message($code, $message);
+
+	}
+
 	$error = array(
 		'code'       => $code,
 		'message'    => $message,

@@ -611,5 +611,5 @@ function pg_explorer_handle_file_save($type, $request, $user)
         'content_digest' => $content_digest,
         'message' => $saved_message,
         'notes' => $links_said['notes'],
-        'warnings' => $links_said['warnings']));
+        'warnings' => array_merge($links_said['warnings'], ($name !== (string) $file['name']) ? pg_explorer_address_refused_messages(array($name)) : array())));
 }

@@ -288,14 +288,14 @@ function pg_counter_cart_labels(array $lines, array $stocks, $today)
     }
 
     foreach ((array) db_items(
-        "SELECT products.id, products.preorder, products.preorder_date
+        "SELECT products.id, products.preorder, products.preorder_date, " . pg_preorder_ships_sql('products') . " AS preorder_ships
         FROM products
         WHERE products.id IN (" . $ids . ") AND " . pg_return_counter_goods_sql(defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true))) as $product) {
         $id = (int) $product['id'];
         $day = pg_counter_line_short($asked[$id] + $product, $parts[$id] ?? array(), $today)['day'];
 
         if ($day !== '') {
-            $labels[$id] = pg_preorder_label(array('preorder' => 1, 'preorder_date' => $day), $today);
+            $labels[$id] = pg_preorder_text($day, pg_preorder_ships($product));
         }
     }
 

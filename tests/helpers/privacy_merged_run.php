@@ -46,6 +46,7 @@ function pg_mail_bounce_spellings_of($addresses) { return $addresses; }
 function pg_feedback_person_hashes(array $people) { return array_map('sha1', array_map('strval', $people)); }
 function pg_privacy_normalize_actor($actor) { return (string) $actor; }
 function pg_privacy_member_accounts(array $ids) { return array(); }
+function pg_coll_ready() { return false; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_sms_number_sql($column) { return 'PLAIN(' . $column . ')'; }
 
@@ -53,6 +54,7 @@ function pg_sms_number_sql($column) { return 'PLAIN(' . $column . ')'; }
 
 require_once($root . '/includes/fn/sms.php');
 require_once($root . '/includes/fn/person_marks.php');
+require_once($root . '/includes/fn/application_repeats.php');
 \pg_sms_site_country('DE');
 
 $declared = array();
@@ -61,11 +63,12 @@ foreach (array(
 	'privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_where', 'pg_privacy_erase_named_orders_where', 'pg_privacy_erase_order_ids'),
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users', 'pg_privacy_export_phones',
 		'pg_privacy_export_orders_where', 'pg_privacy_export_forms_where', '_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column'),
-	'privacy_own_forms.php' => array('pg_privacy_own_form_user_id', 'pg_privacy_own_forms_asked'),
+	'privacy_own_forms.php' => array('pg_privacy_own_form_user_id', 'pg_privacy_form_names_another', 'pg_privacy_forms_for_another', 'pg_privacy_own_forms_asked', 'pg_privacy_address_only_forms', 'pg_privacy_form_sender', '_pg_privacy_listed_rows'),
 	'privacy_erase_state.php' => array('pg_privacy_erase_held_requests'),
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,
 	'privacy_merged.php' => null,
+	'privacy_former.php' => null,
 	'contact_number_since.php' => null,
 	'contact_merged_into.php' => null,
 	'privacy_number_talks.php' => null,
@@ -125,7 +128,7 @@ function site(array $rows)
 		'contacts' => 'id INT, first_name TEXT, last_name TEXT, email_address TEXT, mobile_phone TEXT DEFAULT \'\', home_phone TEXT DEFAULT \'\', business_phone TEXT DEFAULT \'\', home_country TEXT DEFAULT \'DE\', business_country TEXT DEFAULT \'\'',
 		'user' => 'user_id INT, user_username TEXT, user_email TEXT, user_contact INT',
 		'orders' => 'id INT, contact_id INT, order_date INT, billing_email_address TEXT DEFAULT \'\', user_id INT DEFAULT 0, billing_first_name TEXT DEFAULT \'\', billing_last_name TEXT DEFAULT \'\', billing_phone_number TEXT DEFAULT \'\', billing_country TEXT DEFAULT \'DE\'',
-		'forms' => 'id INT, page_id INT DEFAULT 7, contact_id INT, submitted_timestamp INT, user_id INT DEFAULT 0, ip_address INT DEFAULT 1',
+		'forms' => 'id INT, page_id INT DEFAULT 7, contact_id INT, submitted_timestamp INT, user_id INT DEFAULT 0, ip_address INT DEFAULT 1, reference_code TEXT DEFAULT \'\'',
 		'form_fields' => 'id INT, page_id INT, contact_field TEXT, type TEXT',
 		'form_data' => 'id INTEGER PRIMARY KEY, form_id INT, order_id INT DEFAULT 0, form_field_id INT, data TEXT',
 		'email_recipients' => 'id INT, contact_id INT, email_address TEXT',
@@ -183,7 +186,7 @@ function take(array $input)
 	$found = pg_privacy_export_find($input);
 	$person = $found['person'];
 	$whose = pg_privacy_whose($found);
-	$scope = pg_privacy_old_scope($found) + array('meant' => $whose, 'own' => array('emails' => $whose['own'])) + $person;
+	$scope = pg_privacy_former_scope($found) + pg_privacy_old_scope($found) + array('meant' => $whose, 'own' => array('emails' => $whose['own'])) + $person;
 	$scope['phones'] = pg_privacy_person_numbers($found);
 	$scope['number_meant'] = pg_privacy_number_meant($found, $scope['phones']);
 	$scope['feedback_hashes'] = pg_feedback_person_hashes(array_merge($scope['emails'], $scope['phones']));
@@ -192,7 +195,7 @@ function take(array $input)
 	$left = pg_privacy_address_left();
 	$by = pg_privacy_address_left_by();
 	$scope['order_ids'] = pg_privacy_erase_order_ids($scope);
-	$scope['form_ids'] = read('forms', pg_privacy_scope_contact_rows('forms', $scope));
+	$scope['form_ids'] = read('forms', _pg_privacy_export_any(array(pg_privacy_scope_contact_rows('forms', $scope), _pg_privacy_export_in('id', $found['former']['rows']['forms'] ?? array()))));
 	$got = array(
 		'asked'    => !empty($found['choose']),
 		'names'    => array_column($found['people']['people'] ?? array(), 'name'),
@@ -231,6 +234,8 @@ function take(array $input)
 	}
 
 	$got['waits'] = $waits;
+	$former = $found['former'] ?? null;
+	$got['former'] = is_array($former) ? array('left' => $former['left'], 'named' => $former['named'], 'tied' => $former['tied'], 'days' => $former['values'], 'cells' => $former['rows']['form_data'] ?? array(), 'asked' => isset($found['people']['former']), 'marks' => count(pg_privacy_former_marks($found)), 'plain' => pg_privacy_former_plain($found)) : null;
 	$got['card'] = pg_privacy_waiting_verdict('customer.updated', array('id' => 2), $scope)['is'];
 
 	return $got;
@@ -326,5 +331,73 @@ $out['one_address'] = take($of_ada);
 site($records + array('contacts' => array($bora), 'audit_log' => array()));
 $out['no_line'] = take($of_ada);
 $out['no_line_bora'] = take($of_bora);
+
+// Records that carry only the address the merged contact had, asked from the
+// kept one of the same name; then somebody else has that address, and then
+// the kept one's own address is shared.
+$alone = array(
+	'orders' => array(order(31, 0, '', 'ada@example.com'), order(32, 0, 'Ada', 'ada@example.com'), order(33, 0, '', 'ada.new@example.com'), order(34, 9, '', 'eda@example.com')),
+	'waiting_tickets' => array(array('id' => 81, 'name' => '', 'email' => 'ada@example.com', 'contact_id' => 0, 'joined_at' => 500)),
+);
+$deniz_new = contact(7, 'Deniz', 'Er', 'ada.new@example.com');
+site($alone + array('contacts' => array($same, $other), 'audit_log' => $merged));
+$out['old_address'] = take(array('contact_id' => 2));
+$out['old_address_typed'] = take(array('email' => 'ada.new@example.com'));
+site($alone + array('contacts' => array($same, $other, $deniz), 'audit_log' => $merged));
+$out['old_address_given'] = take(array('contact_id' => 2));
+$out['old_address_given_ada'] = take(array('contact_id' => 2, 'people' => tick('Ada Ak')));
+site($alone + array('contacts' => array($same, $other, $deniz_new), 'audit_log' => $merged));
+$out['old_address_shared'] = take(array('contact_id' => 2, 'people' => tick('Ada Ak')));
+$out['old_address_deniz'] = take(array('contact_id' => 7, 'people' => tick('Deniz Er')));
+site($alone + array('contacts' => array($same, $other, contact(6, 'Ada', 'Ak', 'ada@example.com')), 'audit_log' => $merged));
+$out['old_address_twice'] = take(array('contact_id' => 2));
+
+// An address and a number that were changed, without a merge.
+function changed($type, $id, array $before, $at)
+{
+	return array('created_at' => $at, 'request_id' => '', 'action' => 'update', 'entity_type' => $type, 'entity_id' => $id, 'label' => '', 'before_json' => json_encode($before), 'after_json' => '');
+}
+
+$ada_now = contact(1, 'Ada', 'Ak', 'ada.now@example.com', '0171 7654321');
+$form = function ($id, $contact, array $answers) use (&$former) {
+	$former['forms'][] = array('id' => $id, 'contact_id' => $contact, 'submitted_timestamp' => 500);
+
+	foreach ($answers as $field => $data) {
+		$former['form_data'][] = array('id' => $id * 10 + $field, 'form_id' => $id, 'form_field_id' => $field, 'data' => $data);
+	}
+};
+$former = array(
+	'orders' => array(order(41, 0, 'Ada', 'ada@example.com'), order(42, 0, '', 'ada@example.com'), order(43, 0, 'Filiz', 'ada@example.com'), order(44, 9, '', 'ada@example.com'), order(45, 0, 'Ada', 'first@example.com'), order(46, 0, '', 'ada.now@example.com'), order(47, 0, 'Ada', 'account@example.com')),
+	'form_fields' => array_merge($records['form_fields'], array(array('id' => 3, 'page_id' => 7, 'contact_field' => 'email_address', 'type' => 'email address'), array('id' => 4, 'page_id' => 7, 'contact_field' => '', 'type' => 'email address'))),
+	'whatsapp_inbox' => array(array('id' => 61, 'received_at' => 500, 'from_number' => '491711234567', 'profile_name' => 'ada ak', 'contact_id' => 0), array('id' => 62, 'received_at' => 500, 'from_number' => '491711234567', 'profile_name' => 'B', 'contact_id' => 0)),
+	'waiting_tickets' => array(array('id' => 81, 'name' => 'Ada Ak', 'phone' => '491711234567', 'contact_id' => 0, 'joined_at' => 500), array('id' => 82, 'name' => 'Filiz Su', 'phone' => '491711234567', 'contact_id' => 0, 'joined_at' => 500), array('id' => 83, 'name' => '', 'email' => 'ada@example.com', 'contact_id' => 0, 'joined_at' => 500)),
+	'user' => array(array('user_id' => 5, 'user_username' => 'ada', 'user_email' => 'ada.now@example.com', 'user_contact' => 1)),
+	'audit_log' => array(
+		// Somebody else had the number of the contact before.
+		changed('contact', 1, array('email_address' => 'stranger@example.com'), 50), gone(contact(1, 'Gul', 'Er', 'gul@example.com'), 100),
+		changed('contact', 1, array('email_address' => 'first@example.com'), 600), changed('contact', 1, array('email_address' => 'ada@example.com', 'mobile_phone' => '0171 1234567'), 1000), changed('contact', 1, array('company' => 'x'), 1100),
+		changed('user', 5, array('user_email' => 'account@example.com'), 1200), changed('contact', 9, array('email_address' => 'eda.old@example.com'), 1200),
+	),
+);
+$form(51, 0, array(1 => 'Ada', 2 => 'Ak', 3 => 'ada@example.com'));
+$form(52, 0, array(3 => 'ada@example.com'));
+$form(53, 9, array(1 => 'Eda', 2 => 'Oz', 3 => 'ada@example.com'));
+$form(54, 9, array(1 => 'Eda', 2 => 'Oz', 3 => 'eda@example.com', 4 => 'ada@example.com'));
+$now = array('email' => 'ada.now@example.com');
+site($former + array('contacts' => array($ada_now, $other)));
+$out['former'] = take($now);
+$out['former_ticked'] = take($now + array('former_only' => true));
+$out['former_by_id'] = take(array('contact_id' => 1));
+$out['former_eda'] = take(array('contact_id' => 9));
+site($former + array('contacts' => array($ada_now, $other, $deniz)));
+$out['former_given'] = take($now);
+$out['former_given_ada'] = take($now + array('people' => tick('Ada Ak')));
+$out['former_given_all'] = take($now + array('people' => tick('Ada Ak'), 'address_only' => true));
+$out['former_given_cannot_ask'] = take(array('contact_id' => 1));
+site($former + array('contacts' => array($ada_now, $other, contact(6, 'ada', 'ak', 'ada@example.com'))));
+$out['former_same_name'] = take($now);
+// What the erasure left in the trail leads nowhere.
+site(array('audit_log' => array(changed('contact', 1, array('email_address' => pg_privacy_person_token('ada@example.com'), 'mobile_phone' => ''), 1000))) + $former + array('contacts' => array($ada_now)));
+$out['former_erased'] = take($now);
 
 echo json_encode($out);

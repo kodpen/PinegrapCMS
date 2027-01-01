@@ -57,7 +57,7 @@ function ws_forwards_told($viewer, $rows)
     $tokens = array();
 
     foreach ($copies as $key => $copy) {
-        $copies[$key]['words'] = ws_forward_words($answers, $copy['source_message_id'], $copy['source_sender_kind'], $copy['source_sender_id'], $copy['body'], $people);
+        $copies[$key]['words'] = ws_forward_words($answers, $copy['source_message_id'], $copy['source_sender_kind'], $copy['source_sender_id'], $copy['body'], $people, $copy['source_created_at']);
         $tokens = array_merge($tokens, ws_tokens($copies[$key]['words']['text']));
     }
 

@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
 /**
  * The SMS marketing answer a merge writes for the contact that stays. The
  * consent log's rows stay as they are, so a merged contact's answer is read
@@ -428,7 +430,10 @@ function pg_contact_holders_move($merged_ids, $keep_id)
             }
         }
 
-        db_q("UPDATE " . $table . " SET " . $holder['column'] . " = ? WHERE " . $where, $values) or output_error(lang('Query failed.'));
+        // The order's answer in the API names the contact that stays now.
+        $stamp = ($table === 'orders') ? ', ' . pg_order_touch_placed_sql() : '';
+
+        db_q("UPDATE " . $table . " SET " . $holder['column'] . " = ?" . $stamp . " WHERE " . $where, $values) or output_error(lang('Query failed.'));
     }
 }
 

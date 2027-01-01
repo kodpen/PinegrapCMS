@@ -161,7 +161,7 @@ function test_bundle_parts_told_the_holders()
 function test_bundle_parts_told_preorder_date()
 {
 	$today = '2026-12-24';
-	$bundle = array('preorder' => '0', 'preorder_date' => null, 'inventory' => '1', 'inventory_quantity' => '4');
+	$bundle = array('preorder_ships' => '1', 'preorder' => '0', 'preorder_date' => null, 'inventory' => '1', 'inventory_quantity' => '4');
 
 	pg_assert_same('2027-02-02', pg_preorder_active_date($bundle + array('preorder_parts_date' => '2027-02-02'), $today), 'its products\' latest day, whatever its own count says');
 	pg_assert_same('', pg_preorder_active_date($bundle + array('preorder_parts_date' => '2026-12-24'), $today), 'the day has come');
@@ -176,7 +176,7 @@ function test_bundle_parts_told_preorder_date()
 
 function test_bundle_parts_told_preorder_sql()
 {
-	pg_assert_same(', p.preorder, p.preorder_date', pg_preorder_select_sql('p', true, false), 'no bundles yet');
+	pg_assert_same(', p.preorder, p.preorder_date, ' . pg_preorder_ships_sql('p', false) . ' AS preorder_ships', pg_preorder_select_sql('p', true, false), 'no bundles yet');
 
 	$sql = pg_preorder_select_sql('p', true, true);
 	pg_assert_contains('AS preorder_parts_date', $sql);
@@ -195,6 +195,46 @@ function test_bundle_parts_told_preorder_sql()
 	pg_assert_same('IFNULL(products.preorder_date, order_items.preorder_date)', pg_preorder_line_day_sql(false));
 }
 
+// A set sold for the trousers' day follows that day when it is moved, to an
+// earlier one too: the line's own day stood in the way, so the product page
+// said 31 January and the buyer's order 10 February.
+function test_bundle_parts_told_preorder_day_moved_earlier()
+{
+	if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE products (id INT, preorder INT, preorder_date TEXT)');
+	$db->exec('CREATE TABLE order_items (id INT, product_id INT, preorder_date TEXT)');
+	$db->exec('CREATE TABLE order_item_components (order_item_id INT, product_id INT)');
+	$db->exec("INSERT INTO products VALUES (1, 1, '2027-01-21'), (2, 1, '2027-02-10'), (3, 0, NULL), (9, 0, NULL)");
+	$db->exec("INSERT INTO order_items VALUES (1, 9, '2027-02-10'), (2, 2, '2027-02-10')");
+	$db->exec('INSERT INTO order_item_components VALUES (1, 1), (1, 2), (1, 3)');
+
+	$day = function ($line) use ($db) {
+		return $db->query('SELECT ' . str_replace('GREATEST(', 'MAX(', pg_preorder_line_day_sql(true)) . '
+			FROM order_items LEFT JOIN products ON products.id = order_items.product_id WHERE order_items.id = ' . $line)->fetchColumn();
+	};
+
+	pg_assert_same('2027-02-10', $day(1), 'the day of its last part');
+
+	$db->exec("UPDATE products SET preorder_date = '2027-01-31' WHERE id = 2");
+	pg_assert_same('2027-01-31', $day(1), 'moved earlier');
+	pg_assert_same('2027-01-31', $day(2), 'as a line of the trousers alone');
+
+	$db->exec("UPDATE products SET preorder_date = '2027-03-02' WHERE id = 2");
+	pg_assert_same('2027-03-02', $day(1), 'put off');
+
+	$db->exec("UPDATE products SET preorder = 1, preorder_date = '2027-03-15' WHERE id = 9");
+	pg_assert_same('2027-03-15', $day(1), 'a day of the set\'s own, later than its parts\'');
+
+	$db->exec('UPDATE products SET preorder = 0');
+	$db->exec('UPDATE products SET preorder_date = NULL WHERE id IN (2, 9)');
+	pg_assert_same('2027-02-10', $day(1), 'taken off by hand: the day it was sold with');
+}
+
 // Rows rebuilt from a query carry the bundle's date on.
 function test_bundle_parts_told_preorder_rebuilt_rows()
 {
@@ -208,7 +248,7 @@ function test_bundle_parts_told_preorder_rebuilt_rows()
 // product, as it did before the line kept one.
 function test_bundle_parts_told_preorder_in_the_mail()
 {
-	$row = array('line_preorder_date' => null, 'preorder' => '1', 'preorder_date' => '2027-02-02', 'inventory' => '1', 'inventory_quantity' => '0');
+	$row = array('line_preorder_date' => null, 'preorder_ships' => '1', 'preorder' => '1', 'preorder_date' => '2027-02-02', 'inventory' => '1', 'inventory_quantity' => '0');
 
 	pg_assert_true(pg_preorder_order_line_label($row, '2026-12-24', true, 'customer') !== '', 'the mail');
 	pg_assert_same('', pg_preorder_order_line_label($row, '2026-12-24', true, 'screen'), 'a page opened later');
@@ -283,4 +323,27 @@ function test_bundle_parts_told_on_the_order_screen()
 {
 	pg_assert_same(2, substr_count(bundle_parts_told_test_source('view_order.php'), "(\$bundle_gift_lines[(int) \$order_item_id] ?? '')"), 'shipped and unshipped lines');
 	pg_assert_contains('pg_bundle_part_note($product_id, $gifts_before)', bundle_parts_told_test_source('edit_product.php'), 'a gift turned on is told at once');
+}
+
+// The form of a bundle that opens a folder says when, while a part is awaited.
+function test_bundle_parts_told_when_its_file_opens()
+{
+	$gives = array('grant_private_access' => '1', 'private_folder' => '135');
+	$note = pg_bundle_file_note($gives, true);
+
+	pg_assert_contains('opens when the last product in it is out', $note);
+	pg_assert_contains('beside the others with an offer', $note);
+	pg_assert_same('', pg_bundle_file_note($gives, false), 'no part on pre-order');
+	pg_assert_same('', pg_bundle_file_note(array('grant_private_access' => '0', 'private_folder' => '135'), true), 'access switched off');
+	pg_assert_same('', pg_bundle_file_note(array('grant_private_access' => '1', 'private_folder' => '0'), true), 'no folder');
+	pg_assert_same('', pg_bundle_file_note(array(), true), 'a row without the columns');
+	pg_assert_contains('pg_bundle_file_note($values, $file_waits)', bundle_parts_told_test_source('product_builder.php'), 'the Bundle card');
+}
+
+// "Sommaire" is a book's table of contents: a French receipt says what the set holds.
+function test_bundle_contents_word_in_french()
+{
+	$words = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/fr/c.json'), true);
+
+	pg_assert_same('Contenu', $words['Contents'] ?? $words['strings']['Contents'] ?? null);
 }

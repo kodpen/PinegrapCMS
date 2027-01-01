@@ -221,12 +221,12 @@ function test_the_script_twin_matches_the_php()
 		return;
 	}
 
-	$groups = api_app_permissions_test_shapes() + array('both_off' => array('read' => '', 'write' => ''));
-	$money = array('seo' => '', 'inventory' => 'write', 'orders' => 'read', 'both_off' => '');
+	$groups = api_app_permissions_test_shapes() + array('both_off' => array('read' => '', 'write' => ''), 'handed' => array('read' => '', 'write' => 'a:b', 'by_hand' => true));
+	$money = array('seo' => '', 'inventory' => 'write', 'orders' => 'read', 'both_off' => '', 'handed' => '');
 	$shape = array();
 
 	foreach ($groups as $key => $group) {
-		$shape[$key] = array('read' => $group['read'] !== '', 'write' => $group['write'] !== '');
+		$shape[$key] = array('read' => $group['read'] !== '', 'write' => $group['write'] !== '', 'by_hand' => !empty($group['by_hand']));
 	}
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/api_app_access.js');

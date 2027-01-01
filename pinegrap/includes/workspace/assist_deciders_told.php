@@ -20,7 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The proposals of a job that wait for a person now: the ones they may decide
- * on and have not approved. A page's design, whose id is negative, asks for
+ * on, that lack an approval and that they have not approved. A page's design, whose id is negative, asks for
  * the page's own right as well (ws_assist_design_may()).
  *
  * @param array|null $viewer null for an account that is gone or disabled
@@ -40,14 +40,17 @@ function ws_assist_waits_on($viewer, $job, $pending = null)
     $pending = ($pending === null) ? ws_assist_decide_pending($job) : $pending;
     $lines = ws_assist_log_lines((string) $job['log']);
     $pages = array();
+    $need = ws_assist_approvals_need(ws_assist_job_settings($job)['deciders']);
 
     if ($pending && (min($pending) < 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
         $pages = array_column(ws_assist_design_rows(array((int) $job['id'])), 'record_id', 'id');
     }
 
-    return array_values(array_filter($pending, function ($id) use ($viewer, $job, $lines, $pages) {
-        return !in_array((int) $viewer['id'], ws_assist_approvals_of($lines, (int) $id), true)
+    return array_values(array_filter($pending, function ($id) use ($viewer, $job, $lines, $pages, $need) {
+        $by = ws_assist_approvals_of($lines, (int) $id);
+
+        return !in_array((int) $viewer['id'], $by, true) && (count($by) < $need)
             && (($id > 0) || ws_assist_design_may($viewer, array('page_id' => (int) ($pages[$id] ?? 0), 'channel_id' => (int) $job['channel_id']), (int) $job['id']));
     }));
 }
@@ -182,16 +185,16 @@ function ws_assist_decided_by($lines, $need)
     }
 
     foreach ($status as $id => $became) {
-        $by = ws_assist_approvals_of($lines, $id);
-
-        if (!$by || (count($by) < (int) $need)) {
+        // Only a yes, or the end of the time, tries to write one.
+        if (in_array($became, array('stale', 'failed'), true)) {
+            $out['failed'] = true;
             continue;
         }
 
-        if (in_array($became, array('applied', 'applying', 'undone'), true)) {
+        $by = ws_assist_approvals_of($lines, $id);
+
+        if ($by && (count($by) >= (int) $need) && in_array($became, array('applied', 'applying', 'undone'), true)) {
             $out['approved'] = array_merge($out['approved'], $by);
-        } elseif (in_array($became, array('stale', 'failed'), true)) {
-            $out['failed'] = true;
         }
     }
 
@@ -324,8 +327,10 @@ function ws_assist_decide_describe($viewer, $row, $channel, $base)
         $left = array_merge($left, array_diff($deciders['ids'], $by, array((int) $viewer['id'])));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+    $waits = ws_assist_decide_waits_label(ws_assist_decide_waits($job, $pending));
     $left = array_filter(array_map('ws_person_name', array_unique($left)), 'strlen');
-    $left = $left ? lang(array('string' => 'Still waiting for: {var:1}', 'vars' => implode(', ', $left))) : lang('The others still have to answer.');
+    $left = ($waits !== '') ? $waits : ($left ? lang(array('string' => 'Still waiting for: {var:1}', 'vars' => implode(', ', $left))) : lang('The others still have to answer.'));
 
     return $out + array(
         'title'   => $approved ? lang(array('string' => 'You approved: {var:1}', 'vars' => $flow)) : lang('A flow waits for a decision'),

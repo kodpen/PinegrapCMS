@@ -47,12 +47,12 @@ if (!$GLOBALS["made"]) {
 	db("CREATE TABLE mails (id INTEGER PRIMARY KEY AUTOINCREMENT, what TEXT)");
 	db("INSERT INTO records (id, kind, title, status, order_id, carrier) VALUES (21, \'return\', \'Return 21\', \'approved\', 7, \'ups\'), (22, \'return\', \'Return 22\', \'requested\', 7, \'\')");
 }
-$source = str_replace("\r\n", "\n", file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/returns.php") . file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/return_tickets.php") . file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/shipment_labels.php"));
+$source = str_replace("\r\n", "\n", file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/returns.php") . file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/return_tickets.php") . file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/shipment_labels.php") . file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/return_never_left.php"));
 foreach (array("pg_return_moves", "pg_return_next_statuses", "pg_return_can_move", "pg_return_can_give_back", "pg_return_can_take_up", "pg_return_not_refundable_text", "pg_return_take_up_text", "pg_return_waive_text",
 	"pg_return_stamp_column", "pg_return_can_waive_goods", "pg_return_can_refund", "pg_return_staff_actions", "pg_return_status_label", "pg_return_statuses", "pg_return_status", "pg_return_text", "pg_return_refund_order_open",
 	"pg_return_received_at_once", "pg_return_staff_quantities", "pg_return_staff_quantity_errors", "pg_return_staff_asked", "pg_return_staff_breach_text", "pg_return_staff_notice", "pg_return_mail_failure_text",
 	"pg_return_approval_needs_note", "pg_return_approval_note_text", "pg_return_staff_refusal", "pg_return_create_label", "pg_shipment_label_create_for_return", "pg_shipment_label_return_lock_name", "pg_shipment_label_return_plan",
-	"pg_shipment_label_asked_pick", "pg_shipment_label_asked_refusal") as $name) {
+	"pg_shipment_label_asked_pick", "pg_shipment_label_asked_refusal", "pg_return_never_left", "pg_return_never_left_approval_refusal") as $name) {
 	if (!preg_match("/^function " . $name . "\\(.*?^}$/ms", $source, $code)) { exit("no " . $name); }
 	eval(preg_replace("/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m", "", $code[0]));
 }
@@ -66,6 +66,7 @@ function pg_return_label_code_change($return, $code, $carrier) { return array("c
 function pg_mail_last_error($set = null) { return ""; }
 function pg_return_send_address() { return "Depo Sokak 1"; }
 function pg_return_exchange_freed($return) { return false; }
+function pg_return_rest_open($return) { return false; }
 function pg_return_without_goods($return) { return ($return["status"] === "approved") && ((int) ($return["goods_waived_at"] ?? 0) > 0); }
 function pg_return_carrier($carrier) { return strtolower(trim((string) $carrier)); }
 function pg_return_carrier_label($carrier) { return strtoupper($carrier); }
@@ -85,7 +86,7 @@ function pg_return_create_check($order, $ship, $quantities, $reason, $note, $opt
 	return array("ok" => true, "code" => "", "error" => "");
 }
 function pg_return_staff_record($order, $ship, $quantities, $reason, $note, $options) {
-	$GLOBALS["did"][] = "open " . $order . "/" . $ship . " " . json_encode($quantities) . " " . $reason . ($options["notify"] ? " mailed" : "");
+	$GLOBALS["did"][] = "open " . $order . "/" . $ship . " " . json_encode($quantities) . " " . $reason . ($options["notify"] ? " mailed" : "") . (!empty($options["never_left"]) ? " never left" : "");
 	db_q("INSERT INTO records (kind, title, status, order_id, ship_to_id, source, requested_by, requested_at) VALUES (\'return\', \'New return\', ?, ?, ?, \'panel\', ?, ?)", array($GLOBALS["shop"]["counter"] ? "received" : "requested", $order, $ship, $options["user_id"], time()));
 	$id = insert_id();
 	foreach (array_filter($quantities) as $item => $quantity) { db_q("INSERT INTO order_return_items VALUES (?, ?, ?)", array($id, $item, $quantity)); }
@@ -244,6 +245,30 @@ return $out;');
 
 	pg_assert_same(false, $ran['out']['write']['ok'], 'nor is it written');
 	pg_assert_same(array(), $ran['did']);
+}
+
+// Units that never left the shop: nothing is sent back, so no way of approving
+// that asks for them and no e-mail to the customer.
+function test_workspace_change_return_open_units_that_never_left()
+{
+	$ran = workspace_change_return_open_test_run('
+$never = array("never_left" => true);
+$out = array(
+	propose(array($open("11 x 1", $never), $approve)),
+	propose(array($open("11 x 1", $never + array("notify" => true)), $approve)),
+	ws_return_open_warning(array("order_id" => array(7), "lines" => array("11 x 1"), "reason" => "damaged") + $never, 1));
+$out[] = ws_return_open_write(array("id" => 1), array("order_id" => array(7), "lines" => array("11 x 1"), "reason" => "damaged") + $never);
+return $out;');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_contains('Approve the return without the goods', json_encode($ran['out'][0]));
+	pg_assert_contains('leave notify out', json_encode($ran['out'][1]));
+	pg_assert_contains('no longer waits for them', $ran['out'][2]);
+	pg_assert_same(true, $ran['out'][3]['ok']);
+	pg_assert_same(array('open 7/4 {"11":"1","12":""} damaged never left'), $ran['did']);
 }
 
 function test_workspace_change_return_open_late_is_a_tick_of_its_own()

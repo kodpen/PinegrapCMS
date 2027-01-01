@@ -7,7 +7,7 @@ description: New dashboard cards goals, pins, perf (N12b): where goals and pins 
 - In the person's own layout JSON (`goals`, `pins`), never touched by the edit mode's save (`pg_dashboard_v2_layout_clean()` keeps them, and the old `notes` text with them).
 - A card saves its part through `dashboard_personal_save` {part, value} (`includes/panel/dashboard.php`), which cleans it (`includes/dashboard/v2/personal.php`) and writes it into the stored layout.
 - With no cards list of their own it starts from the layout the page draws (the role default through `pg_dashboard_v2_row_for()`, without the default's goals, pins and notes; else the first preset), `pg_dashboard_v2_personal_base()`, so a pin never empties the grid or swaps an inherited default for the preset.
-- Refused while the role is locked (`pg_dashboard_v2_locked_for()`, never for roles 0-1; pins and goals read it alike); the cards then draw read-only. The goal form refuses a blank name and a target above 1,000,000,000, which the server would drop silently.
+- Refused while the role is locked (`pg_dashboard_v2_locked_for()`, never for roles 0-1; pins and goals read it alike); the cards then draw read-only. The goal form refuses a blank name and a target above `PG_DASHBOARD_V2_GOAL_MAX` (a trillion; a billion before #24235, too little for a year's sales in lira), which the server would drop silently.
 - The part `notes` is refused since PR #8693; the notes card writes into My Notes (`dashboard-v2-notes-card.md`).
 - Drawn by `assets/js/pg_dash_cards_personal.js`.
 

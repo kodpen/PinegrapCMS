@@ -57,8 +57,26 @@ function erp_till_usual_method($kind)
 }
 
 /**
+ * How a line that misses a till ends: the link to Open a Till for who may open
+ * one, who can open it for anybody else. add_erp_till.php asks for the cash
+ * right and refuses the read-only accountant, as Record a Receipt does.
+ *
+ * @param string    $url       add_erp_till.php, with its query if any
+ * @param bool|null $can_open  Given right; null asks erp_can_record_receipt().
+ * @return string  HTML, a space first
+ */
+function erp_till_open_way($url = 'add_erp_till.php', $can_open = null)
+{
+    if ($can_open ?? erp_can_record_receipt()) {
+        return ' <a href="' . h($url) . '" class="pg-link-body-emphasis">' . h(lang('Open a Till')) . '</a>';
+    }
+
+    return ' ' . h(lang('A manager can open one, or somebody who may change the ERP and has the right "See cash and bank".'));
+}
+
+/**
  * The line under a till picker that offers too few tills for its save: it says
- * what is missing and links to Open a Till. Tills are only opened by hand
+ * what is missing and how one is opened (erp_till_open_way()). Tills are only opened by hand
  * (add_erp_till.php), so a fresh ERP has none, and the save's refusal ("Choose
  * a till or bank account.") would ask for a choice the list cannot give. The
  * refusals stay as they are because the API returns them too.
@@ -66,9 +84,10 @@ function erp_till_usual_method($kind)
  * @param int    $usable_count  Tills the picker offers
  * @param string $kind          'till' (one is needed), 'transfer' (two are
  *                              needed) or 'cheque' (one besides the portfolio)
+ * @param bool|null $can_open   Whether the reader may open a till; null asks
  * @return string  HTML, empty when the picker offers enough
  */
-function erp_no_till_hint($usable_count, $kind = 'till')
+function erp_no_till_hint($usable_count, $kind = 'till', $can_open = null)
 {
     $usable_count = (int) $usable_count;
     $needed = ($kind === 'transfer') ? 2 : 1;
@@ -86,7 +105,7 @@ function erp_no_till_hint($usable_count, $kind = 'till')
     }
 
     return '<div class="form-text"><i class="bi bi-exclamation-circle fg-warning me-1" aria-hidden="true"></i>' . h($text)
-        . ' <a href="add_erp_till.php" class="pg-link-body-emphasis">' . h(lang('Open a Till')) . '</a></div>';
+        . erp_till_open_way('add_erp_till.php', $can_open) . '</div>';
 }
 
 /**
@@ -130,15 +149,16 @@ function erp_receipt_tills_offered($tills, $currency, $base, $fx_on, $allowed = 
  * @param bool   $fx_on         erp_fx_enabled()
  * @param bool   $allowed       erp_fx_currency_allowed($currency)
  * @param string $settings_url  '' for a person the settings are closed to
+ * @param bool|null $can_open   Whether the reader may open a till; null asks
  * @return string  HTML
  */
-function erp_receipt_no_till_hint($currency, $fx_on, $allowed, $settings_url = '')
+function erp_receipt_no_till_hint($currency, $fx_on, $allowed, $settings_url = '', $can_open = null)
 {
     $link = '';
 
     if ($allowed) {
         $text = lang(array('string' => 'No till or bank account is kept in {var:1} yet.', 'vars' => (string) $currency));
-        $link = ' <a href="' . h('add_erp_till.php?currency=' . rawurlencode((string) $currency)) . '" class="pg-link-body-emphasis">' . h(lang('Open a Till')) . '</a>';
+        $link = erp_till_open_way('add_erp_till.php?currency=' . rawurlencode((string) $currency), $can_open);
     } else {
         $text = $fx_on
             ? lang(array('string' => '{var:1} is not among the ERP\'s foreign currencies. Choose it in Site Settings › Accounting › Foreign currency to record money in it.', 'vars' => (string) $currency))

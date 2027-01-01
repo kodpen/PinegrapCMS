@@ -103,9 +103,61 @@ function pg_import_file_answer($stored, $listed_here)
 }
 
 /**
- * Removes one fetched file through the files screen's delete path. A file
- * listed twice (an attachment and a body's picture) is gone at the second
- * call already.
+ * Removes the files of an import that nothing outside it shows; the others
+ * stay, and leave the import's rows, so a second undo does not ask again. All
+ * else of the import is gone by then (pg_import_undo()). What was asked is
+ * acted on at once, whatever the time, so no request works on an older
+ * answer; a file the search could not answer for stays too.
+ *
+ * @param int   $import_id
+ * @param int[] $file_ids  the files of some of its rows, each once
+ * @param array $report    grows by a Kept line for each that stays
+ * @return int the rows removed with their files
+ */
+function pg_import_undo_files($import_id, $file_ids, &$report)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/explorer/file_in_use.php');
+
+    $ids = array_map('intval', $file_ids);
+    $shown = pg_files_in_use((array) db_items("SELECT * FROM files WHERE id IN (" . implode(',', $ids) . ")"));
+    $removed = 0;
+    $stays = array();
+
+    foreach ($ids as $id) {
+        if (!isset($shown[$id])) {
+            continue;
+        }
+
+        $place = $shown[$id]['place'];
+        $why = ($place === null)
+            ? lang('It could not be checked whether something on the site shows it, so it stays.')
+            : (($place === '') ? lang('Something else on the site shows it, so it stays.') : lang(array('string' => 'Still shown on the site, so it stays: {var:1}', 'vars' => array($place))));
+        $report = pg_import_report_add($report, 'kept', array('kind' => 'file', 'title' => $shown[$id]['name']), $why);
+        $report = pg_import_report_count($report, ($place === null) ? 'files_unsure' : 'files_in_use');
+        $stays[] = $id;
+    }
+
+    // The line before the row: a request cut here names a file twice at
+    // worst, never not at all.
+    if ($stays) {
+        pg_import_save($import_id, array('report' => $report));
+        db("DELETE FROM import_items WHERE import_id = '" . (int) $import_id . "' AND kind = 'file' AND item_id IN (" . implode(',', $stays) . ")");
+    }
+
+    foreach (array_diff($ids, $stays) as $id) {
+        pg_import_unwrite_file($id);
+        $rows = " FROM import_items WHERE import_id = '" . (int) $import_id . "' AND kind = 'file' AND item_id = '" . $id . "'";
+        $removed += (int) db_value("SELECT COUNT(*)" . $rows);
+        db("DELETE" . $rows);
+    }
+
+    return $removed;
+}
+
+/**
+ * Removes one fetched file through the files screen's delete path, without
+ * asking who shows it (pg_import_undo_files()). A file deleted by hand since
+ * is done.
  *
  * @param int $file_id
  */

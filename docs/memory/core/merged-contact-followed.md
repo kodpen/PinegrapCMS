@@ -10,6 +10,7 @@ module: privacy_merged
 - Different names, the one between two merges included: "Who is meant?" is asked, and each record goes by the name it carries. One without a name waits for the tick "Also the records that carry only the address".
 - The request of the kept contact follows the same rule: a record in the other's name is neither found nor erased.
 - The kept contact was deleted since: its records are found by its old number and day (`deleted-contact-old-number.md`), with another name again by name.
+- The addresses the merged contacts of the same name had are the person's too, asked from the kept contact as well: a booking, a message or an order that carries only the old address is found. When somebody else has one of the addresses, "Who is meant?" is asked and what names nobody there waits for the tick (`merged_emails`, `pg_privacy_merged_emails()`).
 - Names are compared by `pg_privacy_people_shared()`. A merged contact that had the kept one's own address is no second person.
 - Export, erasure, a request's Answer tab, the passive contacts rule and what waits in a queue follow `pg_privacy_export_find()`, so they agree.
 

@@ -524,8 +524,9 @@ function pg_pack_orders_loose(array $order_ids)
 }
 
 /**
- * The packed parcel of an address that leaves next, 0 when every one left.
- * Pure.
+ * The packed parcel of an address that leaves next, 0 when every one left. A
+ * box that holds only parts of a set has no unit to be told as sent by, so the
+ * one that makes the set whole goes before it. Pure.
  *
  * @param array $parcels pg_pack_parcels()
  * @param array $sent    line id => units sent
@@ -535,7 +536,10 @@ function pg_pack_parcels_next(array $parcels, array $sent)
 {
     $gone = pg_pack_parcels_gone($parcels, $sent, $parcels['left']);
 
-    return (int) (array_values(array_diff(array_keys($parcels['packs']), $gone))[0] ?? 0);
+    $open = array_diff_key($parcels['packs'], array_flip($gone));
+    $whole = array_filter($open, 'array_filter');
+
+    return (int) (array_keys($whole ?: $open)[0] ?? 0);
 }
 
 /**
@@ -706,6 +710,87 @@ function pg_pack_wave_items(array $items, array $packs, $own)
     }
 
     return $items;
+}
+
+/**
+ * The pieces in an address's packed boxes that are not told as sent. A box
+ * that left is known by the units sent alone, so the parts of a set that is
+ * not whole yet are among them, fetched or not. Nothing waits in an address
+ * with no unit left to send. Pure.
+ *
+ * @param array $items lines as pg_pack_items() gives them: sold_id, sent, to_send
+ * @param array $packs pg_pack_rows() of one address
+ * @return array product id => pieces
+ */
+function pg_pack_rows_closed(array $items, array $packs)
+{
+    $boxed = array();
+    $apart = array();
+    $sent = array();
+    $open = array();
+
+    foreach ($packs as $pack) {
+        foreach ($pack['apart'] as $id => $units) {
+            $apart[$id] = max($apart[$id] ?? 0, $units);
+        }
+
+        foreach (($pack['status'] === PG_PACK_PACKED) ? $pack['scans'] : array() as $id => $units) {
+            $boxed[$id] = ($boxed[$id] ?? 0) + $units;
+        }
+    }
+
+    foreach ($items as $item) {
+        $id = (int) $item['sold_id'];
+        $sent[$id] = ($sent[$id] ?? 0) + (int) $item['sent'];
+        $open[$id] = ($open[$id] ?? 0) + (int) $item['to_send'];
+    }
+
+    foreach ($boxed as $id => $units) {
+        $boxed[$id] = min($open[$id] ?? 0, $units - max(0, ($sent[$id] ?? 0) - ($apart[$id] ?? 0)));
+    }
+
+    return array_filter($boxed, function ($units) {
+        return $units > 0;
+    });
+}
+
+/**
+ * Whether a parcel of an order is closed for the customer to fetch at the
+ * shop: packed, for a pickup method, and not told as gone. A short pack waits
+ * to be finished and is none, as no label is made for it either.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function pg_pack_order_pickup_closed($order_id)
+{
+    if (!pg_pick_waves_ready()) {
+        return false;
+    }
+
+    $methods = array_column((array) db_items("SELECT ship_tos.id, ship_tos.shipping_method_id FROM ship_tos
+        WHERE (ship_tos.order_id = '" . (int) $order_id . "')
+            AND EXISTS (SELECT 1 FROM order_packs WHERE (order_packs.ship_to_id = ship_tos.id) AND (order_packs.status = '" . PG_PACK_PACKED . "'))"), 'shipping_method_id', 'id');
+    $pickups = $methods ? pg_stock_pickup_method_locations($methods) : array();
+    $ids = array_keys(array_filter($methods, function ($method) use ($pickups) {
+        return isset($pickups[(int) $method]);
+    }));
+
+    if (!$ids) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+    $units = pg_pack_addresses_units($ids);
+
+    foreach (pg_pack_rows($ids) as $id => $packs) {
+        if (pg_pack_rows_closed(pg_pack_items($id, $units[$id]['lines'] ?? array()), $packs)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**

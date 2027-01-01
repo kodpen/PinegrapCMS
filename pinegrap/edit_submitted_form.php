@@ -123,11 +123,10 @@ if (!empty($_POST['form_item_view_page_id'])) {
     $hook_code = $row['hook_code'] ?? '';
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
+
 // if user is a user level and does not have access to manage forms or the user does not have access to edit the folder the form is in
-if (
-    ($user['role'] > 2)
-    && (($user['manage_forms'] == false) || (pg_page_edit_access($custom_form_page_id, $folder_id) == false))
-) {
+if (!pg_submitted_forms_manager($user, $custom_form_page_id, $folder_id)) {
     // remember that the user is not a submitted forms manager for this form (we will use this later)
     $submitted_forms_manager = FALSE;
 

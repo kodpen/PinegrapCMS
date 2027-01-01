@@ -6,7 +6,7 @@ description: An assistant's or application's change (kind form) that completes a
 ## What happens when a proposed change marks a submission complete?
 - The change completes the record through `pg_submitted_form_complete()` (`includes/fn/submitted_form_list_edit.php`), the function of the "Convert Complete" button and the list's Status.
 - Before #21399 `ws_change_write_form()` wrote the column itself: a record with an empty required field became complete, and no e-mail, campaign, `form.submitted` or application programme entry followed.
-- The rest is in `includes/workspace/change_form_complete.php`, which `changes.php` loads where the kind `form` needs it.
+- The rest is in `includes/workspace/change_form_complete.php`.
 
 ## When is it refused?
 - An empty required field refuses it with the function's words ("City is required."), nothing written, neither the status nor an answer. An answer or an upload field's file given in the same change counts as filled (`pg_submitted_form_complete_missing()`, third argument); the file is written after the check, in the same revision.
@@ -24,8 +24,8 @@ description: An assistant's or application's change (kind form) that completes a
 
 ## What does it send, and when nothing?
 - What the screen's button sends, once: only the request that takes the record to complete sends (`pg_submitted_form_take_complete()`). A record already complete, or completed by somebody else since, sends nothing; other answers of the change are still written.
-- The card names it before the press, counts and kinds without an address (`pg_submitted_form_completing_sends()`): "1 e-mail goes to the visitor.", "1 e-mail goes to 2 staff addresses.", "The form's automatic campaigns start.". A form with none to send has no line.
-- While the record's fee is owed (`pg_form_finish_staff_owed()`, or a fee order not paid yet) no campaign is named: a "custom form submitted" campaign of a form with a fee starts once, when the record is marked paid. A paid record, or one with nothing to pay, names it. The form's own e-mails wait for the payment too when completing writes the fee's order.
+- The card names it before the press, counts and kinds without an address (`pg_submitted_form_completing_sends()`): "1 e-mail goes to the visitor.", "1 e-mail goes to 2 staff addresses.", "The form's automatic campaigns start.". A flow's: [[workspace-change-form-complete-flows]]; the fee's: [[workspace-change-form-complete-fee-mail]], [[workspace-change-form-complete-fee-flow]].
+- While the record's fee is owed (`pg_form_finish_staff_owed()`, or a fee order not paid yet) no campaign is named: a "custom form submitted" campaign of a form with a fee starts once, when the record is marked paid. The form's own e-mails wait too when completing writes the fee's order.
 - One change is one revision (source `workspace`).
 
 ## Has it an Undo?

@@ -176,6 +176,67 @@ function ws_api_message_writer()
 }
 
 /**
+ * The calling application's agent among those that reach the channel, as a
+ * request is made: in a discussion with no row of its own, the channel it is
+ * about; paused agents never.
+ *
+ * @param array $channel
+ * @return array|null id, kind, handle
+ */
+function ws_api_reaching_agent($channel)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_queue.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
+
+    return ws_channel_tools_agent_of(ws_agent_reach_rows($channel), ws_api_app_id());
+}
+
+/**
+ * Who a canvas or a poll of this call is written as in a channel:
+ * ws_api_message_writer(), but a connection whose application is an agent
+ * of the channel goes on as the agent.
+ *
+ * @param array $channel
+ * @return array app_id, via_client_id
+ */
+function ws_api_channel_writer($channel)
+{
+    $writer = ws_api_message_writer();
+
+    return (($writer['via_client_id'] > 0) && ws_api_reaching_agent($channel)) ? array('app_id' => ws_api_app_id(), 'via_client_id' => 0) : $writer;
+}
+
+/**
+ * The OAuth client this call came through, when it writes as the
+ * application of its connection: every client writes through that one, so
+ * a message keeps whose it was (ws_message_send()).
+ *
+ * @param int $app_id the application the message is written as
+ * @return int oauth_clients id, 0 for none
+ */
+function ws_api_connection_client($app_id)
+{
+    $device = function_exists('api_current_device') ? api_current_device() : null;
+
+    return (is_array($device) && ((int) $app_id > 0) && ((int) $app_id === ws_api_app_id())) ? (int) ($device['oauth_client_id'] ?? 0) : 0;
+}
+
+/**
+ * Whether the routes only an agent can use ('agents_only') are open to this
+ * call's OAuth connection: its application is an active agent, whose own
+ * channels each route then asks.
+ *
+ * @return bool
+ */
+function ws_api_connection_is_agent()
+{
+    $app_id = ws_api_app_id();
+
+    return ($app_id > 0) && function_exists('ws_agents_ready') && ws_agents_ready()
+        && (bool) db_value("SELECT id FROM ws_agents WHERE kind = 'app' AND status = 'active' AND app_id = '" . $app_id . "' LIMIT 1");
+}
+
+/**
  * The line the panel's own screens leave in the activity log for a write.
  *
  * @param string $what

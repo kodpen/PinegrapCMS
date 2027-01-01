@@ -351,6 +351,19 @@ function test_workspace_flow_assist_card_nothing_to_do()
 	pg_assert_same('All posts are current. Nothing to change.', $single['line']);
 }
 
+// A run of the Site keeper that had no room left to check every address says how many, whatever came of it.
+function test_workspace_flow_assist_card_says_what_was_not_checked()
+{
+	$line = function ($more) {
+		return ws_assist_card_data(workspace_flow_assist_card_test_job(array('mode' => 'single', 'status' => 'done', 'outcome' => 'nothing', 'summary' => 'All posts are current.') + $more),
+			array(), array(), array(), workspace_flow_assist_card_test_reader(), 2000)['line'];
+	};
+	$said = 'Addresses not checked, as this run had no room left for them: 2. Nothing of them was used.';
+
+	pg_assert_contains($said, $line(array('config' => json_encode(array('no_room' => array('https://a.example/1', 'https://a.example/2'))))));
+	pg_assert_same('All posts are current.', $line(array()));
+}
+
 // What comes from records and the assistant is escaped.
 function test_workspace_flow_assist_card_escapes()
 {

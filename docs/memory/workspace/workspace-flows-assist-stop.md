@@ -13,7 +13,7 @@ description: How a job of the flow box "Complete with an assistant" stops: the c
 
 ## What happens to a job when its run ends?
 - Cancel ends the run's jobs: `ws_assist_jobs_end_with_run()` from `ws_flow_run_cancel()` and `ws_flow_runs_cancel_ids()` (a deleted flow). The hourly look does the same for a run that ended otherwise (`ws_assist_recheck()`).
-- `ws_assist_job_end_with_run()`: status `stopped` (once: only from queued/running/waiting), the request not taken up cancelled, queued items `left`, log `stopped` why `run` ("The run was cancelled." on the card). Proposals already made stay pending and keep their buttons on the card.
+- `ws_assist_job_end_with_run()`: status `stopped` (once: only from queued/running/waiting), the request not taken up cancelled, queued items `left`, log `stopped` why `run` ("The run was cancelled." on the card). Proposals already made stay pending and keep their buttons until the decision time ends, then they close ([[assist-stopped-job-closes]]).
 
 ## Does an old open job still block the box?
 - No. `ws_assist_job_start()` reads the box's open jobs with their run's status; `ws_assist_job_holds_box()` keeps the box busy only while that run is running or waiting, else the job is ended there and the new one starts.

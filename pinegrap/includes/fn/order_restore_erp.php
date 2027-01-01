@@ -53,19 +53,22 @@ function pg_order_restore_erp_paid_back($order_id)
  *
  * @param int $order_id
  * @return array paid_back (money as text, '' for none), returned (its invoice
- *               was returned in full)
+ *               was returned in full), returned_share (null, or invoice and
+ *               returns as text: its part of an invoice it shares was)
  */
 function pg_order_restore_erp_preview($order_id)
 {
     if (!pg_order_restore_erp_on()) {
-        return array('paid_back' => '', 'returned' => false);
+        return array('paid_back' => '', 'returned' => false, 'returned_share' => null);
     }
 
     $back = erp_order_paid_back($order_id);
+    $share = erp_order_returned_share($order_id);
 
     return array(
         'paid_back' => ($back['amount'] > 0) ? erp_money_out_currency($back['amount'], $back['currency']) : '',
         'returned'  => (erp_order_returned_invoice($order_id) !== null),
+        'returned_share' => ($share === null) ? null : array('invoice' => $share['invoice'], 'returns' => implode(', ', array_column($share['returns'], 'full_number'))),
     );
 }
 
@@ -102,5 +105,10 @@ function pg_order_restore_erp_money_text(array $erp)
  */
 function pg_order_restore_erp_invoice_text(array $erp)
 {
+    if (!empty($erp['returned_share'])) {
+        return lang(array('string' => 'Its part of invoice {var:1}, which also stands for other orders, was returned in full: {var:2}. Cancel the return invoice so that the invoice counts this order again.',
+            'vars' => array($erp['returned_share']['invoice'], $erp['returned_share']['returns'])));
+    }
+
     return empty($erp['returned']) ? '' : lang('Its invoice was returned in full, so the order needs a new invoice.');
 }

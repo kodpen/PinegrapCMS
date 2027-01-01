@@ -37,12 +37,13 @@ function ws_agent_question_ready()
  * an assistant, an OAuth connection) makes it an agent question; a person
  * never does, whatever the request says. Pure.
  *
- * @param int $app_id the asking application, 0 for a person
+ * @param int $app_id        the asking application, 0 for a person
+ * @param int $via_client_id the OAuth client a person's question comes through
  * @return int 1 | 0
  */
-function ws_agent_question_flag($app_id)
+function ws_agent_question_flag($app_id, $via_client_id = 0)
 {
-    return ((int) $app_id > 0) ? 1 : 0;
+    return (((int) $app_id > 0) || ((int) $via_client_id > 0)) ? 1 : 0;
 }
 
 /**
@@ -747,7 +748,7 @@ function ws_agent_questions_for($viewer, $limit = 5)
     // newest alone could hold none of theirs.
     $withdrawn = ws_poll_again_ready() ? ' AND p.withdrawn_at = 0' : '';
     $fetch = function ($before_id, $page) use ($withdrawn) {
-        return (array) db_items("SELECT p.*, m.body, m.sender_kind, m.sender_id, m.created_at AS asked_at FROM ws_polls p
+        return (array) db_items("SELECT p.*, m.body, m.sender_kind, m.sender_id, m.created_at AS asked_at" . (ws_claude_sessions_ready() ? ', m.via_client_id' : '') . " FROM ws_polls p
             INNER JOIN ws_messages m ON m.id = p.message_id
             WHERE p.agent_question = 1 AND p.closed_at = 0" . $withdrawn . " AND m.deleted_at = 0"
             . (((int) $before_id > 0) ? " AND p.id < '" . (int) $before_id . "'" : '') . "
@@ -776,8 +777,8 @@ function ws_agent_questions_for($viewer, $limit = 5)
         return array();
     }
 
-    // An agent question is an application's message; a person's poll made
-    // before the step never is one.
+    // An agent question is an application's message, or a person's through
+    // their OAuth connection, which is then named beside them.
     $people = ws_people(array_filter(array_map(function ($row) {
         return ((string) $row['sender_kind'] === 'user') ? (int) $row['sender_id'] : 0;
     }, $kept)));
@@ -786,6 +787,12 @@ function ws_agent_questions_for($viewer, $limit = 5)
 
     foreach ($kept as $row) {
         $channel = $channels[(int) $row['channel_id']];
+        $asker = ws_message_row_sender($row, $people);
+
+        if (is_array($asker) && ((string) $row['sender_kind'] === 'user') && ((int) ($row['via_client_id'] ?? 0) > 0)) {
+            $asker['name'] = ws_message_person_writer($row);
+        }
+
         $text = ws_plain_text($viewer, (string) $row['body']);
 
         if (mb_strlen($text) > 160) {
@@ -796,7 +803,7 @@ function ws_agent_questions_for($viewer, $limit = 5)
             'id'         => (int) $row['id'],
             'message_id' => (int) $row['message_id'],
             'question'   => $text,
-            'asker'      => ws_message_row_sender($row, $people),
+            'asker'      => $asker,
             'channel'    => array('id' => (int) $channel['id'], 'name' => (string) $channel['name'], 'private' => ((string) $channel['kind'] === 'private')),
             'time'       => ws_time_label($row['asked_at']),
             'created_at' => (int) $row['asked_at'],

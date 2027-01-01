@@ -18,11 +18,12 @@ module: order_refund_rights
 
 ## What does the refund box say?
 - One line for each folder, the membership and each card the chosen lines take back, from the preview (`erp_refund_preview`, `data.back`); no line when nothing goes. A used card holds the button with the refusal.
-- An amount names no line and takes nothing back; the box says so when the order gave something. All of the money cancels the order, which takes everything back.
+- An amount names no line and takes nothing back; the box says so when the order gave something. Given as an amount, all of the money cancels the order, which takes everything back ([[order-refund-cancels]]).
 - An invoice whose lines do not match the order's: nothing can be told apart, nothing is taken, and the box says it.
 
 ## What does a return of the same pieces suggest?
 - Nothing more for them (`pg_return_units_open()`, `went` of the plan, #22680): `untried-shop-work-hunt.md`.
+- A return whose exchange order was cancelled keeps what that order had of it (`pg_order_return_freed_worth()`, #24099). Before, a unit refunded on the screen after the cancel came off the next return and off the freed one: of three units at 105.23 the buyer got two paid.
 
 ## And the stock?
 - The units not sent go back on sale: `order-refund-stock.md`.

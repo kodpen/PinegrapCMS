@@ -28,6 +28,10 @@ module: order_ship_mark, order_opened_earlier, shipping
 
 Not through `update_order()`, no lock: ShipWorks, marketplace orders, label cancel, carrier tracking. Each writes or removes its own number, never a list.
 
+## Why does a customer's cancel take it?
+- `process_order_cancellation()` takes it inside the cancel lock when the customer cancels, and reads under it whether anything was handed over (#24156). Staff may cancel an order that left, so their cancel does not wait.
+- Symptom: a parent cancelled on My Account while staff pressed "Mark as shipped": both succeeded, the goods were handed over, the money was owed back and the units went back into the stock.
+
 ## May the lock be taken twice in one request?
 Yes: `pg_order_ship_mark_lock()` counts per order (`pg_order_ship_mark_lock_step()`); only the first take and the last unlock reach the database. Each take needs its own unlock.
 

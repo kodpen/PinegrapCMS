@@ -78,7 +78,7 @@ function test_erp_receipt_till_list_agrees_with_the_save()
 
 function test_erp_receipt_no_till_hint_names_the_currency_and_the_way()
 {
-	$open = erp_receipt_no_till_hint('EUR', true, true, 'welcome.php#settings/accounting/pgset-erp');
+	$open = erp_receipt_no_till_hint('EUR', true, true, 'welcome.php#settings/accounting/pgset-erp', true);
 	pg_assert_contains(h(lang(array('string' => 'No till or bank account is kept in {var:1} yet.', 'vars' => 'EUR'))), $open, 'the sentence');
 	pg_assert_contains('href="add_erp_till.php?currency=EUR"', $open, 'the way opens one in that currency');
 

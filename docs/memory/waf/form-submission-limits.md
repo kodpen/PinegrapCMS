@@ -6,6 +6,7 @@ description: custom_form.php per visitor address, per e-mail and per domain limi
 ## What are they?
 - `waf_rate` rows (`pg_cf_throttle_subjects()`): `cfi` the visitor's `waf_ip_subject()` per hour, `cfr` the address per day, `cfd` its domain per hour. `waf_rate_key()` hashes subjects, so no address is stored. PR #1386; the other checks: `waf/form-submission-checks.md`.
 - `cfr`/`cfd` only when the form mails the submitter, adds to a contact group or auto-registers (`pg_cf_form_writes_to_submitter()`); a form that only stores has no recipient to protect. The address is `pg_cf_submitter_address_guess()`, in the order the later code uses: contact e-mail field, account address, the only e-mail field; an office-use-only field a visitor cannot see counts with its default value.
+- A sender's own confirmed address is not in `cfr`: `form-limit-own-confirmed-address.md`.
 - The address is folded to its inbox (`pg_cf_throttle_mailbox()`): trimmed, lower-cased, `+tag` dropped; at gmail.com/googlemail.com dots dropped and the domain is gmail.com.
 
 ## How are they counted?
@@ -21,8 +22,8 @@ description: custom_form.php per visitor address, per e-mail and per domain limi
 - `config.form_limit_ip_hour` 10, `form_limit_recipient_day` 3, `form_limit_domain_hour` 0, off (2026.11.0 step 11.0.28); Site Settings › Accounts and sign-in › Forms and spam. 0 turns a limit off; a blank box or letters are refused, not read as 0 (#9084); clamped 0..10000. Before the step, `waf_setting()` gives the same defaults.
 
 ## Why is the domain limit off by default?
-- `cfd` is one site-wide counter per domain: anyone can send a few submissions naming gmail.com addresses and refuse every Gmail user on every form for the hour (a denial of service), and a busy site's real traffic can reach it alone. The per-address day limit and the per-visitor hour limit already stop one inbox from being flooded, so the default is 0 (PR #1386). The help text says why.
-- The approved design first said 30 per hour; the owner kept it off for this reason (2026-10-24).
+- `cfd` is one site-wide counter per domain: anyone can send a few submissions naming gmail.com addresses and refuse every Gmail user on every form for the hour (a denial of service), and a busy site's real traffic can reach it alone. The per-address day limit and the per-visitor hour limit already stop one inbox from being flooded, so the default is 0 (PR #1386).
+- Owner (2026-10-24): it stays off.
 
 ## What are the known weak spots?
 - Fixed windows: `cfr` starts at UTC midnight, so "3 per day" allows 3 at 23:59 and 3 more at 00:00.

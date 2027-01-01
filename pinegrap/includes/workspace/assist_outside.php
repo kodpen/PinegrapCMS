@@ -519,6 +519,35 @@ function ws_assist_outside_page_text($body, $type)
 }
 
 /**
+ * The titles of a page: what its <title> says and its main headings, each on
+ * one line. Pure.
+ *
+ * @param string $body
+ * @param string $type the content type
+ * @return string[] at most six; none for what is no web page
+ */
+function ws_assist_outside_titles($body, $type)
+{
+    if (!preg_match('#^\s*(text/html|application/xhtml\+xml)#i', (string) $type)) {
+        return array();
+    }
+
+    // The page may name its charset nowhere else.
+    $charset = preg_match('/<meta\b[^>]*\bcharset\s*=[^>]*>/i', substr($body, 0, 4096), $match) ? $match[0] : '';
+    $titles = array();
+
+    foreach (array('title' => 1, 'h1' => 5) as $tag => $most) {
+        preg_match_all('#<' . $tag . '\b[^>]*>.*?</' . $tag . '\s*>#is', $body, $found);
+
+        foreach (array_slice($found[0] ?? array(), 0, $most) as $element) {
+            $titles[] = mb_substr(str_replace("\n", ' ', ws_assist_outside_page_text($charset . $element, $type)), 0, 300);
+        }
+    }
+
+    return array_values(array_unique(array_filter($titles, 'strlen')));
+}
+
+/**
  * Is an answer's type one whose text is read: a web page, any text, JSON,
  * XML, a feed? Pure.
  *
@@ -657,7 +686,7 @@ function ws_assist_outside_walk($url, $may, $request)
  * @param callable|null $may     whether an address may be asked, in place of
  *                               the list
  * @return array ok, refused, error, url, text, bytes, cut, links, and of a read
- *               page pictures (ws_source_pictures_of_page())
+ *               page pictures (ws_source_pictures_of_page()) and titles
  */
 function ws_assist_outside_fetch($url, $list, $request = null, $may = null)
 {
@@ -698,6 +727,7 @@ function ws_assist_outside_fetch($url, $list, $request = null, $may = null)
         // As it was before a redirect: the one a feed names.
         'asked' => ws_assist_outside_address($url),
         'text'  => ws_assist_outside_page_text($body, $type),
+        'titles' => ws_assist_outside_titles($body, $type),
         'bytes' => strlen($body),
         'cut'   => (strlen($body) >= WS_ASSIST_OUTSIDE_READ_MAX),
         // A page in another charset names its pictures in ASCII all the same.

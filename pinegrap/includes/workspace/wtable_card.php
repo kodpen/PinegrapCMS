@@ -397,7 +397,8 @@ function ws_wtables_cards_live($tables)
 }
 
 /**
- * Posts the table's card in its channel as the person and makes that
+ * Posts the table's card in its channel as the person, with the client
+ * their OAuth connection came through beside the name, and makes that
  * message the table's card. The caller has checked that they may.
  *
  * @param array $viewer
@@ -407,7 +408,9 @@ function ws_wtables_cards_live($tables)
  */
 function ws_wtable_card_write($viewer, $channel, $table)
 {
-    $sent = ws_message_send($viewer, $channel, ws_wtable_card_words($table));
+    $sent = ws_message_send($viewer, $channel, ws_wtable_card_words($table), array(
+        'via_client_id' => function_exists('ws_api_message_writer') ? ws_api_message_writer()['via_client_id'] : 0,
+    ));
 
     if (!$sent['ok']) {
         return array('ok' => false, 'error' => $sent['error'], 'message_id' => 0);

@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What a file tells the signed-in account whose own access or membership
- * ended: the sentence a page of the same folder says, with the day and the
- * way to the order.
+ * ended, or that ordered the folder and waits for it to open: the sentence a
+ * page of the same folder says, with the day and the way to the order.
  *
  * Loaded by get_file_ended_message() of get_file.php, and only for a request
  * it is about to refuse. get_file.php never loads functions.php and cannot
@@ -30,6 +30,34 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_locations.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_web.php');
+// A product's name passes pg_tr_data_text(). A file's address names no
+// language, so it stays as the shop wrote it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/translate.php');
+
+// The orders of an account with a contact are asked from the day the contact's
+// number is its own (pg_contact_since_sql()), which reads these three.
+foreach (array('audit' => 'pg_audit_ready', 'privacy' => 'pg_privacy_normalize_email', 'contact_number_since' => 'pg_contact_since_sql') as $pg_module => $pg_function) {
+    if (!function_exists($pg_function)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $pg_module . '.php');
+    }
+}
+
+unset($pg_module, $pg_function);
+
+// The condition of ecommerce.php, which is too large to load for it.
+// tests/file_access_ended_test.php holds the two to the same text.
+if (!function_exists('pg_order_item_active_sql')) {
+    function pg_order_item_active_sql($table = 'order_items')
+    {
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string) $table) !== 1) {
+            $table = 'order_items';
+        }
+        if (!pg_schema_has('order_items', 'saved_for_later')) {
+            return '';
+        }
+        return " AND (" . $table . ".saved_for_later = 0)";
+    }
+}
 
 if (!function_exists('h')) {
     function h($content)
@@ -89,6 +117,19 @@ function pg_file_access_site($config)
 }
 
 /**
+ * The modules pg_order_access_ordered() and pg_membership_again() find loaded
+ * behind a page.
+ *
+ * @return void
+ */
+function pg_file_access_ordered_modules()
+{
+    foreach (array('order_access_sale', 'bundles', 'preorder', 'store_credit_points', 'returns', 'subscriptions', 'subscription_skip') as $module) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
+    }
+}
+
+/**
  * What the signed-in account reads on a file of a private folder its access
  * to which has ended.
  *
@@ -99,15 +140,15 @@ function pg_file_access_site($config)
 function pg_file_access_ended_message($folder_id, $config)
 {
     pg_file_access_site($config);
+    pg_file_access_ordered_modules();
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
-
-    return pg_order_access_ended_way(pg_order_access_ended_message($folder_id, USER_ID), $folder_id);
+    return pg_order_access_ended_told($folder_id, USER_ID);
 }
 
 /**
  * What the signed-in account reads on a file of a private folder it never
- * had access to: the product on sale that opens the folder.
+ * had access to: what it has ordered already and when that opens, else the
+ * product on sale that opens the folder.
  *
  * @param int        $folder_id the file's folder
  * @param array|null $config    the site's config row
@@ -116,8 +157,13 @@ function pg_file_access_ended_message($folder_id, $config)
 function pg_file_access_sale_message($folder_id, $config)
 {
     pg_file_access_site($config);
+    pg_file_access_ordered_modules();
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+    $ordered = pg_order_access_ordered($folder_id, USER_ID);
+
+    if ($ordered !== array()) {
+        return pg_order_access_ordered_html($ordered);
+    }
 
     $sales = pg_order_access_sales($folder_id);
 
@@ -134,9 +180,10 @@ function pg_file_access_sale_message($folder_id, $config)
 function pg_file_membership_ended_message($config)
 {
     pg_file_access_site($config);
+    pg_file_access_ordered_modules();
 
     return pg_membership_page_ended_message(
         USER_EXPIRATION_DATE,
         pg_membership_account_page_url(),
-        ...pg_order_access_last_order(USER_ID, 'products.membership_renewal > 0'));
+        ...pg_membership_again(USER_ID));
 }

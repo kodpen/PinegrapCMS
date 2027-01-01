@@ -13,7 +13,7 @@ description: The system lines an agent's change writes into a channel: added, ho
 ## Where is it written?
 - In `ws_channel_agent_save()`, `ws_channel_agent_remove($viewer, $channel_id, $agent_id)` and `ws_agent_delete()` (`includes/workspace/agents.php`), never in a caller: the panel, the API routes and the app agent setup page meet the same lines.
 - The words: `ws_channel_agent_line($event, $actor_id, $handle, $row, $kind)` (pure); the check of what changed: `ws_channel_agent_wake_changed($before, $after)` (pure).
-- The agent is named as @handle, not as a tag: a deleted agent has no tag to draw.
+- The agent is named as @handle, not as a tag: a line outlives the agent, whatever its application becomes.
 
 ## What writes nothing?
 - A save that changes only the tier, the loop guard, or a prefix left under another rule: they do not change what the people of the channel meet. A remove of an agent that was not there.

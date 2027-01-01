@@ -13,7 +13,7 @@ module: returns_stock
 ## What does it answer?
 - `OrderReturn.items` carry `fit_quantity` and `fit_location_id`, null while nobody has said, and `parts` of a set ({product_id, quantity, kept_quantity, fit_quantity, kept_amount}), empty while nothing is written (`commerce/order-returns-set-parts.md`).
 - An item with `quantity` 0 and `parts` is a kept part that came back later; `POST /orders/{id}/returns` asks for one by `parts` (`commerce/order-returns-set-kept-part-later.md`).
-- `refund_suggested` (one return that can be refunded, not a list; also in a refund's rehearsal) has the kept amounts off already (`commerce/order-returns-set-kept-amount.md`).
+- `refund_suggested` (one return that can be refunded, not a list; also in a refund's rehearsal) has the kept amounts off already (`commerce/order-returns-set-kept-amount.md`); on a return refunded for less it is the rest (`commerce/order-returns-refund-the-rest.md`). `paid_back_by_hand` beside it: `commerce/order-returns-first-refund-ceiling.md`.
 - `stock_moves` lists what this call moved ({order_item_id, product_id, location_id, quantity signed, fit}); empty on a read and on a repeat. A rehearsal has it in `detail`.
 - 422 on `items` for a wrong figure or location; 409 `stock_refused` when the units are no longer there; 409 `return_not_movable` for `stock` before the goods arrived. `close` puts nothing right; `give_back` takes the units out again.
 

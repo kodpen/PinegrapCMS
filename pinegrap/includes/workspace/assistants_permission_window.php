@@ -425,7 +425,7 @@ function ws_permission_window_alone($given, $switch, $on)
  */
 function ws_permission_window_values($subject, $viewer, $form)
 {
-    $groups = api_scope_groups();
+    $groups = api_scope_groups('server');
     $given = array();
 
     foreach (ws_standing_ready() ? (ws_standing_site_rows()[$subject['leave_key']] ?? array()) : array() as $kind => $leave) {

@@ -4945,8 +4945,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     }
                 }
 
-                // What the record already holds is not a change.
-                if (($field[3] !== '') && ($from === $to)) {
+                // What the record already holds is not a change; the second
+                // refund of a return that gave less is.
+                if (($field[3] !== '') && ($from === $to) && !(($type === 'return') && ($name === 'status') && ($to === 'refunded'))) {
                     continue;
                 }
 
@@ -5390,13 +5391,17 @@ function ws_changes_store($request, $message_id, $rows, $made = array())
 {
     $ids = array();
     $chain = array_filter($rows, 'ws_change_row_of_chain');
+    // A job's are the person's it runs for, whoever answered its question; a
+    // chain stays with who asked for it (assist_answers.php).
+    $asked = $request;
+    $request = function_exists('ws_assist_followup_owned') ? ws_assist_followup_owned($request) : $request;
 
     foreach ($rows as $index => $row) {
         // The steps of a chain are written together or not at all.
         if (isset($chain[$index])) {
             if ($index === key($chain)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
-                $ids = array_merge($ids, ws_change_chain_store($request, $message_id, array_values($chain), $made));
+                $ids = array_merge($ids, ws_change_chain_store($asked, $message_id, array_values($chain), $made));
             }
 
             continue;
@@ -5622,6 +5627,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
     // A return's carrier by its name, not by its key.
     if (($type === 'return') && ($name === 'carrier') && is_string($value)) {
         return pg_return_carrier_label($value);
+    }
+
+    // So is the product a subscription is changed to.
+    if (($type === 'subscription') && ($name === 'product_id') && ((int) $value > 0)) {
+        return ws_subscription_product_name((int) $value);
     }
 
     // A language and a group of texts by their names (ai_content_more_kinds.php).
@@ -9150,6 +9160,12 @@ function ws_change_write_order($viewer, $action, $record, $values)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
         foreach (pg_order_group_left_notes((int) $record['id']) as $group_note) {
             $say(pg_order_group_left_text($group_note['group_name']), array('contact_group' => 0));
+        }
+
+        // The subscriptions it started, and one that still runs.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+        foreach (pg_order_subscriptions_cancel_texts($outcome['subscriptions'] ?? array()) as $subscription_said) {
+            $say($subscription_said['text'], array('subscription' => $subscription_said['id']));
         }
 
         // A booking that could not be cancelled with it is not left unsaid.

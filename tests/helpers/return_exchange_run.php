@@ -35,6 +35,8 @@ class db
 	public static $offers = array();
 	public static $refused = array();
 	public static $market = '';
+	public static $seen = array('at the screen');
+	public static $as = array();
 }
 
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
@@ -79,7 +81,30 @@ function pg_product_option_texts($rows) { return array(); }
 function pg_tr_data_text($text) { return $text; }
 function pg_market_cart($order_id) { return null; }
 function pg_market_cart_codes($order_id) { return db::$market; }
-function pg_market_visitor_offers($for_member) { return db::$offers; }
+// The offers of a view: what was set last, else everybody's.
+function pg_market_visitor_offers($for_member, $set = null)
+{
+	if ($set !== null) {
+		db::$seen = $set;
+	}
+
+	return $for_member ? db::$seen : db::$offers;
+}
+function pg_buyer($set = null)
+{
+	static $named = null;
+
+	$named = ($set === null) ? $named : (is_array($set) ? $set : null);
+
+	return array('named' => $named !== null, 'id' => (int) ($named['id'] ?? 77), 'contact_id' => 0, 'member' => false);
+}
+// A buyer of the group pays 400 less for the L; the cart of whoever is at
+// the screen must not count.
+function get_discounted_product_prices($for_member)
+{
+	db::$as[] = array(pg_buyer()['id'], isset($_SESSION['ecommerce']['order_id']));
+	pg_market_visitor_offers(true, array(3 => array('amount' => 400)));
+}
 function pg_market_product_price_for($state, $base, $fixed, $offers, $member = null)
 {
 	$price = (int) $base - (int) ($offers['amount'] ?? 0);
@@ -107,7 +132,17 @@ foreach (array('order_line_apart', 'returns', 'return_pieces') as $module) {
 db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 db::$con->exec('CREATE TABLE orders (id INT, charged_currency TEXT, contact_id INT, user_id INT, erp_account_id INT, type TEXT, order_date INT DEFAULT 0)');
-db::$con->exec("INSERT INTO orders (id, charged_currency, contact_id, user_id, erp_account_id, type) VALUES (5, '', 0, 0, 0, ''), (6, '', 0, 0, 0, ''), (70, '', 3, 9, 0, ''), (71, '', 3, 0, 0, ''), (72, '', 4, 9, 0, ''), (73, '', 0, 0, 1, ''), (74, '', 5, 9, 0, '')");
+db::$con->exec("INSERT INTO orders (id, charged_currency, contact_id, user_id, erp_account_id, type) VALUES (5, '', 0, 0, 0, ''), (6, '', 0, 0, 0, ''), (70, '', 3, 9, 0, ''), (71, '', 3, 0, 0, ''), (72, '', 4, 9, 0, ''), (73, '', 0, 0, 1, ''), (74, '', 5, 9, 0, ''), (75, '', 6, 11, 0, ''), (76, '', 7, 12, 0, '')");
+// User 11's contact is in the group an offer of today names, user 12's in one
+// whose offer is over.
+db::$con->exec('CREATE TABLE user (user_id INT, user_contact INT)');
+db::$con->exec('INSERT INTO user VALUES (9, 3), (11, 6), (12, 7)');
+db::$con->exec('CREATE TABLE contacts_contact_groups_xref (contact_id INT, contact_group_id INT)');
+db::$con->exec('INSERT INTO contacts_contact_groups_xref VALUES (3, 1), (6, 4), (7, 5)');
+db::$con->exec('CREATE TABLE offers (id INT, status TEXT, start_date TEXT, end_date TEXT)');
+db::$con->exec("INSERT INTO offers VALUES (1, 'enabled', '2020-01-01', '2999-12-31'), (2, 'enabled', '2020-01-01', '2020-12-31')");
+db::$con->exec('CREATE TABLE offer_conditions (offer_id INT, type TEXT, int_value INT)');
+db::$con->exec("INSERT INTO offer_conditions VALUES (1, 'contact group', 4), (2, 'contact group', 5)");
 // A sale at the counter, and a marketplace's order that lost its row in the map.
 db::$con->exec("INSERT INTO orders (id, charged_currency, contact_id, user_id, erp_account_id, type) VALUES (8, '', 0, 0, 0, 'local'), (9, '', 0, 0, 0, 'marketplace')");
 // The first account is a member's, the second is closed, the third buys only for us.
@@ -198,6 +233,11 @@ $out['not_priceable'] = array_unique(array_column(pg_return_exchange_lines(array
 db::$market = '';
 db::$offers = array();
 
+$_SESSION['ecommerce'] = array('order_id' => 900);
+$difference = function ($order_id) { return array_column(pg_return_exchange_lines(array(line(11, 1)), $order_id)[0]['exchanges'], 'difference', 'product_id')[3]; };
+$out['group'] = array('in the group' => $difference(75), 'its offer is over' => $difference(76), 'in none' => $difference(70), 'guest' => $difference(5),
+	'asked as' => db::$as, 'left' => array(pg_buyer()['named'], $_SESSION['ecommerce'], db::$seen));
+
 $out['refills'] = array();
 
 foreach (array(50, 52) as $id) {
@@ -251,6 +291,7 @@ $out['names'] = array(pg_return_exchange_names(array(2, 9, 0, 777)), pg_return_e
 db::$con->exec('CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, product_title TEXT)');
 db::$con->exec("INSERT INTO order_items VALUES (11, 8, 1, 'S', 'Small')");
 db::$con->exec('CREATE TABLE order_return_items (id INT, return_id INT, order_item_id INT, quantity INT, pieces TEXT, exchange_product_id INT, fit_quantity INT, fit_location_id INT, unsent_quantity INT)');
+db::$con->exec('CREATE TABLE order_returns (id INT, refunded_at INT)');
 db::$con->exec('INSERT INTO order_return_items VALUES (1, 4, 11, 1, NULL, 2, NULL, NULL, NULL)');
 $kept = pg_return_items_of(array(4))[4][0];
 $out['kept_wish'] = array($kept['exchange_product_id'], $kept['exchange'], pg_return_pieces_told($kept));

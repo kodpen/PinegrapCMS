@@ -144,6 +144,7 @@ function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
 function pg_date_input_iso($date) { return $date; }
 function prepare_form_data_for_output($date, $type, $html = true) { return date('n/j/Y', strtotime($date)); }
+function pg_tr_day_text($day) { return prepare_form_data_for_output($day, 'date', false); }
 function pg_schema_has($table, $column = null) { return true; }
 function pg_my_account_url($url, $path) { return $url ? $url : $path . '/my_account.php'; }
 function db_value($sql) { return (strpos($sql, "page_id = '6'") !== false) ? '10' : '30'; }
@@ -236,6 +237,7 @@ $notes['ended, public start page'] = pg_membership_account_note(2);
 pg_sign_in_site_page_note(5, '/thank%20you', '');
 $notes['sent by the site'] = pg_membership_account_note(4);
 $notes['order'] = pg_membership_account_note_html('expired', '2026-03-01', 'alert-warning', '12', '/order?id=4&x=1');
+$notes['ordered'] = pg_membership_account_note_html('expired', '2026-03-01', 'alert-warning', '', '', 'Ordered <b>already</b>.');
 $notes['product'] = pg_membership_account_note_html('expired', '2026-03-01', 'alert-warning', '', '/shop/member');
 $notes['yesterday'] = date('n/j/Y', strtotime('-1 day'));
 echo json_encode($notes);
@@ -258,6 +260,7 @@ PHP
 		pg_assert_same('', $notes[$who], $who);
 	}
 	pg_assert_contains('ended on 3/1/2026.', $notes['order']);
+	pg_assert_contains('renewed. Ordered <b>already</b>.</div>', $notes['ordered']);
 	pg_assert_contains('<a class="pg-error-link" href="/order?id=4&amp;x=1">See order #12, where you can buy it again</a>', $notes['order']);
 	pg_assert_contains(' <a class="pg-error-link" href="/shop/member">Buy it again</a>.</div>', $notes['product']);
 	pg_assert_same(false, strpos($notes['order'], 'contact us'), 'the order says where to renew');

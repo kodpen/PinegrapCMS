@@ -37,6 +37,7 @@ function ws_return_open_fields()
         'reason'        => array('enum', array_keys(pg_return_reasons()), lang('Reason'), ''),
         'customer_note' => array('long', PG_RETURN_NOTE_MAX, lang('Customer\'s note'), ''),
         'notify'        => array('bool', 0, lang('E-mail the customer that the request was received'), ''),
+        'never_left'    => array('bool', 0, lang('These units never left the shop'), ''),
     );
 }
 
@@ -177,10 +178,14 @@ function ws_return_open_read($values, $user_id)
 
     $out['quantities'] = $asked['quantities'];
     $checked = pg_return_create_check($out['order']['id'], (int) $of['delivery']['ship_to_id'], $asked['quantities'], (string) ($values['reason'] ?? ''),
-        (string) ($values['customer_note'] ?? ''), array('source' => 'panel', 'user_id' => (int) $user_id));
+        (string) ($values['customer_note'] ?? ''), array('source' => 'panel', 'user_id' => (int) $user_id, 'never_left' => !empty($values['never_left'])));
 
     if (!$checked['ok']) {
         return $no(pg_return_staff_refusal($checked['code'], $checked['error'])['message']);
+    }
+
+    if (!empty($values['notify']) && !empty($values['never_left'])) {
+        return $no(lang('Nothing is asked of the customer for units that never left the shop, so no request-received e-mail is sent: leave notify out.'));
     }
 
     $out['mail_to'] = $out['at_once'] ? '' : pg_return_staff_mail_to($out['order']['id']);
@@ -215,6 +220,8 @@ function ws_return_open_warning($values, $user_id)
     if ($read['at_once']) {
         $says[] = lang('There is nothing to send back. The return is recorded as received; the money is given back next.');
         $says[] = lang('What goes back into stock is said on the return\'s own screen.');
+    } elseif (!empty($values['never_left'])) {
+        $says[] = lang('The units never left the shop: nothing is sent back, and once the return is refunded the order no longer waits for them.');
     } elseif (!empty($values['notify'])) {
         $says[] = lang('The customer is sent the request-received e-mail.');
     } else {
@@ -273,7 +280,7 @@ function ws_return_open_write($viewer, $values)
     }
 
     $done = pg_return_staff_record($read['order']['id'], (int) $read['delivery']['ship_to_id'], $read['quantities'], (string) $values['reason'],
-        (string) ($values['customer_note'] ?? ''), array('notify' => !empty($values['notify']), 'user_id' => (int) $viewer['id']));
+        (string) ($values['customer_note'] ?? ''), array('notify' => !empty($values['notify']), 'user_id' => (int) $viewer['id'], 'never_left' => !empty($values['never_left'])));
 
     if (!$done['ok']) {
         return array('ok' => false, 'error' => pg_return_staff_refusal($done['code'], $done['error'])['message'], 'id' => 0);
@@ -344,7 +351,8 @@ function ws_return_open_left($values, $user_id)
     return array('id' => -1, 'order_id' => $read['order']['id'], 'ship_to_id' => (int) $read['delivery']['ship_to_id'],
         'status' => $read['at_once'] ? 'received' : 'requested', 'reason' => (string) $values['reason'], 'source' => 'panel', 'decision_note' => '',
         'carrier' => '', 'carrier_code' => '', 'tracking_number' => '', 'requested_at' => $now, 'decided_at' => $read['at_once'] ? $now : 0, 'goods_waived_at' => 0, 'shipped_at' => 0,
-        'received_at' => $read['at_once'] ? $now : 0, 'refunded_at' => 0, 'closed_at' => 0, 'refund_amount' => 0, 'refund_unclear' => 0, 'exchange_order_id' => 0);
+        'received_at' => $read['at_once'] ? $now : 0, 'refunded_at' => 0, 'closed_at' => 0, 'refund_amount' => 0, 'refund_unclear' => 0, 'exchange_order_id' => 0)
+        + (!empty($values['never_left']) ? array('items' => array(array('never_left' => true))) : array());
 }
 
 /**
@@ -375,6 +383,11 @@ function ws_return_open_next_refusal($left, $action, $values)
     }
 
     $refusal = ws_ai_store_return_refusal((string) $left['status'], $values, ws_ai_store_return_moves($left));
+
+    if (($refusal === '') && ($to === 'approved')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_never_left.php');
+        $refusal = pg_return_never_left_approval_refusal($left);
+    }
 
     if (($refusal === '') && ($to === 'approved')) {
         $options = ws_ai_store_return_options($to, $values, isset($values['carrier']) ? array() : pg_return_suggested_approval($left), array());
@@ -415,7 +428,8 @@ function ws_return_open_lines_text($lines)
  * @param string $status   orders.status
  * @param string $type     orders.type
  * @return array possible, why_not or deliveries (lines: order_item_id,
- *               product, returnable; late)
+ *               product, returnable, never_left_up_to of a line sent in
+ *               part; late)
  */
 function ws_return_open_now($order_id, $status, $type)
 {
@@ -434,9 +448,12 @@ function ws_return_open_now($order_id, $status, $type)
 
     $deliveries = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_never_left.php');
+
     foreach ($open['deliveries'] as $delivery) {
         $lines = array();
         $kept = array();
+        $rooms = pg_return_never_left_rooms($order_id, $delivery['lines']);
 
         foreach ($delivery['lines'] as $line) {
             foreach ($line['kept_parts'] ?? array() as $part) {
@@ -444,7 +461,8 @@ function ws_return_open_now($order_id, $status, $type)
             }
 
             if ((int) $line['returnable'] > 0) {
-                $lines[] = array('order_item_id' => (int) $line['id'], 'product' => pg_withdrawal_line_name($line['name'], $line['event'] ?? ''), 'returnable' => (int) $line['returnable']);
+                $lines[] = array('order_item_id' => (int) $line['id'], 'product' => pg_withdrawal_line_name($line['name'], $line['event'] ?? ''), 'returnable' => (int) $line['returnable'])
+                    + (!empty($rooms[(int) $line['id']]['asks']) ? array('never_left_up_to' => $rooms[(int) $line['id']]['most']) : array());
             }
         }
 

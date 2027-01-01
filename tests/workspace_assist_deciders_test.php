@@ -209,8 +209,11 @@ function test_workspace_assist_deciders_card_names_whom_it_waits_for()
 function ws_assist_job_settings($job) { return array("deciders" => $job["deciders"]); }
 function ws_assist_log_lines($log) { return json_decode($log, true); }
 function ws_person_name($id) { return array(2 => "Mehmet", 4 => "Zehra")[$id] ?? ""; }
+function ws_channel($id) { return array("id" => $id); }
+function ws_can_post_channel($viewer, $channel) { return true; }
+function ws_ai_viewers($ids) { return array_map(function ($id) { return array("id" => $id); }, array_combine($ids, $ids)); }
 ' . pg_test_function_source('ws_assist_approvals_of') . pg_test_function_source('ws_assist_decide_waits_for') . '
-$job = function ($kind, $ids = array(), $by = array()) { return array("deciders" => array("kind" => $kind, "ids" => $ids), "log" => json_encode(array_map(function ($one) { return array("kind" => "approved", "values" => array("change" => $one[0], "by" => $one[1])); }, $by))); };
+$job = function ($kind, $ids = array(), $by = array()) { return array("channel_id" => 3, "deciders" => array("kind" => $kind, "ids" => $ids, "need" => "one"), "log" => json_encode(array_map(function ($one) { return array("kind" => "approved", "values" => array("change" => $one[0], "by" => $one[1])); }, $by))); };
 echo json_encode(array(ws_assist_decide_waits_for($job("owner"), array(5)), ws_assist_decide_waits_for($job("channel"), array(5)), ws_assist_decide_waits_for($job("chosen", array(2, 4, 9)), array(5)),
 	ws_assist_decide_waits_for($job("chosen", array(2, 4), array(array(5, 2))), array(5)), ws_assist_decide_waits_for($job("chosen", array(2, 4), array(array(5, 2))), array(5, 6))));');
 

@@ -152,7 +152,7 @@ function test_import_files_left_out_ask_no_address()
     pg_assert_same(0, $case['failed']['file'], 'skipped, not failed');
     pg_assert_contains('Files are left out of this import.', implode(' ', $case['run_reasons']));
     pg_assert_contains('src="https://old.test/b.jpg"', $case['body'], 'a picture in the text keeps its old address');
-    pg_assert_contains('src="/a.jpg"', $case['body'], 'one an earlier import fetched is used');
+    pg_assert_contains('src="{path}a.jpg"', $case['body'], 'one an earlier import fetched is used');
     pg_assert_contains('Kept at the old address', $case['notes'], 'the note of the post');
     pg_assert_contains('The featured image was not taken', $case['notes'], 'the featured image is named');
 }

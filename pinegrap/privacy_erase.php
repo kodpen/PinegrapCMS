@@ -46,7 +46,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
 include_once('liveform.class.php');
 $liveform = new liveform('privacy_erase');
 
-$privacy_erase_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false, 'number_only' => false, 'unfinished' => '');
+$privacy_erase_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false, 'number_only' => false, 'former_only' => false, 'unfinished' => '');
 $privacy_erase_apply = false;
 $privacy_erase_gifts = array();
 $privacy_erase_places = array();
@@ -134,7 +134,8 @@ $privacy_erase_done = $privacy_erase_apply && is_array($privacy_erase_result) &&
 if ($privacy_erase_done) {
     log_activity(lang('personal data of a person was erased'), $_SESSION['sessionusername']);
     // Not called done while records are left out.
-    $liveform->add_notice(empty($privacy_erase_result['found']['old']['left'])
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+    $liveform->add_notice((empty($privacy_erase_result['found']['old']['left']) && (pg_privacy_former_left($privacy_erase_result['found'])['left'] === 0))
         ? lang('The person has been erased. The records below were deleted or kept with their personal fields replaced.')
         : lang('The records below were deleted or kept with their personal fields replaced. Some records are left out.'));
 }
@@ -177,7 +178,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     // invoiced or cancelled first. No Erase card here, the export stays.
     $privacy_erase_hidden = pg_privacy_people_hidden($privacy_erase_input);
 
-    foreach (array_diff_key($privacy_erase_input, array('people' => 1, 'address_only' => 1, 'number_only' => 1)) as $privacy_erase_key => $privacy_erase_value) {
+    foreach (array_diff_key($privacy_erase_input, array('people' => 1, 'address_only' => 1, 'number_only' => 1, 'former_only' => 1)) as $privacy_erase_key => $privacy_erase_value) {
         $privacy_erase_hidden .= '<input type="hidden" name="' . h($privacy_erase_key) . '" value="' . h((string) $privacy_erase_value) . '">';
     }
 
@@ -324,14 +325,16 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
 
     $privacy_erase_hidden = pg_privacy_people_hidden($privacy_erase_input);
 
-    foreach (array_diff_key($privacy_erase_input, array('people' => 1, 'address_only' => 1, 'number_only' => 1)) as $privacy_erase_key => $privacy_erase_value) {
+    foreach (array_diff_key($privacy_erase_input, array('people' => 1, 'address_only' => 1, 'number_only' => 1, 'former_only' => 1)) as $privacy_erase_key => $privacy_erase_value) {
         $privacy_erase_hidden .= '<input type="hidden" name="' . h($privacy_erase_key) . '" value="' . h((string) $privacy_erase_value) . '">';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
     $privacy_erase_form = '
                         <form id="privacy_erase_form" action="privacy_erase.php" method="post" class="disable_shortcut">
                             ' . get_token_field() . $privacy_erase_hidden . '
                             <input type="hidden" name="erase" value="1">
+                            ' . ($privacy_erase_done ? '' : pg_privacy_webhook_not_told_html()) . '
                             <div class="d-flex align-items-start gap-3 mb-5">
                                 <input type="checkbox" class="pg-checkbox mt-1" id="confirm" name="confirm" value="1" required>
                                 <label class="pg-text-2" for="confirm">' . h(lang('I understand that the erasure cannot be undone.')) . '</label>

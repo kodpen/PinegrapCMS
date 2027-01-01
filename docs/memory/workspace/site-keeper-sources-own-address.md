@@ -23,4 +23,4 @@ description: Site keeper: which address may stand under "Sources" of an article 
 - Which entry an article is about: where a run read one entry of a list without its own address, the list's address stands for the others too.
 
 PR #23915. Tests: `tests/site_keeper_sources_own_address_test.php`.
-Related: docs/memory/workspace/site-keeper-twins.md, docs/memory/workspace/site-keeper-news-read.md
+Related: docs/memory/workspace/site-keeper-sources-heading.md, docs/memory/workspace/site-keeper-twins.md, docs/memory/workspace/site-keeper-news-read.md

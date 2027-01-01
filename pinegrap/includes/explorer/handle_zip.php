@@ -335,6 +335,7 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
     $extracted = 0;
     $blocked = array();
     $renamed = array();
+    $stored = array();
     $not_recorded = array();
 
     for ($index = 0; $index < $zip->numFiles; $index++) {
@@ -402,6 +403,8 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
             $renamed[] = $entry_name . ' → ' . $new_name;
         }
 
+        $stored[] = $new_name;
+
         $extracted++;
     }
 
@@ -441,6 +444,7 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
         'extracted' => $extracted,
         'blocked' => array_slice($blocked, 0, 20),
         'renamed' => array_slice($renamed, 0, 20),
+        'warnings' => pg_explorer_address_refused_messages($stored),
         'created' => ($extracted > 0) ? array(array('kind' => 'folder', 'id' => $extract_folder_id)) : array(),
         'message' => $message));
 }

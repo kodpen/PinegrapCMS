@@ -183,7 +183,7 @@ if ((post_value('ws_permission_save') !== null) || isset($_POST['ws_permission_w
             'app_id'    => is_scalar($ws_permission_of('ws_permission_app')) ? (int) $ws_permission_of('ws_permission_app') : 0,
             'asked_was' => $ws_permission_of('ws_permission_asked_was'),
             'asked'     => $ws_permission_of('ws_permission_asked'),
-        ), api_scope_groups());
+        ), api_scope_groups('server'));
 
         if ($ws_permission['error'] !== '') {
             $liveform->mark_error('ws_permission[' . $ws_permission_key . '][' . $ws_permission['field'] . ']', h($ws_permission['error']));
@@ -395,7 +395,7 @@ foreach ($ws_permissions as $ws_permission) {
         continue;
     }
 
-    ws_permission_window_save($ws_viewer, $ws_permission[0], $ws_permission[1], api_scope_groups(), $liveform, $ws_warn);
+    ws_permission_window_save($ws_viewer, $ws_permission[0], $ws_permission[1], api_scope_groups('server'), $liveform, $ws_warn);
 }
 
 // An agent's Delete, and a request row's buttons.

@@ -28,6 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
 /* ---------------------------------------------------------------------------
    The row and its rules
    --------------------------------------------------------------------------- */
@@ -871,7 +873,7 @@ function pg_subscription_change_mail_fields($row, $moved = '')
         $fields[2]['data'] = trim($fields[2]['data'] . ' ' . lang(array(
             'string' => 'New amount from {var:1}: {var:2}',
             'vars'   => array(prepare_form_data_for_output($change['date'], 'date'), trim(pg_money_figure($change['amount'] / 100, (string) $row['currency']) . ' ' . (string) $row['currency'])),
-        )) . '. ' . pg_subscription_notice_reason_text($change['reason'] ?? '', $row['vat_id'] ?? ''));
+        )) . '. ' . pg_subscription_notice_reason_of($row, $change['reason'] ?? ''));
     }
 
     if ((string) $moved !== '') {

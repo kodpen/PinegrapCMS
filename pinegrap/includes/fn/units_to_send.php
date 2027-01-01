@@ -137,7 +137,9 @@ function pg_shipment_pill_word(array $parcel)
  * - Nothing recorded for the line: a new order's units are still here; of an
  *   order older than $waiting_days nobody knows. A line sold on pre-order
  *   counts from its own day, or the later one its product was put off to, on
- *   an order no older than PG_PREORDER_ORDER_DAYS.
+ *   an order no older than PG_PREORDER_ORDER_DAYS, and with it the other
+ *   lines of its address: they wait to leave together. So does a line whose
+ *   address asked for a later day (the requested arrival date), from that day.
  * - ship_date and delivery_date are not read: the checkout fills them in as
  *   an estimate.
  * - A unit refunded without a return never left while an unsent one is
@@ -151,7 +153,7 @@ function pg_shipment_pill_word(array $parcel)
  *   money names the unit refunded before it, which had been sent after all.
  *
  * @param array $order        type (orders.type), order_date (unix time)
- * @param array $lines        rows of id, quantity, shipped_quantity,
+ * @param array $lines        rows of id, ship_to_id, quantity, shipped_quantity,
  *                            show_shipped_quantity (a quantity was typed),
  *                            tracked (its address has a parcel that left),
  *                            refunded (units the order screen's refunds gave
@@ -163,6 +165,7 @@ function pg_shipment_pill_word(array $parcel)
  *                            went back), apart (units of the returns with
  *                            money that kept that figure),
  *                            preorder_date (Y-m-d) of a line sold on pre-order,
+ *                            arrival_date (Y-m-d) its address asked for,
  *                            moved (its product's day lies within $waiting_days
  *                            or ahead)
  * @param int   $now          unix time
@@ -176,6 +179,19 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
     $placed = (int) ($order['order_date'] ?? 0);
     $since = (int) $now - (int) $waiting_days * 86400;
     $out = array();
+    $advance = function ($line) use ($placed, $since, $now) {
+        $day = (string) ($line['preorder_date'] ?? '');
+        $from = date('Y-m-d', $since);
+
+        return ((($day !== '') && (($day >= $from) || !empty($line['moved']))) || ((string) ($line['arrival_date'] ?? '') >= $from)) && ($placed >= (int) $now - PG_PREORDER_ORDER_DAYS * 86400);
+    };
+    $waiting = array();
+
+    foreach (($placed < $since) ? array_filter($lines, $advance) : array() as $line) {
+        $waiting[(int) ($line['ship_to_id'] ?? 0)] = true;
+    }
+
+    unset($waiting[0]);
 
     foreach ($lines as $line) {
         $ordered = max(0, (int) ($line['quantity'] ?? 0));
@@ -183,8 +199,7 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
         $typed = !empty($line['show_shipped_quantity']) || ($sent > 0);
         $known = true;
         $day = (string) ($line['preorder_date'] ?? '');
-        $old = ($placed < $since)
-            && (($day === '') || (($day < date('Y-m-d', $since)) && empty($line['moved'])) || ($placed < (int) $now - PG_PREORDER_ORDER_DAYS * 86400));
+        $old = ($placed < $since) && !$advance($line) && !isset($waiting[(int) ($line['ship_to_id'] ?? 0)]);
 
         if ((string) ($order['type'] ?? '') === 'local') {
             $sent = (($day !== '') && !empty($line['show_shipped_quantity'])) ? $sent : $ordered;
@@ -420,6 +435,16 @@ function pg_orders_units_to_send(array $order_ids, $now = null, array $more = ar
             $orders[(int) $order['id']] = $order;
         }
 
+        // The later days asked for count only where the order's own is past.
+        $older = array_filter($orders, function ($order) use ($now) {
+            return (int) $order['order_date'] < $now - PG_PICK_WAITING_DAYS * 86400;
+        });
+        $wanted = array();
+
+        foreach ($older ? (array) db_items("SELECT id, arrival_date FROM ship_tos WHERE (order_id IN (" . implode(',', array_keys($older)) . ")) AND " . pg_arrival_day_recent_sql(PG_PICK_WAITING_DAYS, $now)) : array() as $address) {
+            $wanted[(int) $address['id']] = $address['arrival_date'];
+        }
+
         // An address with a parcel that left, and when the first did; one on
         // no address speaks for the whole order.
         $tracked = array();
@@ -439,6 +464,7 @@ function pg_orders_units_to_send(array $order_ids, $now = null, array $more = ar
             $order_id = (int) $line['order_id'];
             $left = array_intersect_key($tracked[$order_id] ?? array(), array((int) $line['ship_to_id'] => true, 0 => true));
             $line['tracked'] = (bool) $left;
+            $line['arrival_date'] = $wanted[(int) $line['ship_to_id']] ?? '';
             $line['refunded_before'] = ($left && isset($notes[$order_id])) ? pg_units_refunded_before($notes[$order_id], $line['id'], min($left)) : 0;
             $line += $refunds[$order_id][(int) $line['id']] ?? array('refunded' => 0, 'returned' => 0);
             $line['refunded'] = max(0, (int) $line['refunded'] + (int) ($more[$order_id][(int) $line['id']] ?? 0));

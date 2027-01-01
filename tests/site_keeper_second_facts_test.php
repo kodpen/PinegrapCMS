@@ -500,6 +500,7 @@ foreach (array('read_posts', 'search_records') as $name) {
 	$answer = ws_keeper_after_web_articles($job, $name, array());
 	$out[$name] = ws_keeper_facts_shown($name, array(), $answer);
 	unset($answer['titles_of']);
+	$answer['articles'] = str_replace(array('<#form:9> ', '<#form:7> '), '', $answer['articles']);
 	$out['without its numbers'][] = ws_keeper_facts_shown($name, array(), $answer);
 }
 $out['another tool'] = ws_keeper_facts_shown('a_connected_service', array(), array('titles_of' => array(9), 'text' => 'Words'));

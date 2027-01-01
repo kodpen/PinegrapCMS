@@ -33,6 +33,9 @@ function pg_money_fraction_refusal($label, $minor, $code, $stored = null, $typed
 	return (($code === 'JPY') && ($minor % 100) && ((int) $minor !== (int) $stored)) ? 'fraction' : '';
 }
 
+preg_match('/^function pg_order_cancel_gift_cards\(.*?^}$/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php')), $cancel_cards);
+eval('namespace PgRefundRights; ' . $cancel_cards[0]);
+
 class Died extends \Exception {}
 
 function the_order() { return db_item("SELECT * FROM orders WHERE id = 5"); }
@@ -315,6 +318,53 @@ $out['void_paid'] = settle(true) + array('order' => the_order());
 void_shop('unclear');
 $out['void_not_paid'] = settle(false) + array('order' => the_order());
 
+// Beside 4,000 that gift cards paid: the order goes on owing that part.
+void_shop('unclear');
+db::$card_owed = 4000;
+$out['void_cards_paid'] = settle(true) + array('order' => the_order(), 'row' => last_attempt());
+$out['void_cards_back'] = came_back(array('key' => last_attempt()['attempt_key'])) + array('order' => the_order());
+void_shop('unclear');
+db::$card_owed = 4000;
+$out['void_cards_not_paid'] = settle(false) + array('order' => the_order());
+// The cancellation's own void, answered at once; asked twice it is one.
+shop(array('status' => 'cancelled', 'refund_status' => 'refunded', 'refund_reference' => 're_void'));
+db::$card_owed = 4000;
+$out['void_cards_at_once'] = array(pg_order_void_beside_cards(5, 9000, 're_void'), pg_order_void_beside_cards(5, 9000, 're_void'))
+	+ array('order' => the_order(), 'refunds' => db_items("SELECT amount_cents, refund_type, transaction_id FROM order_refunds"));
+shop(array('status' => 'cancelled', 'refund_status' => 'refunded', 'refund_reference' => 're_void'));
+$out['void_no_cards'] = array(pg_order_void_beside_cards(5, 9000, 're_void'), 'order' => the_order());
+
+// The order is cancelled while the service is asked for its money, which the
+// cancellation then leaves to staff: what was all it owed, and a part.
+foreach (array('all' => 9000, 'part' => 100) as $name => $cents) {
+	shop();
+	db::$during = function () {
+		db("UPDATE orders SET status = 'cancelled'");
+		// Its refund status comes last, once the refund is booked.
+		db::$restoring = function () { db("UPDATE orders SET refund_status = 'manual_required'"); };
+	};
+	$done = pg_order_refund_send(5, ask(array('cents' => $cents)));
+	pg_order_refund_follow($done, array('send' => false, 'message' => ''), 9, array());
+	$out['cancelled_while_sent'][$name] = array((int) the_order()['refunded_amount'], the_order()['refund_status'], the_order()['refund_reference']);
+}
+
+// A refund recorded by hand beside a restore of the order.
+function marked($lock, $restoring = null)
+{
+	shop(array('status' => 'cancelled', 'refund_status' => 'manual_required'));
+	db::$cancel_lock = $lock;
+	db::$restoring = $restoring;
+	$done = pg_order_refund_mark_processed(5, 'by hand');
+
+	return array($done['code'], the_order()['status'], the_order()['refund_status']);
+}
+
+$out['marked'] = array(
+	'alone' => marked(true),
+	'restored_first' => marked(true, function () { db("UPDATE orders SET status = 'complete', refund_status = ''"); }),
+	'busy' => marked(false),
+);
+
 // The order is deleted, and one whose upgrade has not run.
 unclear_shop();
 pg_refund_attempts_delete_for_order(6);
@@ -332,5 +382,85 @@ $out['spent'] = array('none' => pg_order_refund_cards_spent_texts(5));
 db("UPDATE gift_cards SET balance = 4000 WHERE id = 3");
 $out['spent']['one'] = array_map('PgRefundRights\\lang', pg_order_refund_cards_spent_texts(5));
 $out['spent']['whole'] = send(array('cents' => 9000));
+
+// The service gives back less than it was asked for.
+shop();
+answered(array('amount' => 180));
+$short = pg_order_refund_send(5, ask($lines));
+$out['short'] = booked($short) + array('row' => last_attempt(), 'cents' => $short['cents'], 'text' => pg_order_refund_short_text($short));
+$out['short_came_back'] = came_back()['refunded'];
+$back = pg_refund_attempt_send_again(1, 9);
+$out['short_again'] = booked($back);
+// The refund of a return comes back, and less of it goes out the second time.
+shop();
+answered(array());
+send(array('cents' => 300));
+db("UPDATE order_refund_attempts SET return_id = 7");
+db("INSERT INTO order_returns (id, order_id, refunded_at, refund_method, refund_reference, refund_amount) VALUES (7, 5, 1, 'driver', 're_failed', 400)");
+came_back();
+answered(array('amount' => 180));
+$back = pg_refund_attempt_send_again(1, 9);
+$out['short_again_return'] = array($back['ok'], $back['short'], (int) the_order()['refunded_amount'], (int) db_value("SELECT refund_amount FROM order_returns WHERE id = 7"));
+shop();
+answered(array('amount' => 300));
+$out['not_short'] = pg_order_refund_short_text(pg_order_refund_send(5, ask($lines)));
+
+// The order is cancelled while the service thinks.
+function cancelled_meanwhile(array $answer, array $ask)
+{
+	shop();
+	answered($answer);
+	db::$during = function () {
+		db("UPDATE orders SET status = 'cancelled', refund_status = 'manual_required'");
+		pg_order_cancel_gift_cards(5, '1005', time());
+	};
+	$done = pg_order_refund_send(5, ask($ask));
+	$followed = $done['ok'] ? pg_order_refund_follow($done, array('send' => true, 'message' => ''), 9, array()) : null;
+
+	return array('followed' => $followed, 'refund_status' => the_order()['refund_status'], 'card_notes' => db_values("SELECT notes FROM gift_cards ORDER BY id")) + booked($done);
+}
+
+$out['meanwhile'] = array(
+	'part' => cancelled_meanwhile(array(), $lines),
+	'whole' => cancelled_meanwhile(array(), array('cents' => 9000)),
+	'refused' => cancelled_meanwhile(array('success' => false, 'error' => 'No.'), $lines),
+	'unclear' => cancelled_meanwhile(array('success' => false, 'unclear' => true, 'error' => 'No answer.'), $lines),
+);
+
+// The same where the request ended before its answer.
+died($lines);
+db("UPDATE orders SET status = 'cancelled', refund_status = 'manual_required'");
+older(301);
+$out['meanwhile']['died'] = settle(false);
+
+// A refund that came back is the last part of the order's money.
+function again_last(array $answer)
+{
+	shop();
+	send(array('cents' => 3000));
+	came_back();
+	send(array('cents' => 6000));
+	answered($answer);
+
+	return booked(pg_refund_attempt_send_again(1, 9));
+}
+
+$out['again_last'] = again_last(array());
+again_last(array('success' => false, 'unclear' => true, 'error' => 'No answer.'));
+$out['again_last_settled'] = settle(true);
+again_last(array('amount' => 1000));
+$out['again_last_short'] = booked(array('ok' => true, 'code' => ''));
+
+// The refund that came back named lines, and gift cards paid a part: once the
+// mug stays on the order, and once nothing does.
+foreach (array('again_cards_goods' => array(12 => 2), 'again_cards_empty' => array(11 => 3, 12 => 2, 13 => 2, 14 => 1, 15 => 2)) as $name => $lines) {
+	shop(array('total' => 100 * array_sum($lines)));
+	db::$card_owed = 400;
+	send(array('quantities' => $lines));
+	came_back();
+	db("UPDATE orders SET status = 'complete'");
+	db::$cancels = array();
+	$out[$name] = booked(pg_refund_attempt_send_again(1, 9));
+}
 
 echo '@@RESULT@@' . json_encode($out);

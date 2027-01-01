@@ -144,6 +144,8 @@ function pg_subscription_exemption_today($sale, $row, $day = null)
  */
 function pg_subscription_exemption_due_sql()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+
     return "SELECT s.id
         FROM subscriptions AS s
         WHERE s.status IN ('active', 'past_due') AND (s.next_charge_at > 0) AND (s.next_charge_at <= ?)

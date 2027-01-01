@@ -49,8 +49,9 @@ function pg_privacy_ws_mark()
 
 /**
  * The person's records a change or a job may be about, by its record_type:
- * the contacts, and the ERP accounts the erasure empties (an account it
- * keeps is not among them). Pure.
+ * the contacts, the ERP accounts the erasure empties (an account it keeps is
+ * not among them), the submissions, orders, returns, bookings and accounts it
+ * deletes or takes the person's fields out of. Pure.
  *
  * @param array $scope
  * @return array  record_type => ids, without the empty ones
@@ -59,10 +60,53 @@ function pg_privacy_ws_records(array $scope)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
 
+    $ids = function (array $keys) use ($scope) {
+        $all = array();
+
+        foreach ($keys as $key) {
+            $all = array_merge($all, array_map('intval', (array) ($scope[$key] ?? array())));
+        }
+
+        return array_values(array_unique(array_filter($all)));
+    };
+
     return array_filter(array(
         'contact'     => pg_privacy_scope_contact_numbers($scope),
-        'erp_account' => array_values(array_unique(array_filter(array_map('intval', (array) ($scope['account_ids'] ?? array()))))),
+        'erp_account' => $ids(array('account_ids')),
+        'form'        => $ids(array('form_ids')),
+        // A record an assistant made has its own number once it is made.
+        'record_new'  => $ids(array('form_ids')),
+        'order'       => $ids(array('order_ids')),
+        'return'      => $ids(array('return_ids')),
+        'booking'     => $ids(array('booking_ids', 'waiting_bookings_ids')),
+        'user'        => $ids(array('user_ids')),
     ));
+}
+
+/**
+ * Whether a change that waits is still needed once the person is erased: an
+ * order and a return stay, and so does what is to be done with them. One that
+ * writes a field the erasure empties is not: it would bring the words back.
+ * Pure.
+ *
+ * @param array $row  ws_ai_changes: record_type, action, status, fields
+ * @return bool
+ */
+function pg_privacy_ws_goes_on(array $row)
+{
+    $emptied = array(
+        'order'  => array('notes', 'staff_note', 'cancellation_reason', 'po_number', 'custom_field_1', 'custom_field_2'),
+        'return' => array('note'),
+    );
+    $type = (string) ($row['record_type'] ?? '');
+
+    if (!isset($emptied[$type]) || ((string) ($row['status'] ?? '') !== 'pending')) {
+        return false;
+    }
+
+    $items = json_decode((string) ($row['fields'] ?? ''), true);
+
+    return !array_intersect($emptied[$type], array_column(array_filter(is_array($items) ? $items : array(), 'is_array'), 'name'));
 }
 
 /**
@@ -385,10 +429,13 @@ function pg_privacy_ws_log_lines($log, array $records)
  */
 function pg_privacy_ws_item_title($type, $id)
 {
-    // The ERP account stays, without the person.
-    return ((string) $type === 'erp_account')
-        ? lang('Current account') . ' #' . (int) $id
-        : lang('Deleted record') . ' (' . lang('Contact') . ' #' . (int) $id . ')';
+    // These stay, without the person.
+    $stay = array('erp_account' => lang('Current account'), 'order' => lang('Order'), 'return' => lang('Return request'), 'booking' => lang('Booking'));
+    $gone = array('form' => lang('Submitted form'), 'record_new' => lang('Submitted form'), 'user' => lang('User account'));
+
+    return isset($stay[(string) $type])
+        ? $stay[(string) $type] . ' #' . (int) $id
+        : lang('Deleted record') . ' (' . ($gone[(string) $type] ?? lang('Contact')) . ' #' . (int) $id . ')';
 }
 
 /**
@@ -410,10 +457,13 @@ function pg_privacy_ws_scope(array $scope, $operator_id)
     $records = pg_privacy_ws_records($scope);
 
     if ($records && pg_schema_has('ws_ai_changes', 'snapshot')) {
-        $scope['ws_change_ids'] = array_map('intval', array_column((array) db_items("SELECT id FROM ws_ai_changes
+        _pg_privacy_ws_pieces("SELECT id, record_type, status, reason, fields FROM ws_ai_changes
             WHERE action <> 'bulk' AND " . _pg_privacy_ws_records_where($records) . "
-                AND (snapshot IS NULL OR snapshot <> '" . e(pg_privacy_ws_mark()) . "')
-            ORDER BY id"), 'id'));
+                AND (snapshot IS NULL OR snapshot <> '" . e(pg_privacy_ws_mark()) . "')", function ($row) use (&$scope) {
+            if (((string) $row['reason'] !== '') || !pg_privacy_ws_goes_on($row)) {
+                $scope['ws_change_ids'][] = (int) $row['id'];
+            }
+        });
 
         _pg_privacy_ws_pieces("SELECT id, record_type, fields, snapshot, reason, error FROM ws_ai_changes
             WHERE record_type IN ('" . implode("', '", array_keys($records)) . "') AND action = 'bulk' AND record_id = 0", function ($row) use (&$scope, $records) {
@@ -438,6 +488,12 @@ function pg_privacy_ws_scope(array $scope, $operator_id)
         $named = array();
 
         foreach ($records as $type => $ids) {
+            // Of many records the type alone: pg_privacy_ws_log_lines() reads on.
+            if (count($ids) > PG_PRIVACY_WS_PIECE) {
+                $named[] = "log LIKE '%\"record_type\":\"" . $type . "\",%'";
+                continue;
+            }
+
             foreach ($ids as $id) {
                 $named[] = "log LIKE '%\"record_type\":\"" . $type . "\",%\"record_id\":" . $id . ",%'";
             }
@@ -561,6 +617,16 @@ function _pg_privacy_erase_apply_ws_ai_changes($where, array $fields, array $sco
     foreach ($rows as $row) {
         $id = (int) $row['id'];
         $ids = $records[(string) $row['record_type']] ?? array();
+
+        if (((string) $row['action'] !== 'bulk') && pg_privacy_ws_goes_on($row)) {
+            db("UPDATE ws_ai_changes SET reason = '' WHERE id = '" . $id . "'");
+
+            if ($workspace) {
+                ws_message_touch((int) $row['message_id']);
+            }
+
+            continue;
+        }
 
         if ((string) $row['action'] !== 'bulk') {
             _pg_privacy_ws_change_write($row, array('fields' => pg_privacy_ws_fields_emptied($row['fields']), 'snapshot' => pg_privacy_ws_mark(), 'reason' => '', 'error' => '', 'whole' => true), $ids, $scope, $workspace);
@@ -952,7 +1018,7 @@ function pg_privacy_ws_places(array $scope, $operator_id)
                 continue;
             }
 
-            $places['messages'][$message['url']] = array('label' => trim($message['channel'] . ' · ' . $message['time'], ' ·'), 'url' => $message['url']);
+            $places['messages'][$message['url']] = array('label' => pg_trim_letters($message['channel'] . ' · ' . $message['time'], ' ·'), 'url' => $message['url']);
         }
 
         foreach ($refs['tasks'] as $task) {
@@ -965,7 +1031,7 @@ function pg_privacy_ws_places(array $scope, $operator_id)
         }
 
         foreach ($refs['rows'] as $row) {
-            $places['rows'][$row['url']] = array('label' => trim($row['table'] . ' · ' . $row['title'], ' ·'), 'url' => $row['url']);
+            $places['rows'][$row['url']] = array('label' => pg_trim_letters($row['table'] . ' · ' . $row['title'], ' ·'), 'url' => $row['url']);
         }
 
         foreach ($refs['channels'] as $channel) {

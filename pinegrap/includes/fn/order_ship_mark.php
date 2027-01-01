@@ -149,27 +149,36 @@ function pg_event_flow_mails_of($graph, $event, $there = array(), $surely = fals
 /**
  * Whether a live flow of this site mails the person an event is about
  * (pg_event_flow_mails_of()). A paused or deleted flow mails nobody, the one
- * a campaign profile became included. The pages of all the flows are asked
+ * a campaign profile became included; nor does a live one whose owner is
+ * disabled or no longer on the staff, as its boxes do not run
+ * (ws_flow_step_run()). The pages of all the flows are asked
  * for in one query, and only when no box sends a text.
  *
  * @param  string $event
  * @param  bool   $surely only a flow that mails at every run, for a caller
  *                        that sends its own mail where no flow does
+ * @param  callable|null $of takes a flow's graph and returns the graph to
+ *                        ask, null to leave the flow out; for a caller that
+ *                        asks about one record of the event, such as a form
  * @return bool
  */
-function pg_event_flow_mails($event, $surely = false)
+function pg_event_flow_mails($event, $surely = false, $of = null)
 {
     if (!function_exists('pg_flows_enabled') || !pg_flows_enabled()) {
         return false;
     }
 
+    $profiles = pg_schema_has('ws_profiles');
     $rows = db_items("SELECT v.graph FROM ws_flows f INNER JOIN ws_flow_versions v ON v.id = f.version_id
-        WHERE f.status = 'live' AND v.graph LIKE '%\"" . e($event) . "\"%'");
+        INNER JOIN user u ON u.user_id = f.owner_id" . ($profiles ? " LEFT JOIN ws_profiles p ON p.user_id = u.user_id" : '') . "
+        WHERE f.status = 'live' AND u.user_role < 3" . pg_user_enabled_sql('u') . ($profiles ? ' AND COALESCE(p.excluded, 0) = 0' : '') . "
+            AND v.graph LIKE '%\"" . e($event) . "\"%'");
 
     $pages = array();
 
     foreach (is_array($rows) ? $rows : array() as $row) {
         $graph = json_decode((string) $row['graph'], true);
+        $graph = ($of !== null) ? $of($graph) : $graph;
 
         if (pg_event_flow_mails_of($graph, $event, array(), $surely)) {
             return true;

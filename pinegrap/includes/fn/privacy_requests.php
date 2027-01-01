@@ -618,6 +618,40 @@ function pg_privacy_request_answer_state($work)
 }
 
 /**
+ * How many records an erasure leaves out, by what its dry run found: those of
+ * an earlier holder of the address or number, and those at an address or
+ * number the person had before. Pure.
+ *
+ * @param array $found  pg_privacy_export_find()
+ * @return int
+ */
+function pg_privacy_request_left_out(array $found)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+
+    return (int) ($found['old']['left'] ?? 0) + (int) pg_privacy_former_left($found)['left'];
+}
+
+/**
+ * The notice after an answer has gone. The person is not called erased
+ * without a word while records are left out. Pure but for lang().
+ *
+ * @param string $kind
+ * @param int    $left_out  pg_privacy_request_left_out()
+ * @return string
+ */
+function pg_privacy_request_sent_text($kind, $left_out)
+{
+    if ($kind !== 'erasure') {
+        return lang('The answer was sent.');
+    }
+
+    return ((int) $left_out > 0)
+        ? lang('The answer was sent and the person\'s data erased, but some records are left out.')
+        : lang('The answer was sent and the person\'s data erased.');
+}
+
+/**
  * Send the answer by e-mail and close the request. For an erasure the person
  * is erased first and the answer goes once every section has succeeded,
  * just before the request loses the address; then the answer is kept with
@@ -636,6 +670,7 @@ function pg_privacy_request_answer_state($work)
  *                          address: people, address_only
  * @param bool   $unsent    finish an erasure whose answer cannot reach the
  *                          person: nothing is sent, the address goes
+ * @param int    $left_out  set for an erasure to the records it leaves out
  * @return string  ok | open | unverified | empty | mail | choose (nobody is
  *                 ticked) | refused (the
  *                 erasure or the export was refused) | request (the person
@@ -648,7 +683,7 @@ function pg_privacy_request_answer_state($work)
  *                 sent) | begun (an erasure under way is not refused) | save
  *                 (done, but the request could not be closed)
  */
-function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false, array $choice = array(), $unsent = false)
+function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false, array $choice = array(), $unsent = false, &$left_out = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
@@ -741,6 +776,8 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
         if (!empty($dry['places']['refused'])) {
             return 'places';
         }
+
+        $left_out = pg_privacy_request_left_out($dry['found'] ?? array());
     }
 
     // An information answer carries one signed link to the export, never
@@ -1043,9 +1080,12 @@ function pg_privacy_request_shared_tables()
  * knew nothing else about. Pure but for lang().
  *
  * @param string $mode  export | erase
- * @param array  $raw   counts (section => rows) | tables (pg_privacy_erase_run())
+ * @param array  $raw   counts (section => rows), cut (the sections with more
+ *                      rows than the pack holds) | tables
+ *                      (pg_privacy_erase_run())
  * @param int    $own   rows of privacy_requests that are the request answered
- * @return array  found | deleted, kept, shared, answered: name => rows
+ * @return array  found | deleted, kept, shared, answered: name => rows; cut
+ *                where a section is: name => true
  */
 function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 {
@@ -1060,7 +1100,7 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
         foreach ((isset($raw['tables']) && is_array($raw['tables'])) ? $raw['tables'] : array() as $key => $table) {
             // A copy of the name the software made and cleaned is no record
             // kept of the person.
-            if (in_array($key, array('site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'waiting_imports', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'ws_events_in_said', 'ws_scheduled_queue_said', 'ws_flow_runs_said', 'ws_assist_items', 'ws_assist_jobs', 'ws_ai_changes', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash'), true)) {
+            if (in_array($key, array('site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'waiting_imports', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'ws_events_in_said', 'ws_scheduled_queue_said', 'ws_flow_runs_said', 'ws_assist_items', 'ws_assist_jobs', 'ws_ai_changes', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash', 'mail_failed_bells'), true)) {
                 continue;
             }
 
@@ -1086,14 +1126,34 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 
     $counts = (isset($raw['counts']) && is_array($raw['counts'])) ? $raw['counts'] : array();
     $found = array();
+    $cut = array();
 
     foreach (pg_privacy_export_sections() as $key => $label) {
         if ((int) ($counts[$key] ?? 0) > 0) {
             $add($found, (string) $label, $counts[$key]);
         }
+
+        if (in_array($key, (array) ($raw['cut'] ?? array()), true)) {
+            $cut[(string) $label] = true;
+        }
     }
 
-    return array('found' => $found);
+    return array('found' => $found) + ($cut ? array('cut' => $cut) : array());
+}
+
+/**
+ * How many rows a section has, as text: of one the pack is cut at only that
+ * there are more. Pure but for lang().
+ *
+ * @param int  $rows
+ * @param bool $cut
+ * @return string
+ */
+function pg_privacy_request_rows_text($rows, $cut)
+{
+    $rows = pg_format_number((int) $rows, 0);
+
+    return $cut ? lang(array('string' => 'more than {var:1}', 'vars' => array($rows))) : $rows;
 }
 
 /**
@@ -1109,6 +1169,7 @@ function pg_privacy_request_input(array $request, array $choice = array())
 
     return array('email' => (string) $request['email'], 'contact_id' => pg_privacy_request_contact($request), 'user_id' => (int) $request['user_id'],
         'people' => $choice['people'] ?? null, 'address_only' => !empty($choice['address_only']), 'number_only' => !empty($choice['number_only']),
+        'former_only' => !empty($choice['former_only']),
         'gift_recipients' => $choice['gift_recipients'] ?? array(), 'order_places' => $choice['order_places'] ?? array());
 }
 
@@ -1127,7 +1188,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  *                accounts left out, pg_privacy_person_accounts()), old_left
  *                (pg_privacy_old_left_text()), number_named (records of the
  *                number under another name), number_talks
- *                (pg_privacy_talks_said()), merged
+ *                (pg_privacy_talks_said()), former_others
+ *                (pg_privacy_former_others_text()), merged
  *                (pg_privacy_merged_text()), lists (pg_privacy_request_gather_lists()),
  *                raw and own (what the lists were made of: the answer names
  *                them again in the person's language),
@@ -1163,10 +1225,11 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_merged.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
         $dry['order_places'] = pg_privacy_places_count($dry);
         $dry['status'] = ($dry['status'] === 'unticked') ? 'not_found' : $dry['status'];
 
-        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'accounts_left' => count($dry['scope']['left_account_ids'] ?? array()), 'old_left' => (int) ($dry['found']['old']['left'] ?? 0), 'number_named' => empty($dry['found']['choose']) ? (int) ($dry['found']['number']['named'] ?? 0) : 0, 'number_talks' => pg_privacy_talks_said($dry['found'] ?? array()), 'merged' => pg_privacy_merged_text($dry['found'] ?? array()), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
+        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'accounts_left' => count($dry['scope']['left_account_ids'] ?? array()), 'old_left' => (int) ($dry['found']['old']['left'] ?? 0), 'number_named' => empty($dry['found']['choose']) ? (int) ($dry['found']['number']['named'] ?? 0) : 0, 'number_talks' => pg_privacy_talks_said($dry['found'] ?? array()), 'former_others' => pg_privacy_former_others_text($dry['found'] ?? array()), 'merged' => pg_privacy_merged_text($dry['found'] ?? array()), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
             'to_invoice' => $dry['to_invoice'] ?? array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
@@ -1200,8 +1263,12 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $out['number_named'] = (int) ($found['number']['named'] ?? 0);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
         $out['number_talks'] = pg_privacy_talks_said($found);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+        $out['former_others'] = pg_privacy_former_others_text($found);
         $out['unsure_forms'] = $document['unsure_forms'] ?? array();
-        $out['raw'] = array('counts' => pg_privacy_export_counts($document));
+        $out['raw'] = array('counts' => pg_privacy_export_counts($document), 'cut' => array_keys(array_filter((array) ($document['sections'] ?? array()), function ($section) {
+            return !empty($section['truncated']);
+        })));
         $out['lists'] = pg_privacy_request_gather_lists($mode, $out['raw']);
         $out['status'] = $out['lists']['found'] ? 'ok' : 'not_found';
         $out['left'] = pg_privacy_address_left();
@@ -1219,8 +1286,16 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
  */
 function pg_privacy_request_unsure($gathered)
 {
-    foreach (array('accounts_left', 'old_left', 'number_named', 'left', 'places', 'gifts', 'unsure_forms') as $key) {
+    foreach (array('accounts_left', 'old_left', 'number_named', 'former_others', 'left', 'places', 'gifts', 'unsure_forms') as $key) {
         if (!empty($gathered[$key])) {
+            return true;
+        }
+    }
+
+    foreach (array('number', 'former') as $key) {
+        $asked = $gathered['people'][$key] ?? null;
+
+        if (is_array($asked) && !$asked['ticked'] && ((int) ($asked['left'] ?? 0) > 0)) {
             return true;
         }
     }
@@ -1265,7 +1340,7 @@ function pg_privacy_request_gather_line($gathered)
         return ($records === 1) ? lang('1 record in 1 section') : lang(array('string' => '{var:1} records in 1 section', 'vars' => array(pg_format_number($records, 0))));
     }
 
-    return lang(array('string' => '{var:1} records in {var:2} sections', 'vars' => array(pg_format_number($records, 0), pg_format_number($sections, 0))));
+    return lang(array('string' => '{var:1} records in {var:2} sections', 'vars' => array(pg_format_number($records, 0) . (!empty($gathered['lists']['cut']) ? '+' : ''), pg_format_number($sections, 0))));
 }
 
 /**
@@ -1342,11 +1417,11 @@ function pg_privacy_request_link_links(array $rows, $now)
  */
 function pg_privacy_request_answer_text($kind, $name, $site, array $lists, $left = 0)
 {
-    $lines = function ($list) {
+    $lines = function ($list) use ($lists) {
         $out = array();
 
         foreach ((array) $list as $label => $rows) {
-            $out[] = '- ' . $label . ': ' . pg_format_number($rows, 0);
+            $out[] = '- ' . $label . ': ' . pg_privacy_request_rows_text($rows, isset($lists['cut'][$label]));
         }
 
         return implode("\n", $out);
@@ -1493,14 +1568,15 @@ function _pg_privacy_request_gather_notes(array $gathered)
  * A label and value list of the gather step.
  *
  * @param array $list  name => rows
+ * @param array $cut   names of sections with more rows than that
  * @return string
  */
-function _pg_privacy_request_gather_kv(array $list)
+function _pg_privacy_request_gather_kv(array $list, array $cut = array())
 {
     $html = '<dl class="pg-kv mb-5">';
 
     foreach ($list as $label => $rows) {
-        $html .= '<dt>' . h($label) . '</dt><dd>' . pg_format_number($rows, 0) . '</dd>';
+        $html .= '<dt>' . h($label) . '</dt><dd>' . h(pg_privacy_request_rows_text($rows, isset($cut[$label]))) . '</dd>';
     }
 
     return $html . '</dl>';
@@ -1626,7 +1702,12 @@ function pg_privacy_request_answer_box(array $request, $gathered, $draft, $langu
             $lists = pg_privacy_request_gather_lists($gathered['mode'], $gathered['raw'], (int) ($gathered['own'] ?? 0));
         }
 
-        return pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists, (int) ($gathered['accounts_left'] ?? 0));
+        // Where nothing was found, whatever was left out counts: the letter
+        // never says that the site keeps nothing while the page says it may.
+        $left = (int) ($gathered['accounts_left'] ?? 0);
+        $left = (($left === 0) && !array_filter($lists) && pg_privacy_request_unsure($gathered)) ? 1 : $left;
+
+        return pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists, $left);
     });
     $text = ((string) $draft !== '') ? (string) $draft : $made;
 
@@ -1740,6 +1821,14 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
         $left .= '<div class="alert theme-warning small py-3">' . h(pg_privacy_number_text($number) . ' ' . lang('Left out unless it is ticked under Gather.')) . '</div>';
     }
 
+    $former = is_array($gathered) ? ($gathered['people']['former'] ?? null) : null;
+
+    if (is_array($former) && !$former['ticked']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+        $left .= '<div class="alert theme-warning small py-3">' . h(pg_privacy_former_text($former) . ' ' . lang('Left out unless it is ticked under Gather.')) . '</div>';
+    }
+
+    $left .= (is_array($gathered) && !empty($gathered['former_others'])) ? '<div class="alert theme-warning small py-3">' . h($gathered['former_others']) . '</div>' : '';
     $named = pg_privacy_number_named_text(is_array($gathered) ? (int) ($gathered['number_named'] ?? 0) : 0);
     $left .= ($named !== '') ? '<div class="alert theme-warning small py-3">' . h($named) . '</div>' : '';
     $left .= (is_array($gathered) && !empty($gathered['number_talks'])) ? '<div class="alert theme-warning small py-3">' . h($gathered['number_talks']) . '</div>' : '';
@@ -1769,6 +1858,12 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
 
     // So are the places that carry the address.
     $left .= is_array($gathered) ? (string) ($gathered['places'] ?? '') : '';
+
+    // Said while "Erase and send" still erases somebody.
+    if ($erase && is_array($gathered) && ($gathered['status'] === 'ok') && (($work === null) || !pg_privacy_erase_answer_left($work))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
+        $left .= pg_privacy_webhook_not_told_html();
+    }
 
     if (!is_array($gathered)) {
         $gather = '<p class="pg-text-2 mb-0">' . h($first) . '</p>';
@@ -1807,7 +1902,7 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
         $contact_id = pg_privacy_request_contact($request);
         $ids = ($contact_id > 0) ? 'contact_id=' . $contact_id : (((int) $request['user_id'] > 0) ? 'user_id=' . (int) $request['user_id'] : '');
-        $gather = (!empty($lists['found']) ? _pg_privacy_request_gather_kv($lists['found']) : '<p class="pg-text-2">' . h($nothing) . '</p>')
+        $gather = (!empty($lists['found']) ? _pg_privacy_request_gather_kv($lists['found'], $lists['cut'] ?? array()) : '<p class="pg-text-2">' . h($nothing) . '</p>')
             . (($ids !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="privacy_export.php?' . $ids . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Personal data export')) . '</a>' : '');
     }
 

@@ -31,7 +31,17 @@ function test_import_redirect_old_address()
 	pg_assert_same('https://example.com/about/', pg_import_redirect_old_address('wordpress', $page), 'a page');
 
 	$file = array('kind' => 'file', 'source_key' => 'example.com:post:9', 'data' => array('url' => 'https://example.com/wp-content/a.jpg'));
-	pg_assert_same('', pg_import_redirect_old_address('wordpress', $file), 'an attachment keeps no address');
+	pg_assert_same('', pg_import_redirect_old_address('wordpress', $file), 'a picture keeps no address');
+
+	$pdf = array('kind' => 'file', 'source_key' => 'example.com:post:9', 'data' => array('url' => 'https://www.example.com/wp-content/a.pdf'));
+	pg_assert_same('https://www.example.com/wp-content/a.pdf', pg_import_redirect_old_address('wordpress', $pdf), 'another file does');
+	pg_assert_same('wp-content/a.pdf', pg_import_redirect_name($pdf['data']['url']), 'by its path');
+
+	$cdn = array('kind' => 'file', 'source_key' => 'example.com:post:9', 'data' => array('url' => 'https://cdn.example.net/a.pdf'));
+	pg_assert_same('', pg_import_redirect_old_address('wordpress', $cdn), 'a file on another host');
+
+	$subsite = array('kind' => 'file', 'source_key' => 'example.com/shop:post:9', 'data' => array('url' => 'https://example.com/shop/files/a.zip'));
+	pg_assert_same('https://example.com/shop/files/a.zip', pg_import_redirect_old_address('wordpress', $subsite), 'a subsite\'s file');
 
 	$product = array('kind' => 'product', 'source_key' => 'shopify:product:red-shirt', 'data' => array());
 	pg_assert_same('/products/red-shirt', pg_import_redirect_old_address('shopify', $product), 'a Shopify product by its handle');

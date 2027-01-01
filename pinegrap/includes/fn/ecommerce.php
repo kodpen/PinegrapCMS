@@ -2213,8 +2213,8 @@ function pg_erp_auto_invoice($order_id, $trigger, $after_response = false)
  * pg_erp_auto_invoice() at the end of the request, for every order it was
  * asked about, from one shutdown function.
  *
- * The session is let go and the page answered first (where the server has
- * fastcgi_finish_request()), so the page the visitor opens next - the
+ * The session is let go and the page answered first (where the server
+ * can, pg_finish_request()), so the page the visitor opens next - the
  * receipt - waits neither for the invoice nor for its PDF. The queue is
  * emptied as it is taken: an order asked about while it runs gets a shutdown
  * function of its own.
@@ -2242,9 +2242,7 @@ function pg_erp_auto_invoice_defer($order_id, $trigger)
                 session_write_close();
             }
 
-            if (function_exists('fastcgi_finish_request')) {
-                fastcgi_finish_request();
-            }
+            pg_finish_request();
 
             // A host can disable it, and PHP 8 then has no such function.
             if (function_exists('ignore_user_abort')) {
@@ -5317,6 +5315,21 @@ define('PG_PRODUCT_PRICE_MAX', 2147483647);
 function pg_product_price_too_large($minor)
 {
     return ((float) $minor > PG_PRODUCT_PRICE_MAX);
+}
+
+/**
+ * The refusal of a price above products.price, with the largest one it
+ * takes. Plain text when the label is.
+ *
+ * @param string $label  The box's name, translated
+ * @return string
+ */
+function pg_product_price_too_large_text($label)
+{
+    return lang(array('string' => '{var:1} can be at most {var:2}.', 'vars' => array(
+        $label,
+        pg_format_number(PG_PRODUCT_PRICE_MAX / 100, pg_money_decimals(PG_PRODUCT_PRICE_MAX, pg_shop_currency_code())),
+    )));
 }
 
 /**
@@ -15543,9 +15556,26 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
         return array('status' => 'busy', 'message' => pg_order_cancel_busy_message(), 'refund_status' => '', 'order_id' => $order_id);
     }
 
+    // A customer may cancel only while nothing was handed over. Whoever marks
+    // the order shipped at this moment ends first, and the answer is read after.
+    $ship_locked = false;
+
     try {
+        if (!$is_admin) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+            $ship_locked = pg_order_ship_mark_lock($order_id);
+
+            if (!$ship_locked) {
+                return array('status' => 'busy', 'message' => pg_order_cancel_busy_message(), 'refund_status' => '', 'order_id' => $order_id);
+            }
+        }
+
         return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere, $cancel_booking, $ask);
     } finally {
+        if ($ship_locked) {
+            pg_order_ship_mark_unlock($order_id);
+        }
+
         pg_order_cancel_unlock($order_id);
     }
 }
@@ -15685,6 +15715,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // cancelled_at, so both must come from the same instant (a read on each
     // side of midnight would set the cards one day off).
     $now = time();
+    // A return's refund booked at this moment takes back what its lines gave
+    // before the status moves, or leaves it to this cancellation.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
+    $unlock_rights = pg_order_rights_lock($order_id);
     db(
         "UPDATE orders SET
             status              = 'cancelled',
@@ -15696,6 +15730,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
            AND status NOT IN ('cancelled', 'incomplete')" . ((!empty($ask['unpaid_only']) && pg_schema_has('orders', 'paid_at')) ? " AND paid_at = 0" : '')
     );
     if (mysqli_affected_rows(db::$con) < 1) {
+        $unlock_rights();
+
         if (!empty($ask['unpaid_only']) && ((string) db_value("SELECT status FROM orders WHERE id = '" . e($order_id) . "'") !== 'cancelled')) {
             return array('status' => 'paid', 'message' => lang('This order is not awaiting payment.'), 'refund_status' => '', 'order_id' => $order_id);
         }
@@ -15724,45 +15760,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     pg_review_refresh_order($order_id);
 
     // ── Expire gift cards issued by this order ──────────────────────────
-    // Folded in from the removed legacy cancel_order(). A cancelled order
-    // must not leave spendable gift cards behind, so we push their
-    // expiration to yesterday (immediately invalid) and leave an audit note.
-    // The note names the order and the date the card had, which is what a
-    // restore of the order puts back (pg_gift_card_expiration_before_cancel()).
-    // It is written in the software language, as the site log is: a
-    // customer's own cancel on the site would otherwise write it in the
-    // visitor's language, which a restore from the panel does not read.
-    // Rows that already expired earlier are left untouched.
-    $yesterday = date('Y-m-d', strtotime('-1 day', $now));
-    $gift_card_campaigns = pg_schema_has('gift_cards', 'email_campaign_id');
-    $expiring_gift_cards = db_items(
-        "SELECT id, expiration_date
-         FROM gift_cards
-         WHERE order_id = '" . e($order_id) . "'
-           AND (expiration_date = '0000-00-00' OR expiration_date > '" . $yesterday . "')"
-    );
-    foreach ((array) $expiring_gift_cards as $expiring_gift_card) {
-        if ($expiring_gift_card['expiration_date'] === '0000-00-00') {
-            $cancel_note = pg_log_lang(array(
-                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. It had no expiration date.',
-                'vars'   => array($order['order_number'])));
-        } else {
-            $cancel_note = pg_log_lang(array(
-                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. Its expiration date was {var:2}.',
-                'vars'   => array($order['order_number'], $expiring_gift_card['expiration_date'])));
-        }
-        db(
-            "UPDATE gift_cards
-             SET
-                expiration_date = '" . $yesterday . "',
-                notes = CONCAT(IF(notes IS NULL OR notes = '', '', CONCAT(notes, '\n')), '" . e($cancel_note) . "')
-             WHERE id = '" . (int) $expiring_gift_card['id'] . "'"
-        );
-        // Its e-mail must not go out on the delivery date either.
-        if ($gift_card_campaigns) {
-            db(pg_gift_card_campaign_stop_sql($expiring_gift_card['id']));
-        }
-    }
+    pg_order_cancel_gift_cards($order_id, $order['order_number'], $now);
 
     // Lines name the order by its number, as the panel and the customer's
     // e-mails do (pg_order_log_number()).
@@ -15833,6 +15831,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // ── Give the order's event places back ─────────────────────────────
     // Only with tickets on; those waiting for a freed date are mailed.
     pg_order_event_places_cancelled($order_id);
+    $unlock_rights();
 
     // ── Free the order's one-use key code ──────────────────────────────
     // A restore uses it again.
@@ -15998,10 +15997,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // What gift cards paid of the order does not go back to them by itself,
     // and orders.total has it taken off already: an order paid by gift card
     // alone raised no flag above. The operator is told what to return to
-    // which card. The refund status stays what the payment step reported (a
-    // successful void keeps 'refunded', so the customer email, the webhook
-    // and the restore keep the record of it); only an order the payment step
-    // left without an outcome is flagged here.
+    // which card. The outcome stays what the payment step reported, for the
+    // customer email and the webhook; only an order the payment step left
+    // without one is flagged here. What a voided order itself reads:
+    // pg_order_void_beside_cards() below.
     $gift_card_refund_line = pg_order_gift_card_refund_line($order_log_number, (array) db_items(
         "SELECT code, gift_card_id, amount, givex FROM applied_gift_cards WHERE order_id = '" . e($order_id) . "' ORDER BY id"),
         pg_order_gift_card_owed($order_id), pg_order_card_rate_for((int) $order_id));
@@ -16022,6 +16021,13 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
                 " . pg_order_touch_sql() . "
              WHERE id = '" . e($order_id) . "'"
         );
+    }
+
+    // The voided payment is back, what gift cards and store credit paid is
+    // not: the order goes on waiting for that part.
+    if (($refund_status_outcome === 'refunded') && ($gift_card_refund_line !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
+        pg_order_void_beside_cards($order_id, $payment_plan['remaining'], $refund_reference, $void_attempt);
     }
 
     // The order says how the void ended before its attempt does: a process
@@ -16804,12 +16810,15 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     // Its reviews count again.
     pg_review_refresh_order($order_id);
 
-    // The folder access the cancellation took back.
-    pg_order_folder_access_restored($cancelled_order);
+    // The folder access the cancellation took back, and the membership days.
+    // One made before the update took neither: given again, a month bought
+    // once lasted two.
+    if (empty($found['before']['old'])) {
+        pg_order_folder_access_restored($cancelled_order);
 
-    // And the membership days.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
-    pg_order_membership_give_again($order_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
+        pg_order_membership_give_again($order_id);
+    }
 
     // What still waits for the payment opens if the order is paid.
     pg_order_paid_access_open($order_id);
@@ -17074,6 +17083,50 @@ function pg_order_restore_gift_cards($order_id, $order_number, $cancelled_at)
     }
 
     return $restored;
+}
+
+// Expires the gift cards an order sold, as its cancellation at $now does.
+// Folded in from the removed legacy cancel_order(). A cancelled order
+// must not leave spendable gift cards behind, so we push their
+// expiration to yesterday (immediately invalid) and leave an audit note.
+// The note names the order and the date the card had, which is what a
+// restore of the order puts back (pg_gift_card_expiration_before_cancel()).
+// It is written in the software language, as the site log is: a
+// customer's own cancel on the site would otherwise write it in the
+// visitor's language, which a restore from the panel does not read.
+// Rows that already expired earlier are left untouched.
+function pg_order_cancel_gift_cards($order_id, $order_number, $now)
+{
+    $yesterday = date('Y-m-d', strtotime('-1 day', $now));
+    $gift_card_campaigns = pg_schema_has('gift_cards', 'email_campaign_id');
+    $expiring_gift_cards = db_items(
+        "SELECT id, expiration_date
+         FROM gift_cards
+         WHERE order_id = '" . e($order_id) . "'
+           AND (expiration_date = '0000-00-00' OR expiration_date > '" . $yesterday . "')"
+    );
+    foreach ((array) $expiring_gift_cards as $expiring_gift_card) {
+        if ($expiring_gift_card['expiration_date'] === '0000-00-00') {
+            $cancel_note = pg_log_lang(array(
+                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. It had no expiration date.',
+                'vars'   => array($order_number)));
+        } else {
+            $cancel_note = pg_log_lang(array(
+                'string' => 'This gift card was automatically expired because order #{var:1} was cancelled. Its expiration date was {var:2}.',
+                'vars'   => array($order_number, $expiring_gift_card['expiration_date'])));
+        }
+        db(
+            "UPDATE gift_cards
+             SET
+                expiration_date = '" . $yesterday . "',
+                notes = CONCAT(IF(notes IS NULL OR notes = '', '', CONCAT(notes, '\n')), '" . e($cancel_note) . "')
+             WHERE id = '" . (int) $expiring_gift_card['id'] . "'"
+        );
+        // Its e-mail must not go out on the delivery date either.
+        if ($gift_card_campaigns) {
+            db(pg_gift_card_campaign_stop_sql($expiring_gift_card['id']));
+        }
+    }
 }
 
 // The statement that stops the e-mail of a gift card whose order is cancelled
@@ -17737,6 +17790,8 @@ function pg_erp_member_account()
         return $account;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     $row = db_item("SELECT id, kind, status FROM erp_accounts WHERE id = '" . pg_contact_account_id($contact_id) . "'");
 
     if (is_array($row)) {
@@ -18092,9 +18147,12 @@ function pg_carrier_number_field($value)
  * @param string $code       the driver code, its registry key
  * @param string $label      the provider's name
  * @param bool   $connected
+ * @param string $id         the block's id; '' for the provider's own. The card
+ *                           draws Paraşüt twice, in the ERP's list and under
+ *                           its switch, and the second needs an id of its own
  * @return string HTML
  */
-function pg_edoc_card_connection_html($code, $label, $connected)
+function pg_edoc_card_connection_html($code, $label, $connected, $id = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 
@@ -18102,7 +18160,7 @@ function pg_edoc_card_connection_html($code, $label, $connected)
         . '/' . pg_connections_lead_url((string) $code, 'accounting', 'pgset-invoice');
 
     return '
-                                                                <div class="d-flex flex-column align-items-start gap-2" id="pgsub-edoc-' . h($code) . '-connection">
+                                                                <div class="d-flex flex-column align-items-start gap-2" id="' . h(($id !== '') ? $id : 'pgsub-edoc-' . $code . '-connection') . '">
                                                                     <div class="d-flex flex-wrap align-items-center gap-3"><span class="fw-semibold">' . h(lang(array('string' => '{var:1} connection', 'vars' => $label))) . '</span>' . ($connected
                                                                         ? '<span class="pg-pill pg-tone-teal">' . h(lang('Connected')) . '</span>'
                                                                         : '<span class="pg-pill pg-tone-gray">' . h(lang('Not connected')) . '</span>') . '</div>

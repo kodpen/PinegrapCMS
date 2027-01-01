@@ -103,7 +103,7 @@ function test_erp_order_flow_card_draws_the_returns_in_the_invoice_step()
 	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
 	$card = substr($card, (int) strpos($card, 'function erp_order_flow_card('));
 
-	pg_assert_contains("(\$key === 'invoice') ? erp_order_flow_returns_rows(erp_order_flow_returns(\$state['invoice'] ?? null)) : ''", $card, 'under the invoice');
+	pg_assert_contains("(\$key === 'invoice') ? erp_order_flow_returns_rows(erp_order_flow_returns(\$state['invoice'] ?? null, \$order_id)) : ''", $card, 'under the invoice');
 }
 
 // Whoever may not open the ERP is not shown the card at all.

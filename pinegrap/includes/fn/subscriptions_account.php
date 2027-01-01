@@ -12,7 +12,8 @@
  *   cancel        an active, past_due or paused row, at the end of the
  *                 period already paid: the row is cancelled at once (no
  *                 charge is due for a cancelled row) and keeps
- *                 next_charge_at; the renewal job ends it on that date
+ *                 next_charge_at; the renewal job ends it when the paid
+ *                 period is over (pg_subscription_paid_until())
  *                 (pg_subscription_cancelled_ends_run()). No refund or
  *                 proration.
  *   update_card   a running row: the payment service's own card page
@@ -128,7 +129,8 @@ function pg_subscription_customer_action_check($row, $user_id, $action)
 }
 
 /**
- * Whether a cancelled row's paid period is over, so the renewal job ends it.
+ * Whether a cancelled row's paid period (pg_subscription_paid_until()) is
+ * over, so the renewal job ends it.
  * A row cancelled while past_due (retry_count above 0) or held
  * (next_charge_at 0) has no paid period left.
  *
@@ -142,9 +144,23 @@ function pg_subscription_cancelled_is_over($row, $now)
         return false;
     }
 
-    $next = (int) ($row['next_charge_at'] ?? 0);
+    return (pg_subscription_paid_until($row) <= (int) $now) || ((int) ($row['retry_count'] ?? 0) > 0);
+}
 
-    return ($next <= (int) $now) || ((int) ($row['retry_count'] ?? 0) > 0);
+/**
+ * Whether a subscription cancelled now ends at the next run, as nothing of
+ * it is paid for any more: a payment is due or being settled, or the charge
+ * day went by while it was paused or after it was skipped. Any other runs
+ * until the end of the paid period. Pure.
+ *
+ * @param array    $row the row before the cancel
+ * @param int|null $now null is the current time
+ * @return bool
+ */
+function pg_subscription_cancel_ends_now($row, $now = null)
+{
+    return ((string) ($row['status'] ?? '') === 'past_due')
+        || pg_subscription_cancelled_is_over(array('status' => 'cancelled') + $row, ($now === null) ? time() : (int) $now);
 }
 
 /**
@@ -195,7 +211,16 @@ function pg_subscription_customer_io()
         'keys_missing' => 'pg_subscription_renewal_keys_missing',
         'set_status' => 'pg_subscription_set_status',
         'event' => function ($id, $kind, $detail) {
-            return pg_subscription_event_write($id, $kind, 0, 0, '', $detail);
+            $event_id = pg_subscription_event_write($id, $kind, 0, 0, '', $detail);
+
+            // The folders without days end with the period paid for, and no
+            // longer do once the skip is taken back.
+            if (($event_id > 0) && in_array((string) $kind, array('skipped', 'skip_taken_back'), true)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access_skip.php');
+                pg_subscription_folder_access_skip_written($id);
+            }
+
+            return $event_id;
         },
         // The first order: iyzico's card page names the buyer by its e-mail.
         'first_order' => 'pg_subscription_renewal_first_order',
@@ -369,9 +394,12 @@ function pg_subscription_cancelled_ends_run($now, $limit = 200)
         return 0;
     }
 
-    $rows = (array) db_items("SELECT id, status, next_charge_at, retry_count FROM subscriptions
-        WHERE (status = 'cancelled') AND ((next_charge_at <= '" . e((int) $now) . "') OR (retry_count > 0))
-        ORDER BY id ASC
+    $rows = (array) db_items("SELECT s.id, s.status, s.next_charge_at, s.retry_count, s.created_at, s.period, " . pg_subscription_skip_facts_sql() . "
+        FROM subscriptions AS s
+        LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
+        WHERE (s.status = 'cancelled')
+            AND ((s.next_charge_at <= '" . e((int) $now) . "') OR (s.retry_count > 0) OR " . pg_subscription_skip_day_come_sql($now) . ")
+        ORDER BY s.id ASC
         LIMIT " . (int) $limit);
     $ended = 0;
 
@@ -434,7 +462,8 @@ function pg_subscription_last_events(array $ids, $kinds)
  * last_at; the latest renewal event as renewal_kind, renewal_detail; and
  * a price change told but not charged yet as price_pending
  * (pg_subscription_price_pending()), with vat_id when the VAT id is its reason.
- * skip_ends is what a skip leaves without access (pg_subscription_skip_ends()).
+ * skip_ends is what a skip leaves without access (pg_subscription_skip_ends()),
+ * resume_ends what a resume does (pg_subscription_resume_ends()).
  * A check of the VAT id and a folder closed with a renewal are the shop's own
  * matter and no last event.
  * The number of queries does not grow with the rows.
@@ -450,6 +479,8 @@ function pg_subscription_customer_rows($user_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 
     $select = "SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.cancelled_at, s.ended_at,
@@ -474,6 +505,7 @@ function pg_subscription_customer_rows($user_id)
     $rows = pg_subscription_rows_price_pending($rows);
     $unknown = pg_subscriptions_card_unknown($ids);
     $ends = pg_subscription_skip_ends($rows);
+    $resumed = pg_subscription_resume_ends($rows);
     $checks = pg_subscription_last_events(array_column(array_filter($rows, function ($row) {
         return !empty($row['price_pending']['reason']);
     }), 'id'), "kind = 'vat_check'");
@@ -486,6 +518,7 @@ function pg_subscription_customer_rows($user_id)
         $rows[$index]['renewal_detail'] = (string) ($renewals[$id]['detail'] ?? '');
         $rows[$index]['card_unknown'] = isset($unknown[$id]);
         $rows[$index]['skip_ends'] = $ends[$id] ?? array();
+        $rows[$index]['resume_ends'] = $resumed[$id] ?? array();
         $rows[$index]['vat_id'] = isset($checks[$id]) ? (string) (pg_subscription_vat_parts($checks[$id]['detail'])['id'] ?? '') : '';
     }
 
@@ -582,7 +615,7 @@ function pg_subscription_customer_event_label($kind)
 /**
  * What the subscriptions section shows of each row, as plain text (escape
  * it): id, product, amount, status, status_label, tone (the badge's colour:
- * success, warning or secondary), next ("Next charge: …", for a paused row "Next charge if resumed: …", or "Runs until: …", with what a skip leaves without access after it),
+ * success, warning or secondary), next ("Next charge: …", for a paused row "Next charge if resumed: …", or "Runs until: …", with what a skip or a resume leaves without access after it),
  * price (a price change told), card, event ("Last event: …"), address
  * ("Delivery address: …") and address_note (why it is not the one chosen),
  * both '' for a row that delivers nothing, confirm_url,
@@ -600,12 +633,19 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
 
     $date_format = pg_sw_default_date_format('date');
     $short_date = function ($time) use ($date_format) {
         return _pg_sw_short_date($time, $date_format);
     };
     $view = array();
+    // Read at once for every row that tells of an ended VAT id.
+    $idle = pg_subscription_vat_idle_read(array_column(array_filter((array) $rows, function ($row) {
+        return ($row['price_pending']['reason'] ?? '') === 'vat_ended';
+    }), 'id'));
 
     foreach ((array) $rows as $row) {
         $id = (int) $row['id'];
@@ -650,7 +690,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
             ));
 
             if (!empty($pending['reason'])) {
-                $line['price'] .= '. ' . pg_subscription_notice_reason_text($pending['reason'], $row['vat_id'] ?? '');
+                $line['price'] .= '. ' . pg_subscription_notice_reason_of(array('vat_profile_idle' => $idle[$id]['profile'] ?? false) + $row, $pending['reason']);
             }
         }
 
@@ -675,8 +715,9 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
 
 /**
  * A row's action forms (subscription_action.php, the form token): pause,
- * resume and update card as one button each, the others asked twice; the
- * section puts them in a row of buttons. '' when the row offers none.
+ * resume and update card as one button each, the others asked twice, and so a
+ * resume that leaves days without access; the section puts them in a row of
+ * buttons. '' when the row offers none.
  *
  * @param array  $row        a pg_subscription_customer_rows() row
  * @param string $action_url subscription_action.php
@@ -697,6 +738,16 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
         'resume'      => lang('Resume'),
         'update_card' => lang('Update card'),
     );
+    $date = function ($time) {
+        return _pg_sw_short_date($time, pg_sw_default_date_format('date'));
+    };
+    $resume = '';
+
+    if (in_array('resume', $actions, true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
+        $resume = pg_subscription_resume_question($row, $date);
+    }
+
     $html = '';
 
     foreach ($actions as $action) {
@@ -710,22 +761,14 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
             // only once the customer opened this.
             $html .= '<details class="pg-sw-subscription-cancel"><summary class="btn btn-sm btn-outline-danger">' . h(lang('Cancel subscription')) . '</summary>'
                 . '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
-                // A past_due row, and a paused one whose charge date has
-                // passed, has no paid period left and ends at the next job
-                // run; any other runs until its next charge date
-                // (pg_subscription_cancelled_is_over()).
-                . '<p class="small mb-2">' . h((((string) $row['status'] !== 'past_due')
-                    && (((string) $row['status'] !== 'paused') || (pg_subscription_operator_next_charge($row) > 0)))
-                    ? lang('No further charges will be made. The subscription runs until the end of the period already paid.')
-                    : lang('No further charges will be made and the subscription ends.')) . ' ' . h(lang('This cannot be undone.')) . '</p>'
+                . '<p class="small mb-2">' . h(pg_subscription_cancel_ends_now($row)
+                    ? lang('No further charges will be made and the subscription ends.')
+                    : lang('No further charges will be made. The subscription runs until the end of the period already paid.')) . ' ' . h(lang('This cannot be undone.')) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-danger">' . h(lang('Yes, cancel')) . '</button>'
                 . '</form></details>';
         } elseif (($action === 'skip') || ($action === 'unskip')) {
             // Opened first as well: it says which day is meant, and sends it.
             $skip = ($action === 'skip');
-            $date = function ($time) {
-                return _pg_sw_short_date($time, pg_sw_default_date_format('date'));
-            };
             $html .= '<details class="pg-sw-subscription-' . $action . '"><summary class="btn btn-sm btn-outline-secondary">' . h($skip ? lang('Skip next delivery') : lang('Take back the skip')) . '</summary>'
                 . '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
                 . '<input type="hidden" name="day" value="' . h(pg_subscription_skip_shown_day($row, $action)) . '">'
@@ -733,6 +776,12 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
                     ? pg_subscription_skip_question($row, $date) . ' ' . lang('It can be taken back until the day before.')
                     : pg_subscription_skip_back_question($row, $date)) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-secondary">' . h($skip ? lang('Yes, skip it') : lang('Yes, take it back')) . '</button>'
+                . '</form></details>';
+        } elseif (($action === 'resume') && ($resume !== '')) {
+            $html .= '<details class="pg-sw-subscription-resume"><summary class="btn btn-sm btn-outline-secondary">' . h($button_labels[$action]) . '</summary>'
+                . '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
+                . '<p class="small mb-2">' . h($resume) . '</p>'
+                . '<button type="submit" class="btn btn-sm btn-secondary">' . h(lang('Yes, resume it')) . '</button>'
                 . '</form></details>';
         } else {
             $html .= '<form method="post" action="' . h($action_url) . '">' . $fields
@@ -820,9 +869,10 @@ function pg_subscription_customer_view_html($view)
 }
 
 /**
- * The names of the products among these that a customer already has a
- * subscription to: one that charges, or is paused and may go on. Only
- * products an order would start a subscription for now.
+ * The names of the subscriptions a customer already has to one of these
+ * products: one that charges, or is paused and may go on. One changed to
+ * another product counts for those it was sold or charged with too, under the
+ * name it has now. Only products an order would start a subscription for now.
  *
  * @param int   $user_id
  * @param int[] $product_ids
@@ -836,11 +886,17 @@ function pg_subscription_running_names($user_id, $product_ids)
         return array();
     }
 
+    $asked = implode(',', $ids);
+    $sold = "INNER JOIN products AS sold ON sold.id = oi.product_id AND sold.recurring = 1 AND sold.id IN (" . $asked . ")";
+
     return (array) db_values("SELECT DISTINCT COALESCE(NULLIF(p.short_description, ''), p.name)
         FROM subscriptions AS s
-        INNER JOIN products AS p ON p.id = s.product_id AND p.recurring = 1
+        INNER JOIN products AS p ON p.id = s.product_id
         WHERE s.user_id = '" . (int) $user_id . "' AND s.status IN ('active', 'past_due', 'paused')
-            AND s.product_id IN (" . implode(',', $ids) . ")
+            AND ((p.recurring = 1 AND s.product_id IN (" . $asked . "))
+                OR EXISTS (SELECT 1 FROM order_items AS oi " . $sold . " WHERE oi.id = s.order_item_id)
+                OR EXISTS (SELECT 1 FROM subscription_events AS e INNER JOIN order_items AS oi ON oi.order_id = e.order_id " . $sold . "
+                    WHERE e.subscription_id = s.id AND e.kind = 'renewed' AND e.order_id > 0))
         ORDER BY s.product_id");
 }
 

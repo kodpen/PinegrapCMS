@@ -22,8 +22,8 @@ one of the pass.
 
 ## What does the check of the sheet do?
 
-One call a page, one a step, without tools or an address, over two lists: every sentence beside the page's quotes once
-(`ws_keeper_research_check_sentences()`; the line that opens a list is one of its own), and its facts. The answer says
+One call a page, one a step, a long page in parts, without tools or an address, over two lists: every sentence its reader
+was shown (`site-keeper-check-whole-page.md`), and its facts. The answer says
 of each sentence whom it speaks to (`to`: w writer, r readers, n nobody, t a rule set for texts, u undecided) and which facts are facts.
 
 - One `w` takes its page and its host off the sheet (`site-keeper-whole-sentences.md`); a page of that host not asked
@@ -31,7 +31,8 @@ of each sentence whom it speaks to (`to`: w writer, r readers, n nobody, t a rul
   its page. They count for the same sentence on every page (`ws_keeper_research_check_kept()`, after the last page).
 - A sentence left out takes its page off, not the host; the record says so. Of the rest only what it names as a fact
   stays.
-- An answer that cannot be read is asked for once more; then that page alone is not used. Only where no page could be
+- An answer that cannot be read is asked for once more; then that page alone is not used, nor one there is no room to
+  ask about (58,000 tokens left). Only where no page could be
   judged the run fails.
 
 It is not the check of the finished article (`site-keeper-second-facts.md`), which still runs.
@@ -46,16 +47,18 @@ It is not the check of the finished article (`site-keeper-second-facts.md`), whi
 
 ## How does it end without an article?
 
-- Fewer than 3 checked facts (`WS_KEEPER_RESEARCH_LEAST`): with addresses of its own the duty goes on as one that did
-  not research (web search stays on, so it waits as before); without, it ends saying it found no source.
+- Fewer than 3 checked facts (`WS_KEEPER_RESEARCH_LEAST`): with addresses of its own the run goes on from those alone
+  (`site-keeper-research-own-sources.md`); without, it ends saying it found no source.
 - No search was answered: the run is failed with the service's reason, never "no source found".
 - A model that fails: the run is failed and says whether the pass or the check did. The service's sentence ends that
   text, as `ws_keeper_server_cut()` reads the ending.
 
 ## What does it count in the estimate?
 
-8 pages a run more, each with 6,000 tokens for its reading and 5,500 for its check (`WS_KEEPER_RESEARCH_CHECK_COST`; counted
-2026-12-31: median 4,192 in and 1,080 out a page, rounded up). A plan kept before has its old figure.
+8 pages a run more, each with 6,000 tokens for its reading and 13,000 for its check (`WS_KEEPER_RESEARCH_CHECK_COST`,
+measured in `site-keeper-check-whole-page.md`). What the site adds
+here and for addresses lifts `tokens_run` to "tokens a run" at most (`ws_keeper_tokens_with()`), as a duty starts only
+when that much is left of the day; the assistant's own higher figure stays, the pages a run does not reach stay unjudged.
 
 Tests: `tests/site_keeper_research_run_test.php`.
 Related: docs/memory/workspace/site-keeper-research-published.md, docs/memory/workspace/site-keeper-research-pass.md, docs/memory/workspace/site-keeper-research-record.md, docs/memory/workspace/site-keeper-after-web.md

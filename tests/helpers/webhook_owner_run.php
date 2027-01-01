@@ -117,8 +117,9 @@ function db($sql)
 {
 	global $out;
 
-	if (preg_match("/INSERT INTO api_webhook_queue.*?VALUES \\(\\s*'\\d+',\\s*'([a-z._]+)'/s", $sql, $found)) {
+	if (preg_match("/INSERT INTO api_webhook_queue.*?VALUES \\(\\s*'\\d+',\\s*'([a-z._]+)',\\s*'(.*?)',\\s*'0'/s", $sql, $found)) {
 		$out['queued'][] = $found[1];
+		$out['bodies'][] = json_decode(stripslashes($found[2]), true);
 	} elseif (strpos($sql, 'DELETE FROM api_webhook_queue') !== false) {
 		$out['waiting'] = 'dropped';
 	} elseif (strpos($sql, 'UPDATE api_webhook_queue') !== false) {
@@ -143,7 +144,7 @@ function pg_shop_part_open($part, $on = null) { return ECOMMERCE; }
 require PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php';
 
 foreach ($ask['announce'] as $event) {
-	api_webhook_enqueue($event, array('id' => 1), true);
+	api_webhook_enqueue($event, isset($ask['data']) ? $ask['data'] : array('id' => 1), true);
 }
 
 // Whether queueing alone asked the modules for their events: on a site that

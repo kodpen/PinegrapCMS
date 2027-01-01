@@ -299,6 +299,7 @@
 - custom-form-render.md: custom_form visitor-facing behaviour: hide-from-visitor (office_use_only) and pg_cf_apply_field_bindings render rules (name/id, select options, required, defaults).
 - custom-form-rich-text.md: Rich-text text areas on designed forms: three-state _cf.wysiwyg, one editor per live page, aria-required, filtered prefill, rich seeding, open items.
 - custom-form-rule-conditions.md: "Shown when" / "Required when" rule shape: up to three conditions, all or any, is / is not / filled / greater / less; the first shape kept; JS twin PgFormRules and its vectors file
+- custom-form-rule-on-staff-field.md: A rule of a field, group or step visitors see that reads a staff-only field: that condition is asked nowhere (#24048); where it is left out, what the Studio shows [decision] [decision: here]
 - custom-form-rules-after-back.md: A designed form after the browser's Back: "Show this field if", "Require this field if", group and step rules are worked out again on pageshow; what the browser gives back and what not (#19106)
 - custom-form-rules-hunt.md: Bug hunt of custom form rules and field kinds (2026-12-05): rule shape, condition rows, kind key, Star rating, form name, awaits_reply; what was fixed, read clean, left
 - custom-form-scale.md: The "Scale question" form field (kind scale, board N2): what it stores, its markup and panel rows, how it wraps on a phone, where "7 / 10" is shown, and why its labels differ from the drawing's words
@@ -1684,6 +1685,7 @@
 - restaurant-season-hunt.md: Bug hunt of a restaurant's site over one season (menu, sold out, QR menu in two languages, tables, an event, closing), 2026-12-23, #19085: fixed, read clean, left
 - rich-text-marks.md: The Anchor button of a record's rich text editor on the site: a mark is printed as id="t-<name>", links in the same text follow it, and pg_text_marks.js leads #name to it [decision: here]
 - rich-text-profiles.md: pg_sanitize_rich_text() profiles: visitor (default, site output), staff (the shared allow-list), editor (staff with marks as typed); what each drops and who passes which. [decision: decisions-made-product-39.md]
+- rich-text-team-record.md: Which filter a record's rich text prints through on the site: the team's when sender and last writer are of the team, else the visitor's; imported and given records, the places that follow [decision: here]
 - rss-feeds-hunt.md: Bug hunt of the site's RSS feeds (2026-12-19): a catalog list feed with the shop off, a product page feed link escaped twice; what read clean, what was left
 - school-trip-form-hunt.md: Bug hunt of a school trip (a designed form with a signature and a fee, from the parents' phones to the refund): what was fixed, what read clean, what was left
 - search-file-readers.md: Which person a file found by the site search is listed for, where that is asked (the file gate), what the counts are made of, which readers of search_items list files
@@ -1728,6 +1730,7 @@
 - signature-timestamp-rfc3161.md: RFC 3161 timestamping of signatures: what is stamped, storage, network call policy, config columns, settings-test pitfall, auth list, hand-written ASN.1.
 - signature-typed-name.md: Signing a signature form field by typing the name: what is posted, the server-drawn picture, the strokes column, allowed letters, where "not drawn" is said, the privacy export. [decision: here]
 - site-banner.md: The home page's banner of a "Describe it" run (SC6b): drawn by Pinegrap AI on the Artifact Canvas when it may draw, kept in the "Photos" folder; otherwise the free photo stays
+- site-contrast-theme.md: A visitor's page in a Windows contrast theme (forced colours), pg_design_contrast_style(): ticked boxes, chosen tabs, booking calendar days, cookie switches, closed product options
 - site-from-brief.md: A whole site from one brief, the "Describe it" start: what it may and may not make, where it starts, what it costs, where nothing is stored, and which file holds each part [decision: here]
 - site-kit-publish.md: What a run's site kit sets up beyond its tabs (SC3b): sign-in region and cart link in the header, the contact form on the plan's contact page, the switches at Publish
 - site-kit-run.md: How a "Describe it" run adds its plan's site kit (SC3a): designer/site_kit, the kit named by the plan, the draft tabs framed in the run's header and footer, the last line's count

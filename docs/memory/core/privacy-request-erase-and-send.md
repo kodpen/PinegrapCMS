@@ -14,6 +14,7 @@ module: privacy_requests, privacy_erase_state
 
 ## What does its Answer tab offer?
 - A section left: "Finish the erasure"; the sections are named.
+- It goes on with the ticks the erasure began with (`choice` of its state); its screen draws none, so the press is not compared with them. Before #24166 the first press was refused ("The people ticked have changed") whenever something had been ticked.
 - Only the answer left (`pg_privacy_erase_answer_left()`): "Send again" and "Finish without the answer", for a person who cannot be reached. The second sends nothing, empties the address, closes the request without an answer and puts `answer: not_sent` in the erase audit line.
 - The server ended while the mail was on its way (`sending`): the tab says it may have gone, and staff choose between the two.
 - Refuse is not offered once the erasure has begun (`begun`).

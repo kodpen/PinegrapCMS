@@ -38,7 +38,7 @@ function test_keeper_unused_picture_run_that_made_no_record()
 	pg_assert_false(ws_keeper_run_unused($refused, array(), array('proposed' => 1, 'applied' => 1)));
 	pg_assert_false(ws_keeper_run_unused(array('record_refused' => 'record_new'), array(), $none), 'it made nothing');
 
-	foreach (array('twin' => array(), 'unread' => array('record_type' => 'record_new'), 'unsaid' => array('record_type' => 'product_new')) as $why => $values) {
+	foreach (array('twin' => array(), 'factless' => array(), 'unread' => array('record_type' => 'record_new'), 'unsaid' => array('record_type' => 'product_new')) as $why => $values) {
 		pg_assert_true(ws_keeper_run_unused(keeper_unused_picture_test_config(), array(array('kind' => 'refused', 'values' => array('why' => $why) + $values)), $none), $why);
 	}
 

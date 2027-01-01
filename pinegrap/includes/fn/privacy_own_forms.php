@@ -12,6 +12,10 @@
  * for the person who erases or exports. The erasure, the export, the choice
  * between people who share an address and the form submissions rule ask here.
  *
+ * A submission for somebody else gets a contact of its own, but for one saved
+ * for later and one whose address had used up its day: there the first name
+ * answered tells that it is not the account's own (pg_privacy_forms_for_another()).
+ *
  * A submission of no contact and no account carries only an address: it is the
  * person's when the form's own field for the sender's address holds it
  * (pg_privacy_address_only_forms()).
@@ -153,6 +157,57 @@ function pg_privacy_own_form_user_id(array $row, array $member_ids)
 }
 
 /**
+ * Whether a submission names another person than the one whose account sent
+ * it, by the first names, as the form asks when it is sent
+ * (pg_cf_first_name_is_someone_else()). Pure.
+ *
+ * @param mixed $answered the first name the form files with the contact
+ * @param mixed $own      the first name of the account's contact
+ * @return bool
+ */
+function pg_privacy_form_names_another($answered, $own)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    return is_scalar($answered) && is_scalar($own) && pg_person_told_apart($answered, $own);
+}
+
+/**
+ * Of some forms rows, those an account sent or saved for somebody else that
+ * have no contact saying so.
+ *
+ * @param array[] $rows id, user_id, contact_id
+ * @return int[]
+ */
+function pg_privacy_forms_for_another(array $rows)
+{
+    $accounts = array();
+
+    foreach ($rows as $row) {
+        if (((int) $row['contact_id'] === 0) && ((int) $row['user_id'] > 0)) {
+            $accounts[(int) $row['id']] = (int) $row['user_id'];
+        }
+    }
+
+    if (!$accounts) {
+        return array();
+    }
+
+    $names = array_column((array) db_items("SELECT user.user_id, contacts.first_name FROM user INNER JOIN contacts ON contacts.id = user.user_contact WHERE " . _pg_privacy_export_in('user.user_id', _pg_privacy_export_ids($accounts))), 'first_name', 'user_id');
+    $another = array();
+
+    foreach ($names ? array_chunk(array_keys($accounts), 500) : array() as $chunk) {
+        foreach ((array) db_items("SELECT d.form_id, d.data FROM form_data AS d INNER JOIN form_fields AS f ON f.id = d.form_field_id WHERE " . _pg_privacy_export_in('d.form_id', $chunk) . " AND (f.contact_field = 'first_name') ORDER BY d.id") as $answer) {
+            if (pg_privacy_form_names_another($answer['data'], $names[$accounts[(int) $answer['form_id']]] ?? null)) {
+                $another[] = (int) $answer['form_id'];
+            }
+        }
+    }
+
+    return _pg_privacy_export_ids($another);
+}
+
+/**
  * The accounts of some forms rows that only pg_privacy_member_accounts() can
  * decide. Pure.
  *
@@ -235,6 +290,12 @@ function pg_privacy_address_only_forms(array $emails, array $user_ids, $meant)
 
     foreach (array_chunk($form_ids, 500) as $chunk) {
         $forms = array_column((array) db_items("SELECT id, page_id, reference_code, user_id, contact_id, ip_address FROM forms WHERE " . _pg_privacy_export_in('id', $chunk)), null, 'id');
+
+        // One the account sent for somebody else is not the account's.
+        foreach (pg_privacy_forms_for_another($forms) as $id) {
+            $forms[$id]['user_id'] = 0;
+        }
+
         $contacts = _pg_privacy_people_live('contacts', 'id', array_column($forms, 'contact_id'));
         $users = _pg_privacy_people_live('user', 'user_id', array_column($forms, 'user_id'));
         $answers = array();

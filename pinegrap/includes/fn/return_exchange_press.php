@@ -134,7 +134,8 @@ function pg_return_exchange_order_make_locked($return_id, $posted, $seen, $only_
         return $answer('sums', $only_sums ? '' : pg_return_exchange_sums_moved_text(), array('sums' => $sums));
     }
 
-    $order_id = pg_order_follow_write($first, 'exchange', pg_return_exchange_press_lines($read, $choice, $sums['lines']), $now);
+    $order_id = pg_order_follow_write($first, 'exchange', pg_return_exchange_press_lines($read, $choice, $sums['lines'],
+        pg_return_exchange_press_others(array_keys(array_filter($choice)), (int) $return['id'])), $now);
 
     if ($order_id <= 0) {
         return $answer('failed', lang('The exchange order could not be written.'));
@@ -201,26 +202,91 @@ function pg_return_exchange_order_make_locked($return_id, $posted, $seen, $only_
  * @param array $read   pg_return_exchange_order_read()'s
  * @param array $choice order item id => product id, 0 for money back
  * @param array $sums   lines of pg_return_exchange_order_sums()
+ * @param array $others pg_return_exchange_press_others()
  * @return array
  */
-function pg_return_exchange_press_lines(array $read, array $choice, array $sums)
+function pg_return_exchange_press_lines(array $read, array $choice, array $sums, array $others = array())
 {
     $lines = array();
 
     foreach (array_filter($choice) as $id => $product_id) {
         $line = $read['lines'][$id];
-        // Fewer said than come back: those, and the first of the others.
-        $pieces = array_unique(array_merge($line['pieces'], range(1, max(1, (int) $line['quantity']))));
+        $sold = (int) ($read['sale']['lines'][$id]['quantity'] ?? $line['quantity']);
 
         $lines[] = $sums[$id] + array(
             'item'         => $id,
             'product_id'   => $product_id,
             'product_name' => $line['exchanges'][$product_id]['name'],
-            'pieces'       => array_slice($pieces, 0, max(1, (int) $line['quantity'])),
+            'pieces'       => pg_return_exchange_press_pieces($line['pieces'], (int) $line['quantity'], $sold, $others[$id] ?? array()),
         );
     }
 
     return $lines;
+}
+
+/**
+ * The pieces whose answers an exchange order takes over: the ones said to
+ * come back and, where fewer were said, the first of the line that no other
+ * return means. A return before this one that left its pieces open stands for
+ * as many of the first ones, as its own exchange took them. Pure.
+ *
+ * @param int[] $said  numbers of the pieces that come back
+ * @param int   $count pieces that come back
+ * @param int   $sold  pieces of the line
+ * @param array $other held (numbers other returns name), open (how many
+ *                     pieces the returns before left unnamed)
+ * @return int[]
+ */
+function pg_return_exchange_press_pieces(array $said, $count, $sold, array $other = array())
+{
+    $count = max(1, (int) $count);
+    $rest = array_values(array_diff(range(1, max($count, (int) $sold)), $said, $other['held'] ?? array()));
+    $skip = min((int) ($other['open'] ?? 0), max(0, count($rest) - max(0, $count - count($said))));
+
+    return array_slice(array_merge(array_values($said), array_slice($rest, $skip)), 0, $count);
+}
+
+/**
+ * What the other returns of some lines say of their pieces. One that holds
+ * no goods (refused, or given back to the customer) says nothing.
+ *
+ * @param int[] $ids       order item ids
+ * @param int   $return_id the return that is exchanged
+ * @return array order item id => held, open, for
+ *               pg_return_exchange_press_pieces()
+ */
+function pg_return_exchange_press_others(array $ids, $return_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_pieces.php');
+
+    $others = array();
+    $in = implode(',', array_filter(array_map('intval', $ids)));
+
+    if (($in === '') || !pg_return_pieces_ready()) {
+        return $others;
+    }
+
+    foreach ((array) db_items(
+        "SELECT order_returns.id, order_returns.status, order_returns.shipped_at, order_returns.received_at, order_returns.refunded_at,
+            order_return_items.order_item_id, order_return_items.quantity, order_return_items.pieces
+        FROM order_return_items
+        INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
+        WHERE (order_return_items.order_item_id IN (" . $in . ")) AND (order_return_items.return_id != '" . (int) $return_id . "')") as $row) {
+        if (!pg_return_holds_goods($row)) {
+            continue;
+        }
+
+        $id = (int) $row['order_item_id'];
+        $pieces = pg_return_pieces_list($row['pieces']);
+        $others += array($id => array('held' => array(), 'open' => 0));
+        $others[$id]['held'] = array_merge($others[$id]['held'], $pieces);
+
+        if ((int) $row['id'] < (int) $return_id) {
+            $others[$id]['open'] += max(0, (int) $row['quantity'] - count($pieces));
+        }
+    }
+
+    return $others;
 }
 
 /**

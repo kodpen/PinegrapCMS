@@ -15,8 +15,10 @@ module: order_refund_lines
 
 ## How much?
 - The lines' worth or less, at most what is left; more: `amount_mismatch`. 0 only for lines worth 0; a box without a number is refused, never read as the whole worth (`pg_order_refund_lines_sum()`).
+- The chosen units come to all units given back so far less the earlier ones (`pg_order_refund_lines_worth()`, #24053), so the refunds add up to the order to the cent. Priced alone, a cent could stay on an order given back whole. A customer return is priced on the same lines (#24099): with figures of its own about one order in 25 given back by both kept a cent and never closed.
+- Whole units only, on the order's own lines; shipping and a surcharge may go back in part (`pg_order_refund_lines_part_refusal()`).
 - A lowered sum still gives back the whole unit. The rest of its money can go back later as a sum.
-- All of the money cancels the order, with lines or without.
+- All of the money cancels the order, but chosen lines do not while a gift card or store credit still pays for goods left on it: [[order-refund-cancels]].
 
 ## Where do the lines come from?
 - `pg_order_refund_lines()`: `pg_order_refund_lines_read()` and `pg_order_refund_lines_own()`, moved out of `erp_order_refund_lines()`, which calls them for an order without an invoice. With the ERP off always the order's own lines, on an invoiced order too; units refunded on that invoice still count.

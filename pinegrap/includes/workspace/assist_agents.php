@@ -733,6 +733,13 @@ function ws_assist_agents_kick()
         return;
     }
 
+    // Too many requests of the site wait for an assistant already.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
+
+    if (!ws_run_slot_take()) {
+        return;
+    }
+
     $now = time();
 
     db("UPDATE ws_ai_requests SET status = 'running', claimed_at = '" . $now . "', sent_at = '" . $now . "' WHERE id = '" . (int) $row['id'] . "' AND status = 'queued'");
@@ -741,4 +748,6 @@ function ws_assist_agents_kick()
         ws_assist_claude_claimed($row);
         ws_assist_mcp_run(array_merge($row, array('status' => 'running')));
     }
+
+    ws_run_slot_leave();
 }

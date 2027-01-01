@@ -61,6 +61,7 @@ function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : nul
 function e($text) { return str_replace("'", "''", (string) $text); }
 function h($text) { return htmlspecialchars((string) $text); }
 function lang($text) { if (!is_array($text)) { return $text; } if (!empty($text['if_known'])) { return null; } foreach (array_values((array) $text['vars']) as $index => $value) { $text['string'] = str_replace('{var:' . ($index + 1) . '}', (string) $value, $text['string']); } return $text['string']; }
+function pg_trim_letters($text, $letters) { return (string) preg_replace('/\A[' . $letters . ']+|[' . $letters . ']+\z/u', '', (string) $text); }
 function pg_schema_has($table, $column = null) { return ($column === null) && in_array($table, array('ws_channels', 'ws_messages', 'ws_tasks', 'ws_inbox', 'ws_event_people'), true); }
 function pg_user_has_ws_columns() { return true; }
 function pg_short_time_text($time, $type = '') { return gmdate('Y-m-d', $time); }
@@ -165,7 +166,7 @@ CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, channel_id INT DEFAULT 1, pare
 CREATE TABLE ws_tasks (id INTEGER PRIMARY KEY, title TEXT, channel_id INT DEFAULT 1, deleted_at INT DEFAULT 0);
 CREATE TABLE ws_task_assignees (task_id INT, user_id INT, assigned_at INT DEFAULT 0);
 INSERT INTO ws_tasks (id, title) VALUES (1, 'Call');
-CREATE TABLE ws_task_notes (id INTEGER PRIMARY KEY, task_id INT, sender_kind TEXT, sender_id INT, body TEXT, deleted_at INT DEFAULT 0);");
+CREATE TABLE ws_task_notes (id INTEGER PRIMARY KEY, task_id INT, sender_kind TEXT, sender_id INT, body TEXT, created_at INT DEFAULT 0, deleted_at INT DEFAULT 0);");
 // A line of each kind whose words can name contact 1: kind => its number.
 function named_lines($user)
 {

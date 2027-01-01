@@ -12,6 +12,10 @@ description: How the Site keeper's assistant is asked for its plan (site_keeper_
 - The administrator's texts, inside JSON, and names the site's staff gave: forms, folders, channels, MCP servers. Never a visitor's text, a record, or an MCP tool's description: of a tool only a plain name goes.
 - `ws_keeper_lists()`: an area is offered no higher than the site's ceiling and only where the assistant reads a kind of it.
 
+## What does the card say of a duty that asks for much?
+- `ws_keeper_allow_tokens_said()`, from the day's share as it is when the page opens: one run over the whole share does not begin by itself; one of the whole share begins only on a day with nothing used.
+- Where the duty reads addresses and a run may come to its most: the last ones are not checked where the tokens do not reach, and nothing of them is published.
+
 ## What does a person hold?
 - Their own rights, whoever the lists were read for. A role whose right is asked record by record (the user role) holds no area at a change, as a plan is allowed as a whole.
 

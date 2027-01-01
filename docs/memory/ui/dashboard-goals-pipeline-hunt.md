@@ -16,7 +16,7 @@ description: Bug hunt of the new dashboard's My goals and Pipeline cards (2026-1
 ## What read clean on My goals?
 - Span edges in the site's time: today, Monday 00:00 (a Sunday stays in its own week, the next Monday starts a new one), quarter, year, and the DST weeks of Istanbul, New York and Berlin; the last six spans each start where the one before ended.
 - "Ahead of the time gone by": at the span's first minute 0 of a target is On track, at its last minute anything short is Behind; a new month starts at 0% by design.
-- Targets: whole, 1 to 1,000,000,000, else the goal is dropped; money goals in whole base units over `pg_order_base_sql()` minor units.
+- Targets: whole, 1 to `PG_DASHBOARD_V2_GOAL_MAX`, else the goal is dropped; money goals in whole base units over `pg_order_base_sql()` minor units.
 - The twelve-goal cap is enforced in `pg_dashboard_v2_goals_clean()` on save, not only in the form. `dashboard_personal_save` checks the token and writes only the caller's row; a locked layout is refused; a failed save answers an error the card shows. Two tabs saving: the last save wins.
 - A goal on a switched-off module or a metric the reader lost is not drawn and takes no history index; a failed query reads 0, never an error.
 

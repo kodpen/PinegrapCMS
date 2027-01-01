@@ -8777,3 +8777,47 @@ button.pgie-sndfile:hover {
   height: 100%;
   image-rendering: pixelated;
 }
+
+/* Forced colours drop every fill and shadow, which is all a chosen tool,
+   tab, layer row or tile has: each gets a line inside its edge, and the
+   keyboard's ring keeps its own. A sample of a colour keeps it. */
+@media (forced-colors: active) {
+  .pgie .on:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* The picture itself keeps its colours too. */
+  .pgie .pgie-frame,
+  .pgie .pgie-guide,
+  .pgie .pgie-dot,
+  .pgie .pgie-swatch,
+  .pgie .pgie-gstop,
+  .pgie .pgie-look-dots i {
+    forced-color-adjust: none;
+  }
+
+  /* A slider is drawn by fills over the browser's own. */
+  .pgie-track {
+    forced-color-adjust: none;
+  }
+
+  .pgie-track::before,
+  .pgie-track > s {
+    background: CanvasText;
+  }
+
+  .pgie-track > i {
+    background: Highlight;
+  }
+
+  .pgie-track > b {
+    background: Canvas;
+    box-shadow: none;
+    border: 2px solid CanvasText;
+  }
+
+  .pgie-track.is-focus > b {
+    outline: 2px solid Highlight;
+  }
+}

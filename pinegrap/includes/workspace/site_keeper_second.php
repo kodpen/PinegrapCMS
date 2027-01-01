@@ -125,7 +125,7 @@ function ws_keeper_second_save($viewer, $assistant)
  * @param array $change ws_ai_changes row, id 0 before it is one
  * @param array $types  ws_change_types()
  * @param int   $now
- * @return string '' | mailed | second_waits (not checked yet) | unchecked (nobody can) | unseen (a customer's data) | drawn (a picture's words cannot be read as text) | agent (its writer works outside the site) | refused, factless, sources (its facts are not there: ws_keeper_facts_lost()) | apart (they contradict each other) | words (its research needs the right after the web) | second (held) | quiet
+ * @return string '' | mailed | second_waits (not checked yet) | unchecked (nobody can) | unseen (a customer's data) | drawn (a picture's words cannot be read as text) | agent (its writer works outside the site) | refused, factless, sources (its facts are not there: ws_keeper_facts_lost()) | apart (they contradict each other) | words (its research needs the right after the web) | own_words, own_words_quoted, own_words_unread (it repeats a source word for word, quotes too much of one, or that could not be measured) | second (held) | alone_waits, unasked (an entry of its news is still to be asked about alone, or cannot be: ws_keeper_news_alone_why()) | quiet
  */
 function ws_keeper_held_why($job, $change, $types, $now)
 {
@@ -156,6 +156,13 @@ function ws_keeper_held_why($job, $change, $types, $now)
             return $sources;
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_words.php');
+        $own = ws_keeper_own_words_why($job, $change);
+
+        if ($own !== '') {
+            return $own;
+        }
+
         $config = json_decode((string) $job['config'], true) ?: array();
         $asked = isset($config['second_seen'][(int) $change['id']]) ? (int) $change['id'] : ws_keeper_second_made($job, $change);
         $verdict = $config['second_seen'][$asked] ?? null;
@@ -183,6 +190,14 @@ function ws_keeper_held_why($job, $change, $types, $now)
                 return 'sources';
             }
         }
+    }
+
+    // Before the quiet hours, as the second check is: a duty may publish in them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_alone.php');
+    $alone = ws_keeper_news_alone_why($job, $change, $now);
+
+    if ($alone !== '') {
+        return $alone;
     }
 
     $act = ws_keeper_held_act($change);
@@ -231,7 +246,8 @@ function ws_keeper_second_ask($job, $row)
 }
 
 /**
- * Asks the second check about those of a run's changes that wait for it.
+ * Asks the second check about those of a run's changes that wait for it, of
+ * several new articles only about the first (ws_keeper_second_next()).
  *
  * @param array  $job   ws_assist_jobs
  * @param string $which SQL condition on ws_ai_changes
@@ -239,17 +255,42 @@ function ws_keeper_second_ask($job, $row)
  */
 function ws_keeper_second_ask_of($job, $which)
 {
-    if (ws_keeper_job_stop($job, null, time()) !== '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_step_room.php');
+
+    if ((ws_keeper_job_stop($job, null, time()) !== '') || (ws_keeper_check_stop($job, time()) !== '')) {
         return array();
     }
 
     $ids = array();
+    $next = array();
+    $one = false;
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND " . $which . "
         AND status = 'pending' AND chain_id = 0 ORDER BY id") as $change) {
-        if (ws_keeper_apply_why($job, $change, time()) === 'second_waits') {
-            $ids[] = (int) $change['id'];
+        if (ws_keeper_apply_why($job, $change, time()) !== 'second_waits') {
+            continue;
         }
+
+        // The run publishes one of these, so the others are asked about only
+        // where it is not this one.
+        if (ws_keeper_one_article($job, $change)) {
+            if ($one) {
+                $next[] = (int) $change['id'];
+                continue;
+            }
+
+            $one = true;
+        }
+
+        $ids[] = (int) $change['id'];
+    }
+
+    if ($next) {
+        ws_assist_config_change((int) $job['id'], function ($config) use ($next) {
+            $config['second_next'] = array_values(array_unique(array_merge((array) ($config['second_next'] ?? array()), $next)));
+
+            return $config;
+        });
     }
 
     if ($ids) {
@@ -258,6 +299,75 @@ function ws_keeper_second_ask_of($job, $which)
     }
 
     return ($ids && ws_assist_second_request($job, ws_keeper_second_assistant((string) $job['assistant'], time()), $ids)) ? $ids : array();
+}
+
+/**
+ * Is a change one of the new articles or pages of which a run may put a single
+ * one on the site, as it read words from outside (site_keeper_after_web.php)?
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_one_article($job, $change)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+
+    if (((string) $change['action'] !== 'create') || !isset(ws_keeper_after_web_kinds()[(string) $change['record_type']])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    return ws_keeper_outside_waits(ws_keeper_job_duty($job), $change, ws_outside_words_read($job), !empty(ws_assist_job_settings($job)['outside_texts']), ws_content_rules_job_unseen((string) $job['assistant']), ws_change_types());
+}
+
+/**
+ * Asks about the next of the new articles ws_keeper_second_ask_of() left
+ * aside, once the one before it is answered. Where nothing more is asked, as
+ * one of them is published or what is left does not cover it, each says why it
+ * stays a proposal.
+ *
+ * @param array $job      ws_assist_jobs row
+ * @param array $actor
+ * @param int   $answered the request answered now
+ * @return bool whether a question is open
+ */
+function ws_keeper_second_next($job, $actor, $answered)
+{
+    $job = ws_assist_job((int) $job['id']);
+    $next = $job ? array_map('intval', (array) (json_decode((string) $job['config'], true)['second_next'] ?? array())) : array();
+
+    if (!$next) {
+        return false;
+    }
+
+    // Two questions may be open at once; the last answer goes on.
+    foreach ((array) db_items("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND message_id = 0 AND id <> '" . (int) $answered . "'
+        AND status IN ('queued', 'sent', 'running')") as $row) {
+        if (ws_assist_second_is($row)) {
+            return true;
+        }
+    }
+
+    ws_assist_config_change((int) $job['id'], function ($config) {
+        unset($config['second_next']);
+
+        return $config;
+    });
+    $which = 'id IN (' . implode(',', $next) . ')';
+
+    // Those after the first are left aside anew.
+    if (ws_keeper_second_ask_of($job, $which)) {
+        return true;
+    }
+
+    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND " . $which . " AND status = 'pending' ORDER BY id") as $change) {
+        ws_assist_apply_at_once($job, $actor, $change, ws_assist_second_item($job, $change));
+    }
+
+    return false;
 }
 
 /**

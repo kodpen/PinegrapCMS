@@ -202,7 +202,7 @@ function pg_privacy_place_choose(array $rows, array $own, array $ticked)
  */
 function pg_privacy_places(array $scope, array $ticked, $cells = null)
 {
-    $cells = $cells ?? pg_privacy_place_cells($scope['emails']);
+    $cells = $cells ?? pg_privacy_place_cells(array_merge($scope['emails'], $scope['former_emails'] ?? array()));
     $orders = array_flip($scope['order_ids']);
     $lost = array_flip($scope['cell_ids']);
     $own = array_filter($cells, function ($place) use ($orders) {
@@ -227,7 +227,7 @@ function pg_privacy_places(array $scope, array $ticked, $cells = null)
  */
 function pg_privacy_places_export(array $found, array $ticked = array())
 {
-    $cells = pg_privacy_place_cells($found['person']['emails']);
+    $cells = pg_privacy_place_cells(array_merge($found['person']['emails'], array_map('strval', array_keys($found['former']['emails'] ?? array()))));
 
     return pg_privacy_places($cells ? pg_privacy_erase_scope($found) : array('emails' => array(), 'order_ids' => array(), 'cell_ids' => array()), $ticked, $cells);
 }
@@ -474,12 +474,15 @@ function pg_privacy_place_write_copies(array $keys)
         return;
     }
 
+    // Whoever keeps a copy of these orders reads them again without the answers.
+    db("UPDATE orders SET " . pg_order_touch_placed_sql() . " WHERE id IN (" . implode(', ', array_keys($codes)) . ")");
+
     foreach (pg_schema_has('subscriptions', 'line_answers') ? db_items("SELECT id, order_item_id, line_answers FROM subscriptions WHERE (line_answers IS NOT NULL) AND " . _pg_privacy_export_in('order_id', array_keys($codes))) : array() as $row) {
         $answers = json_decode((string) $row['line_answers'], true);
         $left = pg_privacy_place_copy_answers(is_array($answers) ? $answers : array(), $pieces[(int) $row['order_item_id']] ?? array());
 
         if (is_array($answers) && ($left !== $answers)) {
-            db("UPDATE subscriptions SET line_answers = '" . e(json_encode($left, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . (int) $row['id'] . "'");
+            db("UPDATE subscriptions SET line_answers = '" . e(json_encode($left, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "', updated_at = UNIX_TIMESTAMP() WHERE id = '" . (int) $row['id'] . "'");
         }
     }
 

@@ -42,12 +42,12 @@ define('PG_PICK_WAITING_DAYS', 90);
 
 require __DIR__ . '/sqlite.php';
 
-class S { public static $db; public static $changed = 0; public static $log = array(); public static $mails = array(); public static $asked = 0; public static $cancels = 0; }
+class S { public static $db; public static $cards = 0; public static $changed = 0; public static $log = array(); public static $mails = array(); public static $asked = 0; public static $cancels = 0; }
 class db { public static $con = null; }
 
 function pg_schema_has($table, $column = null)
 {
-	return !in_array($table, array('erp_invoice_items', 'order_item_proofs', 'order_gift_cards', 'order_packs', 'subscriptions', 'product_stock', 'stock_locations', 'order_refund_attempts', 'order_return_items', 'order_returns', 'gift_cards'), true)
+	return !in_array($table, array('marketplace_order_map', 'erp_invoice_items', 'order_item_proofs', 'order_gift_cards', 'order_packs', 'subscriptions', 'product_stock', 'stock_locations', 'order_refund_attempts', 'order_return_items', 'order_returns', 'gift_cards'), true)
 		&& !in_array($column, array('saved_for_later', 'stock_location_id', 'product_title', 'exchange_order_id', 'return_paid', 'follows_kind', 'title'), true);
 }
 
@@ -95,6 +95,7 @@ function pg_payment_refund_driver($order) { return ERP_ENABLED ? '' : (string) (
 function pg_payment_refund_lock_name($order_id) { return 'refund'; }
 function pg_payment_refund_locks_take($names, $wait) { return true; }
 function pg_payment_refund_locks_release($names) {}
+function pg_order_rights_lock($order_id) { return function () {}; }
 function pg_order_refund_moved_error($was, $order) { return ''; }
 function pg_order_refunded_add_expr($cents) { return 'refunded_amount + ' . (int) $cents; }
 function pg_order_touch_sql() { return 'id = id'; }
@@ -114,6 +115,8 @@ function pg_order_money($order, $cents) { return number_format($cents / 100, 2);
 function pg_order_amount_currency($order, $base) { return $base; }
 function pg_order_currency_code($code) { return strtoupper((string) $code); }
 function pg_order_money_step($order_id) { return 1; }
+function pg_order_gift_card_owed($order_id) { return S::$cards; }
+function erp_shipping_taxed() { return false; }
 function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
 function pg_money_decimals($number, $currency) { return 2; }
 function pg_config_text($name) { return ''; }
@@ -122,6 +125,9 @@ function pg_order_cancel_lock($order_id) { return true; }
 function pg_order_cancel_unlock($order_id) {}
 function pg_order_mail_address($order_id) { return 'buyer@example.test'; }
 function pg_order_refund_mail_send($order, $cents, $lines = array(), $message = '') { S::$mails[] = array($cents, array_column($lines, 'quantity', 'name')); return array('mailed' => true, 'error' => ''); }
+// What the order's ERP card paid back: tests/order_refund_paid_back_test.php.
+function pg_order_refund_left($order, $left) { return array('left' => max(0, (int) $left), 'paid_back' => 0); }
+function pg_order_refund_paid_back_text($order, $open, $most = true) { return ''; }
 // The rights have stories of their own (order_refund_rights_run.php).
 function pg_order_refund_rights_back($order_id, $units, $return = null) {}
 function pg_order_cancellation_mails_customer($order) { return true; }
@@ -140,7 +146,7 @@ eval('function pg_schema_has($table, $column = null) { return \\PgTill\\pg_schem
 // The modules are read into this namespace, where the stand-ins above take the
 // place of the database helpers; a module may name a function of its own here
 // first, and that one stays.
-foreach (array('fn/order_currency', 'fn/bundles', 'fn/product_bins', 'fn/preorder', 'fn/returns', 'fn/returns_kept', 'fn/returns_stock', 'fn/shipping', 'fn/stock_locations', 'fn/stock_sales', 'fn/stock_web', 'fn/order_list',
+foreach (array('fn/order_currency', 'fn/order_discount_donation', 'fn/bundles', 'fn/product_bins', 'fn/preorder', 'fn/returns', 'fn/returns_kept', 'fn/returns_stock', 'fn/shipping', 'fn/stock_locations', 'fn/stock_sales', 'fn/stock_web', 'fn/order_list',
 	'fn/units_to_send', 'fn/store_credit_points', 'fn/order_line_title', 'fn/order_follow_counts', 'fn/return_tickets', 'fn/pack_line_state', 'fn/order_proofs', 'fn/counter_handover', 'fn/stock_waiting', 'fn/stock_put_back_note',
 	'fn/order_return_paid', 'fn/order_part_payment', 'fn/cash_rounding', 'fn/order_membership_back', 'fn/order_refund_rights', 'fn/order_refund_attempts', 'fn/order_refund_mail', 'fn/order_refund_stock', 'fn/order_refund_till', 'fn/order_refund_lines', 'fn/order_refund',
 	'erp/money', 'erp/returns', 'erp/document', 'erp/order_line_event', 'erp/order_bridge', 'erp/order_refund', 'erp/refund_cover') as $module) {
@@ -197,12 +203,13 @@ foreach (array(
 	'CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number TEXT, status TEXT DEFAULT \'complete\', type TEXT DEFAULT \'local\', order_date INT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, subtotal INT, tax INT DEFAULT 0, discount INT DEFAULT 0,
 		shipping INT DEFAULT 0, surcharge INT DEFAULT 0, installment_charges INT DEFAULT 0, gift_card_discount INT DEFAULT 0, total INT, refunded_amount INT DEFAULT 0, transaction_id TEXT DEFAULT \'\', payment_driver TEXT DEFAULT \'\', payment_method TEXT DEFAULT \'\',
 		paid_at INT DEFAULT 0, erp_invoice_id INT DEFAULT 0, prices_include_tax INT DEFAULT 0, tax_exempt INT DEFAULT 0, charged_currency TEXT DEFAULT \'\', gift_card_short INT DEFAULT 0)',
+	'CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, arrival_date TEXT)',
 	'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, product_name TEXT DEFAULT \'P\', quantity INT, price INT, tax INT DEFAULT 0, tax_total INT DEFAULT 0, tax_rate TEXT, tax_reason TEXT DEFAULT \'\', shipping INT DEFAULT 0,
 		saved_for_later INT DEFAULT 0, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, stock_taken INT DEFAULT 0, stock_returned INT, preorder_date TEXT, calendar_event_id INT DEFAULT 0, recurring_payment_period TEXT DEFAULT \'\',
 		recurring_start_date TEXT DEFAULT \'\', recurring_profile_id TEXT DEFAULT \'\')',
 	'CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT DEFAULT \'\', created_at TEXT)',
 	'CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT, stock_returned INT)',
-	'CREATE TABLE product_bundle_items (bundle_product_id INT, product_id INT, quantity INT)',
+	'CREATE TABLE product_bundle_items (bundle_id INT, product_id INT, quantity INT)',
 	'CREATE TABLE gift_cards (id INT, code TEXT, order_id INT, order_item_id INT, quantity_number INT, amount INT, balance INT, expiration_date TEXT, recipient_email_address TEXT, user_id INT DEFAULT 0, notes TEXT DEFAULT \'\')',
 	'CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, order_id INT, direction TEXT, doc_type TEXT, status TEXT)',
 	'CREATE TABLE erp_invoice_items (id INTEGER PRIMARY KEY, invoice_id INT, order_id INT, product_id INT, line_no INT)',
@@ -276,6 +283,57 @@ function arrive($id, $units)
 	return state($id);
 }
 
+// A sale of 50.00, 30.00 and 40.00, of which gift cards paid a part: the
+// lines are 1, 2 and 3, $items more of them.
+function beside_cards($cards, array $order = array(), array $items = array())
+{
+	static $id = 500;
+
+	$id++;
+	S::$cards = $cards;
+	S::$log = S::$mails = array();
+	S::$asked = S::$cancels = 0;
+	$rows = array('orders' => array($order + array('id' => $id, 'order_number' => 1000 + $id, 'order_date' => time() - 3600, 'subtotal' => 12000, 'gift_card_discount' => $cards, 'total' => 12000 - $cards)));
+
+	foreach (array(1 => 5000, 2 => 3000, 3 => 4000) as $at => $price) {
+		$rows['order_items'][] = ($items[$at] ?? array()) + array('id' => $id * 10 + $at, 'order_id' => $id, 'product_id' => 1, 'quantity' => 1, 'price' => $price, 'stock_taken' => 1, 'shipped_quantity' => 0, 'show_shipped_quantity' => 1);
+	}
+
+	foreach ($rows as $table => $list) {
+		foreach ($list as $row) {
+			db_q('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')', array_values($row));
+		}
+	}
+
+	return $id;
+}
+
+// Refunds lines of that sale (null: an amount). Whether the plan said it
+// cancels, what was refunded, the order's status, its cancellations, the
+// stock each line keeps, and the e-mails of the refund; or why it was refused.
+function back_beside_cards($id, $lines, array $ask)
+{
+	$quantities = null;
+
+	foreach ((array) $lines as $at => $count) {
+		$quantities[($at > 0) ? $id * 10 + $at : $at] = $count;
+	}
+
+	$ask += array('quantities' => $quantities, 'refunded_was' => null);
+	$plan = pg_order_refund_plan($id, $ask);
+	$said = count(pg_order_refund_end_texts($plan));
+	$done = pg_order_refund_send($id, $ask);
+
+	if (!$done['ok']) {
+		return $done['code'];
+	}
+
+	pg_order_refund_follow($done, array('send' => true, 'message' => ''), 3, array());
+
+	return array($plan['cancels'], (int) $done['cents'], db_value("SELECT status FROM orders WHERE id = " . $id), S::$cancels,
+		implode(',', db_values("SELECT stock_taken FROM order_items WHERE order_id = " . $id . " ORDER BY id")), count(S::$mails), $said);
+}
+
 $out = array();
 
 if (!ERP_ENABLED) {
@@ -311,8 +369,77 @@ if (!ERP_ENABLED) {
 		$story['no_amount'] = refund($id, 1, array('typed' => 'abc') + $ask)['code'];
 		$story['lowered'] = refund($id, 1, array('cents' => 2000, 'typed' => '20.00') + $ask);
 
+		// A part of a unit, and of the shipping, which is no unit.
+		$id = sale(array(), $order);
+		$story['half_a_unit'] = refund($id, '1.5', $ask);
+		$id = sale(array(), array('total' => 9500, 'shipping' => 1000) + $order);
+		$story['half_the_shipping'] = refund($id, 0, array('quantities' => array(-1 => '0.5')) + $ask);
+
+		// Units at a price whose tax does not come out even, one by one.
+		$id = sale(array('quantity' => 2, 'price' => 9799, 'tax_total' => 1617, 'tax_rate' => '8.25'), array('subtotal' => 20598, 'tax' => 1700, 'total' => 22298) + $order);
+		db("UPDATE order_items SET tax_total = 83, tax_rate = '8.25' WHERE id = " . ($id * 10 + 1));
+		$story['to_the_cent'] = array();
+		foreach (array(array(2 => 1), array(1 => 1), array(2 => 1)) as $units) {
+			$quantities = array();
+			foreach ($units as $at => $count) { $quantities[$id * 10 + $at] = $count; }
+			$story['to_the_cent'][] = refund($id, 0, array('quantities' => $quantities) + $ask);
+		}
+
+		// One unit on the order's screen, the other by a return: together all.
+		$story['beside_a_return'] = array();
+		foreach (array(1017, 1233, 6099, 9799, 13547) as $price) {
+			$tax = (int) round($price * 2 * 0.0825);
+			$discount = (int) round($price * 2 * 0.1);
+			$left = $tax - (int) round($tax * 0.1);
+			$total = $price * 2 - $discount + $left;
+			$id = sale(array('quantity' => 2, 'price' => $price, 'tax_total' => $tax, 'tax_rate' => '8.25'), array('subtotal' => $price * 2, 'discount' => $discount, 'tax' => $left, 'total' => $total) + $order);
+			db("DELETE FROM order_items WHERE id = " . ($id * 10 + 1));
+			$screen = refund($id, 1, $ask);
+			$return = pg_return_refund_figures(0, db_item("SELECT * FROM orders WHERE id = " . $id), array($id * 10 + 2 => 1));
+			$story['beside_a_return'][$price] = $total - $screen['cents'] - $return['estimate'];
+		}
+
 		$out[$way] = $story;
 	}
+
+	foreach (array('service' => $paid + array('type' => 'site'), 'till' => array()) as $way => $order) {
+		$ask = ($way === 'service') ? $service : array('till' => true, 'user' => $service['user']);
+		$cards = array();
+
+		$id = beside_cards(5000, $order);
+		$cards['two_lines'] = back_beside_cards($id, array(2 => 1, 3 => 1), $ask);
+		$id = beside_cards(8000, $order);
+		$cards['one_line'] = back_beside_cards($id, array(1 => 1), $ask);
+
+		$id = beside_cards(5000, $order);
+		$cards['first'] = back_beside_cards($id, array(2 => 1), $ask);
+		$cards['last_goods'] = back_beside_cards($id, array(1 => 1, 3 => 1), $ask);
+
+		$id = beside_cards(5000, $order);
+		$cards['amount'] = back_beside_cards($id, null, array('cents' => 7000, 'typed' => '70.00') + $ask);
+
+		// Shipping is no goods: left on the order, it does not keep it.
+		$id = beside_cards(5000, array('shipping' => 500, 'total' => 7500) + $order);
+		$cards['shipping_left'] = back_beside_cards($id, array(1 => 1, 2 => 1, 3 => 1), $ask);
+		$id = beside_cards(5000, array('shipping' => 500, 'total' => 7500) + $order);
+		$cards['shipping_taken'] = back_beside_cards($id, array(-1 => 1, 2 => 1, 3 => 1), $ask);
+
+		// One of two units of a line stays.
+		$id = beside_cards(5000, array('subtotal' => 15000, 'total' => 10000) + $order, array(2 => array('quantity' => 2, 'stock_taken' => 2)));
+		$cards['a_unit_left'] = back_beside_cards($id, array(1 => 1, 2 => 1, 3 => 1), $ask);
+
+		// A free line is paid for by nobody.
+		$id = beside_cards(5000, array('subtotal' => 9000, 'total' => 4000) + $order, array(2 => array('price' => 0)));
+		$cards['free_line_left'] = back_beside_cards($id, array(1 => 1, 3 => 1), $ask);
+
+		// No card paid anything, or its part is back.
+		$id = beside_cards(0, array('total' => 7000) + $order);
+		$cards['no_cards'] = back_beside_cards($id, array(2 => 1, 3 => 1), $ask);
+
+		$out['cards_' . $way] = $cards;
+	}
+
+	S::$cards = 0;
 
 	// Refunds noted on an invoice while the ERP was on count on the order's line.
 	$id = sale(array(), $paid);

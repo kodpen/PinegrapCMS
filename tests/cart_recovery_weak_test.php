@@ -227,3 +227,20 @@ function test_cart_recovery_weak_unreachable_line_leaves_out_a_zero()
 	$text = pg_visitors_cart_recovery_weak_text(array('rule' => 'unreachable', 'carts' => 5, 'left' => 12, 'no_address' => 5, 'no_consent' => 0, 'percent' => 42));
 	pg_assert_same(lang(array('string' => '{var:1} of {var:2} left carts ({var:3} %) could not be reached: they have no e-mail address.', 'vars' => array('5', '12', 42))), $text, 'the no-address line alone');
 }
+
+// A shop whose left-cart profile became a flow read no cart as out of reach
+// for want of a yes, though the flow's marketing e-mail needs one as well.
+function test_cart_recovery_weak_consent_of_a_flow()
+{
+	$graph = function ($mail, $event = 'order.abandoned') {
+		return json_encode(array('nodes' => array(
+			array('id' => 'start', 'kind' => 'event', 'config' => array('event' => $event)),
+			array('id' => 'mail', 'kind' => 'email', 'config' => $mail))));
+	};
+
+	pg_assert_true(pg_cart_recovery_weak_flow_consent($graph(array('recipient' => 'record_person', 'purpose' => 'marketing'))));
+	pg_assert_false(pg_cart_recovery_weak_flow_consent($graph(array('recipient' => 'record_person', 'purpose' => 'info'))), 'a transactional reminder');
+	pg_assert_false(pg_cart_recovery_weak_flow_consent($graph(array('recipient' => 'typed', 'purpose' => 'marketing'))), 'a notice to the staff');
+	pg_assert_false(pg_cart_recovery_weak_flow_consent($graph(array('recipient' => 'record_person', 'purpose' => 'marketing'), 'order.created')), 'another start');
+	pg_assert_false(pg_cart_recovery_weak_flow_consent(''));
+}

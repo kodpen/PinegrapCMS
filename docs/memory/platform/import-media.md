@@ -15,11 +15,11 @@ module: importers
 - A WordPress size variant (`-300x200`, `-scaled`) fetches the full-size file first and falls back to the variant, so the body and the attachment share one file.
 
 ## How do a body and an attachment share one file?
-- Every fetched file gets an `import_items` row kind `file`, key `media:` + sha1 of the fetched address, besides the attachment's own `wp:post:<id>` row. Two rows may name one file: `pg_import_unwrite_file()` does nothing when the file is gone.
+- Every fetched file gets an `import_items` row kind `file`, key `media:` + sha1 of the fetched address, besides the attachment's own `wp:post:<id>` row. Two rows may name one file: Undo takes both with it, or both out when the file stays (`import-file-links.md`).
 - An attachment whose file an earlier import of the kind fetched (a Posts export's body, then the Media export) is skipped "Imported already" after its featured image is attached (`pg_import_file_answer()`): made, its row made this import's undo delete a file the earlier import's records show (#15156).
 
 ## How is a body rewritten?
-- `pg_import_media_localize()`: the source of each `<img>` (data-src, data-lazy-src, src, then the widest srcset) is fetched, at most 25 per item; `pg_import_media_rewrite()` sets `src` to `OUTPUT_PATH` + stored name and drops srcset, sizes and the lazy loaders' attributes; other tags stay byte for byte.
+- `pg_import_media_localize()`: the source of each `<img>` (data-src, data-lazy-src, src, then the widest srcset) is fetched, at most 25 per item; `pg_import_media_rewrite()` sets `src` to `OUTPUT_PATH` + stored name and drops srcset, sizes and the lazy loaders' attributes; other tags stay byte for byte; links to files are turned at the end of the run (`import-file-links.md`).
 - A picture that fails keeps its address and is named in the writer's reason. The report lists a made item with a reason as "Made, with a note" (`pg_import_report_add()`).
 - The record writer (`import-records.md`) calls the same `pg_import_media_localize()` for its body and `pg_import_media_fetch()` or the picture's source key for the featured image.
 

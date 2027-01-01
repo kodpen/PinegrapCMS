@@ -1213,7 +1213,7 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         $people = ws_people(array($row['sender_id']));
         $sender = isset($people[(int) $row['sender_id']]) ? array('user_id' => (int) $row['sender_id'], 'name' => $people[(int) $row['sender_id']]['name']) : null;
     } elseif ($row['sender_kind'] === 'app') {
-        $app = ws_app_sender((int) $row['sender_id']);
+        $app = ws_app_sender((int) $row['sender_id'], (int) $row['created_at']);
 
         // A proposal an OAuth connection made carries the client's own name
         // (proposals.php), as on the channel screen.
@@ -1221,9 +1221,7 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
             $proposals = ws_proposals_by_reply(array($row['id']));
         }
 
-        if (isset($proposals[(int) $row['id']])) {
-            $app = ws_proposal_sender($app, $proposals[(int) $row['id']]);
-        }
+        $app = isset($proposals[(int) $row['id']]) ? ws_proposal_sender($app, $proposals[(int) $row['id']]) : ws_message_client_sender($row, $app);
 
         $sender = ws_api_message_app_sender($app);
     } elseif (($row['sender_kind'] === 'guest') && function_exists('ws_guest_sender')) {
@@ -1810,7 +1808,7 @@ function ws_api_message_forwards_map($viewer, $message_ids)
         }
 
         $channel = $readable[$channel_id] ?: null;
-        $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
+        $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people, $row['source_created_at']);
 
         $out[(int) $row['message_id']][] = ws_api_message_forward_item(
             $row,
@@ -2312,13 +2310,13 @@ function ws_api_message_wakes_agents($app_id, $kind, $via_client_id = 0)
 
 /**
  * Where an API call carries Pinegrap AI and an MCP agent on: 'after' the
- * answer has gone back, where the server can send it first (PHP-FPM);
+ * answer has gone back, where the server can send it first (PHP-FPM, LiteSpeed);
  * 'here', before the answer, where it cannot (IIS, mod_php) but the caller
  * is an open app that waits for news anyway (GET /workspace/sync); ''
  * otherwise, and the app's next sync, the screens that have the channel open
  * and the hourly job carry them on.
  *
- * @param bool $answer_first fastcgi_finish_request() exists
+ * @param bool $answer_first pg_finish_request_works()
  * @param bool $here         the call may be held while the work is done
  * @return string after | here | ''
  */
@@ -2345,7 +2343,7 @@ function ws_api_assistants_carry_on($asked, $here = false)
 
     $agent = !empty($asked['agent']) && function_exists('ws_mcp_agent_kick');
     $ai = (!empty($asked['ai']) || !empty($asked['models'])) && function_exists('ws_ai_kick');
-    $where = ws_api_carry_on_where(function_exists('fastcgi_finish_request'), $here);
+    $where = ws_api_carry_on_where(pg_finish_request_works(), $here);
 
     if ((!$agent && !$ai) || ($where === '')) {
         return;
@@ -2366,7 +2364,7 @@ function ws_api_assistants_carry_on($asked, $here = false)
     }
 
     register_shutdown_function(function () use ($agent, $ai) {
-        fastcgi_finish_request();
+        pg_finish_request();
 
         if ($agent) {
             ws_mcp_agent_kick();
@@ -2498,9 +2496,26 @@ function ws_api_files_create($params)
         api_fail_validation($refused, 'parent_id');
     }
 
+    // group: the file joins the group of a message the same writer posted
+    // just before, when it may (ws_file_group_head()); else it is posted
+    // alone and heads a group of its own. Without parent_id it answers what
+    // the head answers; a file answering another message than the head is
+    // posted alone.
+    $sender = ws_file_group_sender_for($channel, $viewer, $app_id);
+    $asked_group = (int) ($params['group'] ?? 0);
+
+    if (($asked_group > 0) && ($parent_id <= 0)) {
+        $of_head = ws_file_group_parent(ws_message($asked_group), $sender);
+        $parent_id = (ws_message_parent_check($channel, $of_head) === '') ? $of_head : 0;
+    }
+
+    $sender['parent_id'] = $parent_id;
+    $group_head = ($asked_group > 0) ? ws_file_group_head($sender, $asked_group, $checked['name']) : 0;
+
     api_dry_run_stop('created', 'workspace_message', array(
         'channel_id' => (int) $channel['id'],
         'parent_id'  => ($parent_id > 0) ? $parent_id : null,
+        'file_group' => ($group_head > 0) ? $group_head : null,
         'file'       => array('name' => mb_substr($checked['name'], 0, 200), 'kind' => ws_file_kind($checked['name']), 'size' => strlen((string) $bytes)),
     ));
 
@@ -2514,19 +2529,12 @@ function ws_api_files_create($params)
         api_fail_validation($stored['error'], $upload['field']);
     }
 
-    // group: the file joins the group of a message the same writer posted
-    // just before, when it may (ws_file_group_head()); else it is posted
-    // alone and heads a group of its own. follow: the files of the same send
-    // still to come, which the assistants its words ask wait for.
-    // A file answering another message than the head is posted alone.
-    $sender = ws_file_group_sender_for($channel, $viewer, $app_id);
-    $sender['parent_id'] = $parent_id;
-    $asked_group = (int) ($params['group'] ?? 0);
-    $group_head = ($asked_group > 0) ? ws_file_group_head($sender, $asked_group, $stored['name']) : 0;
+    // follow: the files of the same send still to come, which the assistants
+    // its words ask wait for.
     $follow = ws_file_group_follow_count($params['follow'] ?? 0);
     ws_file_group_sending($follow > 0);
 
-    $result = ws_message_send($viewer, $channel, (string) ($params['text'] ?? ''), array(
+    $result = ws_message_send_kept($viewer, $channel, (string) ($params['text'] ?? ''), array(
         'app_id'    => $app_id,
         'via_client_id' => $writer['via_client_id'],
         'file_id'   => $stored['file_id'],
@@ -4590,10 +4598,11 @@ function ws_api_polls_create($params)
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
 
-    // A team devices session asks in the person's name; an application key
-    // or an OAuth connection asks as the application (an agent asking the
-    // people), and its result is written in the application's name.
-    $app_id = ws_api_writer_app_id();
+    // A team devices session asks in the person's name; an OAuth connection
+    // too, with its client beside the name, and an application key as the
+    // application. The last two are an agent asking the people.
+    $writer = ws_api_channel_writer($channel);
+    $app_id = $writer['app_id'];
 
     if (!ws_interact_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
@@ -4668,14 +4677,14 @@ function ws_api_polls_create($params)
 
     // The flag ws_poll_create() stores, so that the rehearsal reports the
     // settings an agent question is kept to rather than the ones sent.
-    $flag = ws_agent_question_ready() ? ws_agent_question_flag($app_id) : 0;
+    $flag = ws_agent_question_ready() ? ws_agent_question_flag($app_id, $writer['via_client_id']) : 0;
     $rehearsal = ws_api_poll_create_rehearsal((int) $channel['id'], $checked, $data, $flag);
     $rehearsal['closes_at'] = api_time($rehearsal['closes_at']);
     $rehearsal['file'] = ($pictured !== null) ? array('name' => $pictured['name'], 'kind' => $pictured['kind'], 'size' => $pictured['size']) : null;
 
     api_dry_run_stop('created', 'workspace_poll', $rehearsal);
 
-    $result = ws_poll_create($viewer, $channel, $data, $app_id);
+    $result = ws_poll_create($viewer, $channel, $data, $app_id, $writer['via_client_id']);
 
     if (!$result['ok']) {
         $field = ws_api_poll_picture_field($result['field'], $picture);
@@ -4844,7 +4853,7 @@ function ws_api_polls_update($params)
         }
     }
 
-    $result = ws_poll_edit($viewer, $poll, $data, $as_app);
+    $result = ws_poll_edit($viewer, $poll, $data, $as_app, ws_api_message_writer()['via_client_id']);
 
     if (!$result['ok']) {
         ws_api_poll_refused($result['error'], $result['field']);
@@ -4855,7 +4864,8 @@ function ws_api_polls_update($params)
 
 /**
  * The application that changes, takes back or asks again its own poll: the
- * caller's, when the poll's message is that application's. Otherwise the
+ * caller's, when the poll's message is that application's; 0 as well for an
+ * OAuth connection's own poll in the person's name. Otherwise the
  * poll is the person's own words, which only their team devices session
  * changes, and anything else is refused here.
  *
@@ -4865,7 +4875,8 @@ function ws_api_polls_update($params)
 function ws_api_poll_asker_app($poll)
 {
     if (ws_api_poll_is_callers($poll)) {
-        return ws_api_writer_app_id();
+        // Asked through the connection in the person's name: changed so too.
+        return ws_message_app_id($poll['message_id']);
     }
 
     ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can change their poll; an application key or an OAuth connection cannot change it for them.'));
@@ -4972,7 +4983,8 @@ function ws_api_polls_again($params)
         ),
     ));
 
-    $result = ws_poll_ask_again($viewer, $poll, $sent, $as_app);
+    $writer = ws_api_channel_writer($checked['channel']);
+    $result = ws_poll_ask_again($viewer, $poll, $sent, $as_app, $writer['via_client_id']);
 
     if (!$result['ok']) {
         $field = ws_api_poll_picture_field($result['field'], $picture);
@@ -4983,16 +4995,43 @@ function ws_api_polls_again($params)
 }
 
 /**
- * Whether the calling application (an agent) asked this poll itself.
+ * Whether the calling application asked this poll itself: an agent with its
+ * key, or an OAuth connection for the same person.
  *
  * @param array $poll
  * @return bool
  */
 function ws_api_poll_is_callers($poll)
 {
-    $app_id = ws_api_writer_app_id();
+    $client = ws_api_connection_client(ws_api_app_id());
 
-    return ($app_id > 0) && (ws_message_app_id($poll['message_id']) === $app_id);
+    return ws_api_poll_asked_by($poll, ws_message($poll['message_id']), ws_api_writer_app_id(), $client, (int) (api_current_app()['owner']['id'] ?? 0));
+}
+
+/**
+ * Whether a caller asked a poll. A connection's poll is the person's message
+ * with its client kept on it; one asked before that was kept is the message
+ * of the connections' application, and its person's alone. Pure.
+ *
+ * @param array      $poll      ws_polls row
+ * @param array|null $message   its ws_messages row
+ * @param int        $app_id    ws_api_writer_app_id()
+ * @param int        $client_id the connection's client, 0 for a key
+ * @param int        $user_id   the person the call acts for
+ * @return bool
+ */
+function ws_api_poll_asked_by($poll, $message, $app_id, $client_id, $user_id)
+{
+    if (((int) $app_id <= 0) || !is_array($message) || (((int) $client_id > 0) && ((int) $poll['created_by'] !== (int) $user_id))) {
+        return false;
+    }
+
+    if ((string) $message['sender_kind'] === 'app') {
+        return (int) $message['sender_id'] === (int) $app_id;
+    }
+
+    return ((int) $client_id > 0) && ((string) $message['sender_kind'] === 'user') && ((int) $message['sender_id'] === (int) $user_id)
+        && ((int) ($message['via_client_id'] ?? 0) === (int) $client_id);
 }
 
 /**
@@ -6664,7 +6703,7 @@ function ws_api_task_note_present($viewer, $row)
 {
     $author = ($row['sender_kind'] === 'user')
         ? array('kind' => 'user', 'id' => (int) $row['sender_id'], 'name' => ws_person_name($row['sender_id']))
-        : array('kind' => 'app', 'id' => (int) $row['sender_id'], 'name' => (string) ws_app_sender((int) $row['sender_id'])['name']);
+        : array('kind' => 'app', 'id' => (int) $row['sender_id'], 'name' => (string) ws_app_sender((int) $row['sender_id'], (int) $row['created_at'])['name']);
 
     return array(
         'id'         => (int) $row['id'],
@@ -7304,7 +7343,7 @@ function ws_api_decision_present($viewer, $row, $refs, $channels, $people, $chan
     if ($row['sender_kind'] === 'user') {
         $sender = array('user_id' => (int) $row['sender_id'], 'name' => (string) ($people[(int) $row['sender_id']]['name'] ?? ''));
     } elseif ($row['sender_kind'] === 'app') {
-        $app = ws_app_sender((int) $row['sender_id']);
+        $app = ws_app_sender((int) $row['sender_id'], (int) $row['created_at']);
         $sender = array('user_id' => null, 'name' => $app['name']);
     } elseif (($row['sender_kind'] === 'guest') && function_exists('ws_guest_sender')) {
         $sender = array('user_id' => null, 'name' => ws_guest_sender((int) $row['sender_id'])['name']);
@@ -8232,6 +8271,9 @@ function ws_api_change_refused($result, $change = null)
         lang('You may not change a record of this kind.'),
         lang('Your account can read the ERP but not change anything in it.'),
         lang('You cannot post in that channel.'),
+        // The same of the person a job runs for (ws_assist_decide_refused()).
+        lang('The person the flow runs for cannot write in the channel.'),
+        lang('The person the flow runs for may not change this record.'),
         lang('That task could not be found.'),
     );
 

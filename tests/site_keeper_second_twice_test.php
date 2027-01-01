@@ -97,17 +97,28 @@ function ws_keeper_mailed_already() { return false; }
 function ws_keeper_pictures_unread() { return false; }
 function ws_keeper_model_stopped() { return ''; }
 function ws_keeper_facts_why() { return ''; }
+function ws_keeper_own_words_why() { return ''; }
+function ws_keeper_news_alone_why() { return ''; }
 function ws_keeper_facts_mark($job, $change) { return $GLOBALS['marks'][(int) $change['id']] ?? 'text'; }
 function ws_keeper_held_until() { return 0; }
 function ws_keeper_job_duty($job) { return array('after_web' => $GLOBALS['after_web'] ?? 1); }
 function ws_keeper_after_web_apart($duty) { return true; }
 function ws_keeper_mails_customer() { return false; }
 function ws_keeper_change_publishes($change) { return strpos($change['fields'], 'complete') !== false; }
-function ws_keeper_apply_why($job, $change, $now) { return ws_keeper_held_why(ws_assist_job($job['id']), $change, array(), $now); }
+
+// The one thing a run that read the web may put on the site, as ws_keeper_outside_waits() and ws_keeper_after_web_done() hold it.
+function ws_keeper_outside_waits($duty, $change) { return $GLOBALS['read_web'] ?? false; }
+function ws_outside_words_read() { return true; }
+function ws_assist_job_settings() { return array(); }
+function ws_content_rules_job_unseen() { return false; }
+function ws_change_types() { return array(); }
+function ws_keeper_check_stop() { return ($GLOBALS['checks_left'] ?? 1000) - (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE id > 10") > 0 ? '' : 'ceiling'; }
+function ws_keeper_try_no_room() { return false; }
+function ws_keeper_apply_why($job, $change, $now) { if (!empty($GLOBALS['read_web']) && ($change['action'] === 'create') && db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE status = 'applied' AND action = 'create'")) { return 'words'; } return ws_keeper_held_why(ws_assist_job($job['id']), $change, array(), $now); }
 function ws_assist_pn_making() { return array('page' => 0, 'change' => 0); }
 // The write as ws_assist_apply_at_once() and ws_keeper_apply() come to it.
 function ws_assist_apply_at_once($job, $actor, $change, $item) {
-	$why = ws_keeper_apply_why($job, $change, 1); $stop = ws_keeper_job_stop($job, null, 1);
+	$why = ws_keeper_apply_why($job, $change, 1); $stop = ws_keeper_job_stop($job, null, 1) ?: ws_keeper_check_stop();
 	if (($stop !== '') && ($why === 'second_waits')) { $why = $stop; }
 	if ($why === '') { db("UPDATE ws_ai_changes SET status = 'applied' WHERE id = " . (int) $change['id']); return true; }
 	ws_assist_log(1, 'not_applied', array('change' => $change['id'], 'why' => $why)); return false;
@@ -289,4 +300,34 @@ PHP
 
 	pg_assert_same(array('second', ''), $out);
 	pg_assert_contains('$config[\'second_seen\'][(int) $row[\'id\']] = $config[\'second_seen\'][(int) $change[\'id\']];', pg_test_function_source('ws_keeper_after_web_follow'), 'the whole verdict goes on, the sign with it');
+}
+
+// Of several new articles a run publishes one: each is asked about once the
+// one before it did not pass, and what is no new article beside the first.
+function test_site_keeper_second_twice_one_new_article_after_another()
+{
+	$out = site_keeper_second_twice_test_run(<<<'PHP'
+$read_web = true; $mends = false; $three = array('new article', 'new article', 'new article');
+$run($three); $says(array(1 => true)); $says(array(1 => true)); $out['the first passes'] = $seen() + array('told' => $told);
+$run($three); $says(array(1 => 'Not true.')); $says(array(2 => true)); $out['the second is open'] = $seen() + array('told' => $told); $says(array(2 => true)); $out['the second passes'] = $seen() + array('told' => $told);
+$run($three); $says(array(1 => true)); $says(array(1 => 'Not true.')); $says(array(2 => 'Not true.')); $says(array(3 => 'Not true.')); $out['none passes'] = $seen() + array('told' => $told);
+$run(array('new article', 'title', 'new page')); $says(array(1 => true, 2 => true)); $says(array(1 => true)); $out['what is no article'] = $seen();
+$checks_left = 2; $run($three); $says(array(1 => 'Not true.')); $says(array(2 => 'Not true.')); $out['what is left ends'] = $seen() + array('told' => $told);
+$checks_left = 1000; $read_web = false; $run(array('new article', 'new article')); $out['a run that read no web'] = $seen();
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	$is = function ($lines, $on, $open = 0) { return array('lines' => $lines, 'on the site' => $on, 'open' => $open); };
+	pg_assert_same($is(array('asked 1', '1 yes', 'asked 1', '1 yes', '2 waits: words', '3 waits: words'), array(1)) + array('told' => 1), $out['the first passes'], 'the others stay proposals nobody was asked about');
+	$second = array('asked 1', '1 no: Not true.', '1 waits: second', 'asked 2', '2 yes', 'asked 2');
+	pg_assert_same($is($second, array(), 1) + array('told' => 0), $out['the second is open']);
+	pg_assert_same($is(array_merge($second, array('2 yes', '3 waits: words')), array(2)) + array('told' => 1), $out['the second passes']);
+	pg_assert_same($is(array('asked 1', '1 yes', 'asked 1', '1 no: Not true.', '1 waits: second', 'asked 2', '2 no: Not true.', '2 waits: second', 'asked 3', '3 no: Not true.', '3 waits: second'), array()) + array('told' => 1), $out['none passes']);
+	pg_assert_same($is(array('asked 1 2', '1 yes', '2 yes', 'asked 1', '1 yes', '3 waits: words'), array(1, 2)), $out['what is no article']);
+	pg_assert_same($is(array('asked 1', '1 no: Not true.', '1 waits: second', 'asked 2', '2 no: Not true.', '2 waits: second', '3 waits: ceiling'), array()) + array('told' => 1), $out['what is left ends']);
+	pg_assert_same($is(array('asked 1 2'), array(), 1), $out['a run that read no web'], 'all of them are asked about, as each may be written');
 }

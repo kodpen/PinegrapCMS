@@ -22,6 +22,8 @@ if (!defined('PG_OAUTH_ENTRY')) {
 	exit;
 }
 
+require_once(dirname(dirname(__FILE__)) . '/api/missing_permission.php');
+
 // A page with nothing but a message, for the failures that cannot go back to
 // the client. $detail is the technical reason, in English, for whoever
 // develops the application.
@@ -328,6 +330,12 @@ function pg_oauth_authorize() {
 
 	}
 
+	$groups = api_scope_groups();
+
+	$ceiling = pg_oauth_ceiling($app);
+
+	$owner_scopes = api_owner_scopes($owner);
+
 	pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, array(
 		'client_id'             => (string)$client['client_id'],
 		'redirect_uri'          => $presented_redirect,
@@ -337,7 +345,21 @@ function pg_oauth_authorize() {
 		'code_challenge_method' => 'S256',
 		'scope'                 => $param('scope'),
 		'resource'              => $param('resource')
-	), $param('pg_oauth_preset'), pg_oauth_consent_base_missing(api_scope_groups(), $asked, pg_oauth_ceiling($app), api_owner_scopes($owner)));
+	), $param('pg_oauth_preset'), pg_oauth_consent_base_missing($groups, $asked, $ceiling, $owner_scopes), array(
+		'wanted'  => pg_oauth_consent_wanted($param('scope'), api_scopes_all(), $ceiling),
+		'ceiling' => $ceiling,
+		'owner'   => $owner_scopes
+	));
+
+}
+
+// The sentence under the box of a permission whose name does not say what it
+// takes away, '' for any other.
+function pg_oauth_authorize_grant_note($scope) {
+
+	return ($scope === 'records:delete_permanently')
+		? lang('If this is ticked, the application can delete records beyond recovery. Otherwise what it deletes goes to the Recycle Bin.')
+		: '';
 
 }
 
@@ -395,11 +417,70 @@ function pg_oauth_authorize_missing_sentence($label, $why) {
 
 }
 
+// The line that names the permissions the site's sign-in application does not
+// hold ($labels, as the boxes are written), or '' for none. $settings_url is
+// Application Access for a person who opens it, '' for anybody else, who is
+// told to tell the administrator. $told is whether a notice above already
+// says who ticks a permission there and to connect again. A long list shows
+// its first names, the rest open on a press.
+function pg_oauth_authorize_not_held_html(array $labels, $settings_url, $told) {
+
+	if (empty($labels)) {
+
+		return '';
+
+	}
+
+	$shown = (count($labels) > 8) ? 6 : count($labels);
+
+	$rest = array_slice($labels, $shown);
+
+	$html = h(lang(array(
+		'string' => $told
+			? 'It does not hold these either: {var:1}'
+			: 'The sign-in application of this site does not hold: {var:1}',
+		'vars'   => implode(', ', array_slice($labels, 0, $shown))
+	)));
+
+	if (!empty($rest)) {
+
+		$html .= '<details><summary>' . h(lang(array('string' => 'and {var:1} more', 'vars' => count($rest)))) . '</summary>' . h(implode(', ', $rest)) . '</details>';
+
+	} else {
+
+		$html .= '<br/>';
+
+	}
+
+	// A new tab keeps this request open beside the settings.
+	$link = function ($words) use ($settings_url) {
+
+		return '<a href="' . h($settings_url) . '" target="_blank" rel="noopener">' . h(lang($words)) . '</a>';
+
+	};
+
+	if ($settings_url !== '') {
+
+		$html .= $told
+			? $link('Open Application Access')
+			: str_replace('{var:1}', $link('Application Access'), h(lang('To offer them, tick them in {var:1}, then connect the application again.')));
+
+	} elseif (!$told) {
+
+		$html .= h(lang('If the application needs them, tell the site\'s administrator.'));
+
+	}
+
+	return '<div class="small fg-secondary mb-3">' . $html . '</div>';
+
+}
+
 // The consent screen itself. $redirect_uri is where the answer goes; $hidden
 // is the request as it came, posted back with the person's choice; $preset
 // the preset the person picked (pg_oauth_consent_presets()), "all" if none;
-// $missing is pg_oauth_consent_base_missing().
-function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hidden, $preset = '', $missing = array()) {
+// $missing is pg_oauth_consent_base_missing(); $held holds what
+// pg_oauth_consent_not_held() compares: 'wanted', 'ceiling' and 'owner'.
+function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hidden, $preset, $missing, $held) {
 
 	pg_oauth_authorize_headers();
 
@@ -448,9 +529,9 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 		$active = ($key === $preset);
 
 		$preset_links .= '
-			<li class="nav-item"><a class="nav-link py-1 px-3' . ($active ? ' active' : '') . '"' . ($active ? ' aria-current="true"' : '')
+			<a class="pg-seg-item"' . ($active ? ' aria-current="true"' : '')
 				. ' href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/oauth.php/authorize?' . http_build_query($hidden + array('pg_oauth_preset' => $key), '', '&', PHP_QUERY_RFC3986)) . '">'
-				. h(lang($entry['label'])) . '</a></li>';
+				. h(lang($entry['label'])) . '</a>';
 
 	}
 
@@ -470,6 +551,25 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 		$preset_note = '<p class="small fg-secondary mb-3">' . h(pg_oauth_authorize_preset_sentence($preset)) . '</p>';
 
 	}
+
+	// A permission the sign-in application does not hold has no box below, so
+	// the person reads here why. Application Access opens to a manager and
+	// above, as api_settings.php checks it.
+	$labels = array();
+
+	foreach (pg_oauth_consent_not_held($groups, $held['wanted'], $held['ceiling'], $held['owner'], api_missing_never('oauth'), array_keys($missing), $presets[$preset]['scopes']) as $scope) {
+
+		$label = api_missing_label($groups, $scope);
+
+		$labels[] = $label['label'];
+
+	}
+
+	$preset_note .= pg_oauth_authorize_not_held_html(
+		$labels,
+		((int)$owner['role'] < 3) ? PATH . SOFTWARE_DIRECTORY . '/api_settings.php' : '',
+		in_array('site', $missing, true)
+	);
 
 	// One line per permission, grouped the way the API settings screen shows
 	// them, the preset's boxes ticked to begin with: the person narrows what
@@ -495,10 +595,13 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 
 			$id = 'grant_' . preg_replace('/[^a-z0-9]+/', '_', $scope);
 
+			$note = pg_oauth_authorize_grant_note($scope);
+
 			$rows .= '
 				<div class="form-field mb-1">
-					<input class="check" type="checkbox" name="grant[]" value="' . h($scope) . '" id="' . h($id) . '"' . (in_array($scope, $ticked, true) ? ' checked="checked"' : '') . '/>
-					<label class="" for="' . h($id) . '">' . h(lang($group['label'])) . ' <span class="fg-secondary">&middot; ' . h($label) . '</span></label>
+					<input class="check" type="checkbox" name="grant[]" value="' . h($scope) . '" id="' . h($id) . '"' . (in_array($scope, $ticked, true) ? ' checked="checked"' : '') . (($note !== '') ? ' aria-describedby="' . h($id) . '_note"' : '') . '/>
+					<label class="" for="' . h($id) . '">' . h(lang($group['label'])) . ' <span class="fg-secondary">&middot; ' . h($label) . '</span>' . (($note !== '') ? '
+						<span class="d-block small fg-secondary" id="' . h($id) . '_note">' . h($note) . '</span>' : '') . '</label>
 				</div>';
 
 		}
@@ -563,13 +666,13 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 					<form method="post" action="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/oauth.php/authorize') . '">
 						' . $fields . '
 						<p class="fw-semibold mb-3">' . h(lang('It will be able to:')) . '</p>
-						<ul class="nav nav-pills small mb-3" aria-label="' . h(lang('Permission presets')) . '">' . $preset_links . '</ul>
+						<div class="pg-seg pg-seg-wrap mb-3" role="group" aria-label="' . h(lang('Permission presets')) . '">' . $preset_links . '</div>
 						' . $preset_note . '
 						<div class="border rounded-4 p-5 mb-3">' . $rows . '</div>
 						<p class="small fg-secondary mb-5">' . h(lang('Tick a write permission only if the application should change those records itself, without a card.')) . '</p>
 						<p class="small fg-secondary">' . h(lang('It never gets more than your own account may do. You can end the connection at any time on the Connected applications screen, in your account menu on the panel.')) . '</p>
-						<button type="submit" name="pg_oauth_action" value="allow" class="btn btn-solid theme-primary w-100">' . h(lang('Allow')) . '</button>
-						<button type="submit" name="pg_oauth_action" value="deny" class="btn btn-outline theme-secondary w-100 mt-3">' . h(lang('Cancel')) . '</button>
+						<button type="submit" name="pg_oauth_action" value="allow" class="pg-button pg-button-fill w-100">' . h(lang('Allow')) . '</button>
+						<button type="submit" name="pg_oauth_action" value="deny" class="pg-button pg-button-quiet w-100 mt-3">' . h(lang('Cancel')) . '</button>
 					</form>
 				</div>
 			</div>

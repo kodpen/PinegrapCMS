@@ -33,7 +33,7 @@ function workspace_change_form_complete_test_run($body)
 define('PG_FUNCTIONS_DIR', $pg_dir);
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said.php');
 $log = array();
-$site = array('complete' => 0, 'answers' => array('1' => 'Ada', '2' => ''), 'hidden' => array(), 'sends' => array('visitor' => true, 'staff' => 2, 'campaigns' => true));
+$site = array('complete' => 0, 'answers' => array('1' => 'Ada', '2' => ''), 'hidden' => array(), 'sends' => array('visitor' => true, 'staff' => 2, 'campaigns' => true, 'flow' => '', 'fee_page' => false));
 
 function said($what) { $GLOBALS['log'][] = $what; }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', is_array($text['vars']) ? $text['vars'][0] : $text['vars'], $text['string']) : $text; }
@@ -288,9 +288,19 @@ function test_change_form_complete_card_line()
 		$line = function ($values, $complete = 0) { return ws_change_form_complete_warning("update", record($complete), $values); };
 		$out["back"] = $line(array("complete" => false), 1);
 		$out["lines"] = array($line(array("complete" => true)), $line(array("complete" => false)), $line(array("answers" => array("City" => "x"))), $line(array("complete" => true), 1));
-		$site["sends"] = array("visitor" => false, "staff" => 1, "campaigns" => false);
+		$site["sends"] = array("visitor" => false, "staff" => 1, "campaigns" => false, "flow" => "", "fee_page" => false);
 		$out["staff"] = $line(array("complete" => true));
+		$site["sends"]["flow"] = "maybe";
+		$out["staff, perhaps a flow"] = $line(array("complete" => true));
 		$site["sends"]["staff"] = 0;
+		$out["perhaps a flow"] = $line(array("complete" => true));
+		$site["sends"] = array("visitor" => true, "staff" => 0, "campaigns" => true, "flow" => "sure", "fee_page" => false);
+		$out["flow"] = $line(array("complete" => true));
+		$site["sends"]["fee_page"] = true;
+		$out["all of them"] = $line(array("complete" => true));
+		$site["sends"] = array("visitor" => false, "staff" => 0, "campaigns" => false, "flow" => "maybe", "fee_page" => true);
+		$out["the fee product"] = $line(array("complete" => true));
+		$site["sends"] = array("visitor" => false, "staff" => 0, "campaigns" => false, "flow" => "", "fee_page" => false);
 		$out["none"] = $line(array("complete" => true));
 		$new = function ($values) { return ws_change_form_complete_warning("create", null, $values); };
 		$out["new"] = array($new(array("form_id" => 6)), $new(array("complete" => true)), $new(array("complete" => false)));');
@@ -303,6 +313,11 @@ function test_change_form_complete_card_line()
 		'said of a change that completes, and of no other: how many, to whom, no address');
 	pg_assert_same('It is set back to incomplete. Nothing is sent.', $got['back']);
 	pg_assert_same('Completing it writes to people. 1 e-mail goes to a staff address.', $got['staff']);
+	pg_assert_same('Completing it writes to people. 1 e-mail goes to the visitor. The form\'s automatic campaigns start. An automation flow e-mails the visitor.', $got['flow'], 'each said once');
+	pg_assert_same($got['flow'] . ' The e-mail of the fee\'s product goes to the visitor.', $got['all of them']);
+	pg_assert_same('Completing it writes to people. The e-mail of the fee\'s product goes to the visitor. An automation flow may e-mail the visitor.', $got['the fee product']);
+	pg_assert_same('Completing it writes to people. 1 e-mail goes to a staff address. An automation flow may e-mail the visitor.', $got['staff, perhaps a flow']);
+	pg_assert_same('An automation flow may e-mail the visitor.', $got['perhaps a flow'], 'its boxes decide, so nothing is promised');
 	pg_assert_same('', $got['none'], 'nor of a form with none to send');
 	pg_assert_same(array('It is added as complete. No notification e-mail goes out.', 'It is added as complete. No notification e-mail goes out.', ''), $got['new'], 'a new one says that none goes out, but for one saved for later');
 }
@@ -323,9 +338,12 @@ function db_items($sql)
 	return (strpos($sql, 'form_data') !== false) ? $GLOBALS['stored']['answered'] : array(array('form_field_id' => '7', 'value' => 'Sales', 'email_address' => 'sales@example.com, A@example.com'));
 }
 function pg_cf_option_answer_sql($page_id) { return '1'; }
-function pg_form_finish_staff_owed($page_id, $id, $given) { return $GLOBALS['stored']['owed'] ? array('fee' => array()) : null; }
+function pg_form_finish_staff_owed($page_id, $id, $given) { return $GLOBALS['stored']['owed'] ? array('fee' => array('product_id' => 9)) : null; }
+function pg_typed_fee_mails_page($id, $fee, $given) { return $GLOBALS['stored']['fee_page'] && ($fee['product_id'] === 9); }
 function pg_form_payment_record($id) { return $GLOBALS['stored']['payment'] ? array('state' => $GLOBALS['stored']['payment']) : null; }
 function get_submitter_email_address($id) { return $GLOBALS['stored']['address']; }
+function pg_submitted_form_flow_mails($page_id) { return $GLOBALS['stored']['flow']; }
+function pg_submitted_form_fee_flow_mails($id, $fee, $given) { return ($fee['product_id'] === 9) ? $GLOBALS['stored']['fee_flow'] : ''; }
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php'));
 preg_match('/^function pg_submitted_form_completing_sends\(.*?^\}/ms', $source, $found);
 eval($found[0]);
@@ -349,11 +367,27 @@ foreach (array(
 	'fee owed, a campaign' => array(array(), array('owed' => true, 'campaigns' => 1)),
 	'fee order unpaid, a campaign' => array(array(), array('payment' => 'unpaid', 'campaigns' => 1)),
 	'fee paid, a campaign' => array(array(), array('payment' => 'paid', 'campaigns' => 1)),
+	'flow' => array(array(), array('flow' => 'sure', 'address' => 'b@example.com'), array(), 0),
+	'flow, sender given' => array(array(), array('flow' => 'maybe'), array('8' => 'b@example.com')),
+	'flow, sender without an address' => array(array(), array('flow' => 'sure')),
+	'flow, a form that is off' => array(array('enabled' => 0), array('flow' => 'sure', 'address' => 'b@example.com')),
+	'flow, no draft kept' => array(array('save' => 0), array('flow' => 'sure', 'address' => 'b@example.com')),
+	'flow, fee owed' => array(array('submitter_email' => 1), array('flow' => 'sure', 'address' => 'b@example.com', 'owed' => true, 'campaigns' => 1)),
+	'fee owed, its page' => array(array('submitter_email' => 1), array('address' => 'b@example.com', 'owed' => true, 'fee_page' => true)),
+	'fee owed, its page, a form that is off' => array(array('enabled' => 0), array('owed' => true, 'fee_page' => true)),
+	'fee not owed, its page' => array(array(), array('payment' => 'unpaid', 'fee_page' => true)),
+	'fee owed, a flow on its order' => array(array(), array('owed' => true, 'fee_flow' => 'sure')),
+	'fee owed, a flow that may, a form that is off' => array(array('enabled' => 0), array('owed' => true, 'fee_flow' => 'maybe')),
+	'fee owed, no draft kept, a flow on its order' => array(array('save' => 0), array('owed' => true, 'fee_flow' => 'sure')),
+	'fee not owed, a flow on its order' => array(array(), array('payment' => 'unpaid', 'fee_flow' => 'sure')),
+	'fee owed, the form\'s flow may, its order\'s does' => array(array(), array('owed' => true, 'address' => 'b@example.com', 'flow' => 'maybe', 'fee_flow' => 'sure')),
+	'fee owed, the form\'s flow does, its order\'s may' => array(array(), array('owed' => true, 'address' => 'b@example.com', 'flow' => 'sure', 'fee_flow' => 'maybe')),
+	'fee owed, the form\'s flow has no address' => array(array(), array('owed' => true, 'flow' => 'sure', 'fee_flow' => 'maybe')),
 ) as $name => $case) {
 	$form = $case[0] + array('enabled' => 1, 'save' => 1, 'submitter_email' => 0, 'administrator_email' => 0, 'administrator_email_to_email_address' => '', 'administrator_email_bcc_email_address' => '');
-	$stored = ($case[1] ?? array()) + array('answered' => array(), 'address' => '', 'campaigns' => 0, 'owed' => false, 'payment' => '');
+	$stored = ($case[1] ?? array()) + array('answered' => array(), 'address' => '', 'campaigns' => 0, 'owed' => false, 'payment' => '', 'flow' => '', 'fee_page' => false, 'fee_flow' => '');
 	$sends = pg_submitted_form_completing_sends(6, 4, $case[3] ?? 77, $case[2] ?? array());
-	$out[$name] = ($sends['visitor'] ? 'visitor ' : '') . $sends['staff'] . ($sends['campaigns'] ? ' campaigns' : '');
+	$out[$name] = ($sends['visitor'] ? 'visitor ' : '') . $sends['staff'] . ($sends['campaigns'] ? ' campaigns' : '') . (($sends['flow'] !== '') ? ' flow ' . $sends['flow'] : '') . ($sends['fee_page'] ? ' fee page' : '');
 }
 echo json_encode(array_diff($out, array('0')));
 PHP
@@ -372,7 +406,179 @@ PHP
 		'sender given' => 'visitor 0',
 		'campaign' => '0 campaigns',
 		'fee paid, a campaign' => '0 campaigns',
-	), $got, 'what a completed record sends, an address counted once; the e-mails and campaigns of an owed fee wait for its payment');
+		'flow' => '0 flow sure',
+		'flow, sender given' => '0 flow maybe',
+		'flow, fee owed' => '0 flow sure',
+		'fee owed, its page' => '0 fee page',
+		'fee owed, its page, a form that is off' => '0 fee page',
+		'fee owed, a flow on its order' => '0 flow sure',
+		'fee owed, a flow that may, a form that is off' => '0 flow maybe',
+		'fee owed, no draft kept, a flow on its order' => '0 flow sure',
+		'fee owed, the form\'s flow may, its order\'s does' => '0 flow sure',
+		'fee owed, the form\'s flow does, its order\'s may' => '0 flow sure',
+		'fee owed, the form\'s flow has no address' => '0 flow maybe',
+	), $got, 'what a completed record sends, an address counted once; the e-mails and campaigns of an owed fee wait for its payment, a flow does not');
+}
+
+// What a live flow on the order of a fee says: a Condition on a value the start
+// is known to tell is answered, any other leaves it possible.
+function test_change_form_completing_fee_flow()
+{
+	$got = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('WS_STEP_TRIGGER', '@trigger');
+function e($text) { return addslashes($text); }
+function pg_flows_enabled() { return true; }
+function pg_schema_has($table, $column = '') { return true; }
+function pg_user_enabled_sql($alias) { return ''; }
+function db_values($sql) { return array(); }
+function db_item($sql) { return array('id' => '36', 'name' => 'DL1', 'short_description' => ' Entry fee '); }
+function db_items($sql)
+{
+	$rows = array();
+	foreach ($GLOBALS['flows'] as $graph) {
+		if (strpos($sql, '"' . $graph['nodes'][0]['config']['event'] . '"') !== false) { $rows[] = array('graph' => json_encode($graph)); }
+	}
+	return $rows;
+}
+function pg_typed_fee_answers($id, $given) { return $given; }
+function pg_typed_fee_payer($answers) { return array('email_address' => $answers['mail'] ?? 'a@example.com'); }
+function ws_flow_condition_value_holds($rule, $values)
+{
+	preg_match('/trigger\\.([a-z_]+)/', $rule['ref'], $match);
+	$is = $values[WS_STEP_TRIGGER][$match[1]];
+	return array('holds' => ($rule['op'] === 'empty') ? ($is === '') : ($is === $rule['value']));
+}
+function ws_flow_edge_takes($on, $outcome) { return ($on === 'always') || ($on === $outcome); }
+$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php'));
+$code = '';
+foreach (array('pg_submitted_form_event_flow_mails', 'pg_submitted_form_flow_graph_told', 'pg_submitted_form_fee_flow_mails') as $name) {
+	preg_match('/^function ' . $name . '\(.*?^\}/ms', $source, $found);
+	$code .= $found[0] . "\n";
+}
+eval($code);
+// $boxes: a Condition's [field, op, value], or the kind of another box, by id.
+$flow = function (array $edges, array $boxes = array(), $event = 'order.created', array $mail = array()) {
+	$nodes = array(array('id' => 's', 'kind' => 'event', 'config' => array('event' => $event)));
+	foreach ($boxes as $id => $box) {
+		$nodes[] = is_array($box)
+			? array('id' => $id, 'kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{' . $box[0] . '}}', 'op' => $box[1], 'value' => $box[2] ?? '')))
+			: array('id' => $id, 'kind' => $box, 'config' => array());
+	}
+	$nodes[] = array('id' => 'm', 'kind' => 'email', 'config' => $mail + array('recipient' => 'record_person', 'to' => '', 'purpose' => 'info', 'page_id' => 0));
+	$arrows = array();
+	foreach ($edges as $edge) { $arrows[] = array('from' => $edge[0], 'to' => $edge[1], 'on' => $edge[2] ?? 'next'); }
+	return array('nodes' => $nodes, 'edges' => $arrows);
+};
+$line = array(array('s', 'm'));
+$yes = array(array('s', 'c'), array('c', 'm', 'yes'));
+$no = array(array('s', 'c'), array('c', 'm', 'no'));
+$product = 'order.product_ordered';
+$out = array();
+foreach (array(
+	'no flow' => array(),
+	'a placed order' => array($flow($line)),
+	'an ordered product' => array($flow($line, array(), $product)),
+	'another event' => array($flow($line, array(), 'order.shipped')),
+	'staff' => array($flow($line, array(), 'order.created', array('recipient' => 'typed', 'to' => 'office@example.com'))),
+	'a new sale alone' => array($flow($yes, array('c' => array('trigger.follows_kind', 'empty')))),
+	'an exchange alone' => array($flow($yes, array('c' => array('trigger.follows_kind', 'eq', 'exchange')))),
+	'this product' => array($flow($yes, array('c' => array('trigger.product_id', 'eq', '36')), $product)),
+	'its name' => array($flow($yes, array('c' => array('trigger.product_name', 'eq', 'Entry fee')), $product)),
+	'another product' => array($flow($yes, array('c' => array('trigger.product_id', 'eq', '35')), $product)),
+	'any but another product' => array($flow($no, array('c' => array('trigger.product_id', 'eq', '35')), $product)),
+	'however it answered' => array($flow(array(array('s', 'c'), array('c', 'm', 'always')), array('c' => array('trigger.product_id', 'eq', '35')), $product)),
+	'two answers' => array($flow(array(array('s', 'c'), array('c', 'd', 'yes'), array('d', 'm', 'yes')), array('c' => array('trigger.product_id', 'eq', '36'), 'd' => array('trigger.follows_kind', 'empty')), $product)),
+	'the second is no' => array($flow(array(array('s', 'c'), array('c', 'd', 'yes'), array('d', 'm', 'yes')), array('c' => array('trigger.product_id', 'eq', '36'), 'd' => array('trigger.follows_kind', 'eq', 'exchange')), $product)),
+	'its number' => array($flow($yes, array('c' => array('trigger.order_number', 'eq', '36')))),
+	'a product of a placed order' => array($flow($yes, array('c' => array('trigger.product_id', 'eq', '36')))),
+	'a value another box reads' => array($flow(array(array('s', 'r'), array('r', 'c', 'done'), array('c', 'm', 'yes')), array('r' => 'record_get', 'c' => array('node.r.total', 'eq', '5')))),
+	'a wait' => array($flow(array(array('s', 'w'), array('w', 'm', 'done')), array('w' => 'delay'))),
+	'a wait behind a no' => array($flow(array(array('s', 'c'), array('c', 'w', 'yes'), array('w', 'm', 'done')), array('c' => array('trigger.follows_kind', 'eq', 'exchange'), 'w' => 'delay'))),
+	'a wait beside a yes' => array($flow(array(array('s', 'w'), array('w', 'm', 'done')), array('w' => 'delay')), $flow($line, array(), $product)),
+) as $name => $flows) {
+	$out[$name] = pg_submitted_form_fee_flow_mails(4, array('product_id' => 36));
+}
+$flows = array($flow($line));
+$out['no address'] = pg_submitted_form_fee_flow_mails(4, array('product_id' => 36), array('mail' => ''));
+$out['no address that can be written to'] = pg_submitted_form_fee_flow_mails(4, array('product_id' => 36), array('mail' => 'by phone'));
+$out['no graph'] = pg_submitted_form_flow_graph_told(null, array()) === array('nodes' => array(), 'edges' => array()) ? '' : 'a graph';
+echo json_encode(array_filter($out));
+PHP
+	);
+
+	if ($got === null) {
+		return pg_assert_true(true, 'no second PHP here');
+	}
+
+	pg_assert_same(array(
+		'a placed order' => 'sure',
+		'an ordered product' => 'sure',
+		'a new sale alone' => 'sure',
+		'this product' => 'sure',
+		'its name' => 'sure',
+		'any but another product' => 'sure',
+		'however it answered' => 'sure',
+		'two answers' => 'sure',
+		'its number' => 'maybe',
+		'a product of a placed order' => 'maybe',
+		'a value another box reads' => 'maybe',
+		'a wait' => 'maybe',
+		'a wait beside a yes' => 'sure',
+	), $got);
+}
+
+// Which flows are a form's own, and whether they mail its sender for certain.
+function test_change_form_completing_flow()
+{
+	$got = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php'));
+preg_match('/^function pg_submitted_form_flow_graph\(.*?^\}/ms', $source, $found);
+eval($found[0]);
+$flow = function ($page_id, array $mail = array(), $between = '', $event = 'form.submitted') {
+	$nodes = array(array('id' => 'start', 'kind' => 'event', 'config' => array('event' => $event, 'page_id' => $page_id)),
+		array('id' => 'mail', 'kind' => 'email', 'config' => $mail + array('recipient' => 'record_person', 'to' => '', 'purpose' => 'info', 'page_id' => 0)));
+	$edges = array(array('from' => 'start', 'to' => 'mail', 'on' => 'done'));
+	if ($between !== '') {
+		$nodes[] = array('id' => 'between', 'kind' => $between, 'config' => array());
+		$edges = array(array('from' => 'start', 'to' => 'between', 'on' => 'done'), array('from' => 'between', 'to' => 'mail', 'on' => 'yes'));
+	}
+	return json_decode(json_encode(array('nodes' => $nodes, 'edges' => $edges)), true);
+};
+$staff = array('recipient' => 'typed', 'to' => 'office@example.com');
+$out = array();
+foreach (array(
+	'this form' => $flow(6),
+	'this form, its id as text' => $flow('6'),
+	'another form' => $flow(7),
+	'every form' => $flow(0),
+	'a condition' => $flow(6, array(), 'condition'),
+	'marketing' => $flow(6, array('purpose' => 'marketing')),
+	'staff' => $flow(6, $staff),
+	'a page that is gone' => $flow(6, array('page_id' => 71)),
+	'another event' => $flow(6, array(), '', 'form.paid'),
+	'no graph' => null,
+) as $name => $graph) {
+	$graph = pg_submitted_form_flow_graph($graph, 6);
+	$out[$name] = pg_event_flow_mails_of($graph, 'form.submitted', array(), true) ? 'sure' : (pg_event_flow_mails_of($graph, 'form.submitted') ? 'maybe' : '');
+}
+echo json_encode(array_filter($out));
+PHP
+	);
+
+	if ($got === null) {
+		return pg_assert_true(true, 'no second PHP here');
+	}
+
+	pg_assert_same(array(
+		'this form' => 'sure',
+		'this form, its id as text' => 'sure',
+		'every form' => 'sure',
+		'a condition' => 'maybe',
+		'marketing' => 'maybe',
+	), $got);
 }
 
 // The source of a function without its comments.

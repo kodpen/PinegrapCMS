@@ -64,6 +64,38 @@ function test_typed_fee_from_a_field()
 	pg_assert_same('above_max', pg_typed_fee_owed($settings, array('fee' => '900'))['error']);
 }
 
+function test_typed_fee_answers_about_to_be_saved()
+{
+	$fields = array(
+		array('id' => '3', 'contact_field' => '', 'type' => 'email address'),
+		array('id' => '4', 'contact_field' => '', 'type' => 'email address'),
+		array('id' => '5', 'contact_field' => '', 'type' => 'check box'),
+	);
+	$row = function ($id, $data, $type = 'email address') {
+		return array('form_field_id' => $id, 'contact_field' => '', 'type' => $type, 'data' => $data);
+	};
+	$address = function ($rows, $given) use ($fields) {
+		return pg_typed_fee_payer(pg_typed_fee_answers_given($rows, $fields, $given))['email_address'];
+	};
+
+	pg_assert_same('new@example.com', $address(array($row('3', 'old@example.com')), array('3' => 'new@example.com')), 'in the place of the stored one');
+	pg_assert_same('new@example.com', $address(array(), array('3' => 'new@example.com')), 'a field without an answer yet');
+	pg_assert_same('', $address(array($row('3', 'old@example.com')), array('3' => '')), 'emptied');
+	pg_assert_same('', $address(array($row('3', 'a@example.com')), array('4' => 'b@example.com')), 'two addresses name nobody');
+	pg_assert_same('a@example.com', $address(array($row('3', 'a@example.com')), array('5' => array('x', 'y'))), 'the other answers stay');
+	pg_assert_same(array('x', 'y'), array_column(pg_typed_fee_answers_given(array($row('5', 'z', 'check box')), $fields, array('5' => array('x', 'y'))), 'data'), 'a choice of several');
+}
+
+function test_typed_fee_mails_page()
+{
+	$source = pg_test_function_source('pg_typed_fee_mails_page');
+
+	pg_assert_contains('pg_typed_fee_payer(pg_typed_fee_answers($record_id, $given))', $source, 'the address the order is billed to');
+	pg_assert_contains('pg_order_mail_page_kept($page_id)', $source, 'a deleted page sends nothing');
+	pg_assert_contains('$answers = pg_typed_fee_answers($record_id);', pg_test_function_source('pg_typed_fee_write'), 'one reader for both');
+	pg_assert_contains('pg_order_mail_page_kept($page_id)', pg_test_function_source('pg_order_mail_page_exists'));
+}
+
 function test_typed_fee_payer_is_the_person_of_the_answers()
 {
 	$payer = pg_typed_fee_payer(array(

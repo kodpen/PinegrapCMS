@@ -61,7 +61,7 @@ function test_panel_polls_pause_in_hidden_tab()
 	pg_assert_true(strpos($helper, 'visibilitychange') !== false, 'it listens for visibility');
 	pg_assert_true(strpos($helper, 'clearInterval') !== false, 'it stops in a hidden tab');
 	pg_assert_true(strpos($js, "pg_poll_while_visible(sendHeartbeat, 50000)") !== false, 'heartbeat');
-	pg_assert_true(preg_match("~pg_poll_while_visible\(function \(\) \{\s*check_unread_notifications\('scheduled_check'\);~", $js) === 1, 'bell');
+	pg_assert_true(preg_match("~pg_poll_while_visible\(function \(\) \{\s*return check_unread_notifications\('scheduled_check'\);~", $js) === 1, 'bell');
 	pg_assert_same(0, preg_match('~setInterval\(sendHeartbeat~', $js), 'no bare heartbeat interval');
 	pg_assert_same(0, preg_match("~setInterval\(function \(\) \{[^}]*scheduled_check~", $js), 'no bare bell interval');
 }

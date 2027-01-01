@@ -137,6 +137,8 @@ function pg_contact_merge_conflicts($contact_ids)
         }
 
         if ($table === 'erp_accounts') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
             $holding = array_unique(array_values(pg_contact_account_held($contact_ids, true)));
 
             if (count($holding) > 1) {
@@ -313,6 +315,8 @@ function pg_contact_merge_refused(array $contacts)
  */
 function pg_contact_merge_undecided(array $contact_ids)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     return pg_schema_has('erp_accounts')
         ? array_keys(array_diff_key(pg_contact_account_held($contact_ids), pg_contact_account_held($contact_ids, true))) : array();
 }
@@ -393,7 +397,8 @@ function pg_contact_merge_different_names(array $contacts)
  * The question of Merge Selected: the button's own, then each phone number
  * whose contacts become one, with those contacts, and each address whose
  * contacts have different first names, ten at most of either. A shared
- * number proves nothing, so its contacts are always named. Last, how many
+ * number proves nothing, so its contacts are always named. Where two member
+ * numbers meet, which one stays (pg_contact_merge_member_ids_text()). Last, how many
  * records stay where they are (pg_contact_merge_left_text()).
  *
  * @param array $contacts the ticked rows (pg_contact_merge_select())
@@ -419,6 +424,9 @@ function pg_contact_merge_question(array $contacts)
     if ($by_phone['left'] > 0) {
         $question[] = pg_contact_merge_phone_left_text($by_phone['left']);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_member_id.php');
+    $question = array_merge($question, array_filter(array(pg_contact_merge_member_ids_text($contacts)), 'strlen'));
 
     $left = pg_contact_merge_left_text(pg_contact_merge_left_count($contacts, true));
 
@@ -573,10 +581,14 @@ function pg_contact_merge_audit_before($keep_id, $merged_ids)
 /**
  * The trail's lines of one merge: a delete line per contact merged away
  * (its row stays in the line's before side) and one merge line for the
- * contact that stays, its changes and the ids merged into it.
+ * contact that stays, its changes, the ids merged into it and the orders
+ * moved to it (pg_contact_merged_orders() reads them).
  *
  * @param int   $keep_id
- * @param array $before  pg_contact_merge_audit_before()
+ * @param array $before  pg_contact_merge_audit_before(), and orders:
+ *                       pg_contact_merge_orders(), cancelled:
+ *                       pg_contact_merge_cancelled_orders(), membership_from:
+ *                       pg_contact_merge_membership_from()
  * @return void
  */
 function pg_contact_merge_audit($keep_id, array $before)
@@ -587,6 +599,9 @@ function pg_contact_merge_audit($keep_id, array $before)
 
     if ($after) {
         $after['merged_ids'] = implode(',', array_keys($before['merged']));
+        $after += empty($before['orders']) ? array() : array('merged_orders' => $before['orders']);
+        $after += empty($before['cancelled']) ? array() : array('cancelled_orders' => $before['cancelled']);
+        $after += empty($before['membership_from']) ? array() : array('membership_from' => $before['membership_from']);
         pg_audit('merge', 'contact', (int) $keep_id, $before['keep'], $after, pg_audit_label_of('contacts', $after));
     }
 }
@@ -853,9 +868,8 @@ function pg_contact_merge_affiliate_standing(array $row)
 
 /**
  * Columns a merge writes from the one contact that ranks highest, all of
- * them together: a membership's id with its own dates, an affiliate code
- * with its own approval and rate. The contact that stays keeps its own on a
- * tie. Pure.
+ * them together: the dates of a membership, an affiliate code with its own
+ * approval and rate. The contact that stays keeps its own on a tie. Pure.
  *
  * @param array    $keep
  * @param array    $merged  newest first
@@ -882,6 +896,53 @@ function pg_contact_merge_ranked(array $keep, array $merged, array $columns, $ra
     }
 
     return $changed;
+}
+
+/**
+ * The membership a merge writes to the contact that stays: the member number
+ * of the contact made first, which is the one on the member's card, with the
+ * dates of the membership that runs longest. A contact without a number does
+ * not count. The question of a merge names the number that stays by this too.
+ * Pure.
+ *
+ * @param array $keep    id, member_id, its dates, and number_from where a
+ *                       merge brought the number (pg_contact_merge_numbers_from())
+ * @param array $merged  newest first
+ * @return array column => value, only the columns that change
+ */
+function pg_contact_merge_membership(array $keep, array $merged)
+{
+    $first = $keep;
+    $made = function (array $row) {
+        return (int) ($row['number_from'] ?? ($row['id'] ?? 0));
+    };
+
+    foreach ($merged as $row) {
+        if ((pg_contact_merge_number_key($row) !== '') && ((pg_contact_merge_number_key($first) === '') || ($made($row) < $made($first)))) {
+            $first = $row;
+        }
+    }
+
+    $changed = array();
+
+    // The same number written another way is no change.
+    if (pg_contact_merge_number_key($first) !== pg_contact_merge_number_key($keep)) {
+        $changed['member_id'] = (string) $first['member_id'];
+    }
+
+    return $changed + pg_contact_merge_ranked($keep, $merged, array('expiration_date', 'warning_expiration_date'), 'pg_contact_merge_membership_reach');
+}
+
+/**
+ * A member number as two of them are compared: without outer blanks and
+ * letter case, as the database compares them. Pure.
+ *
+ * @param array $contact member_id
+ * @return string '' for none
+ */
+function pg_contact_merge_number_key(array $contact)
+{
+    return mb_strtolower(trim((string) ($contact['member_id'] ?? '')), 'UTF-8');
 }
 
 /**
@@ -1018,7 +1079,6 @@ function pg_contact_merge_iys(array $keep, array $merged, $mobile, $country = ''
  */
 function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
 {
-    $membership = array('member_id', 'expiration_date', 'warning_expiration_date');
     $affiliate = array('affiliate_approved', 'affiliate_name', 'affiliate_code', 'affiliate_commission_rate');
     $picture = array('image', 'file_id');
     $sets = array('tax_office' => array('tax_number', 'tax_office'));
@@ -1027,12 +1087,12 @@ function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
         $sets[$kind . '_country'] = array($kind . '_address_1', $kind . '_address_2', $kind . '_city', $kind . '_state', $kind . '_country', $kind . '_zip_code');
     }
 
-    $changed = pg_contact_merge_ranked($keep, $merged, $membership, 'pg_contact_merge_membership_reach')
+    $changed = pg_contact_merge_membership($keep, $merged)
         + pg_contact_merge_ranked($keep, $merged, $affiliate, 'pg_contact_merge_affiliate_standing')
         + pg_contact_merge_ranked($keep, $merged, $picture, function (array $row) {
             return (pg_contact_merge_value_blank($row['image'] ?? null) && pg_contact_merge_value_blank($row['file_id'] ?? null)) ? 0 : 1;
         });
-    $together = array_merge($membership, $affiliate, $picture);
+    $together = array_merge(array('member_id', 'expiration_date', 'warning_expiration_date'), $affiliate, $picture);
 
     foreach ($sets as $weak => $columns) {
         $changed += pg_contact_merge_set($keep, $merged, $columns, $weak);
@@ -1462,6 +1522,8 @@ function pg_contact_delete_refusals(array $ids)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     $in = implode(',', array_unique($list));
     $users = db_items("SELECT user_contact AS contact_id, user_username AS username FROM user WHERE user_contact IN (" . $in . ")");
     $erp = pg_schema_has('erp_accounts')
@@ -1639,6 +1701,13 @@ function pg_contact_merge_write($keep_id, array $merged_ids, array $changed)
     $in = implode(',', $merged_ids);
     $audit_before = pg_contact_merge_audit_before($keep_id, $merged_ids);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+    $audit_before['orders'] = pg_contact_merge_orders($merged_ids);
+    $audit_before['cancelled'] = pg_contact_merge_cancelled_orders(array_merge(array((int) $keep_id), $merged_ids), $audit_before['orders'] ? count(array_merge(...array_values($audit_before['orders']))) : 0);
+    $audit_before['membership_from'] = pg_contact_merge_membership_from($audit_before['keep'], array_filter(array_map(function ($id) use ($audit_before) {
+        return $audit_before['merged'][$id] ?? null;
+    }, $merged_ids)));
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_move.php');
     pg_contact_merge_keep_sms_answer($keep_id, $merged_ids, $changed);
     pg_contact_merge_groups_write($keep_id, pg_contact_merge_groups_read($keep_id, $merged_ids));
@@ -1672,7 +1741,8 @@ function pg_contact_merge_write($keep_id, array $merged_ids, array $changed)
  *                             accounts behind "undecided"
  * @param array|null $only     contact id => anything: only the groups with
  *                             one of them, null for all
- * @return array[] keep (row), merged (rows, the last changed first)
+ * @return array[] keep (row), merged (rows, the last changed first), with
+ *                 number_from where an earlier merge brought a member number
  */
 function pg_contact_merge_plan(array $contacts, $by_hand, array &$refused, $only = null)
 {
@@ -1732,7 +1802,9 @@ function pg_contact_merge_plan(array $contacts, $by_hand, array &$refused, $only
         }
     }
 
-    return $groups;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merge_member_id.php');
+
+    return pg_contact_merge_numbers_from($groups);
 }
 
 /**
@@ -1760,7 +1832,7 @@ function merge_contacts($contacts, &$refused = array(), $by_hand = false)
     foreach (pg_contact_merge_plan($contacts, $by_hand, $refused) as $group) {
         $keep = $group['keep'];
         $merged = $group['merged'];
-        $exclude = array('id', 'user_id', 'merge_key', 'opt_in', 'opt_in_unasked', 'timestamp');
+        $exclude = array('id', 'user_id', 'merge_key', 'number_from', 'opt_in', 'opt_in_unasked', 'timestamp');
         $stamp = array('timestamp' => $keep['timestamp']);
 
         // A contact with a user account stays though another one may have

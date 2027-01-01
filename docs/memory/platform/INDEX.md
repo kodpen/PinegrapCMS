@@ -27,6 +27,8 @@
 - activitypub-reactions.md: Fediverse likes and boosts of a page or record shown by the Comments widget: its tokens, which objects a thread counts, page cache.
 - activitypub-reply-edit.md: An edited Fediverse reply (Update of the Note): which comment it changes, the text only, moderation on a held page, no Edited mark (#16963) [decision: here]
 - ad-region-hunt.md: Auto dialogs and ad regions bug hunt: the dynamic ad region script's jQuery 3 fade fault and the address fragment rule (software_ad_region_hash_ad()); what read clean
+- after-wordpress-moved-in-hunt.md: Bug hunt of the first three months after a WordPress site and its WooCommerce shop moved in with Content > Import - what imported records, files, products and comments meet afterwards
+- answer-first-lsphp.md: pg_finish_request() sends the answer before the work after it on PHP-FPM and LiteSpeed; pg_command_line() tells lsphp in a crontab line from a web request (#24262)
 - app-manifest-name-icon.md: The installed panel's manifest (manifest.php): its name "Pinegrap <site title>" and the Application Icon's addresses, which carry the picture's version [decision: decisions-made-product-447.md]
 - article-published-date.md: Which day an article's share card, structured data and sitemap line name (article:published_time, datePublished, dateModified, lastmod): the moment the post went live, by the Fediverse's rule
 - audit-rule-registry.md: Audit rule registry (includes/fn/audit_rules.php): per concept the SEO and a11y codes, WCAG criterion, severities, editor rule ids, document/browser flags; tools/check_audit_rules.php
@@ -199,6 +201,7 @@
 - file-box-says-types-and-size.md: A form's file box says beside it which types and what size it takes, and the browser refuses a file at the box before anything is sent: product forms, custom forms, applications, a member's form
 - file-copy-chat-attachments.md: A file is copied, packed, sent and found only by who may open it: pg_file_open() is the one answer, get_file.php its first caller; which doors ask it, what a refused person reads, the search index [decision: here]
 - file-designed-sign-in.md: A closed file sends a signed-out visitor to the designed sign-in page (includes/file_sign_in.php), else to the classic screen; what a file request loads for it (#17811)
+- file-manager-address-refused.md: A .log, .sql, .bak, .env, .dist or .orig file is accepted by the File Manager, which says it does not open at its own address (the server answers 403); the one list behind rule and notice [decision: here]
 - file-manager-page-where-used-places.md: Every place a page's "Where is it used?" reads (explorer_page_usage): the texts shared with a file's search, the records that keep the page's id, what is left out, how long it takes
 - file-manager-page-where-used.md: The File Manager's "Where used" for a page (explorer_page_usage): when it is asked, which ways of writing a link to the page count and which do not, when a hit links
 - file-manager-where-used-by-id.md: "Where used" counts form, comment and contact attachments by file id, only those the viewer may open; Edit Submitted Form marks a binned or deleted attachment
@@ -274,6 +277,7 @@
 - image-settings-and-product-upload.md: Image config keys and defaults, product upload pipeline (image_profile=product), files.image_width/height cache rule, optimizable-percent badge cost. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - image-upload-cap.md: Upload size cap (config.image_upload_max_dimension, 11.0.142, #4700): library uploads above N px shrunk in their own format; 0 off, 2560 on a new site; the doors
 - image-vary-check-hunt.md: Bug hunt of the WebP-through-a-CDN self-test (2026-12-06): the private address on a confirmed site, Age 0 as a hit, the Check through Cloudflare message; what read clean, what was left
+- import-author-name.md: Content import: how an author's name of the old site stays on the articles - a contact without an address behind the disabled account, which name it takes, deletion and undo
 - import-check-comments-records.md: Import from another platform: which comments, records, files and left out authors the check counts as "Cannot be placed", how it knows a comment's post, and which refusals only the run can know
 - import-check-groups.md: Content import: the check's groups New, Already here and Cannot be placed, the reasons with names, and the one function per kind that the check and the run both ask
 - import-collection-csv.md: Webflow and Wix collection CSV import (2026.11.0, kinds webflow and wix): one shared reader, a mapping row per column guessed by name, drafts, dates, Wix media, Webflow's old address typed
@@ -283,6 +287,8 @@
 - import-design-fetch.md: How the design importer fetches a page (import_design.php): each hop one api_http_request() with opt-in options, the 5-hop walk and the stream fallback kept, what changed with the move
 - import-design-packet-reconnect.md: Import My Site after a page larger than max_allowed_packet: reconnect, report it as too large, go on (#16704)
 - import-design-summary.md: What Import My Site's final Import says about the items it left out (name, download, size, write, disk, save, packet) and where the message shows
+- import-file-links.md: Content import, files after the run: links in imported texts turned to the files brought in, which files Undo keeps because something outside the import shows them, how long a large undo takes
+- import-file-redirects.md: Content import, 301s from the old addresses of files that are not pictures: which files get one, whether such an address reaches the router on Apache, nginx and IIS, the report
 - import-folder-rows.md: Import screen's folder rows (Folder for pages, Folder for files, Folder for pictures): what the first choice does, the real leave-out choice, what happens to redirects, comments and pictures
 - import-framework.md: Content import framework (2026.11.0, 11.0.156): imports/import_items tables, reader and writer contract, cursor file, run lock, dry run, mapping rows, report, 30-day undo, import.php [decision: decisions-made-product-19.md, decisions-made-product-23.md]
 - import-measures.md: Weight, length, width and height of products imported from WooCommerce, Shopify, Squarespace, Webflow and Wix: which file carries them, whose unit is read or asked, what a variation keeps
@@ -290,11 +296,15 @@
 - import-my-site-hunt.md: Bug hunt of Import My Site (import_design.php), 2026-12-19: three faults fixed (page names, disk room, failed saves), what read clean, what was left
 - import-my-site-scans.md: Import My Site scans kept by id with their folder name; long names cut before the uniqueness check; empty URL parts; meta values read like Import ZIP File; backup of an existing file
 - import-pages-without-design.md: Import from another platform: pages the import will refuse (no design on the site, or a manager's import) are counted as "Cannot be placed" in the check and the reason is named
+- import-prices-and-tax.md: Shop import: no export says whether its prices hold their tax; what the check says by the shop's setting "Prices include tax" before the import starts
 - import-product-kinds.md: What a shop import keeps of tax, tax class, gift cards, shipping, back order, brand, barcode and search texts, by platform; Shopify's renamed columns; what the report names, what no column carries
 - import-record-page.md: Which page of a form gets an imported post's comments and its old address, made in the Page Design Studio or classic, the order among several, and the same for a product
+- import-record-texts.md: What becomes of an imported post's text and featured image in a record - pictures fetched, videos as links, {path}, plain text fields, one featured picture for many posts
 - import-records.md: Content import record and comment writers (2026.11.0): a post as a record of the mapped form, field kinds, categories and tags, author account, late featured image, comment threads, undo paths
 - import-redirects.md: Content import redirects (2026.11.0): which items keep their old address as a 301 short link, destinations, refusals, report line, CSV download, undo [decision: decisions-made-schema-52.md]
 - import-screen.md: import.php screen rules: menu entry, picker choices (no Recycle Bin or Workspace, path labels), field rows by type, dry run refusals, discard and 7-day sweep, undo answers
+- import-set-one-category.md: Shop import: which one category a product with variations goes into, what the report says of the others, and what the product group row's empty choice means
+- import-shop-posts.md: WordPress import: what WooCommerce's products, variations, coupons and orders in an "All content" export become, and how a product's old address finds the product the CSV made
 - import-shopify.md: Shopify products and customers CSV import (2026.11.0, #6236): rows grouped by handle, product items as WooCommerce, the contact writer, e-mail and SMS consent, tag groups, undo
 - import-skipped-rows.md: Content import: when an item counts as imported before (another shop's handle, deleted since, 30 days on) and what a skipped row still does: its no to marketing e-mail and SMS, the old address
 - import-sms-consent.md: The answer to marketing SMS in a shop's customers file (Shopify, Wix; #20297): the consent_log row, for which number, a no given here, a second upload, the report
@@ -308,7 +318,8 @@
 - import-woocommerce-stock.md: WooCommerce import: a stock count with a part of a unit is rounded down and a negative one is 0, each named in the product's report line
 - import-woocommerce-type-and-sale.md: WooCommerce import: the Type cell's virtual and downloadable flags, and a sale price counted only on its Date sale price starts/ends days (#13340)
 - import-woocommerce.md: WooCommerce products CSV import (2026.11.0, #6206): reader, item shape, variable products as variant sets, categories as groups, the product writer and its undo
-- import-wordpress.md: WordPress WXR reader of the import framework: streaming walk, what each item becomes, skipped internals, comment threads, dates, shortcodes, cursor, mapping rows [decision: decisions-made-schema-9.md]
+- import-wordpress.md: WordPress WXR reader of the import: streaming walk, what each item becomes, skipped internals, comment threads, dates, shortcodes, cursor, mapping rows [decision: decisions-made-schema-9.md]
+- imported-shop-following-months-hunt.md: Bug hunt of the months after a WooCommerce shop moved in - orders, returns, feeds, bulk prices, second language, authors, data requests, another address
 - indexnow-ping-result.md: The IndexNow ping in update_sitemap_and_ping() logs success only for HTTP 200/202; a refusal (400, 403, 422, 429) logs 'IndexNow ping failed: HTTP <code>'
 - install-baseline-build.md: IB2: includes/install/baseline.sql, how tools/build_install_baseline.php builds it, what it blanks for the words (IB3) and region (IB4) steps, its version, CI's check, the sandbox test [decision: here]
 - install-baseline-census-classic.md: Census IB1: the classic sample site's page tables, what the two starter removal functions already empty, and what they leave (menus, login region, folders, files)
@@ -421,6 +432,7 @@
 - messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow [decision: here]
 - messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it [decision: here]
 - messages-sends-hunt.md: The bug hunt of Communication › Sends, its list and its figures (2026-12-05): four faults fixed, the Run now question left as #13748, what was read clean
+- money-and-new-year-on-mysql-hunt.md: Bug hunt of refunds, renewals, the assistant box, the newest work and the update on MySQL 8.0, 8.4 and 5.7 (2027-01-01): what was walked, fixed and left; how every function with SQL is run
 - mysql-updated-site-trial.md: "A site updated from an older release read side by side on MySQL 8.0, MySQL 8.4 and MariaDB (2026-12-28): the update, API, panel, website, assistant's tools and an order; no difference but ties"
 - new-site-campaign-job.md: A new installation has the e-mail campaign job on and in the general job's list, so campaigns and Order Shipped go out from the first day; an unattended install, a restore, a running site
 - new-site-census-deletes.md: Census ND1, fixed by ND2 (#12621): pages with submitted forms, their folder and page styles that cannot be deleted; the Empty Recycle Bin and Edit Page Style refusals now
@@ -552,6 +564,8 @@
 - one-bad-record-2-hunt.md: Second half of the hunt for lists one broken row stops (2026-12-29): shipping labels, ERP and customer figures, marketplace pulls, seo jobs, page bundles, Workspace imports, bulk actions
 - one-bad-record-hunt.md: Bug hunt of lists one broken row stopped (2026-12-29): an e-mail page that throws in a job, an order or a renewal; MailChimp's refused product; what read clean
 - one-bad-row-bulk-hunt.md: Bug hunt of bulk actions and note imports with one row among the good that cannot be done (PR #23490, 2026-12-29): what was mended, what read clean, what was left
+- open-screens-few-workers-hunt.md: Bug hunt of a team's open panel and Workspace screens beside a shop on five PHP workers and ten database connections (2027-01-01, #24263): what was fixed, what read clean, what was left
+- open-screens-few-workers-table.md: What each open panel and Workspace screen asks the server by itself, how often, how long it takes and its memory, measured on a filled site with PHP-FPM (2027-01-01, #24263)
 - openssl-key-generation.md: Why openssl_pkey_new()/openssl_pkey_export() fail without an OpenSSL config file; pg_openssl_key_new() retries with includes/openssl.cnf; DKIM keeps the old pair; Apple sign-in needs none.
 - ops-alerts-bell.md: Who sees an operations alert on the bell, the device banner and the API, where its bell row opens, how it names a webhook (pg_ops_alert_visible(), pg_ops_alert_bell_url(), pg_ops_alert_mask_url())
 - ops-alerts-hunt.md: The first bug hunt of the operations alerts module (includes/fn/ops_alerts.php): what was fixed, what read clean, what was left open
@@ -584,6 +598,7 @@
 - page-cache-gate.md: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page answers a CDN or proxy may keep, the pg_nc marker, bypass reasons, the header callback slot
 - page-cache-hunt.md: Bug hunt of the anonymous page cache (2026-12-19, #16675): the writers that left stored pages old, the disk floor, what read clean and what was left open
 - page-cache-invalidation.md: Which writes make every page the file cache keeps old (PR #1402): the generation number, the request, panel, MCP and announce rules, what waits for the TTL
+- page-cache-litespeed.md: LiteSpeed's own cache (LSCache) is told not to store any PHP answer: the X-LiteSpeed-Cache-Control header, who sends it, what was stored before an update (#24262)
 - page-cache-overview.md: Start here for the anonymous page cache (PAGE_CACHE_TTL, X-Pinegrap-Cache, data/cache/page): which file answers what - gate, copies, addresses, invalidation, feeds, proxies, starter sites
 - page-cache-own-address.md: Page cache, one copy per page: /About, /ABOUT and /about/ open the page but only its own address (stored name spelling) stores the copy; item pages keep one per item [decision: here]
 - page-cache-proxy-rules.md: Cache rules for a CDN or reverse proxy in front of Pinegrap (Cloudflare, nginx, Varnish) that follow the page cache gate: what to pass, what to keep, and what a hit skips
@@ -729,6 +744,9 @@
 - site-move-server-hunt.md: Bug hunt of a whole site moved to another server, path and address (2026-12-28): how it is tried on one machine, what was fixed, what read clean, what was left and not tried
 - site-moved-address-hunt.md: What follows a site to a new Hostname (or a backup restored on another address), what the save and the restore say still holds the old one, and what is left as it is.
 - site-new-domain-hunt.md: Bug hunt of a running site that takes a new domain name on the same installation while the old name still answers (2026-12-28): what was fixed, what read clean, what was not walked
+- site-on-litespeed-hunt.md: The site on OpenLiteSpeed with lsphp 8.5 and 7.4, at the root and in a subfolder (2027-01-01, #24262): what was fixed, what read clean, what was left, how the server is set up again
+- site-on-nginx-fpm-hunt.md: The site on nginx with PHP-FPM and on Apache with PHP-FPM, at the root and in a subfolder (2027-01-01, #24237): what was fixed, what read clean, what was left, how to set the servers up again
+- site-user-root-runs.md: A cron line, an installation or an upgrade run by root leaves no file the web server cannot change (includes/site_user.php, #24237): who changes user, who hands over, what stays
 - small-host-campaign-restore-hunt.md: Bug hunt of two long jobs on small shared hosting: a campaign to 3,000 contacts from the Send Campaign window, and a restore of the shop's own backup on the same and on a new host
 - sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left [decision: decisions-made-product-91.md]
 - sms-campaign-limit-and-labels.md: SMS campaign text limit and no maxlength, status labels, xref rows on group delete, save after the job claim, cancel confirm, read-only times, cut list name
@@ -807,6 +825,7 @@
 - update-screen-notes.md: What the Update screen shows of the steps' notes after an update that went well: "To do after this update", the folded "What changed on this site"; the kinds work, tell and do of install_note() [decision: decisions-made-product-471.md]
 - update-status-tile.md: When the Software Update tile of System Status may say "up to date": only from a recent check the update server answered, never from a failed, old or switched-off one.
 - update-tls-verification.md: TLS on outgoing cURL: pg_curl_tls() / da_curl_tls(), no silent downgrade, the store from pg_ca_bundle_effective(), ALLOW_INSECURE_UPDATE_TLS; who uses it (classic Stripe and iyzico do not). [decision: decisions-made-access.md]
+- updated-shop-after-29-december-hunt.md: Bug hunt (2027-01-01) of a shop of 2026.4.10 updated to 2026.11.0: what the changes landed after 29 December do with records made before; two faults of Restore Order, the rest clean
 - updated-while-open-hunt.md: Pages, forms and payments open while the software is updated (PR #18216): what the old page, the gap before the upgrade steps and a second updater did, what was fixed, what read clean, what is left
 - upgrade-dashboard-note-shown.md: The upgrade screen shows the administrators' note of the old dashboard, which 2026.4.2 removes, as text to copy
 - upload-base64-decode.md: Base64 uploads (panel upload_file, chat attachments) decode with pg_upload_base64_decode(), cut at the first "base64,", strict; one whose text held "base64" was stored cut short (#8385)
@@ -814,6 +833,7 @@
 - upload-folder-in-recycle-bin.md: Where chat, product and API uploads (POST /files) go when their folder is in the Recycle Bin or deleted: pg_default_upload_folder(), "Private uploads", the API's 422 [decision: decisions-made-product-294.md]
 - upload-limits-and-empty-post.md: Why an empty $_POST is an error (post_max_size), pg_post_body_discarded(), pg_upload_limits() three ceilings, batching uploads, checking $_FILES error codes, the import screens' refusal helpers.
 - upload-refusal-answers.md: Upload Design Files answers a Dropzone refusal in JSON with a 4xx status and show it in a role=alert line; per-file upload error codes on design uploads
+- upload-web-server-limit.md: A file the web server refuses before PHP sees it (nginx client_max_body_size, 1 MB by default, a 413 that is not ours): what the uploaders say, where the setting is named (#24237)
 - vendor-api-client-hunt.md: Bug hunt of the Kodpen API client on the site's side (vendor_api.php, license_check(), the release check): what was fixed, what read clean, what was left
 - vendor-api-client.md: Kodpen API client base (includes/fn/vendor_api.php, PR #3255): the PG_VENDOR_API_V1 line (platform only), api2 gone (P9), base URL, headers, timeouts, problem reader, canonical site name, vector sums [decision: decisions-made-product-220.md, decisions-made-product-45.md, decisions-made-product-5.md]
 - vendor-api-decisions.md: The Kodpen vendor API client's lasting decisions (licence binding, key format, signed packages, beta tags) and what is still to do before the 2026.11.0 release; the plan ended with P9 [decision: decisions-made-product-243.md, decisions-made-product-285.md, decisions-made-product-5.md]
@@ -830,6 +850,7 @@
 - video-frame.md: What the host's ffmpeg adds to a video (#14731-#14746): its frame and length in Files, the pickers, the canvas and Workspace messages, a poster that follows the language, the codec warning at upload [decision: decisions-made-product-196.md]
 - video-gallery-site-hunt.md: Bug hunt of a site full of videos and galleries (2026-12-23, #18889): phone films, players, sliders, picture viewer, cookie answer; pg_carousel_calm.js; fixed, read clean, left
 - visitor-blocks-cookies-hunt.md: Bug hunt with cookies or browser storage refused: which sentence a refusal gives, why navigator.cookieEnabled is no test, what read clean, what was left in held files
+- visitor-content-blocker-hunt.md: Bug hunt of a browser that blocks ads and trackers (uBlock Origin, AdGuard, Brave; #24236): which of our names the filter lists meet, what was fixed, what read clean, what was left
 - visitor-keyboard-reader-hunt.md: Bug hunt of the public pages by keyboard and screen reader (2026-12-22): cookie notice over the focus, focus lost with a removed control, names; what is clean, what was left
 - visitor-push-app-mode.md: Visitor notifications' App mode (VP7, N17): its own switch, the manifest's standalone display, the worker's offline page for a lost page load [decision: here]
 - visitor-push-block.md: Visitor notifications on the site (VP3, #10288): the Features switch, the "Notify me" block, its script pg_site_push.js, the worker site_push_sw.php, where the secret is kept for other forms

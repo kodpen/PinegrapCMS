@@ -718,7 +718,7 @@ function ws_note_title($viewer, $row, $refs = null)
     }
 
     // The first line with words in it; a table is named by its header.
-    foreach (preg_split('/\R/', (string) $row['body']) as $line) {
+    foreach (preg_split('/\r\n|\r|\n/', (string) $row['body']) as $line) {
         if (preg_match('/^\s*```/', $line)) {
             continue;
         }
@@ -821,7 +821,7 @@ function ws_notes_present($viewer, $rows, $full = false)
     $alive = array();
 
     if (!empty($message_ids)) {
-        foreach ((array) db_items("SELECT id, sender_kind, sender_id FROM ws_messages
+        foreach ((array) db_items("SELECT id, sender_kind, sender_id, created_at FROM ws_messages
             WHERE id IN (" . implode(',', array_unique($message_ids)) . ") AND deleted_at = 0") as $message) {
             $alive[(int) $message['id']] = $message;
         }
@@ -849,7 +849,7 @@ function ws_notes_present($viewer, $rows, $full = false)
             if ((int) $row['source_user_id'] > 0) {
                 $sender = $people[(int) $row['source_user_id']] ?? null;
             } elseif ($message && ($message['sender_kind'] === 'app')) {
-                $sender = ws_app_sender((int) $message['sender_id']);
+                $sender = ws_app_sender((int) $message['sender_id'], (int) $message['created_at']);
             }
 
             $source = array(
@@ -3603,13 +3603,13 @@ function ws_note_file_store_bytes($viewer, $note, $original_name, $binary)
 
     $stored_name = function_exists('prepare_file_name') ? prepare_file_name($original_name) : preg_replace('/[^A-Za-z0-9._-]/', '_', $original_name);
 
-    if (function_exists('get_unique_name')) {
-        $stored_name = get_unique_name(array('name' => $stored_name, 'type' => 'file'));
+    if (function_exists('pg_file_name_free')) {
+        $stored_name = pg_file_name_free($stored_name);
     }
 
     $path = FILE_DIRECTORY_PATH . '/' . $stored_name;
 
-    if (file_exists($path) || !pg_photo_write_new($path, $binary)) {
+    if (($stored_name === '') || file_exists($path) || !pg_photo_write_new($path, $binary)) {
         return $fail(lang('The file could not be saved.'));
     }
 
@@ -3640,15 +3640,16 @@ function ws_note_file_store_bytes($viewer, $note, $original_name, $binary)
         }
     }
 
-    db("INSERT INTO files (name, folder, type, size, user, design, optimized, timestamp)
-        VALUES ('" . e($stored_name) . "', '" . $folder_id . "', '" . e($extension) . "', '" . (int) filesize($path) . "',
-            '" . (int) $viewer['id'] . "', '0', '0', UNIX_TIMESTAMP())");
-
-    $file_id = (int) mysqli_insert_id(db::$con);
+    // Takes the file back when its record cannot be written.
+    $file_id = pg_file_record_new($path, $stored_name, $extension, array(
+        'folder'    => (int) $folder_id,
+        'size'      => (int) filesize($path),
+        'user'      => (int) $viewer['id'],
+        'design'    => '0',
+        'optimized' => '0',
+    ));
 
     if ($file_id <= 0) {
-        @unlink($path);
-
         return $fail(lang('The file could not be saved.'));
     }
 

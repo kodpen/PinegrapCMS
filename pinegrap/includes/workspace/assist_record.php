@@ -360,6 +360,11 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Refused: the site has an article on this subject'), 'detail' => array((string) ($values['what'] ?? '')));
             }
 
+            // Without one checked fact (site_keeper_research_run.php).
+            if ((string) ($values['why'] ?? '') === 'factless') {
+                return array('text' => lang('Refused: no source gave a checked fact to write an article from'), 'detail' => array());
+            }
+
             // On a subject it wrote on before (site_keeper_twins.php).
             if ((string) ($values['why'] ?? '') === 'own_twin') {
                 return array('text' => lang('Refused: it wrote on this subject before, and that one waits'), 'detail' => array_filter(array((string) ($values['what'] ?? '')), 'strlen'));
@@ -373,6 +378,16 @@ function ws_assist_record_sentence($line, $context)
             // A source address an article keeps (site_keeper_second_sources.php).
             if ((string) ($values['why'] ?? '') === 'source_gone') {
                 return array('text' => lang('Sent back: it took away a source that stands in the article'), 'detail' => array_filter(array((string) ($values['what'] ?? '')), 'strlen'));
+            }
+
+            // Its source's own words (site_keeper_own_words.php).
+            if ((string) ($values['why'] ?? '') === 'own_words') {
+                // Its title alone was the source's.
+                if (empty($values['words'])) {
+                    return array('text' => lang('Sent back once: its title is the title of a source'), 'detail' => array());
+                }
+
+                return array('text' => lang('Sent back once: it repeated a source word for word'), 'detail' => array(lang(array('string' => '{var:1} words in a row', 'vars' => (int) ($values['words'] ?? 0)))));
             }
 
             // A claim of the Site keeper that rests on nothing its run read.
@@ -599,6 +614,11 @@ function ws_assist_record_sentence($line, $context)
 
             if (!empty($values['empty'])) {
                 $detail[] = lang('nothing to look at');
+            }
+
+            if (!empty($values['no_room'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_record.php');
+                $detail[] = ws_keeper_no_room_said(array('no_room' => array_fill(0, (int) $values['no_room'], '')));
             }
 
             return array('text' => lang('Job ended'), 'detail' => $detail);

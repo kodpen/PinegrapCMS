@@ -36,9 +36,10 @@ $pdo->exec("CREATE TABLE folder (folder_id INTEGER PRIMARY KEY, folder_parent IN
 $pdo->exec("CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER, expiration_date TEXT)");
 $pdo->exec("CREATE TABLE user (user_id INTEGER PRIMARY KEY, user_role INTEGER, user_contact INTEGER)");
 $pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, member_id TEXT, expiration_date TEXT)");
-$pdo->exec("CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INTEGER, product_id INTEGER, status TEXT, next_charge_at INTEGER)");
-$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, status TEXT)");
-$pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, recurring_profile_id TEXT, recurring_profile_enabled INTEGER)");
+$pdo->exec("CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INTEGER, product_id INTEGER, status TEXT, next_charge_at INTEGER, order_id INTEGER DEFAULT 0, order_item_id INTEGER DEFAULT 0, quantity INTEGER, created_at INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE subscription_events (id INTEGER PRIMARY KEY, subscription_id INTEGER, kind TEXT, order_id INTEGER, detail TEXT DEFAULT '', created_at INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, status TEXT, type TEXT DEFAULT '', contact_id INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, recurring_profile_id TEXT, recurring_profile_enabled INTEGER, recurring_number_of_payments INTEGER DEFAULT 0, recurring_start_date TEXT DEFAULT '')");
 
 $queries = 0;
 
@@ -83,7 +84,7 @@ function story($name, $product, array $acl, $member = null, array $others = arra
 		'next_charge_at' => (string) mktime(10, 0, 0, 3, 10, 2097), 'retry_count' => '0', 'created_at' => (string) mktime(10, 0, 0, 1, 10, 2097),
 		'skip_ship_to_id' => '5', 'recurring_start_date' => '', 'skip_last_kind' => 'renewed', 'skip_last_detail' => '', 'skip_charge_sent' => '0',
 	), $over);
-	$pdo->exec("INSERT INTO subscriptions VALUES ($user, $user, $product, '" . $row['status'] . "', " . $row['next_charge_at'] . ")");
+	$pdo->exec("INSERT INTO subscriptions (id, user_id, product_id, status, next_charge_at) VALUES ($user, $user, $product, '" . $row['status'] . "', " . $row['next_charge_at'] . ")");
 
 	foreach ($others as $other) {
 		$pdo->exec("INSERT INTO subscriptions (user_id, product_id, status, next_charge_at) VALUES ($user, " . $other[0] . ", '" . $other[1] . "', " . $other[2] . ")");
@@ -92,7 +93,7 @@ function story($name, $product, array $acl, $member = null, array $others = arra
 	$rows[$name] = $row;
 }
 
-$pdo->exec("INSERT INTO subscriptions VALUES (1000, 999, 4, 'ended', 0)");
+$pdo->exec("INSERT INTO subscriptions (id, user_id, product_id, status, next_charge_at) VALUES (1000, 999, 4, 'ended', 0)");
 $skipped = array('next_charge_at' => (string) mktime(10, 0, 0, 4, 10, 2097), 'skip_last_kind' => 'skipped', 'skip_last_detail' => '2097-03-10 customer');
 $day = function ($month, $day) { return mktime(10, 0, 0, $month, $day, 2097); };
 $ends = array(array(20, 1, '2097-03-12'));
@@ -126,13 +127,133 @@ story('skipped_held', 1, $ends, null, array(), array('next_charge_at' => '0') + 
 story('skipped_cancelled', 1, $ends, null, array(), array('status' => 'cancelled') + $skipped);
 story('not_skippable', 1, $ends, null, array(), array('skip_ship_to_id' => '0'));
 
+/**
+ * Makes the customer's subscription one that was changed: sold by an order with
+ * the first product, charged with the others since.
+ */
+function changed($name, array $products)
+{
+	global $pdo, $rows;
+	static $order = 100;
+
+	foreach ($products as $index => $product) {
+		$order++;
+		$pdo->exec("INSERT INTO orders (id, user_id, status) VALUES ($order, " . $rows[$name]['user_id'] . ", 'complete')");
+		$pdo->exec("INSERT INTO order_items (id, order_id, product_id, recurring_profile_id, recurring_profile_enabled) VALUES ($order, $order, $product, '', 0)");
+		$pdo->exec(($index === 0)
+			? "UPDATE subscriptions SET order_id = $order, order_item_id = $order, quantity = 1 WHERE id = " . $rows[$name]['id']
+			: "INSERT INTO subscription_events (subscription_id, kind, order_id) VALUES (" . $rows[$name]['id'] . ", 'renewed', $order)");
+	}
+}
+
+// Changed, and not charged with the new product yet.
+story('changed_same_folder', 1, $ends);
+changed('changed_same_folder', array(1));
+story('changed_to_no_end', 5, $ends);
+changed('changed_to_no_end', array(1));
+story('changed_from_no_end', 1, array(array(20, 1, '0000-00-00')));
+changed('changed_from_no_end', array(5));
+story('changed_from_nothing', 3, array(array(20, 1, '2096-11-01')), '2096-11-01');
+changed('changed_from_nothing', array(4));
+story('changed_membership_stays', 3, array(array(20, 1, '2096-11-01')), '2097-03-14');
+changed('changed_membership_stays', array(2));
+story('changed_back', 3, $ends, '2097-03-14');
+changed('changed_back', array(3, 4));
+// Charged with it since: its own like any other.
+story('changed_and_charged', 3, $ends, '2097-03-14');
+changed('changed_and_charged', array(4, 3));
+
+
+// Sold and charged without days: the day left out ends it. Not a right above
+// it, a shorter one by the shop's hand, or what a skip has written already.
+$no_end = array(array(20, 1, '0000-00-00'));
+story('no_end_sold', 5, $no_end);
+changed('no_end_sold', array(5, 5));
+story('no_end_sold_again', 5, $no_end);
+changed('no_end_sold_again', array(5));
+story('no_end_above', 5, array_merge($no_end, array(array(10, 1, '0000-00-00'))));
+changed('no_end_above', array(5));
+story('no_end_shortened', 5, array(array(20, 1, '2097-03-01')));
+changed('no_end_shortened', array(5));
+story('no_end_skipped', 5, array(array(20, 1, '2097-03-10')), null, array(), $skipped);
+changed('no_end_skipped', array(5));
+story('no_end_skipped_by_hand', 5, $no_end, null, array(), $skipped);
+changed('no_end_skipped_by_hand', array(5));
+
 $user = $rows['gateway_profile']['user_id'];
-$pdo->exec("INSERT INTO orders VALUES (1, $user, 'complete')");
-$pdo->exec("INSERT INTO order_items VALUES (1, 1, 1, 'I-1', 1)");
+$pdo->exec("INSERT INTO orders (id, user_id, status) VALUES (1, $user, 'complete')");
+$pdo->exec("INSERT INTO order_items (id, order_id, product_id, recurring_profile_id, recurring_profile_enabled) VALUES (1, 1, 1, 'I-1', 1)");
+
+/**
+ * The charges and the resumes written of a customer's subscription: kind and day.
+ */
+function moved($name, array $events)
+{
+	global $pdo, $rows;
+
+	foreach ($events as $event) {
+		$pdo->exec("INSERT INTO subscription_events (subscription_id, kind, order_id, created_at) VALUES (" . $rows[$name]['id'] . ", '" . $event[0] . "', 0, " . $event[1] . ")");
+	}
+}
+
+// Sold on 10 January for 31 days, paused on the 20th and resumed on 20 February
+// or later: the charge of 10 February is left out.
+$rows_skip = $rows;
+$paused = array('status' => 'paused', 'next_charge_at' => (string) $day(2, 10), 'skip_last_kind' => '');
+$resumed = array('skip_last_kind' => '');
+$first = array(array(20, 1, '2097-02-10'));
+
+story('resume', 3, $first, '2097-02-10', array(), $paused);
+story('resume_sends_nothing', 1, $first, null, array(), array('skip_ship_to_id' => '0') + $paused);
+story('resume_still_open', 1, array(array(20, 1, '2097-02-24')), null, array(), $paused);
+story('resume_lasts', 1, array(array(20, 1, '2097-03-10')), null, array(), $paused);
+story('resume_without_an_end', 5, array(array(20, 1, '0000-00-00')), null, array(), $paused);
+story('resume_open_folder', 7, array(array(30, 1, '2097-02-10')), null, array(), $paused);
+story('resume_other_in_time', 1, $first, null, array(array(1, 'active', $day(2, 10))), $paused);
+// Charged on 10 February and paused: the date is still ahead, and the product's
+// own days end before it with or without a pause.
+story('resume_in_time', 1, array(array(20, 1, '2097-03-01')), null, array(), array('next_charge_at' => (string) $day(3, 10)) + $paused);
+moved('resume_in_time', array(array('renewed', $day(2, 10))));
+// Paid on a later try of its charge day.
+story('resume_paid_late', 1, array(array(20, 1, '2097-03-01')), null, array(), array('next_charge_at' => (string) $day(3, 10)) + $paused);
+moved('resume_paid_late', array(array('renewed', $day(2, 13))));
+story('resume_held', 1, $first, null, array(), array('next_charge_at' => '0') + $paused);
+// Skipped before the pause: that gap stands through the resume.
+story('resume_skipped', 1, $first, null, array(), array('next_charge_at' => (string) $day(3, 10), 'skip_last_kind' => 'skipped', 'skip_last_detail' => '2097-02-10 customer') + $paused);
+// Its first charge was to be on 1 February.
+story('resume_later_start', 1, array(array(20, 1, '2097-02-09')), null, array(), array('next_charge_at' => (string) mktime(0, 0, 0, 2, 1, 2097), 'recurring_start_date' => '2097-02-01') + $paused);
+story('resumed', 3, $first, '2097-02-10', array(), $resumed);
+moved('resumed', array(array('status_active', $day(2, 20))));
+story('resumed_past_due', 1, $first, null, array(), array('status' => 'past_due') + $resumed);
+moved('resumed_past_due', array(array('status_active', $day(2, 20))));
+story('resumed_in_time', 1, array(array(20, 1, '2097-03-01')), null, array(), $resumed);
+moved('resumed_in_time', array(array('status_active', $day(2, 1)), array('renewed', $day(2, 10)), array('status_active', $day(2, 20))));
+story('resumed_and_charged', 1, array(array(20, 1, '2097-04-01')), null, array(), array('next_charge_at' => (string) $day(4, 10)) + $resumed);
+moved('resumed_and_charged', array(array('status_active', $day(2, 20)), array('renewed', $day(3, 10))));
+story('never_paused', 1, $first, null, array(), $resumed);
+story('resumed_skipped', 1, $first, null, array(), $skipped);
+moved('resumed_skipped', array(array('status_active', $day(2, 20))));
+story('resumed_cancelled', 1, $first, null, array(), array('status' => 'cancelled') + $resumed);
+moved('resumed_cancelled', array(array('status_active', $day(2, 20))));
+$rows_resume = array_diff_key($rows, $rows_skip);
+$rows = $rows_skip;
+
+$now = mktime(11, 0, 0, 2, 20, 2097);
+$resume = array('asked' => array());
+
+foreach (array('one' => array($rows_resume['resume']), 'all' => array_values($rows_resume)) as $many => $of) {
+	$queries = 0;
+	$found = pg_subscription_resume_ends($of, $now);
+	$resume['asked'][$many] = $queries;
+}
+
+foreach ($rows_resume as $name => $row) {
+	$resume['stories'][$name] = $found[$row['id']] ?? array();
+}
 
 $now = mktime(9, 0, 0, 2, 20, 2097);
 $queries = 0;
-$one = pg_subscription_skip_ends(array($rows['both']), $now);
+$one = pg_subscription_skip_ends(array($rows['both'], $rows['no_end_sold']), $now);
 $asked = array('one' => $queries);
 $queries = 0;
 $all = pg_subscription_skip_ends(array_values($rows), $now);
@@ -144,7 +265,7 @@ $asked['none'] = $queries;
 // Two of one customer, on the same day: one goes on renewing while only the
 // other is skipped, and neither does when both are.
 $rows['twice'] = array('id' => 2000) + $rows['folder'];
-$pdo->exec("INSERT INTO subscriptions VALUES (2000, " . $rows['folder']['user_id'] . ", 1, 'active', " . $rows['folder']['next_charge_at'] . ")");
+$pdo->exec("INSERT INTO subscriptions (id, user_id, product_id, status, next_charge_at) VALUES (2000, " . $rows['folder']['user_id'] . ", 1, 'active', " . $rows['folder']['next_charge_at'] . ")");
 $two = array($rows['folder'], $rows['twice']);
 $pair = array(pg_subscription_skip_ends($two, $now), pg_subscription_skip_ends($two, $now, true));
 unset($rows['twice']);
@@ -155,4 +276,4 @@ foreach ($rows as $name => $row) {
 	$result[$name] = $all[$row['id']] ?? array();
 }
 
-echo json_encode(array('stories' => $result, 'alone' => $one[$rows['both']['id']] ?? array(), 'pair' => $pair, 'asked' => $asked));
+echo json_encode(array('stories' => $result, 'alone' => $one[$rows['both']['id']] ?? array(), 'pair' => $pair, 'asked' => $asked, 'resume' => $resume));

@@ -3549,7 +3549,11 @@ const StyleDesigner = (function () {
                 _cfSwitch('sd-cf-required', _cfHasAttr(lead, 'required'), _sdT('Required field')) +
                 _cfSwitch('sd-cf-office', !!rec.office_use_only, _sdT('Hide from the visitor (staff only)')) +
                 (rec.office_use_only
-                    ? _cfHint(_sdT('Staff see and fill this on the submission in the panel; a visitor\'s submission is saved with the field\'s default value (Input → Value).'))
+                    ? _cfHint(_sdT('Staff see and fill this on the submission in the panel; a visitor\'s submission is saved with the field\'s default value (Input → Value).')) +
+                      (_cfRuleReadsStaff(w.tree, name)
+                          ? '<div class="sd-cf-cond-gone sd-cf-office-read mt-1"><span class="bi bi-exclamation-triangle me-1"></span>' +
+                            esc(_sdT('A rule on something visitors see reads this field; that condition is not asked while only staff see it.')) + '</div>'
+                          : '')
                     : '') +
                 '</div></div>';
 
@@ -3791,15 +3795,15 @@ const StyleDesigner = (function () {
         // "Require this field if" and "Show this field if" (board C1): up to
         // three condition rows on the other fields of the form. On the site a
         // shown rule hides the field's row and the server drops its value.
-        var ruleOthers = _cfRuleOthers(w.tree, ruleLead, node);
+        var ruleOthers = _cfRuleOthers(w.tree, ruleLead, node), ruleStaff = _cfRuleStaffOf(w.tree);
         if (ruleOthers.length || rules.required_when || rules.shown_when) {
             // Stacked under their labels (.sd-row-stack): a row's three parts
             // need the panel's full width.
             var stackRow = function (label, ctrl) {
                 return '<div class="sd-prop-row sd-row-stack"><label class="sd-prop-label">' + esc(label) + '</label><div class="sd-prop-control">' + ctrl + '</div></div>';
             };
-            html += stackRow(_sdT('Require this field if'), _cfRuleRowsHtml('required_when', rules.required_when, ruleOthers));
-            html += stackRow(_sdT('Show this field if'), _cfRuleRowsHtml('shown_when', rules.shown_when, ruleOthers));
+            html += stackRow(_sdT('Require this field if'), _cfRuleRowsHtml('required_when', rules.required_when, ruleOthers, '', ruleStaff));
+            html += stackRow(_sdT('Show this field if'), _cfRuleRowsHtml('shown_when', rules.shown_when, ruleOthers, '', ruleStaff));
         }
 
         // The folder set before is kept by the save whoever saves, so one
@@ -4664,9 +4668,14 @@ const StyleDesigner = (function () {
     }
 
     // The other fields a rule of `lead` may name: name, label, options (a
-    // pick list or a group of boxes) and whether greater and less apply.
-    function _cfRuleOthers(root, lead, node) {
-        return _cfFieldsOf(root).filter(function (f) { return f.lead !== lead && f.members.indexOf(node) === -1; })
+    // pick list or a group of boxes) and whether greater and less apply. A
+    // field only staff see is offered to another such field alone; `seen`
+    // says it for a group or a step (_cfHolderSeen()).
+    function _cfRuleOthers(root, lead, node, seen) {
+        var own = function (f) { return f.lead === lead || f.members.indexOf(node) !== -1; };
+        var fields = _cfFieldsOf(root);
+        if (seen === undefined) seen = !fields.some(function (f) { return own(f) && f.office_use_only; });
+        return fields.filter(function (f) { return !own(f) && !(seen && f.office_use_only); })
             .map(function (f) {
                 var itype = _cfInputType(f.lead);
                 return {
@@ -4677,6 +4686,50 @@ const StyleDesigner = (function () {
                     box: ['date', 'time', 'datetime-local'].indexOf(itype) !== -1 ? itype : 'number'
                 };
             });
+    }
+
+    // The fields only staff see, as [name, label].
+    function _cfRuleStaffOf(root) {
+        return _cfFieldsOf(root).filter(function (f) { return f.office_use_only; })
+            .map(function (f) { return [f.name, f.label || f.name]; });
+    }
+
+    // Whether visitors see a group or a step holding the fields `names`
+    // (lower case): one of them, or no field at all (pg_cf_nodes_seen()).
+    function _cfHolderSeen(root, names) {
+        var staff = {}, keys = Object.keys(names);
+        _cfRuleStaffOf(root).forEach(function (s) { staff[s[0].toLowerCase()] = true; });
+        return !keys.length || keys.some(function (k) { return !staff[k]; });
+    }
+
+    // Whether visitors see what the node carrying a rule stands for: the
+    // control's field, or the group or step.
+    function _cfRuleSeen(root, n) {
+        if (_cfIsFormControl(n)) {
+            return !_cfFieldsOf(root).some(function (f) { return f.office_use_only && f.members.indexOf(n) !== -1; });
+        }
+        return _cfHolderSeen(root, _cfHolderContents(_sdIsFormStepBreak(n) ? _cfStepSpan(root, n) : [n]).names);
+    }
+
+    // The conditions of the node's "Show this … if" that are asked: on
+    // something visitors see none on a field only staff see
+    // (pg_cf_rule_field_rows()).
+    function _cfRuleAsked(root, n) {
+        var conds = _cfRuleShape(_cfRulesOf(n).shown_when).conds.filter(function (c) { return c.field !== ''; });
+        var staff = conds.length ? _cfRuleStaffOf(root).map(function (s) { return s[0].toLowerCase(); }) : [];
+        if (!staff.length || !_cfRuleSeen(root, n)) return conds;
+        return conds.filter(function (c) { return staff.indexOf(c.field.toLowerCase()) === -1; });
+    }
+
+    // Whether a rule of something visitors see reads the field `name`.
+    function _cfRuleReadsStaff(root, name) {
+        name = String(name || '').toLowerCase();
+        return _cfRuleNodesOf(root).some(function (n) {
+            var rules = _cfRulesOf(n);
+            return ['required_when', 'shown_when'].some(function (kind) {
+                return _cfRuleShape(rules[kind]).conds.some(function (c) { return c.field.toLowerCase() === name; });
+            }) && _cfRuleSeen(root, n);
+        });
     }
 
     // A field's options as [value, label], null for a field typed into.
@@ -4709,8 +4762,10 @@ const StyleDesigner = (function () {
     }
 
     // The rows of one rule in the Form Field panel. `hint` replaces the
-    // line under the empty rule (a field group's or a step's own).
-    function _cfRuleRowsHtml(kind, rule, others, hint) {
+    // line under the empty rule (a field group's or a step's own). A
+    // condition on a field of `staff` (_cfRuleStaffOf()) that `others` does
+    // not offer stands like one on a field that is gone: it asks nothing.
+    function _cfRuleRowsHtml(kind, rule, others, hint, staff) {
         var shape = _cfRuleShape(rule);
         var picks = others.map(function (o) { return [o.name, o.label]; });
         var html = '<div class="sd-cf-rule" data-kind="' + esc(kind) + '">';
@@ -4732,7 +4787,8 @@ const StyleDesigner = (function () {
             var other = null;
             others.forEach(function (o) { if (!other && o.name.toLowerCase() === c.field.toLowerCase()) other = o; });
             var fieldPicks = picks.slice();
-            if (!other) fieldPicks.push([c.field, _sdT('{var} (not on this form)', c.field)]);
+            var closed = other ? null : (staff || []).filter(function (s) { return s[0].toLowerCase() === c.field.toLowerCase(); })[0];
+            if (!other) fieldPicks.push([c.field, closed ? closed[1] : _sdT('{var} (not on this form)', c.field)]);
             html += '<div class="sd-cf-cond' + (other ? '' : ' is-gone') + '" data-i="' + i + '">' +
                     '<div class="sd-cf-cond-line">' +
                         _cfSel('sd-cf-cond-field', c.field, fieldPicks, null).replace('<select ', '<select aria-label="' + esc(_sdT('Other field')) + '" ') +
@@ -4742,7 +4798,8 @@ const StyleDesigner = (function () {
                     '</div>' +
                     _cfRuleAnswerHtml(c, other) +
                     (other ? '' : '<div class="sd-cf-cond-gone"><span class="bi bi-exclamation-triangle me-1"></span>' +
-                                  esc(_sdT('This field is no longer in the form.')) + '</div>') +
+                                  esc(closed ? _sdT('Only staff fill in this field.') + ' ' + _sdT('This condition asks nothing.')
+                                             : _sdT('This field is no longer in the form.')) + '</div>') +
                     '</div>';
         });
         if (shape.conds.length < CF_RULE_MAX_CONDS) {
@@ -4939,7 +4996,7 @@ const StyleDesigner = (function () {
 
     // The fields a group's or a step's rule may name: those outside it.
     function _cfHolderOthers(h) {
-        return _cfRuleOthers(h.w.tree, null, null).filter(function (o) { return !h.names[o.name.toLowerCase()]; });
+        return _cfRuleOthers(h.w.tree, null, null, _cfHolderSeen(h.w.tree, h.names)).filter(function (o) { return !h.names[o.name.toLowerCase()]; });
     }
 
     // The section of a field group or a step: "Show this group if" or
@@ -4954,7 +5011,7 @@ const StyleDesigner = (function () {
             esc(step ? _sdT('Show this step if') : _sdT('Show this group if')) + '</label><div class="sd-prop-control">' +
             _cfRuleRowsHtml('shown_when', rule, others, step
                 ? _sdT('Show the step only for some answers of a field outside it. A hidden step is skipped, and its answers are not sent.')
-                : _sdT('Show the group only for some answers of a field outside it. The answers of a hidden group are not sent.'));
+                : _sdT('Show the group only for some answers of a field outside it. The answers of a hidden group are not sent.'), _cfRuleStaffOf(h.w.tree));
         if (step && rule && h.submit) {
             html += '<div style="font-size:.66rem;color:#b45309;margin-top:2px;line-height:1.4"><span class="bi bi-exclamation-triangle me-1"></span>' +
                 esc(_sdT('This step holds the Submit button: while it is hidden the form cannot be sent.')) + '</div>';
@@ -8625,7 +8682,7 @@ const StyleDesigner = (function () {
     /* @pg-site-output */
     var COMPONENTS = {
         navbar: {
-            label: _sdT('Navbar'), icon: 'bi-layout-navbar',
+            label: _sdT('Navbar'), icon: 'bi-menu-button-wide',
             defaultProps: { brand: _sdT('Brand'), theme: 'dark', bg: 'dark', expand: 'lg', fixed: '' },
         },
         hero: {
@@ -8735,7 +8792,7 @@ const StyleDesigner = (function () {
             defaultProps: { value: 50, max: 100, label: '', variant: 'primary', striped: false, animated: false },
         },
         modal: {
-            label: _sdT('Modal'), icon: 'bi-layout-modal-sidebar',
+            label: _sdT('Modal'), icon: 'bi-window-stack',
             defaultProps: { title: _sdT('Modal Title'), body: _sdT('Modal body text goes here.'), closable: true, size: '' }
         },
         dropdown: {
@@ -13284,7 +13341,7 @@ const StyleDesigner = (function () {
             var openCloseBtn = collapseId
                 ? '<button type="button" class="sd-ctx-btn' + (isOpen ? ' sd-ctx-active' : '') +
                   '" data-ctx-navbar-collapse="' + collapseId + '">' +
-                  '<span class="bi ' + (isOpen ? 'bi-layout-navbar-collapse' : 'bi-layout-navbar') + '"></span> ' +
+                  '<span class="bi ' + (isOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand') + '"></span> ' +
                   (isOpen ? esc(_sdT('Close')) : esc(_sdT('Open it'))) + '</button>'
                 : '';
 
@@ -19562,8 +19619,8 @@ const StyleDesigner = (function () {
         }
         // A form field shown only for some answers of another ("Shown
         // when", `_cf.rules.shown_when`): named on its control, always drawn.
-        var _cfShown = (node.props && node.props._cf && node.props._cf.rules && node.props._cf.rules.shown_when) || null;
-        var _cfShownOn = _cfRuleShape(_cfShown).conds.filter(function (c) { return c.field !== ''; })[0];
+        // A condition that asks nothing is not named (_cfRuleAsked()).
+        var _cfShownOn = _cfRulesOf(node).shown_when ? _cfRuleAsked(_sysWidgetRenderTreeRoot, node)[0] : null;
         if (_cfShownOn) {
             wrapper.classList.add('sd-cf-shown-chip');
             wrapper.setAttribute('data-sd-cf-shown', _sdT('Shown when {var}', String(_cfShownOn.field)));
@@ -92638,7 +92695,7 @@ const StyleDesigner = (function () {
     var SD_PROTO_PIC = { loading: 6, alive: 48, margin: 200 };
 
     var SD_PROTO_MARKS = {
-        tab: { icon: 'bi-file-earmark-arrow-right', text: function () { return _sdT('Opens a page of this design'); } },
+        tab: { icon: 'bi-box-arrow-in-right', text: function () { return _sdT('Opens a page of this design'); } },
         page: { icon: 'bi-globe2', text: function () { return _sdT('A site page outside this design'); } },
         anchor: { icon: 'bi-hash', text: function () { return _sdT('A place on the same page'); } },
         contact: { icon: 'bi-envelope', text: function () { return _sdT('E-mail, phone or text message'); } },
@@ -106193,7 +106250,10 @@ const StyleDesigner = (function () {
         _collabBeatNow().then(function () {
             _sdRevisionCompareAsked();
             if (_collab.timer) clearInterval(_collab.timer);
-            _collab.timer = setInterval(_collabBeatNow, Math.max(5, _collab.beat) * 1000);
+            // A beat still on its way is not followed by another: on a busy
+            // server they would pile up from every open Studio.
+            var beat = window.pg_one_at_a_time(function () { return _collabBeatNow(); });
+            _collab.timer = setInterval(function () { beat(); }, Math.max(5, _collab.beat) * 1000);
         });
 
         // Coming back to the window is the moment somebody looks at the
@@ -110231,7 +110291,7 @@ const StyleDesigner = (function () {
                 'bi-eye','bi-eye-fill','bi-eye-slash','bi-facebook','bi-file','bi-file-check','bi-file-code','bi-file-earmark',
                 'bi-file-earmark-code','bi-file-earmark-image','bi-file-earmark-pdf','bi-file-earmark-text','bi-file-earmark-zip',
                 'bi-file-fill','bi-file-image','bi-file-pdf','bi-file-text','bi-film','bi-filter','bi-fingerprint',
-                'bi-fire','bi-flag','bi-flag-fill','bi-folder','bi-folder-fill','bi-folder-open','bi-folder-plus',
+                'bi-fire','bi-flag','bi-flag-fill','bi-folder','bi-folder-fill','bi-folder2-open','bi-folder-plus',
                 'bi-forward','bi-funnel','bi-gear','bi-gear-fill','bi-gear-wide','bi-geo','bi-geo-alt','bi-geo-alt-fill',
                 'bi-geo-fill','bi-gift','bi-gift-fill','bi-github','bi-gitlab','bi-globe','bi-globe2','bi-google',
                 'bi-graph-down','bi-graph-up','bi-grid','bi-grid-3x3','bi-grid-3x3-gap','bi-grid-fill','bi-hand-thumbs-down',
@@ -110241,7 +110301,7 @@ const StyleDesigner = (function () {
                 'bi-key','bi-key-fill','bi-keyboard','bi-laptop','bi-layout-sidebar','bi-layout-split',
                 'bi-layout-three-columns','bi-lightning','bi-lightning-charge','bi-lightning-fill','bi-link-45deg',
                 'bi-linkedin','bi-list','bi-list-check','bi-list-columns','bi-list-ol','bi-list-task','bi-list-ul',
-                'bi-lock','bi-lock-fill','bi-lock-open','bi-map','bi-map-fill','bi-megaphone','bi-megaphone-fill',
+                'bi-lock','bi-lock-fill','bi-map','bi-map-fill','bi-megaphone','bi-megaphone-fill',
                 'bi-menu-app','bi-menu-button','bi-mic','bi-mic-fill','bi-mic-mute','bi-microsoft','bi-moon',
                 'bi-moon-fill','bi-mouse','bi-music-note','bi-music-note-beamed','bi-newspaper','bi-palette',
                 'bi-paperclip','bi-pause','bi-pause-circle','bi-pause-fill','bi-paypal','bi-pencil','bi-pencil-fill',
@@ -111192,9 +111252,9 @@ const StyleDesigner = (function () {
     // itself — nothing here is edited when one is added.
     function _sdBlockPaletteItems() {
         var items = [
-            { label: _sdT('Navbar: Brand + Links + CTA'), type: 'component', icon: 'bi-layout-navbar', extra: { componentType: 'navbar-light-cta' } },
-            { label: _sdT('Navbar: Search + Dropdown'),   type: 'component', icon: 'bi-layout-navbar', extra: { componentType: 'navbar-search' } },
-            { label: _sdT('Navbar: Dark, Center Links'),  type: 'component', icon: 'bi-layout-navbar', extra: { componentType: 'navbar-dark-center' } },
+            { label: _sdT('Navbar: Brand + Links + CTA'), type: 'component', icon: 'bi-menu-button-wide', extra: { componentType: 'navbar-light-cta' } },
+            { label: _sdT('Navbar: Search + Dropdown'),   type: 'component', icon: 'bi-menu-button-wide', extra: { componentType: 'navbar-search' } },
+            { label: _sdT('Navbar: Dark, Center Links'),  type: 'component', icon: 'bi-menu-button-wide', extra: { componentType: 'navbar-dark-center' } },
             { label: _sdT('Hero: Centered'),                type: 'component', icon: 'bi-stars',        extra: { componentType: 'hero-centered' } },
             { label: _sdT('Hero: Split'),                 type: 'component', icon: 'bi-layout-split', extra: { componentType: 'hero-split' } },
             { label: _sdT('Hero: Image Background'),       type: 'component', icon: 'bi-image-alt',    extra: { componentType: 'hero-image-bg' } },
@@ -111238,9 +111298,9 @@ const StyleDesigner = (function () {
             { label: _sdT('Compare: VS'),                 type: 'component', icon: 'bi-arrow-left-right',      extra: { componentType: 'compare-vs' } },
             { label: _sdT('Compare: Table'),              type: 'component', icon: 'bi-table',                 extra: { componentType: 'compare-table' } },
             { label: _sdT('Compare: Side-by-Side'),       type: 'component', icon: 'bi-layout-split',          extra: { componentType: 'compare-side-by-side' } },
-            { label: _sdT('Footer: Minimal + Social'),    type: 'component', icon: 'bi-layout-navbar-nested', extra: { componentType: 'footer-minimal' } },
-            { label: _sdT('Footer: Multi-Column'),        type: 'component', icon: 'bi-layout-navbar-nested', extra: { componentType: 'footer-multi-col' } },
-            { label: _sdT('Footer: Newsletter'),          type: 'component', icon: 'bi-layout-navbar-nested', extra: { componentType: 'footer-newsletter' } },
+            { label: _sdT('Footer: Minimal + Social'),    type: 'component', icon: 'bi-window-dock', extra: { componentType: 'footer-minimal' } },
+            { label: _sdT('Footer: Multi-Column'),        type: 'component', icon: 'bi-window-dock', extra: { componentType: 'footer-multi-col' } },
+            { label: _sdT('Footer: Newsletter'),          type: 'component', icon: 'bi-window-dock', extra: { componentType: 'footer-newsletter' } },
             { label: _sdT('Contact: Form'),               type: 'component', icon: 'bi-envelope-paper',        extra: { componentType: 'contact-form' } },
             { label: _sdT('Contact: Info'),               type: 'component', icon: 'bi-person-lines-fill',     extra: { componentType: 'contact-info' } },
             { label: _sdT('Contact: Map'),                type: 'component', icon: 'bi-geo-alt',               extra: { componentType: 'contact-map' } },

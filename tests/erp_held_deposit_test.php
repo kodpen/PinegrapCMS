@@ -286,6 +286,7 @@ function test_erp_held_deposit_stands_beside_the_workspace_balances()
 		$cut = function ($source, $from, $to) { $start = strpos($source, $from); return substr($source, $start, strpos($source, $to, $start) + strlen($to) - $start); };
 		function ws_customer_ids($ids) { return $ids; }
 		function ws_erp_deposits_beside($balances) { return erp_held_deposit_beside($balances); }
+		function pg_trim_letters($text, $letters) { return trim($text, $letters); }
 		function ws_money_out($minor) { return (string) $minor; }
 		eval($cut($refs, "function ws_erp_balance_out(", "\n}\n"));
 		eval($cut($customer, "function ws_customer_erp_account_rows(", "\n}\n"));

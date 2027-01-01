@@ -137,8 +137,8 @@ function ws_agent_tags()
 
 /**
  * The agents' tags for a text that names these applications: the active
- * agents', and those of the ones switched off, whose earlier mentions keep
- * reading as the agent. For drawing only: what the @ list offers and what a
+ * agents', and those of the ones switched off or deleted, whose earlier
+ * mentions keep reading as the agent. For drawing only: what the @ list offers and what a
  * typed handle finds stay with ws_agent_tags().
  *
  * @param int[] $app_ids
@@ -153,8 +153,12 @@ function ws_agent_tags_drawn($app_ids)
         return $tags;
     }
 
-    return $tags + ws_agent_tags_of(db_items("SELECT * FROM ws_agents
+    $tags += ws_agent_tags_of(db_items("SELECT * FROM ws_agents
         WHERE kind IN ('app', 'model') AND app_id IN (" . implode(',', $missing) . ")"));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/deleted_agents.php');
+
+    return $tags + ws_agent_deleted_tags($missing);
 }
 
 /**

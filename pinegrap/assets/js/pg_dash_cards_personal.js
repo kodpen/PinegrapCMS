@@ -312,7 +312,7 @@
         target.type = "number";
         target.min = "1";
         // The server drops a goal above this target (pg_dashboard_v2_goals_clean()).
-        target.max = "1000000000";
+        target.max = "1000000000000";
         target.step = "1";
         target.required = true;
         var stored = edit ? (list[edit.index] || {}) : null;

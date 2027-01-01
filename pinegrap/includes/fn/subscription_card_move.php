@@ -322,6 +322,8 @@ function pg_subscription_card_open($row, $return_url, array $io)
     $answer = call_user_func($io['call'], (string) $row['driver'], 'update_card', $driver_row);
     $url = pg_subscription_card_page_url($answer);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+
     if (($url === '') && pg_subscription_card_other_account($answer) && isset($io['return_to'])
         && pg_payment_can((string) $row['driver'], 'new_card')) {
         return pg_subscription_card_open_new($row, $driver_row, (string) $row['driver'], $io);

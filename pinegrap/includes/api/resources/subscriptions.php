@@ -91,6 +91,8 @@ function api_subscriptions_where($params, $owner) {
 // comes round again at the end.
 function api_subscriptions_list($params) {
 
+	api_subscriptions_open_or_fail();
+
 	$where = api_subscriptions_where($params, api_current_app()['owner']);
 
 	// The oldest change first; sort=newest walks the same pair the other way.
@@ -129,7 +131,7 @@ function api_subscriptions_list($params) {
 
 	$order_data = api_subscription_order_data_shown(api_current_scopes());
 
-	foreach (pg_subscription_rows_addresses(pg_subscription_rows_price_pending($rows)) as $row) {
+	foreach (api_subscription_rows_skip_ends(pg_subscription_rows_addresses(pg_subscription_rows_price_pending($rows))) as $row) {
 
 		$out[] = api_subscription_present($row, $order_data);
 
@@ -140,6 +142,8 @@ function api_subscriptions_list($params) {
 }
 
 function api_subscriptions_get($params) {
+
+	api_subscriptions_open_or_fail();
 
 	$where = array("s.id = '" . (int)$params['id'] . "'");
 
@@ -163,7 +167,7 @@ function api_subscriptions_get($params) {
 
 	$row['price_pending'] = pg_subscription_price_pending($row);
 
-	$row = pg_subscription_rows_addresses(array($row))[0];
+	$row = api_subscription_rows_skip_ends(pg_subscription_rows_addresses(array($row)))[0];
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_answers.php');
 

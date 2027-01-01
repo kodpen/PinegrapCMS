@@ -19,7 +19,6 @@ module: subscriptions
 - The operator's filters, order, refusal words and order cells; the API's row rule, 404 for another customer's row, dry run before the move, `updated_since` (every write stamps `updated_at`).
 
 ## What was left, and why?
-- The operator's notice after a cancel always says "it runs until the end of the period already paid", also for a past_due row that ends at the next run; the move's answer does not carry the status it left. Words only.
 - The list on `view_subscriptions.php` is sorted in the browser by Subscription, newest first, so the server's order (running rows by next charge, `subscriptions-operator-screen.md`) is not what staff see first. A choice of the list driver (`ui/list-table-order-side-lists.md`), not changed here.
 
 Related: commerce/subscriptions.md, commerce/subscriptions-account.md, commerce/subscriptions-operator-screen.md, commerce/subscriptions-resume-charge-date.md

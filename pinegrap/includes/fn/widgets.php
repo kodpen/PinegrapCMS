@@ -427,7 +427,8 @@ function _pg_sw_badge_html($row, $badge_column, $label_column)
 // would overwrite the second with the first one's output.
 //
 // $row           forms row, carrying whatever pg_sw_standard_sql() selected
-// $custom        identifier => array('data' => raw value, 'type' => …, 'wysiwyg' => …)
+// $custom        identifier => array('data' => raw value, 'type' => …, 'wysiwyg' => …,
+//                'rich_profile' => the filter of its rich text)
 // $extra         identifier => finished string (ids, the detail URL, widget state)
 // $extra_fields  identifier => array('type' => …) for a widget that carries a
 //                typed value of its own, so it reads a format suffix the same
@@ -494,12 +495,13 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
             $type = (string)$custom[$name]['type'];
             $data = (string)$custom[$name]['data'];
             if (!empty($custom[$name]['duration'])) $data = pg_duration_shown($data, $custom[$name]['duration']);
-            // Markup from a WYSIWYG area was typed by the submitter, so it is
-            // filtered rather than escaped. It is printed raw, so PHP open
+            // Markup from a WYSIWYG area is filtered rather than escaped, by
+            // who wrote the record (pg_record_rich_text_rows()); a value that
+            // does not say is a visitor's. It is printed raw, so PHP open
             // tags are defused before the page's PHP_REGIONS eval.
             if (!empty($custom[$name]['wysiwyg'])) {
                 $prepare_for_html = false;
-                $data = pg_defuse_php_tags(pg_sanitize_rich_text($data));
+                $data = pg_defuse_php_tags(pg_sanitize_rich_text($data, $custom[$name]['rich_profile'] ?? 'visitor'));
             }
         } else {
             // Not a field of this form. Left in place here and swept by the
@@ -1227,6 +1229,7 @@ function pg_sw_index_form_data($data_rows)
                     // existed, they are.
                     'translate' => (isset($data_row['field_translate']) && (string)$data_row['field_translate'] === '0') ? 0 : 1,
                 );
+                if (isset($data_row['rich_profile'])) $index[$form_id][$key]['rich_profile'] = (string)$data_row['rich_profile'];
                 // The value stays as stored; its token prints it shorter.
                 $unit = isset($data_row['field_coll_kind']) ? pg_duration_unit(pg_coll_field_kind($data_row['field_coll_kind'], $type)) : '';
                 if ($unit !== '') $index[$form_id][$key]['duration'] = $unit;
@@ -3084,7 +3087,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
 
     // Index the form's own fields under every identifier a designer might
     // write for them. Values stay raw — escaping happens once, at replace time.
-    $by_form = pg_sw_index_form_data($data_rows);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
+    $by_form = pg_sw_index_form_data(pg_record_rich_text_rows($data_rows));
     // The values as stored, for the links to another page: the list there
     // compares them with what it stores, not with a translation.
     $by_form_source = $by_form;
@@ -4804,7 +4808,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         // the record is this page's own words ('own').
         pg_sw_list_publish('form_record', $data_rows, array('translate' => !empty($cfg['translate_records']), 'own' => true));
 
-        $indexed = pg_sw_index_form_data($data_rows);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
+        $indexed = pg_sw_index_form_data(pg_record_rich_text_rows($data_rows));
         $custom  = isset($indexed[(int)$form_row['id']]) ? $indexed[(int)$form_row['id']] : array();
         $custom_source = $custom;
 
@@ -5288,11 +5293,10 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     // Before the sections: an order history without rows leaves the tree.
     // The sample account of a Preview (id 0) bought nothing.
     if ($logged_in && $viewer['id'] > 0) {
-        // A design without a place for the store credit shows it under the
-        // orders. Placed first: the bought access goes between the two.
-        pg_acct_place_store_credit($tree_decoded, $extras['sections']['store_credit']);
+        // What the design has no place for stands under the orders.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
-        pg_acct_place_bought_access($tree_decoded, pg_acct_bought_access_html(pg_order_access_bought($viewer['id'], date('Y-m-d'))));
+        pg_acct_place_bought_access($tree_decoded, pg_acct_unplaced_html($tree_decoded, $extras['sections'], $extras['notes']['__subscriptions_note'],
+            pg_acct_bought_access_html(pg_order_access_bought($viewer['id'], date('Y-m-d')))));
         // Only on an account page, as the bought access: not in a greeting
         // of a page header.
         $account_page = $tree_decoded;
@@ -7245,12 +7249,12 @@ function pg_sw_feed_creator_xml($name)
 
 // The full text of a feed item from the stored value $data of the field
 // with the RSS role "content", as the record page prints it: rich text
-// ($type 'html') through pg_sanitize_rich_text() with its {path}
-// placeholders filled, any other text escaped with its line breaks kept.
+// ($type 'html') through pg_sanitize_rich_text() in the record's $profile
+// (pg_record_rich_text_profile()) with its {path} placeholders filled, any other text escaped with its line breaks kept.
 // Addresses are made absolute against $site (scheme and host) and
 // $base_path (the site's path), since a reader shows the text away from
 // the site. '' for an empty value. Pure.
-function pg_feed_content_html($data, $type, $site, $base_path)
+function pg_feed_content_html($data, $type, $site, $base_path, $profile = 'visitor')
 {
     $data = is_scalar($data) ? (string)$data : '';
     if (trim($data) === '') {
@@ -7261,7 +7265,7 @@ function pg_feed_content_html($data, $type, $site, $base_path)
     if ((string)$type !== 'html') {
         return nl2br(h(trim($data)));
     }
-    $html = function_exists('pg_sanitize_rich_text') ? pg_sanitize_rich_text($data) : h($data);
+    $html = function_exists('pg_sanitize_rich_text') ? pg_sanitize_rich_text($data, $profile) : h($data);
     $html = preg_replace('#(\s(?:href|src)=["\'])\{path\}#i', '$1' . $base, $html);
     // A root-relative address takes the site; one relative to the site's
     // path (no scheme, no slash, no fragment or query alone) takes the base.
@@ -7307,7 +7311,8 @@ function pg_feed_item_content_xml($form_id, $field_id, $teaser, $site)
         return '';
     }
     $base_path = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
-    return pg_feed_content_encoded_xml(pg_feed_content_html($row['data'], isset($row['type']) ? $row['type'] : '', $site, $base_path));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
+    return pg_feed_content_encoded_xml(pg_feed_content_html($row['data'], isset($row['type']) ? $row['type'] : '', $site, $base_path, pg_record_rich_text_profile($form_id)));
 }
 
 // The namespace declarations a feed's <rss> element needs for the elements
@@ -10568,9 +10573,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $st_addresses = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
     $st_back_orders = pg_pack_back_order_addresses(array_column(is_array($st_dates) ? $st_dates : array(), 'id'));
+    $st_waits = pg_sw_order_addresses_wait(array_column(is_array($st_dates) ? $st_dates : array(), 'id'));
     foreach ((is_array($st_dates) ? $st_dates : array()) as $_d) {
         $_st_id = (int)$_d['id'];
-        $st_addresses[$_st_id] = array(
+        $st_addresses[$_st_id] = ($st_waits[$_st_id] ?? array()) + array(
             'name'             => trim($_d['first_name'] . ' ' . $_d['last_name']),
             'ship_date'        => (string)$_d['ship_date'],
             'delivery_date'    => (string)$_d['delivery_date'],

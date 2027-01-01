@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
+
 /**
  * The paid renewals of subscriptions that have an order, in the order they
  * were charged, each with the product of its order's first line.
@@ -75,27 +77,28 @@ function pg_subscription_folder_access_left($row, array $charged)
 }
 
 /**
- * Those of them whose folders are still to be closed: not the ones the
- * history says were closed (folder_closed) since the product was left. What
- * the shop opened again by hand after that stays open.
+ * The latest charge, skip or skip taken back of a subscription before one of
+ * its events.
  *
- * @param int   $id
- * @param int[] $left pg_subscription_folder_access_left()
- * @return int[] order ids
+ * @param int $id
+ * @param int $event_id
+ * @return array|null kind and detail
  */
-function pg_subscription_folder_access_due($id, array $left)
+function pg_subscription_folder_access_before($id, $event_id)
 {
-    $closed = $left ? (int) db_value("SELECT MAX(id) FROM subscription_events WHERE (subscription_id = '" . (int) $id . "') AND (kind = 'folder_closed')") : 0;
+    $event = db_item("SELECT kind, detail FROM subscription_events
+        WHERE (subscription_id = '" . (int) $id . "') AND (kind IN ('renewed', 'skipped', 'skip_taken_back')) AND (id < '" . (int) $event_id . "')
+        ORDER BY id DESC LIMIT 1");
 
-    return array_keys(array_filter($left, function ($event_id) use ($closed) {
-        return $event_id > $closed;
-    }));
+    return is_array($event) ? $event : null;
 }
 
 /**
  * Closes the folders of the products a subscription has left, called by the
- * write of each paid renewal. A change charged before this was done at all is
- * caught up with at the next one.
+ * write of each paid renewal: those this charge left. A folder that stayed
+ * open then, as another purchase gave it, closes with that one, and what the
+ * shop opens by hand afterwards stays open. After a skipped delivery the folder
+ * has closed with the skip, and the charge closes nothing.
  *
  * @param int $id
  * @param int $order_id the renewal's order, 0 when it could not be written:
@@ -107,7 +110,12 @@ function pg_subscription_folder_access_changed($id, $order_id)
     $id = (int) $id;
     $charged = ((int) $order_id > 0) ? pg_subscription_folder_access_charged(array($id))[$id] ?? array() : array();
     $row = $charged ? db_item(pg_subscription_folder_access_sql("s.id = '" . $id . "'")) : null;
-    $due = is_array($row) ? pg_subscription_folder_access_due($id, pg_subscription_folder_access_left($row, $charged)) : array();
+    $due = is_array($row) ? array_keys(pg_subscription_folder_access_left($row, $charged), (int) end($charged)['event_id'], true) : array();
+
+    if ($due && ((string) (pg_subscription_folder_access_before($id, end($charged)['event_id'])['kind'] ?? '') === 'skipped')) {
+        return 0;
+    }
+
     $folders = $due ? pg_subscription_folder_access_close($row, $due) : array();
 
     if ($folders) {
@@ -121,10 +129,13 @@ function pg_subscription_folder_access_changed($id, $order_id)
 /**
  * The products whose folder access would end at the next charge, were it made
  * with this product: what pg_subscription_folder_access_changed() will close
- * and the customer then has no other way into. A right on a folder above, a
+ * and the customer then has no other way into. While a skip stands it is what
+ * ends on the day left out and that charge would not open again; nothing once
+ * that day has gone by. A right on a folder above, a
  * folder that is not private and a staff account lose nothing. Writes nothing.
  *
- * @param array $row        the subscriptions row: id, next_charge_at
+ * @param array $row        the subscriptions row: id, status, next_charge_at,
+ *                          period
  * @param int   $product_id the product changed to
  * @return string[] product names, none when nothing closes
  */
@@ -133,16 +144,25 @@ function pg_subscription_folder_access_closing($row, $product_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 
     $id = (int) $row['id'];
-    $day = date('Y-m-d', (int) $row['next_charge_at']);
     $first = db_item(pg_subscription_folder_access_sql("s.id = '" . $id . "'"));
 
     if (!is_array($first)) {
         return array();
     }
 
+    // Paused past its charge day, it is charged on the day a resume gives it.
+    $resumed = ((string) $row['status'] === 'paused') ? pg_subscription_transition_fields($first + $row, 'active', time()) : null;
+    $day = date('Y-m-d', (int) ($resumed['next_charge_at'] ?? $row['next_charge_at']));
+
+    $skipped = pg_subscription_skip_left_out($first);
+
+    if (($skipped !== '') && ($skipped < date('Y-m-d'))) {
+        return array();
+    }
+
     $charged = pg_subscription_folder_access_charged(array($id))[$id] ?? array();
     $charged[] = array('event_id' => PHP_INT_MAX, 'order_id' => 0, 'product_id' => (int) $product_id);
-    $due = pg_subscription_folder_access_due($id, pg_subscription_folder_access_left($first, $charged));
+    $due = array_keys(pg_subscription_folder_access_left($first, $charged), PHP_INT_MAX, true);
     $new = (int) db_value("SELECT private_folder FROM products WHERE (id = '" . (int) $product_id . "') AND (grant_private_access = '1')");
     $sold = array_column($charged, 'product_id', 'order_id');
     $products = array();
@@ -161,7 +181,7 @@ function pg_subscription_folder_access_closing($row, $product_id)
         $own = $rights[$given['folder']] ?? null;
         unset($rights[$given['folder']]);
 
-        if (!$own || ((int) $own['aclfolder_rights'] !== 1) || !pg_order_access_folder_given(array($own), $day) || pg_order_access_folder_given($rights, $day)) {
+        if (!$own || ((int) $own['aclfolder_rights'] !== 1) || !pg_order_access_folder_given(array($own), ($skipped !== '') ? $skipped : $day) || pg_order_access_folder_given($rights, $day)) {
             continue;
         }
 

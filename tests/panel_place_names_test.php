@@ -211,7 +211,7 @@ function test_panel_place_names_messages_mail_and_agents()
 		array('includes/fn/whatsapp_forms.php', 'WhatsApp is not set up: no message is sent until the WhatsApp account is saved and switched on on its page of Connections.', $connections),
 		array('includes/fn/feedback_whatsapp.php', 'WhatsApp is not set up: the surveys wait until the WhatsApp account is saved and switched on on its page of Connections.', $connections),
 		array('includes/fn/mail_queue.php', 'The server cannot send e-mail with PHP mail(). Set up an SMTP server in Site Settings › E-mail › How e-mail leaves.', 'Site Ayarları › E-posta › E-posta nasıl gönderilir'),
-		array('edit_email_campaign.php', 'The test could not be sent ({var:1}): check the campaign mail server in Site Settings › E-mail › Campaign mail.', 'Site Ayarları › E-posta › Kampanya e-postası'),
+		array('includes/fn/campaign_test_send.php', 'The test could not be sent ({var:1}): check the campaign mail server in Site Settings › E-mail › Campaign mail.', 'Site Ayarları › E-posta › Kampanya e-postası'),
 		array('includes/workspace/site_keeper.php', 'Turn on "Works only on what it is asked" for this agent first (System tools › Application Access, the application\'s AI agent tab).', 'Sistem Araçları › Uygulama Erişimi'),
 		array('includes/fn/designer_ai_photo.php', 'It is set up in Site Settings › Assistants and agents › Pinegrap AI.', 'Site Ayarları › Asistanlar ve ajanlar › Pinegrap AI'),
 	));

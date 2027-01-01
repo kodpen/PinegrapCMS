@@ -26,7 +26,8 @@ description: Money of an order refunded through its payment service by an assist
 - A request that died in the step: the chain does not run it again.
 
 ## What follows a full refund?
-- The order is cancelled by `pg_order_refund_follow()`, so `refund` lifts `order_open` for a later step (`lifts` of `ws_change_types()`). The answer names the units put back, the contact group, the booking, the subscriptions, and a mail that did not go.
+- The order is cancelled by `pg_order_refund_follow()` (when: `commerce/order-refund-cancels.md`), so `refund` lifts `order_open` for a later step (`lifts` of `ws_change_types()`). The answer names the units put back, the contact group, the booking, the subscriptions, and a mail that did not go.
+- The card names before the press the subscriptions that end with the order, the answer what gift cards and store credit paid and is still to be returned (#24230).
 
 ## Does it pay twice?
 - No: two processes at one moment sent one refund, the whole and a part (confirmed 1, 2026-12-27), `tests/helpers/order_money_press_run.php`.

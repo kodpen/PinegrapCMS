@@ -304,19 +304,22 @@ function pg_credit_refund_cancel_mail_body($data)
  * What of the payment money a cancelled order owes went back already, as a
  * payment out of a till recorded for the order. What the order's refunds count
  * as money given back comes off it: such a payment may only record one of
- * them. Pure.
+ * them, unless the order in time says that it is none (erp_order_paid_back_apart()).
+ * Pure.
  *
  * @param int $paid_out the payments out recorded for the order
  * @param int $refunded orders.refunded_amount
  * @param int $credit   the part of it given as store credit
  * @param int $owed     the payment money the order still owes
+ * @param array $told   erp_order_paid_back_apart()
  * @return int minor units, never above what is owed
  */
-function pg_credit_refund_sent_part($paid_out, $refunded, $credit, $owed)
+function pg_credit_refund_sent_part($paid_out, $refunded, $credit, $owed, array $told = array())
 {
     $counted = max(0, (int) $refunded - max(0, (int) $credit));
+    $beyond = (int) $paid_out - $counted - (int) ($told['waits'] ?? 0);
 
-    return max(0, min((int) $owed, (int) $paid_out - $counted));
+    return max(0, min((int) $owed, max($beyond, (int) ($told['apart'] ?? 0))));
 }
 
 /**
@@ -350,8 +353,10 @@ function pg_credit_refund_cancel_owed(array $order, array $owed)
         $paid_out = array_sum(array_column(erp_store_credit_receipts($order_id, $money['currency'], (float) $money['rate']), 'out'));
 
         if ($paid_out > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/paid_back_apart.php');
             $sent = pg_credit_refund_sent_part($paid_out, (int) round((float) ($order['refunded_amount'] ?? 0)),
-                pg_schema_has('order_refunds', 'refund_type') ? erp_store_credit_refunded($order_id) : 0, (int) $owed['payment']);
+                pg_schema_has('order_refunds', 'refund_type') ? erp_store_credit_refunded($order_id) : 0, (int) $owed['payment'],
+                erp_order_paid_back_apart($order, $money['currency'], (float) $money['rate']));
         }
     }
 
@@ -403,7 +408,8 @@ function pg_credit_refund_sent_text()
  * @return array ok, error, card_id, amount, credit, mailed; without that
  *               confirmation also code 'money_elsewhere' and elsewhere
  *               (pg_refund_elsewhere()); code 'refund_unclear' and attempt
- *               (its id) while a refund attempt of the order is open
+ *               (its id) while a refund attempt of the order is open; code
+ *               'order_busy' while it is being restored
  */
 function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null, $money_elsewhere = null)
 {
@@ -411,19 +417,28 @@ function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null, $
         return array('ok' => false, 'error' => $error, 'card_id' => 0, 'amount' => 0, 'credit' => 0, 'mailed' => false);
     };
 
-    // Under the order's payment refund lock, which every refund that adds to
-    // refunded_amount takes: the money owed is read after any refund under
-    // way has written its amount. No return lock is taken after it, so the
-    // order every caller keeps (return lock, then payment lock) holds.
+    // Against a restore of the order first: one that had looked before the
+    // credit was given would take the order back with its money gone.
+    if (!pg_order_cancel_lock((int) $order_id)) {
+        return array('code' => 'order_busy') + $fail(pg_order_cancel_busy_message());
+    }
+
+    // Then under the order's payment refund lock, which every refund that
+    // adds to refunded_amount takes: the money owed is read after any refund
+    // under way has written its amount. No return lock is taken after it, so
+    // the order every caller keeps (return lock, then payment lock) holds.
     $lock = pg_payment_refund_lock_name((int) $order_id);
 
     if (!pg_payment_refund_locks_take(array($lock), pg_payment_refund_lock_wait())) {
+        pg_order_cancel_unlock((int) $order_id);
+
         return $fail(lang('A refund is being sent for this order. Try again in a moment.'));
     }
 
     $result = pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown, $money_elsewhere);
 
     pg_payment_refund_locks_release(array($lock));
+    pg_order_cancel_unlock((int) $order_id);
 
     if ($result['ok']) {
         $result['mailed'] = pg_credit_refund_cancel_mail($result['order'], $result['amount'], $result['credit']);

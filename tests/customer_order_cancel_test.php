@@ -264,11 +264,27 @@ function test_customer_order_cancel_bought_label()
 	pg_assert_false(strpos($source, 'FROM shipping_tracking_numbers') !== false, 'and no second one');
 }
 
+// A parcel closed for the buyer to fetch closes the order as a bought label does.
+function test_customer_order_cancel_parcel_closed_for_pickup()
+{
+	$closed = array('pickup_closed' => true);
+
+	pg_assert_same('parcel_ready', _coc_reason(array(array(), array()), $closed));
+	pg_assert_same('', _coc_answer(array(array(), array()), $closed)['line'], 'no line is named');
+	pg_assert_same('parcel_ready', _coc_reason(array(array()), $closed + array('paid' => false)), 'paid or not');
+	pg_assert_same('handed_over', _coc_reason(array(array('handed_over' => true), array()), $closed), 'behind what is told as fetched');
+	pg_assert_same('label_ready', _coc_reason(array(array()), $closed + array('label' => true)), 'and behind a label');
+	pg_assert_same('parcel_ready', _coc_reason(array(array()), $closed + array('approved' => 'Cup')), 'before a proof');
+	pg_assert_same('', _coc_reason(array(array()), $closed + array('goods_close' => false)), 'lifted with shipped');
+	pg_assert_same('', _coc_reason(array(array()), array('pickup_closed' => false)));
+	pg_assert_contains('$goods_close && pg_pack_order_pickup_closed($order_id)', pg_test_function_source('pg_customer_order_cancel_answer'));
+}
+
 // Every reason has its own words, said alike wherever they stand.
 function test_customer_order_cancel_words()
 {
 	$seen = array();
-	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'label_ready', 'handed_over', 'shipped', 'proof_approved') as $reason) {
+	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'label_ready', 'handed_over', 'parcel_ready', 'shipped', 'proof_approved') as $reason) {
 		$text = pg_customer_order_cancel_text(array('can' => false, 'reason' => $reason, 'line' => 'A <b> & C', 'url' => ''));
 		pg_assert_true($text !== '' && !isset($seen[$text]), $reason . ' has its own sentence');
 		$seen[$text] = true;
@@ -350,7 +366,7 @@ function test_customer_order_cancel_refused_before_anything_is_done()
 		return;
 	}
 
-	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'label_ready', 'handed_over', 'shipped') as $reason) {
+	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'label_ready', 'handed_over', 'parcel_ready', 'shipped') as $reason) {
 		$result = _coc_run(false, null, $reason);
 		pg_assert_same(($reason === 'shipped') ? 'shipped' : 'closed', $result['status'], $reason);
 		pg_assert_same('why ' . $reason, $result['message'], $reason . ': said in the page\'s words');

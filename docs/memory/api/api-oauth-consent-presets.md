@@ -5,7 +5,7 @@ description: OAuth consent screen presets (Workspace, Design, Content, Store, Ac
 
 ## What does the consent screen tick?
 - A preset, picked by a link to the same page (`pg_oauth_preset`, no script): Workspace, Design, Content, Store, Accounting, All (`pg_oauth_consent_presets()` in includes/oauth/rules.php). None named, or an unknown one, opens as All.
-- The boxes ticked are the preset's scopes the client asked for (`pg_oauth_consent_ticked()`); the person may tick any other box the client asked for. Before #1716 every asked box was ticked. A box the site's sign-in application does not hold is not there, and the screen says so for the Workspace and the Tasks (`api-mcp-missing-permission.md`).
+- The boxes ticked are the preset's scopes the client asked for (`pg_oauth_consent_ticked()`); the person may tick any other box the client asked for. Before #1716 every asked box was ticked. A box the site's sign-in application does not hold is not there, and the screen names it: the Workspace and the Tasks in a notice (`api-mcp-missing-permission.md`), the others in one line (`api-oauth-consent-not-held.md`).
 
 ## What does each preset hold?
 - Every preset: `workspace:read/write`, `tasks:read/write`, so the client can always propose a record change as a card (`workspace.changes.propose`, workspace/workspace-change-proposals.md).
@@ -15,6 +15,7 @@ description: OAuth consent screen presets (Workspace, Design, Content, Store, Ac
 - The presets are the MCP tool profiles (#2422): no per-connection tool groups, no schema.
 
 ## Why is no record write ticked?
+- Deleting for good is a permission of its own, ticked by hand alone (`api-permanent-delete-permission.md`).
 - Owner, 2026-10-24: direct record writes by AI apps stay possible, but presets leave them unticked; the person ticks one by hand. No OAuth ceiling or column against them.
 - A client asking for record writes only gets no box ticked: Allow refuses with `access_denied` until the person ticks one.
 - tests/oauth_consent_presets_test.php guards: the propose writes in every preset, no other write, known scopes, the store, design and content groups existing with a read.

@@ -1467,10 +1467,11 @@ function ws_guest_refs($bodies)
 /**
  * The applications whose lines a guest reads: Claude's, Pinegrap AI's and
  * every registry agent's (ws_agents, any status, so earlier lines of a
- * paused agent stay). Any other application (CI, an integration) is left
- * out. Read once per request.
+ * paused agent stay; ws_agents_deleted, for the lines of its time). Any other
+ * application (CI, an integration) is left out. Read once per request.
  *
- * @return array app_id => name, tag (@handle), badge, role, model
+ * @return array app_id => name, tag (@handle), badge, role, model, and eras
+ *               (ws_agent_eras()) where an agent of it was deleted
  */
 function ws_guest_agent_apps()
 {
@@ -1481,6 +1482,7 @@ function ws_guest_agent_apps()
     }
 
     $apps = array();
+    $live = array();
     $claude_facts = array('role' => '', 'model' => '');
 
     if (function_exists('ws_agents_ready') && ws_agents_ready()) {
@@ -1493,11 +1495,22 @@ function ws_guest_agent_apps()
 
             if ($row['kind'] === 'claude') {
                 $claude_facts = $facts;
-            } elseif (((int) $row['app_id'] > 0) && !isset($apps[(int) $row['app_id']])) {
+                continue;
+            }
+
+            $live[(int) $row['app_id']][] = $row;
+
+            if (((int) $row['app_id'] > 0) && !isset($apps[(int) $row['app_id']])) {
                 $name = trim((string) $row['name']);
                 $apps[(int) $row['app_id']] = array('name' => ($name !== '') ? $name : '@' . $row['handle'], 'tag' => '@' . $row['handle'], 'badge' => lang('AI agent'), 'by_answer' => ($row['kind'] === 'model')) + $facts;
             }
         }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/deleted_agents.php');
+
+    foreach (ws_agents_deleted() as $app_id => $rows) {
+        $apps[$app_id] = ($apps[$app_id] ?? ws_guest_agent_gone(end($rows))) + array('eras' => ws_agent_eras($live[$app_id] ?? array(), $rows));
     }
 
     $claude_app_id = (function_exists('ws_claude_schema_ready') && ws_claude_schema_ready()) ? (int) ws_claude_config()['app_id'] : 0;
@@ -1512,6 +1525,50 @@ function ws_guest_agent_apps()
     }
 
     return $apps;
+}
+
+/**
+ * A deleted agent as the guest reads it: its old name and @handle, and the
+ * word that it was deleted. Pure but for lang().
+ *
+ * @param array $row ws_agents_deleted row
+ * @return array ws_guest_agent_apps()'s entry, with gone
+ */
+function ws_guest_agent_gone($row)
+{
+    return array('name' => ws_agent_deleted_name($row), 'tag' => '@' . $row['handle'], 'badge' => lang('AI agent'),
+        'by_answer' => ($row['kind'] === 'model'), 'role' => '', 'model' => '', 'gone' => lang('Deleted'));
+}
+
+/**
+ * When each application's lines are an agent's, for every place that asks
+ * whether a guest reaches one.
+ *
+ * @return array app_id => array(from, until)[] (ws_agent_times())
+ */
+function ws_guest_agent_times()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/deleted_agents.php');
+
+    return array_map(function ($app) {
+        return isset($app['eras']) ? ws_agent_times($app['eras']) : array(array(0, 0));
+    }, ws_guest_agent_apps());
+}
+
+/**
+ * The agent a line the guest reads is by: the one its application was when
+ * it was written. Pure but for lang().
+ *
+ * @param array $apps ws_guest_agent_apps()
+ * @param array $row  sender_id, created_at
+ * @return array ws_guest_agent_apps()'s entry, a deleted one's with gone
+ */
+function ws_guest_agent_of($apps, $row)
+{
+    $app = $apps[(int) $row['sender_id']];
+    $era = isset($app['eras']) ? ws_agent_era_at($app['eras'], (int) $row['created_at']) : null;
+
+    return ($era && ($era['until'] > 0)) ? ws_guest_agent_gone($era['row']) : $app;
 }
 
 /**
@@ -1541,12 +1598,12 @@ function ws_guest_agent_facts($row, $roles)
  * assistant, an MCP agent's answer kept in its asker's name). Lines of other
  * applications, system lines and every other kind are not the guest's. Pure.
  *
- * @param array $row        sender_kind, sender_id, kind
- * @param int[] $agent_apps ws_guest_agent_apps() keys
+ * @param array $row        sender_kind, sender_id, kind, created_at
+ * @param array $agent_times ws_guest_agent_times()
  * @param bool  $mcp_answer the message is an MCP agent's answer
  * @return string person | guest | agent | ''
  */
-function ws_guest_line_sender($row, $agent_apps, $mcp_answer = false)
+function ws_guest_line_sender($row, $agent_times, $mcp_answer = false)
 {
     if (!in_array((string) ($row['kind'] ?? ''), array('message', 'decision', 'note', 'task'), true)) {
         return '';
@@ -1561,7 +1618,9 @@ function ws_guest_line_sender($row, $agent_apps, $mcp_answer = false)
 
         case 'app':
             // An agent's task card reads like a person's (title, state, due).
-            return in_array((int) ($row['sender_id'] ?? 0), array_map('intval', (array) $agent_apps), true) ? 'agent' : '';
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/deleted_agents.php');
+
+            return ws_agent_times_hold($agent_times[(int) ($row['sender_id'] ?? 0)] ?? array(), (int) ($row['created_at'] ?? 0)) ? 'agent' : '';
     }
 
     return '';
@@ -1574,15 +1633,15 @@ function ws_guest_line_sender($row, $agent_apps, $mcp_answer = false)
  * after its clear floor, not deleted. A live page is never served here.
  * The page's payload and the file address both ask it. Pure.
  *
- * @param array|null|false $row        id, channel_id, deleted_at, sender_kind, sender_id, kind, file_id
+ * @param array|null|false $row        id, channel_id, deleted_at, created_at, sender_kind, sender_id, kind, file_id
  * @param int              $channel_id the guest's room
  * @param int              $floor      ws_guest_room_floor()
- * @param int[]            $agent_apps ws_guest_agent_apps() keys
+ * @param array            $agent_times ws_guest_agent_times()
  * @param bool             $mcp_answer the message is an MCP agent's answer
  * @param bool             $page       the file is a live page (ws_page_is_page())
  * @return bool
  */
-function ws_guest_file_reached($row, $channel_id, $floor, $agent_apps, $mcp_answer = false, $page = false)
+function ws_guest_file_reached($row, $channel_id, $floor, $agent_times, $mcp_answer = false, $page = false)
 {
     if (!is_array($row) || $page || ((int) ($row['file_id'] ?? 0) <= 0) || ((int) ($row['deleted_at'] ?? 0) !== 0)) {
         return false;
@@ -1592,7 +1651,7 @@ function ws_guest_file_reached($row, $channel_id, $floor, $agent_apps, $mcp_answ
         return false;
     }
 
-    return in_array(ws_guest_line_sender($row, $agent_apps, $mcp_answer), array('person', 'agent'), true);
+    return in_array(ws_guest_line_sender($row, $agent_times, $mcp_answer), array('person', 'agent'), true);
 }
 
 /**
@@ -1602,14 +1661,14 @@ function ws_guest_file_reached($row, $channel_id, $floor, $agent_apps, $mcp_answ
  * answer to it (a guest's parent_id is any id they send) quotes nothing.
  * Pure.
  *
- * @param array|null|false $row        id, channel_id, deleted_at, sender_kind, sender_id, kind
+ * @param array|null|false $row        id, channel_id, deleted_at, created_at, sender_kind, sender_id, kind
  * @param int              $channel_id the guest's room
  * @param int              $floor      ws_guest_room_floor()
- * @param int[]            $agent_apps ws_guest_agent_apps() keys
+ * @param array            $agent_times ws_guest_agent_times()
  * @param bool             $mcp_answer the message is an MCP agent's answer
  * @return bool
  */
-function ws_guest_quote_reached($row, $channel_id, $floor, $agent_apps, $mcp_answer = false)
+function ws_guest_quote_reached($row, $channel_id, $floor, $agent_times, $mcp_answer = false)
 {
     if (!is_array($row) || ((int) ($row['deleted_at'] ?? 0) !== 0) || !in_array((string) ($row['kind'] ?? ''), array('message', 'decision', 'note'), true)) {
         return false;
@@ -1619,7 +1678,7 @@ function ws_guest_quote_reached($row, $channel_id, $floor, $agent_apps, $mcp_ans
         return false;
     }
 
-    return ws_guest_line_sender($row, $agent_apps, $mcp_answer) !== '';
+    return ws_guest_line_sender($row, $agent_times, $mcp_answer) !== '';
 }
 
 /**
@@ -1668,24 +1727,24 @@ function ws_guest_canvas_view($state)
  * room, after its clear floor, not deleted, its file a page the routes
  * wrote and no larger than the frame takes. Pure.
  *
- * @param array|null|false $row        id, channel_id, deleted_at, sender_kind, sender_id, kind, file_id
+ * @param array|null|false $row        id, channel_id, deleted_at, created_at, sender_kind, sender_id, kind, file_id
  * @param int              $channel_id the guest's room
  * @param int              $floor      ws_guest_room_floor()
- * @param int[]            $agent_apps ws_guest_agent_apps() keys
+ * @param array            $agent_times ws_guest_agent_times()
  * @param bool             $page       the file is a live page (ws_page_is_page())
  * @param int              $size       the file's size in bytes
  * @param int              $max        the frame's limit (PG_GUARDED_FRAME_MAX_BYTES)
  * @return bool
  */
-function ws_guest_page_reached($row, $channel_id, $floor, $agent_apps, $page, $size, $max)
+function ws_guest_page_reached($row, $channel_id, $floor, $agent_times, $page, $size, $max)
 {
     if (!$page || ((int) $size <= 0) || ((int) $size > (int) $max) || !is_array($row) || ((string) ($row['sender_kind'] ?? '') !== 'app')) {
         return false;
     }
 
     // The same reach as a file's, with the page let through.
-    return ws_guest_file_reached($row, $channel_id, $floor, $agent_apps, false, false)
-        && (ws_guest_line_sender($row, $agent_apps) === 'agent');
+    return ws_guest_file_reached($row, $channel_id, $floor, $agent_times, false, false)
+        && (ws_guest_line_sender($row, $agent_times) === 'agent');
 }
 
 /**
@@ -1715,7 +1774,7 @@ function ws_guest_page_send($context, $message_id, $server)
 
     $channel_id = (int) $context['channel']['id'];
     $floor = ws_guest_room_floor($channel_id);
-    $row = db_item("SELECT m.id, m.channel_id, m.deleted_at, m.sender_kind, m.sender_id, m.kind, m.file_id, f.name AS stored_name, f.size AS stored_size
+    $row = db_item("SELECT m.id, m.channel_id, m.deleted_at, m.created_at, m.sender_kind, m.sender_id, m.kind, m.file_id, f.name AS stored_name, f.size AS stored_size
         FROM ws_messages m
         INNER JOIN files f ON f.id = m.file_id
         WHERE m.id = '" . (int) $message_id . "' AND " . ws_guest_message_reach_sql($channel_id, $floor, 'm.') . "
@@ -1723,7 +1782,7 @@ function ws_guest_page_send($context, $message_id, $server)
 
     $page = is_array($row) && pg_guarded_frame_is_page_name((string) $row['stored_name']) && ws_page_is_page((int) $row['file_id']);
 
-    if (!ws_guest_page_reached($row, $channel_id, $floor, array_keys(ws_guest_agent_apps()), $page, is_array($row) ? (int) $row['stored_size'] : 0, PG_GUARDED_FRAME_MAX_BYTES)) {
+    if (!ws_guest_page_reached($row, $channel_id, $floor, ws_guest_agent_times(), $page, is_array($row) ? (int) $row['stored_size'] : 0, PG_GUARDED_FRAME_MAX_BYTES)) {
         $refuse();
     }
 
@@ -1749,20 +1808,34 @@ function ws_guest_page_send($context, $message_id, $server)
  * The WHERE part of the senders a guest reads: people, guests and the
  * applications of ws_guest_agent_apps(). Pure.
  *
- * @param int[]  $agent_apps
+ * @param array  $agent_times ws_guest_agent_times()
  * @param string $alias table prefix with its dot, e.g. 'm.'
  * @return string
  */
-function ws_guest_lines_sql($agent_apps, $alias = '')
+function ws_guest_lines_sql($agent_times, $alias = '')
 {
-    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $agent_apps), function ($id) { return $id > 0; })));
-    $people = $alias . "sender_kind IN ('user', 'guest')";
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/deleted_agents.php');
 
-    if (empty($ids)) {
-        return $people;
+    $ids = array();
+    $parts = array($alias . "sender_kind IN ('user', 'guest')");
+
+    foreach ($agent_times as $app_id => $times) {
+        if (((int) $app_id <= 0) || !$times) {
+            continue;
+        }
+
+        if ($times === array(array(0, 0))) {
+            $ids[] = (int) $app_id;
+        } else {
+            $parts[] = '(' . $alias . "sender_kind = 'app' AND " . $alias . "sender_id = '" . (int) $app_id . "' AND " . ws_agent_times_sql($times, $alias . 'created_at') . ')';
+        }
     }
 
-    return '(' . $people . ' OR (' . $alias . "sender_kind = 'app' AND " . $alias . 'sender_id IN (' . implode(',', $ids) . ')))';
+    if ($ids) {
+        $parts[] = '(' . $alias . "sender_kind = 'app' AND " . $alias . 'sender_id IN (' . implode(',', $ids) . '))';
+    }
+
+    return (count($parts) === 1) ? $parts[0] : '(' . implode(' OR ', $parts) . ')';
 }
 
 /**
@@ -1807,12 +1880,12 @@ function ws_guest_row_shown($row, $traces)
  *
  * @param int   $channel_id
  * @param int   $floor      ws_guest_room_floor()
- * @param int[] $agent_apps
+ * @param array $agent_times ws_guest_agent_times()
  * @return string SQL
  */
-function ws_guest_rows_sql($channel_id, $floor, $agent_apps)
+function ws_guest_rows_sql($channel_id, $floor, $agent_times)
 {
-    return "channel_id = '" . (int) $channel_id . "' AND kind IN ('message', 'decision', 'note', 'task') AND " . ws_guest_lines_sql($agent_apps) . "
+    return "channel_id = '" . (int) $channel_id . "' AND kind IN ('message', 'decision', 'note', 'task') AND " . ws_guest_lines_sql($agent_times) . "
         AND id > '" . (int) $floor . "'";
 }
 
@@ -1828,7 +1901,7 @@ function ws_guest_has_earlier($context, $first)
     $channel_id = (int) $context['channel']['id'];
 
     return ((int) $first > 0) && ((int) db_value("SELECT id FROM ws_messages WHERE "
-        . ws_guest_rows_sql($channel_id, ws_guest_room_floor($channel_id), array_keys(ws_guest_agent_apps())) . "
+        . ws_guest_rows_sql($channel_id, ws_guest_room_floor($channel_id), ws_guest_agent_times()) . "
         AND " . ws_guest_deleted_sql(ws_message_delete_trace_from()) . " AND id < '" . (int) $first . "' LIMIT 1") > 0);
 }
 
@@ -1901,7 +1974,7 @@ function ws_guest_earlier_changed($context, $from, $first, $signature)
 
     $since = max(1, $read['changed']);
     // A task card changes in ws_tasks and touches no message.
-    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_messages WHERE " . ws_guest_rows_sql($channel_id, $floor, array_keys(ws_guest_agent_apps())) . "
+    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_messages WHERE " . ws_guest_rows_sql($channel_id, $floor, ws_guest_agent_times()) . "
         AND id >= '" . (int) $from . "' AND id < '" . (int) $first . "'
         AND (GREATEST(edited_at, deleted_at, touched_at, marked_at) >= '" . $since . "'
             OR (kind = 'task' AND task_id IN (SELECT id FROM ws_tasks WHERE updated_at >= '" . $since . "')))
@@ -1943,11 +2016,12 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
     // version the team keeps (eras.php).
     $floor = ws_guest_room_floor($channel_id);
     $agent_apps = ws_guest_agent_apps();
+    $agent_times = ws_guest_agent_times();
 
     // Files sent together are drawn as one message (ws_file_groups.php).
     $group_column = ws_file_group_ready() ? ', file_group' : '';
     $columns = "id, channel_id, deleted_at, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name, edited_at, created_at" . $group_column;
-    $where = ws_guest_rows_sql($channel_id, $floor, array_keys($agent_apps)) . " AND " . ws_guest_deleted_sql(ws_message_delete_trace_from());
+    $where = ws_guest_rows_sql($channel_id, $floor, $agent_times) . " AND " . ws_guest_deleted_sql(ws_message_delete_trace_from());
     $only = ((int) ($span['before'] ?? 0) > 0) ? " AND id < '" . (int) $span['before'] . "'" : '';
 
     if (isset($span['ids'])) {
@@ -2057,7 +2131,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
 
     foreach ($rows as $row) {
         $id = (int) $row['id'];
-        $line = ws_guest_line_sender($row, array_keys($agent_apps), isset($mcp[$id]));
+        $line = ws_guest_line_sender($row, $agent_times, isset($mcp[$id]));
 
         if ($line === '') {
             continue;
@@ -2069,6 +2143,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
         $body = (string) $row['body'];
         $badge = '';
         $facts = array('role' => '', 'model' => '');
+        $gone = '';
 
         if ($agent && isset($mcp[$id])) {
             // Under the agent's own name, without the line naming its tool.
@@ -2077,12 +2152,14 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
             $body = $view['text'];
             $badge = lang('MCP agent');
         } elseif ($agent) {
-            $sender = array('name' => $agent_apps[(int) $row['sender_id']]['name']) + ws_app_sender((int) $row['sender_id']);
-            $badge = $agent_apps[(int) $row['sender_id']]['badge'];
+            $writer = ws_guest_agent_of($agent_apps, $row);
+            $sender = array('name' => $writer['name']) + ws_app_sender((int) $row['sender_id'], (int) $row['created_at']);
+            $badge = $writer['badge'];
+            $gone = (string) ($writer['gone'] ?? '');
             // A model assistant's answer names the model that wrote it, not
             // the one set today.
-            $facts = array('role' => (string) $agent_apps[(int) $row['sender_id']]['role'], 'model' => !empty($agent_apps[(int) $row['sender_id']]['by_answer'])
-                ? (string) ($models[$id] ?? '') : (string) $agent_apps[(int) $row['sender_id']]['model']);
+            $facts = array('role' => (string) $writer['role'], 'model' => !empty($writer['by_answer'])
+                ? (string) ($models[$id] ?? '') : (string) $writer['model']);
         } else {
             $sender = $staff ? ($people[(int) $row['sender_id']] ?? null) : ws_guest_sender((int) $row['sender_id']);
         }
@@ -2098,6 +2175,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
                 'badge'       => $badge,
                 'role'        => $facts['role'],
                 'model'       => $facts['model'],
+                'gone'        => $gone,
                 'name'        => (string) ($sender['name'] ?? ''),
                 'avatar'      => (string) ($sender['avatar'] ?? ''),
                 'avatar_kind' => (string) ($sender['avatar_kind'] ?? ''),
@@ -2116,7 +2194,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
 
         // An agent's checklist and poll ask the team: a guest reads them.
         $can_tick = ($line === 'person') && !isset($listed[$id]);
-        $html = $staff ? ws_render_body($body, $refs, $checks[$id] ?? array(), $can_tick) : ws_guest_render($body);
+        $html = $staff ? ws_render_body($body, ws_agent_deleted_refs($refs, (int) $row['created_at']), $checks[$id] ?? array(), $can_tick) : ws_guest_render($body);
 
         $message = array(
             'id'        => $id,
@@ -2126,6 +2204,8 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
             'badge'     => $badge,
             'role'      => $facts['role'],
             'model'     => $facts['model'],
+            // The word that its agent was deleted, '' for any other line.
+            'gone'      => $gone,
             'name'      => (string) ($sender['name'] ?? ''),
             'avatar'    => (string) ($sender['avatar'] ?? ''),
             'avatar_kind' => (string) ($sender['avatar_kind'] ?? ''),
@@ -2152,12 +2232,12 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
         );
 
         if ((int) $row['parent_id'] > 0) {
-            $quoted = db_item("SELECT id, channel_id, sender_kind, sender_id, body, deleted_at, kind FROM ws_messages
+            $quoted = db_item("SELECT id, channel_id, sender_kind, sender_id, body, deleted_at, created_at, kind FROM ws_messages
                 WHERE id = '" . (int) $row['parent_id'] . "' AND channel_id = '" . $channel_id . "'");
 
             $quoted_mcp = is_array($quoted) && function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map(array((int) $quoted['id'])) : array();
 
-            if (ws_guest_quote_reached($quoted, $channel_id, $floor, array_keys($agent_apps), !empty($quoted_mcp))) {
+            if (ws_guest_quote_reached($quoted, $channel_id, $floor, $agent_times, !empty($quoted_mcp))) {
                 $quoted_body = (string) ws_titles_as_read(array('id' => 0, 'guest_id' => $guest_id), array($quoted), 'body')[0]['body'];
 
                 if (!empty($quoted_mcp)) {
@@ -2165,7 +2245,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
                     $quoted_sender = $quoted_view['sender'];
                     $quoted_body = $quoted_view['text'];
                 } elseif ($quoted['sender_kind'] === 'app') {
-                    $quoted_sender = array('name' => $agent_apps[(int) $quoted['sender_id']]['name']);
+                    $quoted_sender = array('name' => ws_guest_agent_of($agent_apps, $quoted)['name']);
                 } else {
                     $quoted_sender = ($quoted['sender_kind'] === 'guest') ? ws_guest_sender((int) $quoted['sender_id']) : current(ws_people(array((int) $quoted['sender_id'])));
                 }
@@ -2183,7 +2263,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
         // A file or a picture staff or an agent put in the room, from the
         // guest's own address: the channel's folder opens to its members
         // only. A canvas is its drawn picture; a live page is not a file here.
-        $reached = ws_guest_file_reached($row, $channel_id, $floor, array_keys($agent_apps), isset($mcp[$id]), isset($pages[(int) $row['file_id']]));
+        $reached = ws_guest_file_reached($row, $channel_id, $floor, $agent_times, isset($mcp[$id]), isset($pages[(int) $row['file_id']]));
 
         if ($reached && ((string) db_value("SELECT name FROM files WHERE id = '" . (int) $row['file_id'] . "'") === '')) {
             // Deleted for good. An agent's .html may have been a live page
@@ -2230,10 +2310,10 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
 
         // An agent's live page: its card, run in the guarded frame from the
         // guest's own address on Open. No source, versions, Undo or download.
-        if (isset($pages[(int) $row['file_id']]) && ws_guest_page_reached($row, $channel_id, $floor, array_keys($agent_apps), true, (int) ($page_sizes[(int) $row['file_id']] ?? 0), PG_GUARDED_FRAME_MAX_BYTES)) {
+        if (isset($pages[(int) $row['file_id']]) && ws_guest_page_reached($row, $channel_id, $floor, $agent_times, true, (int) ($page_sizes[(int) $row['file_id']] ?? 0), PG_GUARDED_FRAME_MAX_BYTES)) {
             $message['page'] = array(
                 'name'    => (string) $row['file_name'],
-                'by'      => ltrim((string) $agent_apps[(int) $row['sender_id']]['tag'], '@'),
+                'by'      => ltrim((string) ws_guest_agent_of($agent_apps, $row)['tag'], '@'),
                 'frame'   => $endpoint . '?page=' . $id,
                 'sandbox' => pg_guarded_frame_panel_sandbox('script'),
             );
@@ -2569,7 +2649,7 @@ function ws_guest_file_send($context, $message_id, $made_id = 0)
 {
     // MySQL 8 reserves STORED: the stored name is aliased stored_name.
     $channel_id = $context ? (int) $context['channel']['id'] : 0;
-    $row = $context ? db_item("SELECT m.id, m.channel_id, m.deleted_at, m.sender_kind, m.sender_id, m.kind, m.file_id, m.file_name, f.name AS stored_name
+    $row = $context ? db_item("SELECT m.id, m.channel_id, m.deleted_at, m.created_at, m.sender_kind, m.sender_id, m.kind, m.file_id, m.file_name, f.name AS stored_name
         FROM ws_messages m
         INNER JOIN files f ON f.id = m.file_id
         WHERE m.id = '" . (int) $message_id . "' AND " . ws_guest_message_reach_sql($channel_id, ws_guest_room_floor($channel_id), 'm.') . "
@@ -2581,16 +2661,16 @@ function ws_guest_file_send($context, $message_id, $made_id = 0)
         $mcp = function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map(array((int) $row['id'])) : array();
         $page = ws_page_is_page((int) $row['file_id']);
 
-        if (!ws_guest_file_reached($row, $channel_id, ws_guest_room_floor($channel_id), array_keys(ws_guest_agent_apps()), !empty($mcp), $page)) {
+        if (!ws_guest_file_reached($row, $channel_id, ws_guest_room_floor($channel_id), ws_guest_agent_times(), !empty($mcp), $page)) {
             $row = null;
         }
     }
 
     if ($context && ((int) $made_id > 0)) {
         ws_ai_cards_load();
-        $row = db_item("SELECT id, channel_id, deleted_at, sender_kind, sender_id, kind FROM ws_messages
+        $row = db_item("SELECT id, channel_id, deleted_at, created_at, sender_kind, sender_id, kind FROM ws_messages
             WHERE id = '" . (int) $message_id . "' AND " . ws_guest_message_reach_sql($channel_id, ws_guest_room_floor($channel_id)));
-        $name = (is_array($row) && ws_guest_quote_reached($row, $channel_id, ws_guest_room_floor($channel_id), array_keys(ws_guest_agent_apps())))
+        $name = (is_array($row) && ws_guest_quote_reached($row, $channel_id, ws_guest_room_floor($channel_id), ws_guest_agent_times()))
             ? ws_ai_made_guest_file((int) $row['id'], (int) $made_id) : '';
         $row = ($name !== '') ? array('stored_name' => $name, 'file_name' => $name) : null;
     }
@@ -2705,7 +2785,7 @@ function ws_guest_send($context, $text, $parent_id = 0)
     // is never quoted back to the guest.
     if (($parent_id > 0) && ((int) db_value("SELECT COUNT(*) FROM ws_messages
         WHERE id = '" . $parent_id . "' AND " . ws_guest_message_reach_sql($channel['id'], ws_guest_room_floor($channel['id'])) . " AND " . ws_guest_kinds_sql('reply') . "
-        AND " . ws_guest_lines_sql(array_keys(ws_guest_agent_apps()))) === 0)) {
+        AND " . ws_guest_lines_sql(ws_guest_agent_times())) === 0)) {
         $parent_id = 0;
     }
 
@@ -2759,7 +2839,7 @@ function ws_guest_react($context, $message_id, $emoji)
 
     $message = db_item("SELECT id FROM ws_messages
         WHERE id = '" . (int) $message_id . "' AND " . ws_guest_message_reach_sql($context['channel']['id'], ws_guest_room_floor($context['channel']['id'])) . "
-        AND " . ws_guest_kinds_sql('react') . " AND " . ws_guest_lines_sql(array_keys(ws_guest_agent_apps())));
+        AND " . ws_guest_kinds_sql('react') . " AND " . ws_guest_lines_sql(ws_guest_agent_times()));
 
     if (!is_array($message)) {
         return array('ok' => false, 'error' => lang('That message could not be found.'));

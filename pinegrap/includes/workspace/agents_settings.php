@@ -768,7 +768,7 @@ function ws_agents_settings_buttons($agent, $admin, $form)
 
     return $button('agent_save', 'pg-button pg-button-fill pg-button-sm', lang('Save'))
         . (($agent && in_array($agent['kind'], array('model', 'app'), true)) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-agent-kind="' . h($agent['kind']) . '" data-ws-model-test-for="' . $id . '"><i class="bi bi-play" aria-hidden="true"></i>' . h(lang('Try')) . '</button>' : '')
-        . (($agent && ($agent['kind'] !== 'claude')) ? $button('agent_delete', 'pg-button pg-button-danger pg-button-sm ws-agset-delete', lang('Delete'), lang('Delete this agent? It leaves every channel it is in.')) : '');
+        . (($agent && ($agent['kind'] !== 'claude')) ? $button('agent_delete', 'pg-button pg-button-danger pg-button-sm ws-agset-delete', lang('Delete'), lang('Delete this agent? It leaves every channel it is in. What it wrote stays under its name.')) : '');
 }
 
 /**

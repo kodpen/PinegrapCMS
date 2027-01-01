@@ -519,6 +519,7 @@
         }
 
         item.body.textContent = "";
+        item.drawn = (answer.status === "success");
         item.box.removeAttribute("aria-busy");
         // The renderer puts its menu under the head's "…" again if it has one.
         cardMenuClear(item);
@@ -772,9 +773,10 @@
         }
     };
 
-    pgDash.reload = function (entry) {
+    // again: a look nobody pressed for. One that fails leaves the card as it is.
+    pgDash.reload = function (entry, again) {
         drawPeriod(entry);
-        load([entry]);
+        load([entry], again);
     };
 
     // ── Data ───────────────────────────────────────────────────────────────
@@ -866,7 +868,15 @@
             return answer;
         }
 
-        $.ajax({
+        // A timed refresh that failed leaves the figures on the card: they
+        // are a minute old, and the next round asks again.
+        function put(entry, answer) {
+            if (!timed || (answer.status !== "error") || !(frames[entry.id] || {}).drawn) {
+                draw(entry.id, answer);
+            }
+        }
+
+        return $.ajax({
             contentType: "application/json",
             url: "api.php",
             data: JSON.stringify({action: "dashboard_cards", cards: asked}),
@@ -875,29 +885,37 @@
         }).done(function (answer) {
             var cards = (answer && answer.cards) || {};
             entries.forEach(function (entry) {
-                draw(entry.id, withParts(entry, cards[entry.id] || {status: "error"}));
+                put(entry, withParts(entry, cards[entry.id] || {status: "error"}));
             });
         }).fail(function () {
             entries.forEach(function (entry) {
-                draw(entry.id, {status: "error"});
+                put(entry, {status: "error"});
             });
         });
     }
 
-    // One batch for the ordinary cards, and each slow card on its own.
+    // One batch for the ordinary cards, and each slow card on its own. The
+    // promise ends with the last of them, answered or not.
     function loadAll(entries, timed) {
         var solo = config.timing.solo || [];
         var batch = [];
+        var asked = [];
+
+        function out(request) {
+            asked.push(Promise.resolve(request).catch(function () {}));
+        }
 
         entries.forEach(function (entry) {
             if (solo.indexOf(entry.id) !== -1) {
-                load([entry], timed);
+                out(load([entry], timed));
             } else {
                 batch.push(entry);
             }
         });
 
-        load(batch, timed);
+        out(load(batch, timed));
+
+        return Promise.all(asked);
     }
 
     // The day the page stands on: the person's own and the site's, whose
@@ -948,10 +966,6 @@
     }
 
     function refresh() {
-        if (document.visibilityState !== "visible") {
-            return;
-        }
-
         var editing = !!(pgDash.edit && (typeof pgDash.edit.editing === "function") && pgDash.edit.editing());
         var now = dayNow(new Date(), config.timezone);
         if ((now !== day) && !editing) {
@@ -960,7 +974,7 @@
         }
 
         var list = config.timing.refresh || [];
-        loadAll(Object.keys(frames).filter(function (id) {
+        return loadAll(Object.keys(frames).filter(function (id) {
             return list.indexOf(id) !== -1;
         }).map(function (id) {
             return frames[id].entry;
@@ -996,10 +1010,9 @@
         loadAll(entries);
         day = dayNow(new Date(), config.timezone);
 
-        // A hidden tab is skipped by refresh(); coming back asks at once.
+        // A hidden tab asks nothing; coming back asks at once.
         var seconds = Math.max(10, parseInt(config.refresh, 10) || 60);
-        window.setInterval(refresh, seconds * 1000);
-        document.addEventListener("visibilitychange", refresh);
+        window.pg_poll_while_visible(refresh, seconds * 1000);
     }
 
     if (document.readyState === "loading") {

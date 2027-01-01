@@ -124,12 +124,14 @@ function ws_assist_decider_is($deciders, $viewer_id, $actor_id, $writes, $may_ch
 /**
  * What an approval does now: wait for more approvals; apply this change
  * ("Go on with the approved"); or, with "Apply none", wait until every
- * proposal of the job has its approvals and then apply them all. Pure.
+ * proposal of the job has its approvals and the job has nothing in hand that
+ * may bring another (assist_deciders_hold.php), then apply them all. Pure.
  *
  * @param int    $approvals  approvals the change has, this one included
  * @param int    $need       ws_assist_approvals_need()
  * @param string $partial    go | none
  * @param bool   $all_ready  every pending proposal of the job has its approvals
+ *                           and none can come any more
  * @return string wait | apply | apply_all
  */
 function ws_assist_approval_next($approvals, $need, $partial, $all_ready)
@@ -178,19 +180,20 @@ function ws_assist_close_plan($on_close, $partial, $pending)
 
 /**
  * The words a row adds while its approvals are not complete: "1 / 2
- * approvals (Ayşe)"; with "Apply none", one approved waits for the rest.
- * Pure but for lang().
+ * approvals (Ayşe)"; with "Apply none", one approved waits for the rest, or
+ * for the job itself. Pure but for lang().
  *
  * @param int      $count
  * @param int      $need
  * @param string[] $names who approved
  * @param bool     $held  approved, held for the job's other proposals
+ * @param string   $waits ws_assist_decide_waits_label(), '' while people are waited for
  * @return string
  */
-function ws_assist_approvals_label($count, $need, $names, $held)
+function ws_assist_approvals_label($count, $need, $names, $held, $waits = '')
 {
     if ($held && ((int) $count >= (int) $need)) {
-        return lang('Approved, waits for the other proposals');
+        return ($waits !== '') ? $waits : lang('Approved, waits for the other proposals');
     }
 
     if ((int) $need <= 1) {
@@ -218,6 +221,24 @@ function ws_assist_deciding($set = null)
 
     if ($set !== null) {
         $on = ($set === 'person') ? 'person' : (bool) $set;
+    }
+
+    return $on;
+}
+
+/**
+ * Whether the job is moved on after its changes were just written: what could
+ * not be written then is not tried again at once (ws_assist_decide_release()).
+ *
+ * @param bool|null $set
+ * @return bool
+ */
+function ws_assist_decide_written($set = null)
+{
+    static $on = false;
+
+    if ($set !== null) {
+        $on = (bool) $set;
     }
 
     return $on;
@@ -340,12 +361,13 @@ function ws_assist_decide_check($viewer, $change, $decision)
  * @param array $lines    ws_assist_log_lines()
  * @param int[] $pending  ws_assist_decide_pending()
  * @param int   $id       as ws_assist_decide_count()
+ * @param bool  $in_hand  the job may still bring a proposal (ws_assist_decide_in_hand())
  * @return string ws_assist_approval_next()
  */
-function ws_assist_decide_next($settings, $lines, $pending, $id)
+function ws_assist_decide_next($settings, $lines, $pending, $id, $in_hand)
 {
     $need = ws_assist_approvals_need($settings['deciders']);
-    $ready = true;
+    $ready = !$in_hand;
 
     foreach ((array) $pending as $other) {
         $ready = $ready && (count(ws_assist_approvals_of($lines, $other)) >= $need);
@@ -439,10 +461,21 @@ function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
     ws_assist_log((int) $job['id'], 'approved', $values);
     $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"));
     $pending = ws_assist_decide_pending($job);
-    $next = ws_assist_decide_next($settings, $lines, $pending, (int) $id);
+
+    // Closed at the end of its time, refused or written since it was read:
+    // nobody is waited for.
+    if (!in_array((int) $id, $pending, true)) {
+        return array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+    }
+
+    // Asked after the approval is in the log: a job that ends its work at this
+    // moment finds it there (ws_assist_decide_release()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+    $next = ws_assist_decide_next($settings, $lines, $pending, (int) $id, ($settings['partial'] === 'none') && (ws_assist_decide_in_hand($job) !== ''));
 
     // Counted but not written yet: the other deciders (or, under "Apply
-    // none", the job's other proposals) are still missing.
+    // none", the job's other proposals, its question or its work) are still
+    // missing.
     if ($next === 'wait') {
         ws_message_touch((int) $job['message_id']);
 
@@ -454,9 +487,17 @@ function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'waiting' => true);
     }
 
-    $done = ws_assist_decide_apply($job, ($next === 'apply_all') ? $pending : array((int) $id), false, (int) $viewer['id']);
+    $taken = lang('Somebody has already decided about this proposal.');
+    $done = ws_assist_decide_apply($job, ($next === 'apply_all') ? $pending : array((int) $id), false, (int) $viewer['id'])[(int) $id]
+        ?? array('ok' => false, 'error' => $taken, 'stale' => false, 'decision_id' => 0);
 
-    return $done[(int) $id] ?? array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+    // Written by the job at this very moment, with this approval counted.
+    if (!$done['ok'] && ($next === 'apply_all') && ((int) $id > 0) && ((string) $done['error'] === $taken)
+        && in_array((string) db_value("SELECT status FROM ws_ai_changes WHERE id = '" . (int) $id . "'"), array('applied', 'applying'), true)) {
+        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
+    }
+
+    return $done;
 }
 
 /**
@@ -565,13 +606,29 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
                 $out[(int) $id] = ws_change_said_answer($reader ?: array('id' => (int) $by, 'role' => 9), $out[(int) $id], db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $id . "'"));
             }
         }
+
+        // So does one its record refused, unless somebody else decided first.
+        if (!$out[(int) $id]['ok'] && ((int) $by > 0) && ((string) $out[(int) $id]['error'] !== lang('Somebody has already decided about this proposal.'))) {
+            db("UPDATE ws_ai_changes SET decided_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status IN ('stale', 'failed')");
+        }
     }
 
     ws_keeper_rhythm_pressed(0);
     ws_assist_applying(false);
     ws_assist_deciding(false);
+
+    // The end of the time counts what it did write: a record may have changed
+    // since, and what stays pending is closed.
+    $wrote = ((int) $by > 0) ? 0 : count(array_filter(array_column($out, 'ok')));
+
+    if ($wrote > 0) {
+        ws_assist_log((int) $job['id'], 'decided', array('applied_on_close' => $wrote));
+    }
+
     ws_message_touch((int) $job['message_id']);
+    ws_assist_decide_written(true);
     ws_assist_job_settle((int) $job['id']);
+    ws_assist_decide_written(false);
 
     return $out;
 }
@@ -622,7 +679,9 @@ function ws_assist_decide_set_aside($job, $ids, $by, $error)
 /**
  * The end of a job's decision time (the hourly look past decide_until):
  * "Apply" writes what may be written and nobody refused, "Close" sets the
- * rest aside "Closed unanswered.", then the job ends.
+ * rest aside "Closed unanswered.", then the job ends. A job whose run was
+ * stopped always closes (ws_assist_stopped_close()): nothing of it is applied
+ * by itself.
  *
  * @param array $job
  */
@@ -630,6 +689,7 @@ function ws_assist_decide_close($job)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $settings = ws_assist_job_settings($job);
+    $settings['on_close'] = ((string) $job['status'] === 'stopped') ? 'dismiss' : $settings['on_close'];
     $pending = array();
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id") as $change) {
@@ -662,7 +722,6 @@ function ws_assist_decide_close($job)
     $plan = ws_assist_close_plan($settings['on_close'], $settings['partial'], $pending);
 
     if (!empty($plan['apply'])) {
-        ws_assist_log((int) $job['id'], 'decided', array('applied_on_close' => count($plan['apply'])));
         ws_assist_decide_apply($job, $plan['apply'], ws_agent_undo_ready() ? 'assist' : false, 0);
     }
 
@@ -676,8 +735,9 @@ function ws_assist_decide_close($job)
 
 /**
  * The card's entries of a job's changes for a reader, as the box decides:
- * the buttons only for a decider (Approve not twice), and the approvals a
- * row still waits for.
+ * the buttons only for a decider (Approve not twice, nor where the person the
+ * job runs for cannot have it written: held says why), and the approvals a row
+ * still waits for.
  *
  * @param array $viewer
  * @param array $job
@@ -703,16 +763,27 @@ function ws_assist_decide_entries($viewer, $job, $entries)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+    $actor = $rows ? ws_ai_viewer((int) $job['actor_id']) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+    $waits = $rows ? ws_assist_decide_waits($job) : '';
+
     foreach ($entries as $id => $entry) {
         if (!isset($rows[(int) $id])) {
             continue;
         }
 
+        // A record that is gone says so on its row.
+        $entry['held'] = empty($entry['record_gone']) ? ws_assist_decide_actor_refusal($actor, $job, $rows[(int) $id]) : '';
         $approvals = ws_assist_approvals_of($lines, (int) $id);
-        $entry['can_apply'] = empty($entry['record_gone']) && ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'apply') && !in_array((int) $viewer['id'], $approvals, true);
+        $entry['can_apply'] = empty($entry['record_gone']) && ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'apply') && !in_array((int) $viewer['id'], $approvals, true) && ($entry['held'] === '')
+            && !in_array($waits, array('question', 'request'), true);
+        // No person is missing: the card counts it as waiting for nobody. So
+        // is one everybody approved, held for the other proposals.
+        $entry['waits_job'] = ($waits !== '') || (($entry['held'] === '') && empty($entry['record_gone']) && (count($approvals) >= $need));
         $entry['can_dismiss'] = ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'dismiss');
         $entry['no_right'] = false;
-        $entry['approvals'] = ws_assist_approvals_label(count($approvals), $need, array_map('ws_person_name', $approvals), $settings['partial'] === 'none');
+        $entry['approvals'] = ws_assist_approvals_label(count($approvals), $need, array_map('ws_person_name', $approvals), $settings['partial'] === 'none', ws_assist_decide_waits_label($waits));
         $entries[$id] = $entry;
     }
 

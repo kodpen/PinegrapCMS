@@ -112,7 +112,7 @@ function ws_side_read_hint($row, &$state, $name, $args, $result) { return ""; }
 function ws_talk_job_settle($row) {}
 function ws_talk_job_settled($row) {}
 function ws_talk_job_answered($row, $more) {}
-function ws_talk_work_tool($row, $name, $args, $result) {}
+function ws_talk_work_tool($row, $name, $args, $result) { $GLOBALS["ran_as"] = $result; }
 function ws_request_language_remind($state) { return $state; }
 function ws_canvas_ai_tool_names() { return array(); }
 function ws_page_ai_tool_names() { return array(); }
@@ -124,6 +124,7 @@ function ws_assist_turn_ends($row, $state, $steps, $most) { return false; }
 function ws_ai_finish_fail($row, $reason) { $GLOBALS["failed"] = $reason; }
 function ws_ai_permission_tool_run($row, &$state, $name, $args)
 {
+	$GLOBALS["gate_read"] = $args;
 	if ($name === "send_voice_message") { return empty($args["refused"]) ? array("ok" => true) : array("error" => "The voice message cannot be posted there."); }
 	if ($name === "propose_flow") {
 		if (!empty($args["refused"])) { return array("error" => "Not drafted yet."); }
@@ -135,6 +136,7 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
 	return ($name === "propose_change") ? ws_ai_propose_change($row, $state, $args) : array("read" => 1);
 }
 function ws_keeper_model_answered($row, $json, $now) {}
+function ws_keeper_step_cost($row, $json) {}
 function ws_ai_http($method, $path, $sent, $timeout)
 {
 	$GLOBALS["sent"][] = $sent;
@@ -152,6 +154,7 @@ take("ai", array("ws_ai_finish_answer", "ws_ai_propose_change", "ws_ai_propose_t
 take("task_whole", array("ws_ai_task_whole_parts", "ws_ai_task_whole_fields", "ws_ai_task_whole_propose", "ws_task_whole_refs"));
 take("assistant_talk_added", array("ws_talk_added_answer_hold", "ws_talk_added_answer_whole", "ws_talk_added_answer_tool"));
 take("ai_change_fields");
+take("ai_form_answers");
 take("ai_standing", array("ws_ai_standing_id"));
 take("ai_change_kinds", array("ws_ai_change_kinds_gate", "ws_ai_change_kinds_job", "ws_ai_change_kind_mapped"));
 take("ai_request_asks", array("ws_ai_only_asks"));
@@ -689,4 +692,39 @@ function test_workspace_ai_chain_apart_a_refused_write_holds_the_answer()
 	pg_assert_same(array(1, 'I sent the voice message.'), $out['sent']);
 	pg_assert_same(array(2, $line . "\n\nI sent the voice message."), $out['job'], 'a list keeps the first sentences');
 	pg_assert_contains($line, $out['never ends'][1], 'the last turns go out, with the line');
+}
+
+// The form's own field by its name, through the whole turn of a made-up
+// provider: the card stands as with answers, and a wrong name is told.
+function test_workspace_ai_chain_apart_a_forms_field_by_its_name_is_proposed()
+{
+	$out = workspace_ai_chain_apart_ran('$GLOBALS["kinds"]["form"]["fields"]["answers"] = array("object", 5000, "Answers", "place");
+	$GLOBALS["pdo"]->exec("CREATE TABLE forms (id INT, page_id INT)");
+	$GLOBALS["pdo"]->exec("INSERT INTO forms VALUES (765, 7)");
+	$GLOBALS["pdo"]->exec("CREATE TABLE form_fields (id INT, page_id INT, name TEXT, type TEXT, sort_order INT)");
+	$GLOBALS["pdo"]->exec("INSERT INTO form_fields VALUES (1, 7, \'note\', \'text area\', 1)");
+	function ws_answer_form_open($viewer, $form_id) { return $form_id === 7; }
+	function ws_answer_types($record, $fields) { return array(); }
+	function ws_answer_dates_read($answers, $types, $typed) { return array("error" => "", "answers" => $answers); }
+	function ws_answers_pointed($asker, $answers, $form_id, $new) { return array("error" => "", "answers" => $answers); }
+	function ws_answers_several($answers, $form_id, $record) { return array("error" => "", "answers" => $answers); }
+	$told = function ($seen, $field, $value) use (&$state) {
+		$keep = $state;
+		$state["seen"] = $seen;
+		$out = request(array(array(array("propose_change", array("type" => "form", "action" => "update", "id" => 765, "field" => $field, "value" => $value)))));
+		$state = $keep;
+		return array($out["under"], $GLOBALS["gate_read"], $GLOBALS["ran_as"]);
+	};
+	return array($told(array("form:765"), "note", "Hi"), $told(array("form:765"), "answers", "{\"note\":\"Hi\"}"), $told(array("form:765"), "nothing", "Hi"), $told(array(), "nothing", "Hi"));');
+
+	if ($out === null) { return; }
+
+	list($named, $answers, $wrong, $unread) = $out;
+	pg_assert_same(array('field' => 'answers', 'value' => '{"note":"Hi"}'), array_intersect_key($named[1], array('field' => 1, 'value' => 1)));
+	pg_assert_same(array('card form.update'), $named[0], json_encode($named[2]));
+	pg_assert_same($answers, $named);
+	pg_assert_same(array(), $wrong[0]);
+	pg_assert_contains('"nothing" is no field of this form, nor one of the record. A form\'s answers go together in field answers', $wrong[2]['error'] ?? '');
+	pg_assert_same(array(), $unread[0]);
+	pg_assert_true(!empty($unread[2]['error']) && (strpos($unread[2]['error'], 'no field of this form') === false), json_encode($unread[2]));
 }

@@ -83,9 +83,9 @@ function test_currency_keep_rate_is_read_again_before_the_rates_are_written()
 function test_currency_keep_rate_on_the_list()
 {
 	$fields = pg_currency_edit_columns();
-	$cells = pg_currency_list_cells(pg_test_currency_keep_row(array('kept_since' => '2026-12-05')), $fields, 'USD');
+	$cells = pg_currency_list_cells(pg_test_currency_keep_row(array('kept_day' => '2026-12-05')), $fields, 'USD');
 
-	pg_assert_contains(h(pg_currency_list_kept_text('2026-12-05')), $cells['exchange_rate']['html'], 'the rate says that it is kept, and since when');
+	pg_assert_contains(h(pg_currency_list_kept_text('2026-12-05')), $cells['exchange_rate']['html'], 'the rate says that it is kept, and of which day it is');
 	pg_assert_contains(h(lang('Kept by hand')), pg_currency_list_cells(pg_test_currency_keep_row(), $fields, 'USD')['exchange_rate']['html'], 'no day stored');
 	pg_assert_true(strpos(pg_currency_list_cells(pg_test_currency_keep_row(array('keep_rate' => '0')), $fields, 'USD')['exchange_rate']['html'], lang('Kept by hand')) === false, 'nothing at a rate the update writes');
 

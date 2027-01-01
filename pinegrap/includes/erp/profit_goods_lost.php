@@ -168,7 +168,7 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
                 : "(SELECT 0 AS line_id, 0 AS product_id, 0 AS quantity) c ON 1 = 0") . "
             WHERE i.parent_invoice_id IN (" . implode(',', $invoices) . ") AND i.doc_type = 'return' AND i.status NOT IN ('draft', 'cancelled')
             GROUP BY i.parent_invoice_id, shared_order, COALESCE(c.product_id, IF(" . erp_return_part_sql('back', 'sold') . ", back.product_id, sold.product_id))") as $row) {
-            $found['taken'][erp_profit_goods_lost_sale($row['parent_invoice_id'], $row['shared_order'])][(int) $row['product_id']] = (int) round((float) $row['units']);
+            $found['taken'][erp_profit_goods_lost_sale($row['parent_invoice_id'], $row['shared_order'])][(int) $row['product_id']] = erp_profit_goods_lost_units($row['units']);
         }
 
         if (!$components || !erp_stock_ready()) {
@@ -183,6 +183,21 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
     }
 
     return $found;
+}
+
+/**
+ * The units the lines of return invoices add up to. A return invoice may
+ * credit a part of a unit (a few wet bags of a pallet), and that part alone
+ * left the cost of goods sold. Pure.
+ *
+ * @param mixed $quantity a sum of erp_invoice_items.quantity, four places
+ * @return int|float a whole number as an int
+ */
+function erp_profit_goods_lost_units($quantity)
+{
+    $units = round((float) $quantity, 4);
+
+    return ($units === floor($units)) ? (int) $units : $units;
 }
 
 /**
@@ -237,7 +252,7 @@ function erp_profit_goods_lost_kept(array $invoices)
             AND NOT " . erp_return_part_sql('back', 'sold') . "
             AND EXISTS (SELECT 1 FROM erp_stock_moves r WHERE r.line_id = back.id AND r.kind = 'sales_return')
         GROUP BY i.parent_invoice_id, shared_order, sale.product_id") as $row) {
-        $units = (int) round((float) $row['units']);
+        $units = erp_profit_goods_lost_units($row['units']);
 
         if ($units > 0) {
             $kept[erp_profit_goods_lost_sale($row['parent_invoice_id'], $row['shared_order'])][(int) $row['product_id']] = $units;
@@ -380,7 +395,7 @@ function erp_profit_goods_lost_fold(array $lines, array $counts, array $picks, $
 
     foreach ($lines as $line) {
         $held = ($line['held'] >= $line['units']) ? $line['lost']
-            : (int) pg_round_to_step(pg_stock_cost_total($line['cost'], $line['held']), pg_currency_minor_step($currency));
+            : (int) pg_round_to_step(is_int($line['held']) ? pg_stock_cost_total($line['cost'], $line['held']) : round($line['lost'] * $line['held'] / $line['units']), pg_currency_minor_step($currency));
         $part = empty($line['without_goods']) ? 'returns' : 'not_back';
         $returns[$part][$line['return_id']] = true;
         $lost[$part]['rows'] = count($returns[$part]);

@@ -28,24 +28,6 @@ define('WS_KEEPER_SOURCES_KEY', 'source addresses that stood on the site before'
 define('WS_KEEPER_SOURCES_MOST', 50);
 
 /**
- * The part of a text its sources stand in: from the first line that begins
- * with the heading word and ends there or goes on with a colon. Where there is
- * none, ws_keeper_sources_part(). Pure.
- *
- * @param string $text
- * @param bool   $read   ws_keeper_reading()
- * @param bool   $headed is set: is there such a line?
- * @return string
- */
-function ws_keeper_sources_end($text, &$read, &$headed = false)
-{
-    $head = ws_keeper_reading('match', '/(?:\A|[\r\n>])(?:[^\S\r\n]|&nbsp;)*+(' . WS_KEEPER_SOURCES_WORDS . ')(?:[^\S\r\n]|&nbsp;|<\/?(?:strong|b|em|i|u|span)\b[^>]*+>)*+(?:[:：<\r\n]|\z)/iu', $text, $read, PREG_OFFSET_CAPTURE);
-    $headed = (bool) $head;
-
-    return $headed ? substr($text, (int) $head[1][1]) : ws_keeper_sources_part($text, $read);
-}
-
-/**
  * The addresses a reader of a text gets to: of a link where it leads, not what
  * it is called, and those written out. None of a comment or of another
  * attribute. Pure.
@@ -159,8 +141,9 @@ function ws_keeper_sources_line($text)
     $bare = ws_keeper_reading('replace', '/<a\s(?:"[^"]*"|\'[^\']*\'|[^>"\'])*+>.*?<\/a>/isu', $text, $read, ' ');
     $bare = html_entity_decode(ws_keeper_reading('replace', '/<[^>]*+>/u', $bare, $read, ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $bare = ws_keeper_reading('replace', '~(?<![\w/])(?:https?:)?//[^\s<>"\'()\[\]]++~iu', $bare, $read, ' ');
-    $head = (bool) ws_keeper_reading('match', '/\A[^\p{L}\p{N}]*+(?:' . WS_KEEPER_SOURCES_WORDS . ')(?![\p{L}\p{N}])/iu', $bare, $read);
-    $bare = $head ? ws_keeper_reading('replace', '/\A[^\p{L}\p{N}]*+(?:' . WS_KEEPER_SOURCES_WORDS . ')/iu', $bare, $read, '') : $bare;
+    $word = '/\A[^\p{L}\p{N}]*+(?:' . WS_KEEPER_SOURCES_HEADS . '|' . WS_KEEPER_SOURCES_HEADS_ONE . ')(?![\p{L}\p{N}])/iu';
+    $head = (bool) ws_keeper_reading('match', $word, $bare, $read);
+    $bare = $head ? ws_keeper_reading('replace', $word, $bare, $read, '') : $bare;
 
     if (ws_keeper_reading('match', '/[\p{L}\p{N}]/u', $bare, $read) || !$read || (!$head && !$links) || (count(array_filter($links, 'ws_keeper_sources_outside')) !== count($links))) {
         return '';

@@ -879,7 +879,7 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
  *
  * @param array $input  any of email, user_id, contact_id, and who is meant
  *                      when several people share the address: people (ticked
- *                      keys), address_only, number_only
+ *                      keys), address_only, number_only, former_only
  * @return array  person (emails, user_ids, contact_ids), users and contacts
  *                (rows keyed by id); with a shared address also people,
  *                choose and meant (pg_privacy_people_narrow()); with a shared
@@ -887,7 +887,8 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
  *                records of a contact deleted before also old
  *                (pg_privacy_old_records()), those of a merged one among them
  *                (pg_privacy_merged_rows()); merged_found, whether a merge led
- *                to records
+ *                to records; with an address or number they had before also
+ *                former (pg_privacy_former_sort())
  */
 function pg_privacy_export_find(array $input)
 {
@@ -948,6 +949,13 @@ function pg_privacy_export_find(array $input)
     $found = array_intersect_key($merges, $found) + array('merged_found' => $merges['merged_found']);
     $contacts = $found['contacts'] + array_column(array_filter(array_column($merges['merged'], 'row')), null, 'id');
     $users = $found['users'];
+    // The addresses they had before somebody changed them: one that another
+    // person has today is a shared one.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+    $trail = pg_privacy_former_trail($found, $merges['lines']);
+    $had = pg_privacy_former_had($found, $merges['lines'], $trail);
+    $given = $had['emails'] ? pg_privacy_former_given($had['emails'], $found) : array();
+    $found['person']['emails'] = array_merge($found['person']['emails'], array_map('strval', array_keys($given)));
     $where = _pg_privacy_export_in('email_address', $found['person']['emails']);
 
     foreach (($where !== '') ? (array) db_items("SELECT * FROM contacts WHERE " . $where . " ORDER BY id LIMIT 500") : array() as $row) {
@@ -965,15 +973,29 @@ function pg_privacy_export_find(array $input)
     // holds: whoever had the address before may have left it.
     $names = pg_privacy_merged_names(pg_privacy_address_names($found['person']['emails']), $merges['merged']);
     $named = array_values($contacts);
+    // And a record of the address tied to somebody with another address now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
+    $signs = pg_privacy_address_signs($found['person']['emails'], array('contact_ids' => array_map('intval', array_keys($contacts)), 'user_ids' => array_map('intval', array_keys($users)))
+        + pg_privacy_whose(array('contacts' => $contacts) + array_diff_key($found, array('meant' => 1))));
+
+    foreach ($signs as $name => $sign) {
+        $names[$name] = array('name' => $names[$name]['name'] ?? $sign['name'], 'emails' => array_values(array_unique(array_merge($names[$name]['emails'] ?? array(), $sign['emails']))), 'counts' => true, 'tied' => true);
+    }
 
     foreach ($names as $one) {
         $named[] = array('first_name' => $one['counts'] ? $one['name'] : '');
     }
 
     $kept = pg_privacy_merged_kept(pg_privacy_old_kept($lines, $named, pg_privacy_address_kept($found['person']['emails'])), $merges['merged']);
+    $kept = pg_privacy_former_kept($kept, $given);
+    $with_former = function (array $found) use ($input, $names, $merges, $trail) {
+        $ticked = !empty($input['former_only']);
 
-    if (($kept === null) && !pg_privacy_people_shared($named)) {
-        return pg_privacy_people_with_numbers(pg_privacy_old_add($found, $lines, $held), $input, $names);
+        return pg_privacy_former_with_numbers(pg_privacy_people_with_numbers(pg_privacy_former_add($found, $merges['lines'], $trail, $ticked), $input, $names), $merges['lines'], $trail, $ticked);
+    };
+
+    if (($kept === null) && !$signs && !pg_privacy_people_shared($named)) {
+        return $with_former(pg_privacy_old_add($found, $lines, $held));
     }
 
     $users += _pg_privacy_export_users(_pg_privacy_export_any(array(
@@ -984,9 +1006,11 @@ function pg_privacy_export_find(array $input)
     $seed = pg_privacy_export_seed($input);
     $led = array('merged_found' => $found['merged_found']);
     $found = pg_privacy_people_narrow(array('person' => $found['person'], 'users' => $users, 'contacts' => $contacts, 'merged' => $merges['merged']), $seed, $input, $kept, $names) + $led;
+    $found = pg_privacy_merged_emails($found, $merges['merged_emails']);
+    $found = pg_privacy_former_shared($found, $given, $merges['lines'], $trail, array('contacts' => $contacts, 'users' => $users, 'names' => $names));
     $found = pg_privacy_merged_rows(pg_privacy_old_add($found, $lines, $held), $merges['merged'], $held);
 
-    return pg_privacy_people_with_numbers($found, $input, $names);
+    return $with_former($found);
 }
 
 /**
@@ -1337,6 +1361,9 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     $form_ids = $erase_scope['form_ids'];
 
     $form_where = pg_privacy_export_forms_where($user_ids, $contact_ids, $form_ids, 'f.', $erase_scope['member_ids']);
+    // What the account sent for somebody else is given only when they are meant.
+    $another = _pg_privacy_export_in('f.id', array_values(array_diff($erase_scope['another_form_ids'], $form_ids)));
+    $form_where .= (($form_where !== '') && ($another !== '')) ? ' AND NOT (' . $another . ')' : '';
     $sections['unsure_forms'] = pg_privacy_unsure_forms($erase_scope);
 
     $sections['form_submissions'] = _pg_privacy_export_select(

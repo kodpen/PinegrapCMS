@@ -59,7 +59,7 @@ function pg_import_squarespace_mapping($file = '')
     }
 
     return array(
-        'product_group' => array('label' => lang('Product group the categories go under'), 'type' => 'product_group', 'required' => false),
+        'product_group' => pg_import_product_group_row(),
         'file_folder'   => pg_import_folder_row('pictures'),
         'weight_unit'   => pg_import_measure_unit_row('weight_unit', 'lb'),
         'dimension_unit' => pg_import_measure_unit_row('dimension_unit', 'in'),

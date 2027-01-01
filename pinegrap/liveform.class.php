@@ -294,7 +294,7 @@ class liveform {
             $output_required = '';
 
             if ($required != '') {
-                $output_required = ' required="' . h($required) . '"';
+                $output_required = ' required';
             }
         }
 
@@ -546,11 +546,11 @@ class liveform {
 
                 $output_maxlength = '';
 
-                if ($maxlength != '') {
+                if (($maxlength != '') && self::takes_text_length($type)) {
                     $output_maxlength = ' maxlength="' . h($maxlength) . '"';
                 }
                 $output_size = '';
-                if($size != ''){
+                if (($size != '') && self::takes_text_length($type)) {
                     $output_size = ' size="' . h($size) . '"';
                 }
                 return "<input type=\"$type\" name=\"" . h($field) . "\"" . $output_id_attribute . " value=\"" . h($value) . "\"  class=\"$class\" style=\"$style\"$output_readonly$output_onchange$output_onclick$output_onfocus$output_onblur$output_min$output_max$output_step " . $output_datalist . $output_placeholder . $output_size . $output_required . $output_pattern . $output_aria_label . $output_aria_invalid . $output_maxlength . $autocomplete . $autofocus . $spellcheck . $output_inputmode . $output_data_inputmask_alias . $output_data_inputmask_extra . $output_data_inputmask_placeholder . $output_data_pg . $output_data_bs_target . ">" . $output_inline_feedback;
@@ -1809,6 +1809,14 @@ class liveform {
             $this->output_notices();
     }
 
+    // Whether an input of this type takes maxlength and size. A number, a date
+    // or a range is limited by min and max; on it both are invalid and no
+    // browser reads them.
+    private static function takes_text_length($type)
+    {
+        return !in_array(strtolower((string) $type), array('number', 'range', 'date', 'datetime-local', 'month', 'week', 'time', 'color'), true);
+    }
+
     // This function will scan a chunk of content for form fields,
     // and update them so they contain the correct value, selected option, and etc.
     // $form_id allows you to only update fields within one form that has a certain id.
@@ -1932,6 +1940,12 @@ class liveform {
 
             foreach ($field as $attribute => $value) {
                 if ($attribute == 'error' || $attribute == 'error_message') {
+                    continue;
+                }
+
+                // A length set for the field is left out of a tag that takes
+                // none; a length written in the tag itself stays.
+                if ((($attribute === 'maxlength') || ($attribute === 'size')) && !self::takes_text_length($type)) {
                     continue;
                 }
 

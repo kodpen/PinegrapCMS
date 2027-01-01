@@ -24,7 +24,7 @@ module: contacts
 - A Workspace change, when proposed and when written (`workspace/workspace-shared-rules-on-write.md`).
 - `api_customers_delete()`: 409 `customer_has_account`, `customer_has_erp_account`, `customer_has_order_to_invoice`.
 - `pg_privacy_erase()`: status `invoice`, orders only, before anything is written or mailed; Erase Personal Data and the request's Answer tab say what to do first. An erasure that has begun is finished.
-- The retention rule for passive contacts skips the person (`invoice`). Submitted Forms, Delete Selected counts it under "an order".
+- The retention rule for passive contacts skips the person (`invoice`), the one for orders the order (#24197; before, it could never be invoiced). Submitted Forms, Delete Selected counts it under "an order".
 - A merge is not refused: the orders move to the contact that stays.
 
 ## Tests?

@@ -24,10 +24,15 @@ if (!defined('PG_TEST_RUNNER')) {
 // (the account bought it), 'pages' (the site has its order and account page),
 // 'designed' (its order page is a designed one: 'plain', or 'reorder' with the
 // reorder link), 'on_sale' (the bought product still is), 'shop' (the switch),
-// 'locations' (two stock locations sell).
+// 'locations' (two stock locations sell), 'contact' (the account's contact,
+// whose counter sales are the account's too), 'waiting' (the line the account
+// ordered and that is not open: 'preorder' or 'transfer'), 'ordered' and
+// 'back' (its units, and those given back), 'folder' and 'days' (the folder and
+// the membership days of its product), 'skipped' (the status of a subscription
+// that skips the delivery of 20 December 2026).
 function _file_access_ended_run($call, array $site = array())
 {
-	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true, 'locations' => false);
+	$site += array('date_format' => 'day_month', 'until' => '2026-12-20', 'order' => true, 'pages' => true, 'designed' => '', 'on_sale' => true, 'shop' => true, 'locations' => false, 'contact' => 0, 'waiting' => '', 'ordered' => 1, 'back' => 0, 'folder' => 5, 'days' => 0, 'skipped' => '');
 
 	$script = <<<'PHP'
 <?php
@@ -54,6 +59,18 @@ function db_items($query) {
 		return array(array('id' => 1, 'enabled' => 1, 'is_default' => 1, 'closed_to_sale' => 0), array('id' => 2, 'enabled' => 1, 'is_default' => 0, 'closed_to_sale' => 0));
 	}
 	if ($site['locations'] && (strpos($query, 'FROM shipping_methods') !== false)) { return array(array('stock_location_id' => 2)); }
+	if (($site['waiting'] !== '') && (strpos($query, (($site['waiting'] === 'preorder') ? 'order_items.preorder_date IS NOT NULL' : "'9999-12-31'")) !== false) && (strpos($query, 'AS order_item_id') !== false)) {
+		if ((strpos($query, "orders.user_id = '17'") === false) || (strpos($query, 'order_items.saved_for_later = 0') === false)) { exit('ERROR another line'); }
+		return array(array('order_id' => 42, 'order_item_id' => 7, 'quantity' => $site['ordered'], 'id' => 3, 'private_folder' => $site['folder'], 'membership_renewal' => $site['days'], 'name' => 'Novel <e-book>',
+			'inventory' => 0, 'inventory_quantity' => 0, 'preorder' => 1, 'preorder_date' => '2999-01-20', 'preorder_parts_date' => null));
+	}
+	if (strpos($query, 'FROM subscriptions AS s') !== false) {
+		if ((strpos($query, "s.user_id = '17'") === false) || (strpos($query, 'products.private_folder IN (5)') === false)) { exit('ERROR another subscription'); }
+		return ($site['skipped'] === '') ? array() : array(array('id' => 4, 'status' => $site['skipped'], 'next_charge_at' => mktime(12, 0, 0, 1, 20, 2099), 'skip_last_kind' => 'skipped', 'skip_last_detail' => '2026-12-20 customer'));
+	}
+	if (strpos($query, 'FROM order_return_items') !== false) {
+		return $site['back'] ? array(array('order_id' => 42, 'order_item_id' => 7, 'quantity' => $site['back'], 'recorded' => 0)) : array();
+	}
 	if ($site['designed'] === '') { return array(); }
 	$widgets = array('order_view' => 9, 'catalog_item_view' => 8);
 	if (strpos($query, 'FROM shared_components') !== false) {
@@ -97,6 +114,7 @@ function db_item($query) {
 }
 function db_value($query) {
 	global $site;
+	if (strpos($query, 'SELECT user_contact FROM user') === 0) { return $site['contact']; }
 	if (strpos($query, 'aclfolder') !== false) {
 		if (strpos($query, "'17'") === false) { exit('ERROR another account'); }
 		return $site['until'];
@@ -110,7 +128,6 @@ function db_value($query) {
 	if (strpos($query, 'FROM stock_locations') !== false) { return $site['locations'] ? 2 : 0; }
 	return (strpos($query, 'folder_access_control_type') !== false) ? 'public' : 0;
 }
-function pg_tr_data_text($text) { return $text; }
 require PG_FUNCTIONS_DIR . '/includes/authentication.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/lang_files.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/lang.php';
@@ -145,6 +162,13 @@ function test_file_access_ended_names_the_day_and_the_order()
 	pg_assert_same('Your access to this page ended on 20/12/2026.', _file_access_ended_run('access', array('pages' => false)), 'no page shows an order');
 }
 
+// Nearly every customer has a contact: the orders of both are asked.
+function test_file_access_ended_for_an_account_with_a_contact()
+{
+	pg_assert_contains('Your access to this page ended on 20/12/2026. ', _file_access_ended_run('access', array('designed' => 'plain', 'contact' => 5)));
+	pg_assert_contains('Your membership ended on ', _file_access_ended_run('membership', array('designed' => 'plain', 'contact' => 5)));
+}
+
 // Who never had access reads which product on sale opens the folder.
 function test_file_access_refused_names_the_product()
 {
@@ -153,6 +177,81 @@ function test_file_access_refused_names_the_product()
 	pg_assert_same('', _file_access_ended_run('refused', array('designed' => 'plain', 'on_sale' => false)), 'nothing on sale');
 	pg_assert_same('', _file_access_ended_run('refused', array('designed' => 'plain', 'shop' => false)), 'the shop is off');
 	pg_assert_same('', _file_access_ended_run('refused', array('designed' => '')), 'no product page');
+}
+
+// Who ordered the folder and waits for it is not sent to buy it again: the
+// file says when it opens, as a page of the folder does.
+function test_file_access_refused_says_when_what_is_ordered_opens()
+{
+	$text = 'You have ordered this already, and it is not open yet. Novel &lt;e-book&gt;: ';
+	$preorder = array('designed' => 'plain', 'waiting' => 'preorder');
+
+	pg_assert_same($text . 'Opens on 20/1/2999.', _file_access_ended_run('refused', $preorder));
+	pg_assert_same($text . 'Opens on 20/1/2999.', _file_access_ended_run('refused', array('contact' => 5, 'locations' => true) + $preorder), 'a contact, and stock at two locations');
+	pg_assert_same($text . 'Opens when your payment arrives.', _file_access_ended_run('refused', array('designed' => 'plain', 'waiting' => 'transfer')));
+	pg_assert_same($text . 'Opens on 20/1/2999.', _file_access_ended_run('refused', array('ordered' => 2, 'back' => 1) + $preorder), 'one of two given back');
+	pg_assert_contains('Get access: ', _file_access_ended_run('refused', array('ordered' => 2, 'back' => 2) + $preorder), 'all given back');
+	pg_assert_same('', _file_access_ended_run('refused', array('shop' => false) + $preorder), 'the shop is off');
+}
+
+// An access that ended and is ordered again says so after its last day, with no
+// link to buy it a second time.
+function test_file_access_ended_says_when_what_is_ordered_again_opens()
+{
+	$text = 'Your access to this page ended on 20/12/2026. ';
+	$ordered = $text . 'You have ordered this already, and it is not open yet. Novel &lt;e-book&gt;: ';
+	$preorder = array('designed' => 'reorder', 'waiting' => 'preorder');
+
+	pg_assert_same($ordered . 'Opens on 20/1/2999.', _file_access_ended_run('access', $preorder));
+	pg_assert_same($ordered . 'Opens when your payment arrives.', _file_access_ended_run('access', array('waiting' => 'transfer') + $preorder));
+	pg_assert_contains('where you can buy it again', _file_access_ended_run('access', array('back' => 1) + $preorder), 'given back');
+	pg_assert_contains('where you can buy it again', _file_access_ended_run('access', array('folder' => 6) + $preorder), 'another folder');
+}
+
+// Closed by a skipped delivery: the file says so and which payment opens it
+// again, with no link to buy it. A later last day is another purchase's.
+function test_file_access_ended_says_that_a_delivery_is_skipped()
+{
+	$text = 'Your access to this page ended on 20/12/2026, as a delivery of your subscription was skipped. It opens again with the next payment';
+	$skipped = array('designed' => 'reorder', 'skipped' => 'active');
+
+	pg_assert_same($text . ', on 20/1/2099.', _file_access_ended_run('access', $skipped));
+	pg_assert_same($text . '.', _file_access_ended_run('access', array('skipped' => 'paused') + $skipped), 'paused');
+	pg_assert_contains('where you can buy it again', _file_access_ended_run('access', array('until' => '2026-12-25') + $skipped), 'another purchase reached further');
+}
+
+// So do membership days that wait for their payment.
+function test_file_membership_ended_says_what_is_ordered_again()
+{
+	$waiting = array('designed' => 'reorder', 'waiting' => 'transfer', 'folder' => 0, 'days' => 365);
+	$text = _file_access_ended_run('membership', $waiting);
+
+	pg_assert_contains('View your membership status</a>. You have ordered this already, and it is not open yet. Novel &lt;e-book&gt;: Opens when your payment arrives.', $text);
+	pg_assert_false(strpos($text, 'buy it again') !== false, 'no link to buy it again');
+	pg_assert_contains('where you can buy it again', _file_access_ended_run('membership', array('folder' => 5, 'days' => 0) + $waiting), 'a folder alone is no membership');
+	pg_assert_contains('where you can buy it again', _file_access_ended_run('membership', array('back' => 1) + $waiting), 'given back');
+}
+
+// A page asks the same function as a file.
+function test_page_access_ended_asks_what_is_ordered_again()
+{
+	$page = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php');
+
+	pg_assert_contains('output_error(pg_order_access_ended_told($folder_id, USER_ID), 403);', $page);
+	pg_assert_contains('pg_membership_account_page_url(), ...pg_membership_again(USER_ID)), 403);', $page);
+}
+
+// The file carries a copy of the one function it needs of ecommerce.php.
+function test_file_access_ended_copy_of_the_active_line()
+{
+	$texts = array();
+
+	foreach (array('/includes/fn/ecommerce.php', '/includes/file_access_ended.php') as $file) {
+		pg_assert_same(1, preg_match('/^( *)function pg_order_item_active_sql\(.*?^\1\}/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . $file), $found), $file);
+		$texts[] = preg_replace('/^\s+/m', '', $found[0]);
+	}
+
+	pg_assert_same($texts[0], $texts[1]);
 }
 
 // A designed order page without the reorder link cannot sell anything again, so

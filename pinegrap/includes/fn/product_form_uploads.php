@@ -266,9 +266,9 @@ function pg_pfu_rule_from_post($post, $file_max)
 
 /**
  * Why a shopper's file is refused, read before it is placed: an upload error,
- * a name the blocklist refuses, a HEIC photo in a field for pictures, a type
- * the field does not take, a file over the field's (or the server's) largest
- * size.
+ * a file of no bytes, a name the blocklist refuses, a HEIC photo in a field
+ * for pictures, a type the field does not take, a file over the field's (or
+ * the server's) largest size.
  *
  * @param mixed $upload   one $_FILES entry
  * @param array $rule     pg_pfu_rule_clean()
@@ -285,7 +285,12 @@ function pg_pfu_file_refusal($upload, $rule, $file_max)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_empty.php');
     $refusal = pg_upload_file_refusal($upload, $file_max);
+
+    if ($refusal === '') {
+        $refusal = pg_form_upload_empty_refusal($upload);
+    }
 
     if ($refusal !== '') {
         return $refusal;
@@ -372,9 +377,9 @@ function pg_pfu_place($upload, $folder_id, $user_id = 0)
         return false;
     }
 
-    $name = get_unique_name(array('name' => prepare_file_name($sent), 'type' => 'file'));
+    $name = pg_file_name_free(prepare_file_name($sent));
 
-    if (!pg_cf_place_upload($upload, FILE_DIRECTORY_PATH . '/' . $name)) {
+    if (($name === '') || !pg_cf_place_upload($upload, FILE_DIRECTORY_PATH . '/' . $name)) {
         return false;
     }
 

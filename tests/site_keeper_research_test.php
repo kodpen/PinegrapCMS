@@ -112,6 +112,21 @@ function site_keeper_research_last($seen)
 const SITE_KEEPER_RESEARCH_A = 'https://paper.example/harbour';
 const SITE_KEEPER_RESEARCH_BODY = '<p>The harbour opens at 8 in the morning.</p>';
 
+function test_site_keeper_research_the_pass_knows_what_the_duty_reads()
+{
+	$duty = array('name' => 'Harbour articles', 'does' => '', 'text' => 'A post a week');
+	$told = function ($web) use ($duty) {
+		return (string) json_encode(ws_keeper_research_start($duty + array('web' => $web), array('The old pier'), '2026-12-31'), JSON_UNESCAPED_SLASHES);
+	};
+	$with = $told(array('https://Paper.example/feed?key=abc123', 'https://paper.example/private/list', 'https://user:word@news.example:8443/rss'));
+
+	pg_assert_contains('They stand on: paper.example, news.example. Search for other sources', $with);
+	pg_assert_false((bool) preg_match('/abc123|private|feed|rss|user:|word@|8443/', $with), 'the names alone');
+	pg_assert_same($told(array()), (string) json_encode(ws_keeper_research_start($duty, array('The old pier'), '2026-12-31'), JSON_UNESCAPED_SLASHES));
+	pg_assert_false(strpos($told(array()), 'They stand on') !== false);
+	pg_assert_same(array(), ws_keeper_research_sites(array('', 'no address', null)));
+}
+
 function test_site_keeper_research_the_sheet_holds_checked_facts_alone()
 {
 	$ran = site_keeper_research_run(array(

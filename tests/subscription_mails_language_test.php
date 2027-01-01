@@ -87,7 +87,7 @@ function db_item($sql)
 			? array('text' => 'Becher', 'engine' => 'manual', 'status' => 'reviewed') : null;
 	}
 
-	if (preg_match("/FROM subscriptions WHERE id = '(\d+)'/", $sql, $found)) {
+	if (preg_match("/^SELECT s\.\*.*WHERE s.id = '(\d+)'/s", $sql, $found)) {
 		return array('id' => $found[1], 'order_id' => $found[1], 'order_item_id' => '5', 'product_id' => '7', 'user_id' => '0', 'status' => 'active', 'amount' => (string) $GLOBALS['amount'],
 			'currency' => $GLOBALS['currency'], 'next_charge_at' => (string) mktime(10, 0, 0, 3, 31, 2027), 'card_ref' => 'secret', 'driver' => 'stripe', 'quantity' => '1');
 	}
@@ -140,7 +140,7 @@ function pg_event_record($event, $payload) {
 }
 function pg_subscription_account_email($row) { return ''; }
 
-foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widget_load', 'widget_helpers', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscription_line', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_own_currency', 'subscription_customer_price', 'subscription_renewal', 'subscription_card_account', 'subscription_card_move', 'subscription_renewal_ask', 'subscription_skip') as $module) {
+foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widget_load', 'widget_helpers', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_own_currency', 'subscription_customer_price', 'subscription_renewal', 'subscription_card_move', 'subscription_renewal_ask', 'subscription_skip') as $module) {
 	$defined = array_flip(get_defined_functions()['user']);
 	eval('?>' . preg_replace_callback('/^function (\w+)\(/m', function ($found) use ($defined) {
 		return 'function ' . (isset($defined[strtolower($found[1])]) ? 'module_' : '') . $found[1] . '(';

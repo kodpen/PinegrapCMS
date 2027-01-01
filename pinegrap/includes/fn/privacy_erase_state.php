@@ -467,7 +467,16 @@ function pg_privacy_erase_lone_ids()
     }, array_keys(pg_privacy_erase_number_finds(pg_privacy_erase_tables())));
 
     // The trail's line that led to a deleted contact's records goes with them.
-    return array_merge(array('remote_comment_ids', 'ap_follower_ids', 'ap_reaction_ids', 'request_ids'), $by_number, array_keys(pg_privacy_old_scope(array())));
+    // So do the lines that led to the addresses they had before.
+    $former = array('former_orders_ids', 'former_chat_conversations_ids');
+
+    foreach (pg_privacy_erase_tables() as $entry => $spec) {
+        if (array_intersect($spec['find'], array('emails', 'tokens', 'phones', 'feedback_hashes', 'bounce_keys'))) {
+            $former[] = 'former_' . ($spec['table'] ?? $entry) . '_ids';
+        }
+    }
+
+    return array_merge(array('remote_comment_ids', 'ap_follower_ids', 'ap_reaction_ids', 'request_ids'), $by_number, array_keys(pg_privacy_old_scope(array())), array_values(array_unique($former)));
 }
 
 /**
@@ -851,7 +860,7 @@ function pg_privacy_erase_needs_address($work, array $tokens)
  *
  * @param stdClass $work
  * @param array    $scope
- * @param array    $input     people, address_only, number_only; answer (a
+ * @param array    $input     people, address_only, number_only, former_only; answer (a
  *                            callable that sends the answer), kept (a
  *                            callable run once it has gone), language,
  *                            siblings (request ids), unsent, names_left,
@@ -871,7 +880,7 @@ function pg_privacy_erase_start($work, array $scope, array $input, $by, $request
         $work->id = bin2hex(random_bytes(8));
         $work->at = time();
         $work->by = (int) $by;
-        $work->choice = array('people' => is_array($input['people'] ?? null) ? array_values($input['people']) : array(), 'address_only' => !empty($input['address_only']), 'number_only' => !empty($input['number_only']));
+        $work->choice = array('people' => is_array($input['people'] ?? null) ? array_values($input['people']) : array(), 'address_only' => !empty($input['address_only']), 'number_only' => !empty($input['number_only']), 'former_only' => !empty($input['former_only']));
     }
 
     $work->request = ((int) $request > 0) ? (int) $request : $work->request;
@@ -1057,6 +1066,49 @@ function pg_privacy_erase_left_card(array $works)
 }
 
 /**
+ * The stamp by which a program that keeps a copy of the shop finds what
+ * changed (GET /orders, /returns and /withdrawals with modified_since,
+ * GET /subscriptions with updated_since). Pure but for the schema probe.
+ *
+ * @param string $table
+ * @return string an assignment of an UPDATE of the table, '' for a table
+ *                without one
+ */
+function pg_privacy_erase_stamp_sql($table)
+{
+    if ($table === 'orders') {
+        return pg_order_touch_placed_sql();
+    }
+
+    return (in_array($table, array('order_returns', 'order_withdrawals', 'subscriptions'), true) && pg_schema_has($table, 'updated_at'))
+        ? 'updated_at = UNIX_TIMESTAMP()' : '';
+}
+
+/**
+ * Runs the write of one section of an erasure and stamps its rows as changed,
+ * so a program with a copy of them reads them again and loses the person too.
+ * The ids are read first: once written, a row may no longer be found by the
+ * person's address. Stamped last, so nobody reads the new stamp beside the
+ * person's data.
+ *
+ * @param string   $table
+ * @param string   $where the rows, as before the write
+ * @param callable $write
+ * @return void
+ */
+function pg_privacy_erase_stamped($table, $where, callable $write)
+{
+    $stamp = pg_privacy_erase_stamp_sql($table);
+    $ids = ($stamp !== '') ? array_map('intval', (array) db_values("SELECT id FROM `" . $table . "` WHERE " . $where)) : array();
+
+    $write();
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        db("UPDATE `" . $table . "` SET " . $stamp . " WHERE id IN (" . implode(', ', $chunk) . ")");
+    }
+}
+
+/**
  * Count what erasing a person does to each table, and do it when $apply.
  * A table or a find column the site does not have yet is passed over, and
  * only the replaced columns it has are written. Each entry runs on its own:
@@ -1172,8 +1224,10 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
         if ($apply) {
             pg_privacy_erase_begin($work, $key, $rows);
-            pg_privacy_erase_sure(function () use ($write, $where, $scope) {
-                $write($where, $scope);
+            pg_privacy_erase_sure(function () use ($write, $where, $scope, $table) {
+                pg_privacy_erase_stamped($table, $where, function () use ($write, $where, $scope) {
+                    $write($where, $scope);
+                });
             });
             $rows = pg_privacy_erase_settle_section($work, $key, $spec, $rows);
         } else {
@@ -1441,8 +1495,8 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     // another name: the line counts them, the screens say them beside the
     // tick.
     $of_number = pg_privacy_number_left($found);
-    $left = $result['left'] + $of_number['left'];
-    $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $of_number['numbers']), 'strlen')));
+    $left = $result['left'] + $of_number['left'] + pg_privacy_former_left($found)['left'];
+    $marks = array_merge($marks, pg_privacy_former_marks($found), array_values(array_filter(array_map('pg_privacy_number_token', $of_number['numbers']), 'strlen')));
 
     if ($apply && $waits) {
         // Everything is read once more: a running import wrote until now. An

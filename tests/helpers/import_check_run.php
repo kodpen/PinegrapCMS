@@ -49,12 +49,12 @@ foreach (array(
     'import_items (id INTEGER PRIMARY KEY, import_id INTEGER, kind, item_id INTEGER, source_key)',
     'custom_form_pages (page_id INTEGER)',
     'form_item_view_pages (page_id INTEGER, custom_form_page_id INTEGER, collection)',
-    'forms (id INTEGER PRIMARY KEY, page_id INTEGER, complete, user_id, reference_code, submitted_timestamp, last_modified_user_id, last_modified_timestamp)',
+    'forms (id INTEGER PRIMARY KEY, page_id INTEGER, complete, user_id, contact_id, reference_code, submitted_timestamp, last_modified_user_id, last_modified_timestamp)',
     'form_fields (id INTEGER PRIMARY KEY, page_id INTEGER, name, type, wysiwyg, multiple, sort_order)',
     'form_data (form_id INTEGER, form_field_id INTEGER, file_id INTEGER, data, name, type)',
     'comments (id INTEGER PRIMARY KEY, page_id INTEGER, item_id INTEGER, item_type, name, message, published, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)',
     'files (id INTEGER PRIMARY KEY, name)',
-    'user (user_id INTEGER PRIMARY KEY, user_role INTEGER)',
+    'user (user_id INTEGER PRIMARY KEY, user_role INTEGER, user_contact INTEGER)',
     'style (style_id INTEGER PRIMARY KEY, style_layout)',
     'page (page_id INTEGER PRIMARY KEY, page_name, comments INTEGER)',
     'shared_components (id INTEGER PRIMARY KEY, system_region_config)',
@@ -96,11 +96,13 @@ function db_value($sql) { $row = pg_test_sql($sql)->fetch(PDO::FETCH_NUM); retur
 function db_values($sql) { return pg_test_sql($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function insert_id() { global $pdo; return (int) $pdo->lastInsertId(); }
 function e($value) { return str_replace("'", "''", (string) $value); }
+function escape_like($value) { return addcslashes((string) $value, '\\%_'); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has($table, $column = null) { return ($column === null) && ((int) db_value("SELECT COUNT(*) FROM sqlite_master WHERE name = '" . $table . "'") > 0); }
 function pg_basename($path) { return basename($path); }
 function pg_coll_field_kinds($page_id) { return array(); }
 function pg_sanitize_rich_text($html, $profile = '') { return $html; }
+function prepare_rich_text_editor_content_for_input($html) { return str_replace('src="/', 'src="{path}', $html); }
 function pg_comment_replies_ready() { return false; }
 function pg_comment_announce_ready() { return false; }
 function pg_comment_refresh_record_info($page_id, $item_type, $item_id) {}
@@ -270,7 +272,7 @@ $no_page = function () {
 $out = array();
 
 try {
-    db("INSERT INTO user VALUES (1, 0)");
+    db("INSERT INTO user VALUES (1, 0, 0)");
     db("INSERT INTO form_fields VALUES (1, 5, 'title', 'text box', 0, 0, 1)");
 
     // ---- No form has a page that shows its records ----

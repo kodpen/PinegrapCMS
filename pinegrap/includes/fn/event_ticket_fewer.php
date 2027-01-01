@@ -537,7 +537,7 @@ function pg_event_ticket_fewer($order_item_id, $was, $total, $keep, $tell, $log_
  */
 function pg_event_ticket_fewer_points(array $order, $order_item_id, $pieces)
 {
-    $user_id = pg_order_rights_user_id($order);
+    $user_id = pg_credit_points_account($order);
 
     if (!defined('ECOMMERCE_REWARD_PROGRAM') || (ECOMMERCE_REWARD_PROGRAM != true) || ($user_id <= 0)) {
         return;

@@ -55,6 +55,8 @@ function escape($value) { return str_replace("'", "''", (string) $value); }
 function e($value) { return escape($value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_booking_ready() { return true; }
+// No merge is known; contact_booking_addresses_run.php tries one.
+function pg_audit_ready() { return false; }
 function pg_schema_has($column, $table = '') { return false; }
 function pg_transliterate_to_ascii($text) { return strtr($text, array('ş' => 's', 'ı' => 'i')); }
 

@@ -85,6 +85,25 @@ function pg_order_auto_receipt_back($order_id, $reported = 0)
 }
 
 /**
+ * Whether a refund of the order is taken out of a till by itself
+ * (pg_order_auto_receipt_back()): the order has a receipt written by itself.
+ * On any other order the payment of a refund is recorded by a person.
+ *
+ * @param array $order orders row with its id
+ * @return bool
+ */
+function pg_order_auto_receipt_follows(array $order)
+{
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    return erp_auto_receipt_back_state($order) !== null;
+}
+
+/**
  * Whether a person's run records the receipts now: the till that person chose
  * wins, so no receipt is written by itself meanwhile.
  *
@@ -131,9 +150,7 @@ function pg_order_auto_receipt_defer($order_id, $back = null)
                     session_write_close();
                 }
 
-                if (function_exists('fastcgi_finish_request')) {
-                    fastcgi_finish_request();
-                }
+                pg_finish_request();
 
                 // A host can disable it, and PHP 8 then has no such function.
                 if (function_exists('ignore_user_abort')) {

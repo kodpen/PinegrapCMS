@@ -180,7 +180,7 @@ function pg_explorer_handle_catalog_quick_edit($type, $request, $user)
         // Refused rather than left to MySQL, which would store the top of
         // the column and the price history with it.
         if (pg_product_price_too_large($quick_number)) {
-            respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Price'))))));
+            respond(array('status' => 'error', 'message' => pg_product_price_too_large_text(lang('Price'))));
         }
 
         // A currency without decimals takes whole amounts, any other no third

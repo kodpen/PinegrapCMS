@@ -184,7 +184,7 @@ function pg_assistant_permission_facts()
     pg_assistant_permission_load();
 
     return array(
-        'groups'       => api_scope_groups(),
+        'groups'       => api_scope_groups('server'),
         'never'        => api_missing_never('server'),
         'shop_on'      => defined('ECOMMERCE') && (ECOMMERCE === true),
         'calendars_on' => !defined('CALENDARS') || (CALENDARS === true),
@@ -377,7 +377,7 @@ function pg_assistant_permission_give($user, $agent, $scopes, $app_id = 0)
     for ($try = 0; ($try < 2) && !$written; $try++) {
         $stored = (string) db_value("SELECT scopes FROM api_apps WHERE id = '" . $id . "'");
         $held = json_decode($stored, true);
-        $done = db("UPDATE api_apps SET scopes = '" . e(json_encode(pg_assistant_permission_scopes_given(is_array($held) ? $held : array(), $lacking))) . "', updated_timestamp = UNIX_TIMESTAMP()
+        $done = db("UPDATE api_apps SET scopes = '" . e(json_encode(api_scopes_for_kind(pg_assistant_permission_scopes_given(is_array($held) ? $held : array(), $lacking), 'server'))) . "', updated_timestamp = UNIX_TIMESTAMP()
             WHERE id = '" . $id . "' AND COALESCE(scopes, '') = '" . e($stored) . "'" . (((int) $app_id > 0) ? " AND status = 'active'" : ''));
         $written = ($done !== false) && (mysqli_affected_rows(db::$con) > 0);
     }

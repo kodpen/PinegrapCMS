@@ -1,6 +1,6 @@
 ---
 name: erp-return-refund-hand-off
-description: View Return and View Order hand the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, a lost session, the warning when less money went back
+description: View Return and View Order hand the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, a lost session, less money than the goods, the shipping given back too
 module: return_refund_less
 ---
 
@@ -17,6 +17,10 @@ module: return_refund_less
 - Of a set's part that came back later it does not name the quantity: the part has none on that screen, so the paper credits it in full, and the warning says to refund the rest or wait (#23891).
 - An order paid in part by a gift card is warned about too: the payment service gives back its own part alone, the paper credits the goods whole (#23891; before, the card's suggested amount hid it).
 - Before, a course left after two of its four days (216.50 of 433.00 given back) got a return invoice of 433.00 with nothing said, and View Order's "Record the refund" then asked for the whole 433.00.
+
+## What if the shipping was given back too?
+- The card says to add the shipping when the whole order comes back. A refund that comes to exactly the goods and a charge of the order (shipping, surcharge, or both) opens the paper with that charge as well, when the invoice still holds it: `pg_return_refund_more_quantities()` (`includes/fn/return_refund_less.php`). Any other amount above the goods names no line.
+- Before, $106.18 of an order of $106.18 opened a paper of $94.18, and View Order then asked for a second one for the $12.00.
 
 ## What if the session no longer has them?
 - The lines open empty with a warning, never with everything left on the invoice: that would credit goods whose money was not given back.

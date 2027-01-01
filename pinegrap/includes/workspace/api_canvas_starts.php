@@ -155,8 +155,8 @@ function ws_api_canvas_svg_doc($params, $channel, $agent, &$words = array())
 }
 
 /**
- * Draws the canvas of a message anew from SVG, as the agent of its
- * channel: the version the call was made against is checked, then the
+ * Draws the canvas of a message anew from SVG, as its maker
+ * (ws_api_canvas_changer()): the version the call was made against is checked, then the
  * document is kept as the next version and its picture drawn. The
  * canvas's own address writes through here (api_canvases.php); the caller
  * has checked that the person may post in the channel. Never returns on a
@@ -170,7 +170,7 @@ function ws_api_canvas_svg_doc($params, $channel, $agent, &$words = array())
  */
 function ws_api_canvas_new_version($viewer, $message, $channel, $params)
 {
-    $agent = ws_api_canvas_agent($channel);
+    $agent = ws_api_canvas_changer($viewer, $channel, $message);
 
     pg_picture_load();
 

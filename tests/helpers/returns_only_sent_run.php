@@ -39,6 +39,7 @@ class db
 	public static $asked = array();
 	public static $meanwhile = null;
 	public static $open = true;
+	public static $keeps = false;
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -55,12 +56,14 @@ function lang($text)
 }
 
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
-function pg_schema_has($table, $column = '') { return ($table !== 'order_withdrawals') && !in_array($column, array('gives_tickets', 'unsent_quantity'), true); }
+function pg_schema_has($table, $column = '') { return ($table !== 'order_withdrawals') && ($column !== 'gives_tickets') && (($column !== 'unsent_quantity') || db::$keeps); }
 function pg_event_tickets_ready() { return false; }
 function pg_order_item_preorder_ready() { return true; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function pg_shipment_rows_ready() { return true; }
 function pg_preorder_line_moved_sql() { return '(1 = 0)'; }
+// No address here asked for a day.
+function pg_arrival_day_recent_sql() { return '(1 = 0)'; }
 function pg_return_undelivered_line($row, $shipping_on) { return pg_return_counter_goods($row, $shipping_on); }
 function pg_shipment_statuses() { return array('created', 'in_transit', 'delivered', 'returned'); }
 function pg_return_pieces_lines($lines) { return $lines; }
@@ -104,7 +107,7 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 
-$modules = array('order_follow_counts', 'order_line_title', 'order_line_apart', 'withdrawals', 'returns', 'return_exempt', 'return_pieces', 'units_to_send', 'store_credit_points', 'returns_stock', 'returns_kept', 'returns_kept_later', 'return_sent', 'return_exchange', 'counter_handover');
+$modules = array('order_follow_counts', 'order_line_title', 'order_line_apart', 'withdrawals', 'returns', 'return_exempt', 'return_pieces', 'units_to_send', 'store_credit_points', 'returns_stock', 'returns_kept', 'returns_kept_later', 'return_sent', 'return_exchange', 'counter_handover', 'return_never_left');
 
 foreach ($modules as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
@@ -128,6 +131,7 @@ function shop(array $sent = array(), array $parcels = array(), $days = 3, $refun
 	foreach (array(
 		"CREATE TABLE orders (id INT, status TEXT, type TEXT, order_date INT)",
 		"CREATE TABLE order_item_components (order_item_id INT, product_id INT, product_title TEXT)",
+		"CREATE TABLE ship_tos (id INT, order_id INT, arrival_date TEXT)",
 		"CREATE TABLE products (id INT, name TEXT, short_description TEXT, gift_card INT DEFAULT 0, shippable INT DEFAULT 1, selection_type TEXT DEFAULT '', membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, recurring INT DEFAULT 0, withdrawal_exempt TEXT DEFAULT '')",
 		"CREATE TABLE gift_cards (id INT, order_item_id INT)",
 		"CREATE TABLE calendar_events (id INT, reservations INT)",
@@ -323,6 +327,37 @@ shop();
 $kept(3);
 db::$meanwhile = function () use ($later) { $later(array(12 => array(90 => 2)), array(), array('source' => 'panel', 'user_id' => 1)); };
 $out['later_meanwhile'] = array_slice($later(array(12 => array(90 => 2))), 0, 3);
+
+// Staff say that units never left the shop: of 60 boxes 36 were sent.
+db::$keeps = true;
+$staff = array('source' => 'panel', 'user_id' => 1);
+$never = function ($quantity, array $options = array()) use ($staff) {
+	$done = ask(array(11 => $quantity), $options + array('never_left' => true) + $staff);
+
+	return array($done[0], $done[1], array_map(function ($row) { return array((int) $row['quantity'], $row['unsent_quantity']); }, db_items('SELECT quantity, unsent_quantity FROM order_return_items ORDER BY id')));
+};
+$room = function () { return pg_return_never_left_rooms(5, pg_return_order_lines(5, 0, true)); };
+shop(array(11 => 36));
+$out['never_rooms'] = $room();
+$out['never_24'] = $never(24);
+$out['never_customer_after'] = left();
+$out['never_again'] = $never(24);
+$out['never_rooms_after'] = $room();
+$out['never_loaded'] = array_map(function ($item) { return array($item['unsent_quantity'], $item['never_left']); }, pg_return_items_of(array(1))[1]);
+$out['never_beside'] = ask(array(11 => 24), $staff);
+db::$con->exec("UPDATE order_returns SET status = 'rejected'");
+$out['never_rejected'] = array($room()[11], left());
+shop(array(11 => 36));
+$out['never_25'] = $never(25);
+$out['never_by_customer'] = $never(5, array('source' => 'api', 'customer_rules' => true));
+shop(array(11 => 36));
+db::$meanwhile = function () { db::$con->exec('UPDATE order_items SET shipped_quantity = 40 WHERE id = 11'); };
+$out['never_sent_meanwhile'] = $never(24);
+shop(array(11 => 36));
+$never(24);
+db::$con->exec('UPDATE order_returns SET refunded_at = 100');
+$out['never_refunded'] = array(left(), $room()[11], array_map(function ($item) { return array($item['unsent_quantity'], $item['never_left']); }, pg_return_items_of(array(1))[1]));
+db::$keeps = false;
 
 // Two sets came back, two are still with the buyer.
 shop();

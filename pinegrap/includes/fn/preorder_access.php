@@ -273,7 +273,8 @@ function pg_preorder_access_none_sql()
 /**
  * Lines sold on pre-order of a product that is out and gives no access are
  * done: a folder the shop adds to the product later is for the buyers from
- * then on. Without a product, those that came out in the last week.
+ * then on. Without a product, those that came out in the last week, and the
+ * sets that hold one of them: a set has no day of its own.
  *
  * @param  int    $product_id
  * @param  string $today
@@ -281,18 +282,32 @@ function pg_preorder_access_none_sql()
  */
 function pg_preorder_access_none_close($product_id, $today)
 {
-    $products = ((int) $product_id > 0)
-        ? "(products.id = '" . (int) $product_id . "')"
-        : "(products.preorder_date >= '" . e(date('Y-m-d', strtotime('-7 day', strtotime($today)))) . "')";
+    if ((int) $product_id > 0) {
+        $products = array("(products.id = '" . (int) $product_id . "')");
+    } else {
+        $since = e(date('Y-m-d', strtotime('-7 day', strtotime($today))));
+        $products = array("(products.preorder_date >= '" . $since . "')");
+        $sets = pg_bundles_ready() ? db_values(
+            "SELECT DISTINCT product_bundle_items.bundle_id
+            FROM product_bundle_items
+            INNER JOIN products AS part ON part.id = product_bundle_items.product_id
+            WHERE part.preorder_date >= '" . $since . "'") : array();
 
-    db("UPDATE products
-        STRAIGHT_JOIN order_items ON order_items.product_id = products.id
-        SET order_items.access_from = '" . e($today) . "'
-        WHERE " . $products . "
-            AND " . pg_preorder_access_none_sql() . "
-            AND (order_items.access_from IS NULL)
-            AND NOT " . pg_preorder_line_waits_sql($today) . "
-            AND (order_items.preorder_date IS NOT NULL)");
+        if (is_array($sets) && ($sets !== array())) {
+            $products[] = '(products.id IN (' . implode(', ', array_map('intval', $sets)) . '))';
+        }
+    }
+
+    foreach ($products as $which) {
+        db("UPDATE products
+            STRAIGHT_JOIN order_items ON order_items.product_id = products.id
+            SET order_items.access_from = '" . e($today) . "'
+            WHERE " . $which . "
+                AND " . pg_preorder_access_none_sql() . "
+                AND (order_items.access_from IS NULL)
+                AND NOT " . pg_preorder_line_waits_sql($today) . "
+                AND (order_items.preorder_date IS NOT NULL)");
+    }
 }
 
 /**
@@ -340,10 +355,13 @@ function pg_preorder_order_open($order_id, $today)
     // What a return gave back before the day is not opened, nor what ended
     // with its subscription.
     $lines = pg_order_folder_access_held(is_array($lines) ? $lines : array(), pg_credit_points_order_refunded($order_id)['returned']);
-    $ended = pg_subscription_folder_access_ended_lines($lines, $order_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
+
+    $ends = pg_subscription_folder_access_line_ends($lines, $order_id);
     $user_id = pg_order_rights_user_id($order);
     $opened = array();
     $claimed = 0;
+    $given = array();
 
     mysqli_begin_transaction(db::$con);
 
@@ -364,16 +382,27 @@ function pg_preorder_order_open($order_id, $today)
 
             $claimed++;
 
-            if (((int) $line['quantity'] <= 0) || !empty($line['profile_ended']) || isset($ended[(int) $line['order_item_id']])) {
+            if (((int) $line['quantity'] <= 0) || !empty($line['profile_ended']) || (($ends[(int) $line['order_item_id']] ?? $today) < $today)) {
                 continue;
             }
 
             pg_order_complete_line_folder_access($line, $user_id);
 
+            // Its subscription skips a delivery: open to the day left out.
+            if (isset($ends[(int) $line['order_item_id']])) {
+                pg_order_folder_access_profile_ended($user_id, (int) $line['private_folder'], $order_id);
+            }
+
+            $given[] = (int) $line['order_item_id'];
+
             if ((int) $line['private_folder'] > 0) {
                 $opened[] = $line;
             }
         }
+
+        // A counter sale's lines go to the account its buyer has today.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_given.php');
+        pg_order_rights_given_record($order, $user_id, $given);
 
         mysqli_commit(db::$con);
     } catch (Throwable $error) {
@@ -558,15 +587,23 @@ function pg_preorder_open_mail_body(array $data)
 
 /**
  * When a waiting access opens, in words: the day the product's running
- * pre-order names, which follows a day that was moved. Plain text.
+ * pre-order names, which follows a day that was moved; for a set, the day of
+ * the products inside it. A set that cannot be bought any more names no day
+ * (pg_preorder_parts_date_sql()): the line sold before asks its own. Plain text.
  *
- * @param  array  $product preorder, preorder_date, inventory, inventory_quantity
+ * @param  array  $product inventory, inventory_quantity and the columns of
+ *                         pg_preorder_select_sql(), and the line's id as
+ *                         order_item_id
  * @param  string $today
  * @return string
  */
 function pg_preorder_opens_text($product, $today)
 {
     $date = pg_preorder_active_date($product, $today);
+
+    if (($date === '') && !empty($product['preorder_set']) && !empty($product['order_item_id'])) {
+        $date = pg_preorder_line_waits_for((int) $product['order_item_id'], $today);
+    }
 
     return ($date !== '')
         ? (string) lang(array('string' => 'Opens on {var:1}', 'vars' => array(pg_preorder_date_text($date))))
@@ -603,10 +640,8 @@ function pg_preorder_receipt_messages($order_id)
             order_items.preorder_date AS sold_date,
             order_items.access_from,
             " . pg_order_line_title_sql() . " AS name,
-            products.preorder,
-            products.preorder_date,
             products.inventory,
-            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true) . "
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -622,7 +657,7 @@ function pg_preorder_receipt_messages($order_id)
     $texts = array();
 
     foreach (pg_order_folder_access_held($lines, $returned) as $line) {
-        $sold = ($line['sold_date'] !== null) ? ($line['access_from'] === null) : ($placing && pg_preorder_active($line, $today));
+        $sold = ($line['sold_date'] !== null) ? ($line['access_from'] === null) : ($placing && (pg_preorder_active_date($line, $today) !== ''));
 
         // Returned before its day: neither the sentence nor the product's own.
         if ($sold && ((int) $line['quantity'] <= 0)) {
@@ -638,11 +673,11 @@ function pg_preorder_receipt_messages($order_id)
 /**
  * The account page's rows of what an account bought on pre-order and cannot
  * open yet, in the shape of pg_order_access_bought_rows() with the sentence
- * in 'opens'.
+ * in 'opens' and the folder it opens.
  *
  * @param  int    $user_id
  * @param  string $today
- * @return array rows: name, until, ended, opens
+ * @return array rows: name, until, ended, opens, folder
  */
 function pg_preorder_bought_rows($user_id, $today)
 {
@@ -656,11 +691,10 @@ function pg_preorder_bought_rows($user_id, $today)
             order_items.id AS order_item_id,
             order_items.quantity,
             products.id,
+            products.private_folder,
             " . pg_order_line_title_sql() . " AS name,
-            products.preorder,
-            products.preorder_date,
             products.inventory,
-            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true) . "
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
@@ -688,7 +722,7 @@ function pg_preorder_bought_rows($user_id, $today)
             continue;
         }
 
-        $list[(int) $row['id']] = array('name' => (string) $row['name'], 'until' => '', 'ended' => false, 'opens' => pg_preorder_opens_text($row, $today));
+        $list[(int) $row['id']] = array('name' => (string) $row['name'], 'until' => '', 'ended' => false, 'opens' => pg_preorder_opens_text($row, $today), 'folder' => (int) $row['private_folder']);
     }
 
     return array_values($list);

@@ -77,7 +77,7 @@ function test_workspace_mail_list_where()
 	pg_assert_contains("EXISTS (SELECT 1 FROM ws_mail_items i WHERE i.conversation_id = ws_mail_conversations.id AND (", $search, 'or one of its mails');
 	pg_assert_contains("i.body_text LIKE '%kar\\'go%'", $search, 'by its text');
 
-	pg_assert_contains("(GREATEST(last_in_at, last_out_at) < '500' OR (GREATEST(last_in_at, last_out_at) = '500' AND id < '9'))",
+	pg_assert_contains("(" . ws_mail_last_at_sql() . " < '500' OR (" . ws_mail_last_at_sql() . " = '500' AND id < '9'))",
 		ws_mail_list_where(workspace_mail_list_test_filters(array('before' => array(500, 9))), 7, array(3)), 'the next page after the cursor');
 }
 

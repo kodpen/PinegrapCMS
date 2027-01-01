@@ -29,7 +29,7 @@ module: subscription_address_account
 - Remove names the subscriptions delivered there, in the dialog, on the page without scripts and in the notice (`pg_subscription_address_book_uses()`). A new amount after a removal or an edit is told by the daily run, not at once.
 
 ## Where does it stand on a designed page?
-- In the "subscriptions" section and so in the design templates that carry it (florist, gym, courses, news, magazine and others).
+- In the "subscriptions" section and so in the design templates that carry it (Florist, Gym, Courses, News, Magazine and others), and where My Account shows that section by itself (`my-account-subscriptions-placed.md`).
 - Opened as design elements: `__subscription_address`, `__subscription_address_note`; the button and the form are in `__subscription_actions_html`, so a page opened before has them without the two lines.
 
 Tests: `tests/subscription_address_account_test.php`, `tests/account_closed_blocks_test.php`.

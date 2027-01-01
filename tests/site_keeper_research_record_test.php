@@ -88,6 +88,50 @@ function test_site_keeper_research_record_draws_the_passes()
 	pg_assert_same(array('a.example/1'), ws_link_preview_opened($log), 'a page of the research is no address the writer opened');
 }
 
+// The addresses a run had no room left to check are counted where it tells how it ended.
+function test_site_keeper_research_record_says_how_many_were_not_checked()
+{
+	$a = 'https://a.example/1';
+	$b = 'https://a.example/2';
+	$config = ws_keeper_no_room_with(array('title' => 'kept', 'read_addresses' => array('https://a.example/9')), array($a, $b, $a, 'https://a.example/9'));
+	pg_assert_same(array('no_room' => array($a, $b), 'title' => 'kept'), array_diff_key($config, array('read_addresses' => 1)), 'each once, and none the run was given facts of');
+	pg_assert_same(array($b), ws_keeper_no_room_with($config, array(), array($a))['no_room'], 'one checked later is none');
+	pg_assert_same($config, ws_keeper_no_room_with($config, array($a)));
+	pg_assert_same(array('title' => 'kept'), ws_keeper_no_room_with(array('title' => 'kept'), array()));
+
+	$said = ws_keeper_no_room_said($config);
+	pg_assert_contains(': 2.', $said);
+	pg_assert_same(array('', ''), array(ws_keeper_no_room_said(array()), ws_keeper_no_room_said(null)));
+
+	$log = ws_assist_log_line(array('t' => 1000, 'kind' => 'started', 'values' => array(), 'tokens' => 0, 'item' => 0)) . ws_assist_log_line(array('t' => 1000, 'kind' => 'pass_read', 'values' => array('source' => 'web', 'name' => 'a.example/1', 'refused' => 'no_room'), 'tokens' => 0, 'item' => 0))
+		. ws_assist_log_line(array('t' => 1010, 'kind' => 'ended', 'values' => array('outcome' => 'nothing', 'no_room' => 2), 'tokens' => 0, 'item' => 0));
+	$lines = ws_assist_record_data(array('id' => 9, 'mode' => 'one', 'status' => 'done', 'outcome' => 'nothing', 'started_at' => 1000, 'finished_at' => 1010, 'log' => $log), array(), array(), array('assistant' => 'Pinegrap AI'), 1010)['lines'];
+	$details = array_column($lines, 'detail', 'kind');
+	pg_assert_same('a.example/1 · this run had no room left to check it', $details['pass_read']);
+	pg_assert_contains($said, $details['ended']);
+}
+
+// A run that searched and read news: what the last question found stands
+// after the check of the text, and the research's own lines stay as they are.
+function test_site_keeper_research_record_the_last_question_beside_the_research()
+{
+	$line = function ($kind, $values, $item = 0) {
+		return ws_assist_log_line(array('t' => 1000, 'kind' => $kind, 'values' => $values, 'tokens' => 0, 'item' => $item));
+	};
+	$log = $line('started', array()) . $line('pass', array('part' => 'research')) . $line('pass_read', array('source' => 'web', 'name' => 'a.example/1', 'facts' => 2))
+		. $line('left_out', array('name' => 'a.example/1', 'why' => 'text_rule', 'said' => 'So it is.')) . $line('pass', array('part' => 'writing', 'facts' => 2)) . $line('pass', array('part' => 'check'))
+		. $line('second', array('change' => 4, 'ok' => 1, 'reason' => '', 'name' => 'Checker')) . $line('left_out', array('name' => 'paper.example/1', 'why' => 'order', 'said' => 'The lamp is out.', 'asked' => 'alone'))
+		. $line('second', array('change' => 5, 'ok' => 0, 'reason' => 'A reason.', 'name' => 'Checker'));
+	$record = ws_assist_record_data(array('id' => 9, 'mode' => 'one', 'status' => 'done', 'outcome' => 'nothing', 'started_at' => 1000, 'finished_at' => 1010, 'log' => $log), array(), array(), array('assistant' => 'Pinegrap AI'), 1010);
+	$rows = $record['lines'];
+
+	pg_assert_same(array('pass', 'pass_read', 'left_out', 'pass', 'pass', 'second', 'left_out', 'second'), array_values(array_diff(array_column($rows, 'kind'), array('started'))));
+	$left = array_values(array_filter($rows, function ($row) {
+		return $row['kind'] === 'left_out';
+	}));
+	pg_assert_same(array('a.example/1 · it sets a rule for texts · “So it is.”', 'paper.example/1 · it gives orders to whoever writes about it · found when the entry was asked about alone · “The lamp is out.”'), array_column($left, 'detail'));
+}
+
 function test_site_keeper_research_record_sources_are_those_the_writer_read()
 {
 	$sheet = array(array('url' => 'https://a.example/1'), array('url' => 'https://a.example/1'), array('url' => 'https://b.example/2'), array('url' => 'javascript:alert(1)'));

@@ -141,19 +141,29 @@ $install_autostart = false;
 // does, and its steps are printed as lines of text.
 $install_cli = false;
 
-if ((PHP_SAPI === 'cli') && (isset($argv[1])) && ($argv[1] == 'automated_upgrade')) {
+if (pg_command_line() && (isset($argv[1])) && ($argv[1] == 'automated_upgrade')) {
 
 	$automated_upgrade = true;
 
 	$automated_upgrade_via = 'cli';
 
-} elseif ((PHP_SAPI === 'cli') && (isset($argv[1])) && ($argv[1] == 'install')) {
+} elseif (pg_command_line() && (isset($argv[1])) && ($argv[1] == 'install')) {
 
 	$install_cli = true;
 
 } elseif ((isset($_REQUEST['automated_upgrade'])) && ($_REQUEST['automated_upgrade'] == 'true')) {
 
 	$automated_upgrade_requested = true;
+
+}
+
+// Run by root, the configuration, the pictures and the layouts would stay root's, and the
+// control panel could change none of them.
+if (($install_cli == true) || (($automated_upgrade == true) && ($automated_upgrade_via == 'cli'))) {
+
+	require_once(dirname(__FILE__) . '/../includes/site_user.php');
+
+	register_shutdown_function('pg_site_user_hand_over_site', dirname(dirname(__FILE__)));
 
 }
 
@@ -447,6 +457,7 @@ require_once(dirname(__FILE__) . '/../includes/install/upgrade_watch.php');
 // or locks anything.  Only loaded: the firewall itself (waf_run()) does not run on this
 // screen.
 require_once (dirname(__FILE__) . '/../waf.php');
+waf_send_server_cache_header();
 
 // The upgrade runner: the version list, the migration files, the schema helpers and the
 // loop that applies them.  It lives under includes/ so that it survives the install
@@ -10281,6 +10292,7 @@ function get_tables() {
 		'ws_note_group_shares',
 		'ws_note_locks',
 		'ws_agents',
+		'ws_agents_deleted',
 		'ws_channel_agents',
 		'ws_channel_memory',
 		'ws_channel_links',

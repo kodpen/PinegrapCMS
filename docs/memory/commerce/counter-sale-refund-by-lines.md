@@ -25,11 +25,11 @@ module: order_refund_till
 - A sale without an invoice is refunded on the order's own lines (`pg_order_refund_lines_own()`).
 
 ## How much?
-- With the ERP on, the lines' worth, at most what a return would give: collected on the sale's invoice less what the goods kept come to (`pg_order_refund_till_money()`, `return-refund-part-paid.md`). 129.78 with 100.00 paid, 36.08 taken off: 93.70 is kept, so 6.30.
+- With the ERP on, the lines' worth, at most what a return would give: collected on the sale's invoice less what the goods kept come to (`pg_order_refund_till_money()`, `return-refund-part-paid.md`). 129.78 with 100.00 paid, 36.08 taken off: 93.70 is kept, so 6.30. What the ERP card paid back already comes off too (`order-refund-after-erp-paid-back.md`).
 - "Collect later": 0. The row is written with 0, the return invoice takes the units off what is owed, and View Order asks for it until it is issued (`erp_order_taken_off_unpaid()`). No e-mail goes out for 0.
 - `refunded_amount` does not move with 0, so the window also carries how many units were given back (`given_was`): one opened earlier records nothing.
 - Cash is rounded in the buyer's favour (`counter-sale-cash-rounding.md`): the window and the notice name the cash, the order keeps the exact amount.
-- All of the money cancels the sale, as every refund by lines does. A sale of 0 stays: its other units still wait.
+- All of the money cancels the sale, as every refund by lines does ([[order-refund-cancels]]: not while cards still pay for goods left on it). A sale of 0 stays: its other units still wait.
 
 ## What follows with the ERP on?
 - The return invoice opens with the same lines, then "Record the refund" on the documents card opens Record a Payment, which asks for the till.

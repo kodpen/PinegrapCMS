@@ -40,6 +40,7 @@ function pg_email_addresses_sql($column, array $addresses) { return $column . " 
 function pg_schema_has($table, $column = null) { $columns = state::$pdo->query("PRAGMA table_info('" . $table . "')")->fetchAll(\PDO::FETCH_COLUMN, 1); return $columns && (($column === null) || in_array($column, $columns, true)); }
 function pg_sms_site_country() { return 'TR'; }
 function pg_config_text($key) { return ''; }
+function pg_privacy_value_places(array $keys) { return array(); }
 function pg_audit_ready() { return false; }
 function pg_email_one_spelling($address) { return (string) $address; }
 function pg_mail_bounce_spellings_of($addresses) { return $addresses; }
@@ -68,6 +69,7 @@ $wanted = array(
 	'privacy_tied_records.php' => null,
 	'privacy_old_numbers.php' => null,
 	'privacy_merged.php' => null,
+	'privacy_former.php' => null,
 	'contact_merged_into.php' => null,
 	'privacy_accounts.php' => null,
 	'person_marks.php' => null,
@@ -113,7 +115,7 @@ foreach (array(
 	'CREATE TABLE orders (id INT, billing_first_name TEXT, billing_last_name TEXT, billing_email_address TEXT, contact_id INT, user_id INT, erp_account_id INT DEFAULT 0, billing_phone_number TEXT DEFAULT \'\')',
 	'CREATE TABLE ship_tos (id INT, order_id INT, ship_to_name TEXT, first_name TEXT, last_name TEXT, phone_number TEXT)',
 	'CREATE TABLE address_book (id INT, user INT, ship_to_name TEXT, first_name TEXT, last_name TEXT, phone_number TEXT)',
-	'CREATE TABLE form_data (form_id INT, data TEXT)',
+	'CREATE TABLE form_data (form_id INT, form_field_id INT, data TEXT)',
 	'CREATE TABLE order_withdrawals (id INT, order_id INT, user_id INT, name TEXT, email TEXT)',
 	'CREATE TABLE order_withdrawal_items (id INT, withdrawal_id INT, order_item_id INT, quantity INT)',
 	'CREATE TABLE erp_accounts (id INT, title TEXT, is_person INT, contact_id INT, email TEXT, phone TEXT DEFAULT \'\', address TEXT DEFAULT \'\',

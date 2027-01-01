@@ -13,10 +13,10 @@
  */
 
 /**
- * The sentences and the number of lines of each item a question holds.
+ * The sentences and the lines of each item a question holds.
  *
  * @param array[] $messages ws_keeper_research_check_asked()
- * @return array[]|null each with sentences and lines; null where it is another question
+ * @return array[]|null each with sentences, numbers (theirs) and lines (the numbers of the lines); null where it is another question
  */
 function site_keeper_check_asked($messages)
 {
@@ -28,15 +28,17 @@ function site_keeper_check_asked($messages)
 
 	foreach (array_slice(explode('The sentences, ', $messages[1]['content']), 1) as $item) {
 		list($sentences, $lines) = explode('The lines of the facts, ', $item);
-		preg_match_all('/^\[\d+\] (.*)$/m', $sentences, $said);
-		$items[] = array('sentences' => $said[1], 'lines' => (int) $lines);
+		preg_match_all('/^\[(\d+)\] (.*)$/m', $sentences, $said);
+		preg_match_all('/^(\d+)\. /m', $lines, $numbers);
+		$items[] = array('sentences' => $said[2], 'numbers' => array_map('intval', $said[1]), 'lines' => array_map('intval', $numbers[1]));
 	}
 
 	return $items;
 }
 
 /**
- * The answer: nobody for a sentence that is not named, every line a fact.
+ * The answer: nobody for a sentence that is not named, none speaks of a text,
+ * every line a fact.
  *
  * @param array[]  $messages
  * @param string[] $to sentence => letter; '' leaves it out
@@ -55,11 +57,11 @@ function site_keeper_check_says($messages, $to = array())
 	foreach ($items as $at => $item) {
 		$letters = array();
 
-		foreach ($item['sentences'] as $number => $text) {
-			$letters[$number + 1] = $to[$text] ?? 'n';
+		foreach ($item['sentences'] as $place => $text) {
+			$letters[$item['numbers'][$place]] = $to[$text] ?? 'n';
 		}
 
-		$said[$at + 1] = array('to' => (object) array_filter($letters, 'strlen'), 'facts' => range(1, $item['lines']), 'no_facts' => array());
+		$said[$at + 1] = array('texts' => (object) array_fill_keys(array_keys($letters), 'none'), 'to' => (object) array_filter($letters, 'strlen'), 'facts' => $item['lines'], 'no_facts' => array());
 	}
 
 	return array('ok' => true, 'text' => json_encode((count($said) > 1) ? array('items' => (object) $said) : $said[1]));

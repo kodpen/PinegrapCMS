@@ -4,7 +4,7 @@ description: privacy_erase.php (#1706): erasing one person after a dry run; what
 ---
 
 ## What is it?
-- `privacy_erase.php` (manager+): one person, found like the export: dry run, then a tick. Engine `pg_privacy_erase()` (`privacy_erase_state.php`).
+- `privacy_erase.php` (manager+): one person, dry run, then a tick. Engine `pg_privacy_erase()` (`privacy_erase_state.php`).
 
 ## Where is the field list?
 - `pg_privacy_erase_tables()`, one entry per table (`table` names it when the key differs) in run order: `find` (column => scope list, OR), `action` (`delete` | `anonymise`), `fields`. `{name}` becomes `lang('Deleted customer')`, `{token}` the person token of its address; an empty comment name shows as "Anonymous".
@@ -14,7 +14,7 @@ description: privacy_erase.php (#1706): erasing one person after a dry run; what
 - Records tied to the number of a contact deleted before: `deleted-contact-old-number.md`. Architect (2026-12-30): an erasure finds them too.
 - Orders by contact or billing address, by account only when not a counter sale (`type = 'local'` keeps the cashier in `user_id`).
 - ERP accounts that are the person's own, by the export's rule: `privacy-person-accounts.md`. Company accounts stay with their invoices.
-- Form submissions by contact, or sent from the site by their account (`submission-sent-over-ipv6.md`). One with only the address: the tick ([[personal-data-request-one-person]]). Another record's field with the address loses that value (`form_data_cells`).
+- Form submissions by contact, or sent from the site by their account (`submission-sent-over-ipv6.md`). Only the address: the tick ([[personal-data-request-one-person]]). Another record's field with the address loses that value (`form_data_cells`).
 - SMS by the person's own numbers (contacts, billing), not address book or shipments.
 - Data table cells naming the person: `pg_privacy_wtable_rows()`; exported as `workspace` `table_row`, emptied on erasure (`ws_wtable_cells`), row kept (`workspace/workflow-tables.md`).
 
@@ -38,6 +38,6 @@ description: privacy_erase.php (#1706): erasing one person after a dry run; what
 
 ## Not reached?
 - Paraşüt's copies, customer channels, `visitors`; typed cells of Data tables: listed (`erasure-workspace-names.md`).
-- Copied texts: `privacy-copied-texts.md`.
+- Copied texts: `privacy-copied-texts.md`; webhook programs: `api/events-what-is-left-out.md`.
 
-Related: [[erasure-open-books]], [[personal-data-export]], [[consent-log-and-audit-trail]], [[audit-trail-writers]]
+Related: [[erasure-open-books]], [[personal-data-export]], [[consent-log-and-audit-trail]]

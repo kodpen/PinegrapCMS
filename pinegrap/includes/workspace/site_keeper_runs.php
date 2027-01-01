@@ -244,7 +244,7 @@ function ws_keeper_run_undone($viewer, $keeper, $job_id)
 function ws_keeper_run_wanted_more($lines)
 {
     foreach ($lines as $line) {
-        if (((string) $line['kind'] === 'refused') && !in_array((string) ($line['values']['why'] ?? ''), array('unsaid', 'unread', 'twin', 'own_twin', 'dismissed', 'dismissed_twin', 'source_gone'), true)) {
+        if (((string) $line['kind'] === 'refused') && !in_array((string) ($line['values']['why'] ?? ''), array('unsaid', 'unread', 'twin', 'own_twin', 'dismissed', 'dismissed_twin', 'factless', 'source_gone'), true)) {
             return true;
         }
     }

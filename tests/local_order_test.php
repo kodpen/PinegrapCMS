@@ -253,6 +253,7 @@ function test_local_order_runs_the_site_line_stages()
 	pg_assert_contains('pg_order_complete_private_access($buyer_id);', $block, 'the store\'s private folder');
 	pg_assert_contains("pg_order_complete_rewards((\$buyer_id > 0) ? \$buyer_id : '', \$contact_id, \$collected['reward_points'], \$order_number, \$buyer_email)", $block, 'the reward points');
 	pg_assert_contains('pg_order_complete_contact_groups($contact_id, $contact_groups);', $block, 'the contact groups');
+	pg_assert_contains("pg_order_rights_given_record(array('id' => \$order_id, 'type' => 'local', 'order_number' => \$order_number), \$buyer_id);", $block, 'whom it gave them to');
 
 	// The order is numbered and its customer written before the stages run.
 	$customer = strpos($order, "contact_id = '\" . (int) \$contact_id . \"',");
@@ -276,7 +277,8 @@ function test_local_order_rights_user()
 	pg_assert_contains('pg_order_folder_access_take_back(pg_order_folder_access_lines($order[\'id\']), pg_order_rights_user_id($order), $order[\'id\']);', $completion, 'cancelled access');
 	pg_assert_same(3, substr_count($completion, 'pg_order_rights_user_id($order)'), 'cancelled, restored and refunded access');
 	pg_assert_contains(' . pg_order_given_orders_sql($user_id) . ', $completion, 'another order holding the access');
-	pg_assert_same(2, substr_count($points, 'pg_order_rights_user_id($order)'), 'cancelled and refunded points');
+	pg_assert_contains('? pg_credit_points_account($order) : 0;', $points, 'cancelled points: the account of the sale');
+	pg_assert_contains('$user_id = is_array($order) ? pg_credit_points_account($order) : 0;', $points, 'refunded points too');
 	pg_assert_same(0, substr_count($points, "pg_credit_points_take_back(\$order['user_id']"), 'never the order\'s user_id');
 }
 

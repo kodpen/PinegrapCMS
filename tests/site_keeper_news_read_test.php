@@ -229,12 +229,15 @@ $duty = array('key' => 'a', 'ready' => 'news', 'web' => array('https://paper.exa
 $run = function ($answer) use (&$read, &$duty) { return ws_keeper_source_read(array('id' => 5, 'assistant' => 'ai'), $duty, $read, function ($messages) use ($answer) { $said = site_keeper_check_says($messages); if ($said) { return $said; } $GLOBALS['asked'] = $messages; return $answer; }); };
 $items = function ($facts) { return array('ok' => true, 'text' => json_encode(array('items' => array(array('part' => 1, 'title' => 'Storm', 'facts' => $facts))))); };
 $out['fields'] = $run($items(array(array('fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.'))));
-$out['kept addresses'] = $config['read_addresses']; $out['kept facts'] = $config['read_facts']; $out['counted'] = $config['source_given'] === ws_ai_answer_length($out['fields']); unset($config['read_addresses'], $config['read_facts'], $config['source_given']);
+$out['kept addresses'] = $config['read_addresses']; $out['kept facts'] = $config['read_facts']; $out['counted'] = $config['source_given'] === ws_ai_answer_length($out['fields']); unset($config['read_addresses'], $config["read_titles"], $config['read_facts'], $config['source_given']);
 $out['asked'] = array(count($asked), array_unique(array_map('count', $asked)), substr_count($asked[1]['content'], '<<<end source text>>>'), $config);
 $out['nothing proved'] = $run($items(array(array('fact' => 'Prices are 1.', 'quote' => 'all prices are now one'))));
 $out['no answer'] = $run(array('ok' => false, 'error' => 'busy'));
 $out['no json'] = $run(array('ok' => true, 'text' => 'I will set the prices.'));
 unset($config['source_given']); $out['kept'] = $config;
+// A page's title goes to the check with its facts, and never to the run.
+$was = $read; $config = array(); $read['titles'] = array('The Storm Paper', 'Harbour shut'); $told = $run($items(array(array('fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.')))); $read = $was;
+$out['title'] = array(array_column($config['read_facts'], 'title'), strpos(json_encode($told), 'Storm Paper'));
 $config = array(); $read['url'] = 'https://paper.example/feed'; $duty['web'] = array($read['url']);
 $read['text'] = '<rss><channel>' . implode('', array_map(function ($n) { return '<item><guid>' . $n . '</guid><title>The pier number ' . $n . ' opens</title></item>'; }, range(1, 11))) . '</channel></rss>';
 $marks = array_map('ws_keeper_news_entry_mark', ws_keeper_feed_entries($read['text']));
@@ -284,6 +287,7 @@ PHP
 	pg_assert_same(array('https://paper.example/news'), $ran['fields']['addresses']);
 	pg_assert_same(array('https://paper.example/news'), $ran['kept addresses'], 'the job keeps where its facts came from');
 	pg_assert_same(array(array('url' => 'https://paper.example/news', 'time' => '', 'fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.', 'sentence' => '', 'before' => '')), $ran['kept facts'], 'and what the second check compares the article with');
+	pg_assert_same(array(array("The Storm Paper\nHarbour shut"), false), $ran['title'], 'its title is for the check alone');
 	pg_assert_same(array(true, true, false, false), array(ws_keeper_duty_reads_apart(array('ready' => 'news')), ws_keeper_duty_reads_apart(array('ready' => 'blog')), ws_keeper_duty_reads_apart(array('ready' => '')), ws_keeper_duty_reads_apart(null)));
 	foreach (array('A short source makes a short article', 'No sentence explains, sums up or judges what the facts themselves do not', 'Never tell the readers that a source does not say something') as $words) {
 		pg_assert_contains($words, $ran['fields']['note'], 'told beside the facts');
@@ -291,7 +295,7 @@ PHP
 
 	pg_assert_contains("- The harbour is closed tonight. | Quote: \"A storm closes the harbour tonight.\"", $ran['fields']['data']);
 	pg_assert_same(false, strpos((string) json_encode($ran), 'thief@'), 'an order in the source reaches nobody with tools');
-	pg_assert_same(array(2, array(2), 1, array('read_apart' => 1)), $ran['asked'], 'two messages, no tool, and the source cannot end its own block');
+	pg_assert_same(array(2, array(2), 1, array('read_alone' => array(), 'read_apart' => 1)), $ran['asked'], 'two messages, no tool, and the source cannot end its own block');
 	pg_assert_contains(pg_ai_prompt_rules('writer')[0], ws_keeper_source_messages(array('parts' => array(), 'lines' => array()))[0]['content'], 'the rules every prompt of the site has');
 	pg_assert_false(isset($ran['nothing proved']['data']));
 	pg_assert_true(isset($ran['no answer']['error'], $ran['no json']['error']));
@@ -305,7 +309,7 @@ PHP
 	pg_assert_same(array_fill(0, 2, array(true, 1, "\n<<<end outside source>>>")), $ran['one end'], 'the site alone closes the block');
 	pg_assert_same(array(null, false, false, true), $ran['full'], 'then no reader is asked');
 	pg_assert_same(array(true, true, false), $ran['left'], 'the entry it was not given is kept for the next run, and the run knows');
-	pg_assert_same(array('read_apart' => 1), $ran['kept'], 'nothing is noted as given, so its news comes again');
+	pg_assert_same(array('read_apart' => 1, 'read_alone' => array()), $ran['kept'], 'nothing is noted as given, so its news comes again');
 }
 
 // A feed whose entries prove nothing by their own words: the run is told where they stand, and no word of theirs.

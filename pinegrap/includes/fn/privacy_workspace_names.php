@@ -276,7 +276,7 @@ function pg_privacy_ws_conversations(array $scope)
         $conditions[] = pg_schema_has('ws_mail_conversations', $column) ? _pg_privacy_export_in($column, (array) ($scope[$key] ?? array())) : '';
     }
 
-    $conditions[] = _pg_privacy_export_in('id', (array) ($scope['old_ws_mail_conversations_ids'] ?? array()));
+    $conditions[] = _pg_privacy_export_in('id', array_merge((array) ($scope['old_ws_mail_conversations_ids'] ?? array()), (array) ($scope['former_ws_mail_conversations_ids'] ?? array())));
     $where = _pg_privacy_export_any($conditions);
 
     return ($where === '') ? 0 : (int) db_value("SELECT COUNT(*) FROM ws_mail_conversations WHERE " . $where);

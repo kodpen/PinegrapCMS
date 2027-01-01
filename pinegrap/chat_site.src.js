@@ -132,7 +132,23 @@
         }
     }
 
+    // When each look of a timer left, by its action and conversation; 0 once
+    // it is back. The next one is left out while it is still on its way: on a
+    // busy server every open page would otherwise queue one more every few
+    // seconds. After two minutes it is taken for lost.
     function api(action, data, done) {
+        var looking = api.looking = api.looking || {};
+        var look = /^(site_chat_poll|chat_poll|chat_unread_check|user_online_check)$/.test(action) ? action + ' ' + ((data || {}).conversation_id || 0) : '';
+        var left = Date.now();
+
+        if (look) {
+            if (looking[look] && ((left - looking[look]) < 120000)) {
+                return;
+            }
+
+            looking[look] = left;
+        }
+
         var payload = { action: action, token: config.token };
         var lang = document.documentElement.getAttribute('data-pg-lang');
         var key;
@@ -158,6 +174,10 @@
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4) {
                 return;
+            }
+
+            if (look && (looking[look] === left)) {
+                looking[look] = 0;
             }
 
             var response = {};
@@ -2409,11 +2429,15 @@
     }
 
     function refreshLists() {
-        if (!MEMBER || document.hidden) {
+        if (!MEMBER || document.hidden || (state.listOut && ((Date.now() - state.listOut) < 120000))) {
             return;
         }
 
+        state.listOut = Date.now();
+
         api('chat_bootstrap', {}, function (response) {
+            state.listOut = 0;
+
             if (response.status !== 'success') {
                 return;
             }

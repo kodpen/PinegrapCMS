@@ -31,6 +31,8 @@ function site_keeper_second_sources_test_articles()
 	return array(
 		array('Two brothers run the mill.', 'They open at nine.', 'Sources', 'Written with the help of AI.', 'The Miller family bought the barn.'),
 		array('Değirmeni iki kardeş işletiyor.', 'Dokuzda açıyorlar.', 'Kaynaklar', 'Yapay zekâ yardımıyla yazıldı.', 'Ahırı Yılmaz ailesi satın aldı.'),
+		array('Two brothers run the mill.', 'They open at nine.', 'Source', 'Written with the help of AI.', 'The Miller family bought the barn.'),
+		array('Değirmeni iki kardeş işletiyor.', 'Dokuzda açıyorlar.', 'Kaynak', 'Yapay zekâ yardımıyla yazıldı.', 'Ahırı Yılmaz ailesi satın aldı.'),
 	);
 }
 
@@ -47,7 +49,7 @@ function test_site_keeper_second_sources_lists_the_old_address_beside_a_new_one(
 	$old = 'https://old.example/mill-1';
 	$new = 'https://news.example/barn';
 
-	foreach (array('Sources', 'Kaynaklar', 'KAYNAKÇA') as $word) {
+	foreach (array('Sources', 'Kaynaklar', 'KAYNAKÇA', 'Source', 'Kaynak', 'Quelle', 'Источник') as $word) {
 		$forms = array(
 			array('<p>A.</p><p>' . $word . ': ' . $old . '</p>', '<p>A.</p><p>B.</p><p>' . $word . ': ' . $old . ', ' . $new . '</p>'),
 			array('<p>A.</p><p>' . $word . ': <a href="' . $old . '">Mill news</a></p>', '<p>A.</p><p>B.</p><p>' . $word . ': <a href="' . $old . '">Mill news</a> <a href="' . $new . '">Barn</a></p>'),
@@ -242,6 +244,33 @@ function test_site_keeper_second_sources_help_no_new_sentence()
 	pg_assert_same(array('body' => array('https://old.example/mill')), $control[WS_KEEPER_SOURCES_KEY] ?? null);
 }
 
+// A heading for one source is one where it begins a line or a paragraph, and only there.
+function test_site_keeper_second_sources_under_a_heading_for_one()
+{
+	$old = 'https://old.example/mill';
+	$new = 'https://news.example/barn';
+
+	foreach (explode('|', WS_KEEPER_SOURCES_HEADS_ONE . '|' . WS_KEEPER_SOURCES_HEADS) as $word) {
+		foreach (array('<p>' . $word . ': ' . $old . '</p>', '<h2>' . $word . '</h2><p><a href="' . $old . '">Mill</a></p>', '<p>A.</p><p><strong>' . $word . '</strong>: ' . $old . '</p>', "A.\n" . $word . ': ' . $old) as $was) {
+			pg_assert_same(array('kept' => array($old), 'gone' => array()), ws_keeper_sources_compared($was, $was), $was);
+			pg_assert_same(array($old), ws_keeper_sources_compared($was, str_replace($old, $new, $was))['gone'], $was);
+			pg_assert_same(array($old), ws_keeper_sources_compared($was, '<p>A (' . $old . ').</p><p>' . $word . ': ' . $new . '</p>')['gone'], 'in the body it is no source: ' . $was);
+		}
+
+		// One heading may become the other, or stand beside it.
+		foreach (array('<p>Sources: ' . $old . ', ' . $new . '</p>', '<p>Source: ' . $old . '</p><p>Sources: ' . $new . '</p>') as $is) {
+			pg_assert_same(array('kept' => array($old), 'gone' => array()), ws_keeper_sources_compared('<p>' . $word . ': ' . $old . '</p>', $is), $word . ' ' . $is);
+		}
+
+		pg_assert_same(array('head', 'head', 'head', ''), array_map('ws_keeper_sources_line', array($word, $word . ': ' . $old, '<strong>' . $word . ':</strong> <a href="' . $old . '">Mill</a>', $word . 'x: ' . $old)), $word);
+	}
+
+	foreach (array('<p>The source: ' . $old . '</p>', '<p>Source of the news is ' . $old . '</p>', '<p>A <b>source</b>: ' . $old . '</p>', '<p>Resource: ' . $old . '</p>') as $was) {
+		pg_assert_same(array('kept' => array(), 'gone' => array()), ws_keeper_sources_compared($was, '<p>A.</p>'), $was);
+		pg_assert_same('', ws_keeper_sources_line(strip_tags($was)), $was);
+	}
+}
+
 /** The refusal and the hold with the site made up: the record, its address and the run's own config. */
 function site_keeper_second_sources_test_site($body, $more = array())
 {
@@ -317,7 +346,7 @@ function test_site_keeper_second_sources_taken_away_goes_back_once_and_waits()
 
 function test_site_keeper_second_sources_is_asked_at_both_doors()
 {
-	pg_assert_contains('return ws_keeper_sources_refused($job, $name, (array) $args);', pg_test_function_source('ws_keeper_call_refused'));
+	pg_assert_contains('$gone = ws_keeper_sources_refused($job, $name, (array) $args);', pg_test_function_source('ws_keeper_call_refused'));
 	pg_assert_contains('ws_keeper_sources_held($change)', pg_test_function_source('ws_keeper_held_more'));
 	pg_assert_true(ws_keeper_why_said('source_gone') !== '');
 	$writer = ws_keeper_stood_writer(array('areas' => array('records' => 'apply')));

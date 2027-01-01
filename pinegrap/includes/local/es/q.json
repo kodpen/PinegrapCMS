@@ -284,6 +284,7 @@
     "Quote {var:1} has expired.": "La cotización {var:1} ha caducado.",
     "Quote {var:1} saved.": "Cotización {var:1} guardada.",
     "Quote {var:1} was declined": "Se rechazó la cotización {var:1}",
+    "Quote, approval, review or waiting list still open": "Presupuesto, aprobación, evaluación o lista de espera aún abiertos",
     "Quote: Pull Quote": "Cita textual: destacada",
     "Quote: Spotlight": "Cita textual: foco",
     "Quoted text": "Texto citado",

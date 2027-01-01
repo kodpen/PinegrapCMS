@@ -56,6 +56,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/order_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/lira_rate.php');
 
 // A trackable job answers for fifteen minutes (API documentation); after
 // that the document itself is asked.
@@ -1850,6 +1851,13 @@ function erp_edoc_parasut_own_cards_taken($lines, $taken)
  */
 function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
 {
+    // Before the lines: a line's product card may be opened on the way.
+    $lira = erp_edoc_lira_rate($invoice);
+
+    if ($lira['error'] !== '') {
+        return array('error' => $lira['error']);
+    }
+
     $details = array();
     $lines = array_map('erp_line_at_its_price', array_values((array) $lines));
     $shift = erp_edoc_parasut_vat_shift($lines);
@@ -1967,8 +1975,8 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
         $attributes['order_date'] = $orders[0]['date'];
     }
 
-    if (($currency !== '') && ($currency !== 'TRY') && ((float) ($invoice['exchange_rate'] ?? 0) > 0)) {
-        $attributes['exchange_rate'] = (float) $invoice['exchange_rate'];
+    if (($currency !== '') && ($currency !== 'TRY') && ($lira['rate'] > 0)) {
+        $attributes['exchange_rate'] = $lira['rate'];
     }
 
     if (trim((string) ($invoice['notes'] ?? '')) !== '') {
@@ -1997,6 +2005,22 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
         'attributes' => $attributes,
         'relationships' => $relationships,
     ));
+}
+
+/**
+ * Whether a record Paraşüt holds carries the exchange rate the invoice goes
+ * with now, within a thousandth; one that names no rate says nothing. Pure.
+ *
+ * @param array $held  the record's attributes
+ * @param array $sent  the attributes of the body
+ * @return bool
+ */
+function erp_edoc_parasut_rate_held($held, $sent)
+{
+    $rate = (float) ($sent['exchange_rate'] ?? 0);
+    $there = (float) ($held['exchange_rate'] ?? 0);
+
+    return ($rate <= 0) || ($there <= 0) || (abs($there - $rate) <= $rate / 1000);
 }
 
 /**
@@ -2410,6 +2434,12 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
         return $fail(lang('The invoice has no lines.'));
     }
 
+    $lira = erp_edoc_lira_rate(erp_edoc_with_orders($invoice, $lines));
+
+    if ($lira['error'] !== '') {
+        return $fail($lira['error']);
+    }
+
     $context = array('doc_type' => 'invoice', 'doc_id' => (int) $invoice['id']);
 
     // Its orders' numbers and days, the shipment documents the order screen's
@@ -2610,7 +2640,8 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
         // The record carries what the invoice was, not what it is: it is
         // deleted (it is no e-document yet) and the invoice written afresh.
         // One that will not go keeps the mark, so the next send asks again.
-        if (($external_id !== '') && (($date_then !== $date_now) || ($contact_then !== $contact_now))) {
+        if (($external_id !== '') && (($date_then !== $date_now) || ($contact_then !== $contact_now)
+            || !erp_edoc_parasut_rate_held($attributes, $payload['data']['attributes']))) {
             $deleted = erp_edoc_parasut_request('DELETE', '/sales_invoices/' . rawurlencode($external_id), null, $context);
             $gone = ((string) $deleted['login_error'] === '') && (erp_edoc_parasut_ok($deleted) || ((int) $deleted['http_code'] === 404));
 
@@ -2755,6 +2786,7 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
         SET parasut_invoice_id = '" . escape(mb_substr($external_id, 0, 32)) . "',
             parasut_edoc_id = '', parasut_job_id = '', parasut_job_expires_at = 0
         WHERE id = '" . (int) $invoice['id'] . "'");
+    erp_edoc_lira_rate_log($invoice['full_number'] ?? '', 'Paraşüt', $invoice['currency'], (float) ($payload['data']['attributes']['exchange_rate'] ?? 0), $lira['date']);
 
     if ($legacy_notice !== '') {
         $told = trim($legacy_notice . ' ' . $told);

@@ -180,6 +180,10 @@ if ($_POST) {
         }
 
         if ($error === '') {
+            $error = erp_amount_too_large_refusal(erp_kurus($amount_text, $currency));
+        }
+
+        if ($error === '') {
             $result = erp_held_deposit_give_back($cash_id, array(
                 'amount' => erp_kurus($amount_text, $currency),
                 'cash_account_id' => (int) ($_POST['back_till'] ?? 0),
@@ -529,7 +533,7 @@ if (!$readonly && !$no_allocation && $is_deposit && ($deposit['left'] > 0)) {
                                     <label for="back_amount" class="form-label">' . lang('Amount') . '</label>
                                     <label class="form-control form-adorn form-adorn-end">
                                         <span class="form-adorn-text" aria-hidden="true">' . h($currency) . '</span>
-                                        <input type="text" name="back_amount" id="back_amount" class="form-ghost text-end" inputmode="decimal" autocomplete="off" maxlength="15" required value="' . h(erp_money_input($deposit['left'], $currency)) . '" />
+                                        <input type="text" name="back_amount" id="back_amount" class="form-ghost text-end" inputmode="decimal" autocomplete="off" maxlength="' . erp_amount_box_width() . '" required value="' . h(erp_money_input($deposit['left'], $currency)) . '" />
                                     </label>
                                 </div>
                                 <div>

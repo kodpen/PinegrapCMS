@@ -6369,9 +6369,16 @@ function pg_design_ai_ws_action($viewer, $action, $id)
         }
     }
 
+    $said = array();
+
     // Counted by a flow's job, not written yet.
-    return array('ok' => $result['ok'], 'error' => $result['error'])
-        + ((($result['code'] ?? '') === 'waiting') ? array('said' => lang(array('string' => '{var:1} approved, waiting for the other deciders.', 'vars' => 1))) : array());
+    if (($result['code'] ?? '') === 'waiting') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
+        $job = ws_assist_job(pg_design_ai_job_id(pg_design_ai_proposal($id)));
+        $said['said'] = ws_assist_decide_waiting_said(1, $job ? ws_assist_decide_waits($job) : '');
+    }
+
+    return array('ok' => $result['ok'], 'error' => $result['error']) + $said;
 }
 
 /* ---------------------------------------------------------------------------

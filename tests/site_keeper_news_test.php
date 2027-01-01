@@ -675,11 +675,27 @@ function test_site_keeper_news_the_person_lists_the_addresses()
 	pg_assert_same(array(), ws_keeper_duty(array('ready' => 'news', 'web' => array(), 'pictures' => array('https://notes.example/feed')))['pictures'], 'a source taken away takes its tick with it');
 
 	$tokens = function ($ready, $web, $more = array(), $assistant = 'ai') use ($entry, $lists) {
-		return ws_keeper_plan_check(array('duties' => array($more + array('duty' => 1, 'tokens' => 20000, 'web' => $web) + $entry)), array(array('key' => 'a', 'ready' => $ready, 'text' => 'Write from https://paper.example/ a post.', 'sources' => $web)), array('search' => true) + $lists, $assistant)['duties'][0]['tokens_run'];
+		return ws_keeper_plan_check(array('duties' => array($more + array('duty' => 1, 'tokens' => 20000, 'web' => $web) + $entry)), array(array('key' => 'a', 'ready' => $ready, 'text' => 'Write from https://paper.example/ a post. ' . implode(' ', $web), 'sources' => $web)), array('search' => true) + $lists, $assistant)['duties'][0]['tokens_run'];
 	};
-	pg_assert_same(array(73000, 73000, 45000, 45000), array($tokens('news', array('https://paper.example/')), $tokens('blog', array('https://paper.example/')), $tokens('blog', array()), $tokens('', array('https://paper.example/'))), 'a reading call for each address and its check are in the estimate');
+	pg_assert_same(array(81000, 81000, 45000, 45000), array($tokens('news', array('https://paper.example/')), $tokens('blog', array('https://paper.example/')), $tokens('blog', array()), $tokens('', array('https://paper.example/'))), 'a reading call for each address and its check are in the estimate');
 	$search = array('web_search' => true);
-	pg_assert_same(array(137000, 45000, 45000), array($tokens('blog', array(), $search), $tokens('', array(), $search), $tokens('blog', array(), $search, 'model:1')), 'and one for each page a research may read, where the run researches');
+	pg_assert_same(array(197000, 45000, 45000), array($tokens('blog', array(), $search), $tokens('', array(), $search), $tokens('blog', array(), $search, 'model:1')), 'and one for each page a research may read, where the run researches');
+
+	// What the site adds goes no higher than what one run may spend, and the
+	// assistant's own figure is never lowered.
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+	$pages = function ($count) {
+		return array_map(function ($at) { return 'https://paper' . $at . '.example/'; }, range(1, $count));
+	};
+	$own = array('tokens' => 500000);
+	pg_assert_same(array(297000, 300000, 300000, 300000, 500000), array($tokens('news', $pages(7)), $tokens('news', $pages(8)), $tokens('news', $pages(10)), $tokens('blog', $pages(5), $search), $tokens('news', $pages(10), $own)));
+	$lists['run'] = array('tokens' => 200000);
+	$plan = ws_keeper_plan_check(array('duties' => array(array('duty' => 1, 'tokens' => 20000) + $entry)), array(array('sources' => $pages(10)) + $input[0]), $lists, 'ai');
+	pg_assert_same(200000, $plan['duties'][0]['tokens_run'], 'by the site\'s setting');
+	pg_assert_same(200000, ws_keeper_run_ceiling(200000, 200000), 'which the run keeps to');
+	pg_assert_same(array(45000, 60000), array(ws_keeper_tokens_with(45000, 36000, 1000), ws_keeper_tokens_with(60000, 36000, 50000)));
+	$plan['duties'][0]['wakes'] = array(array('type' => 'at', 'repeat' => 'daily', 'time' => '09:00'));
+	pg_assert_same(array(true, false), array(ws_keeper_plan_estimate($plan, 200000)['duties'][0]['fits'], ws_keeper_plan_estimate($plan, 199999)['duties'][0]['fits']), 'a smaller share of the day is told on the card');
 
 	$none = ws_keeper_plan_check(array('duties' => array(array('duty' => 1) + $entry)), array(array('sources' => array()) + $input[0]), $lists, 'ai')['duties'][0];
 	pg_assert_same(array(array(), false, array(lang('It has no address to follow.'))), array($none['web'], $none['can'], $none['cannot']));

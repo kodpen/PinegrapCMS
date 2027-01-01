@@ -13,6 +13,7 @@
 - form-captcha-providers.md: Turnstile and hCaptcha beside the built-in maths question - where the keys live, render and server check, fail closed, staff-only exemption, CSP and the cookie notice.
 - form-captcha-settings.md: Choosing the CAPTCHA provider and its keys - the Forms and spam card, the provider's page of Connections, the siteverify check before saving, test keys refused.
 - form-limit-mail-held.md: A form submission whose typed e-mail address has used up its day (cfr) is stored and told to staff, and nothing goes to the address: what is held, fee forms, the staff note, flows (#19138)
+- form-limit-own-confirmed-address.md: A signed-in person who sends a form with the confirmed address of their own account is not held by the address's limit for the day, nor counted by it: who counts as that, what stays, where it is asked
 - form-spam-checks-hunt.md: Bug hunt of form spam protection (#15147) - CAPTCHA (maths, Turnstile, hCaptcha), fill time, StopForumSpam, limits on every public form: what was fixed, read clean, left.
 - form-submission-checks.md: custom_form.php protections other than the limits - order of the checks, signed fill time and its retry rule, StopForumSpam over https, the staff-only exemption.
 - form-submission-limits.md: custom_form.php per visitor address, per e-mail and per domain limits in waf_rate - atomic counting before the hook, inbox folding, settings, why the domain limit is off by default, known weak spots. [decision: decisions-made-product-11.md, decisions-made-schema-6.md]
@@ -79,7 +80,7 @@
 - waf-no-counters-before-db.md: Why a pre-DB request counter ("siege mode") was tried and removed; the design flaws to read before reintroducing one.
 - waf-offence-fold-and-staff-address.md: A rate refusal registers one offence per subject and minute (the burst flag of waf_register_offence()), a staff sign-in's address is never auto-banned (would-ban), Release and Allow forget offences
 - waf-outgoing-user-agent.md: Every outgoing cURL call must set CURLOPT_USERAGENT via pinegrap_user_agent(); an empty UA made one Pinegrap install block another as bot-empty.
-- waf-path-exemption-and-robots.md: An excluded path skips the inspections, never the IP lists; waf_is_excluded() matches the resolved script path only; robots.txt, .well-known/ and health.php skip the bot policy. [decision: here]
+- waf-path-exemption-and-robots.md: Firewall "Excluded paths": what an entry is matched against (the running script; a page address from the site's root), what it skips; robots.txt, .well-known/, health.php skip the bot policy. [decision: here]
 - waf-queue-status-bucket.md: The walk-in queue's status read (queue.php?n=&t=&read=1) skips the sensitive allowance and open-request cap; own bucket of 240/min per address, excess gets a 429, no offence
 - waf-save-own-address-guard.md: Firewall and HTTPS save refuses a block entry covering the operator's address now or under the Trusted Proxies being saved (#17014)
 - waf-scan-spares-staff.md: Whom the firewall's content scan and global limit spare - staff (waf_user_is_staff()), not every signed-in person; what the question costs and who is not staff for it. [decision: decisions-made-waf.md]

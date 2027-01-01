@@ -107,6 +107,7 @@ $wanted = array(
 	'privacy_people.php' => null,
 	'privacy_old_numbers.php' => null,
 	'privacy_merged.php' => null,
+	'privacy_former.php' => null,
 	'contact_merged_into.php' => null,
 	'contact_number_since.php' => array('pg_contact_since_erased', 'pg_contact_since_erased_ids'),
 	'person_marks.php' => null,
@@ -168,7 +169,7 @@ function shop(array $contacts, array $records = array())
 		'CREATE TABLE waiting_tickets (id INT, name TEXT, email TEXT, phone TEXT, contact_id INT)',
 		'CREATE TABLE feedback_responses (id INT, person_hash TEXT, contact_id INT)',
 		'CREATE TABLE email_recipients (id INT, email_address TEXT, contact_id INT)',
-		'CREATE TABLE form_data (form_id INT, data TEXT)',
+		'CREATE TABLE form_data (form_id INT, form_field_id INT, data TEXT)',
 		'CREATE TABLE ws_mail_conversations (id INT, box_id INT, customer_email TEXT, customer_name TEXT, customer_phone TEXT, contact_id INT, user_id INT)',
 		'CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, request_id TEXT, action TEXT, entity_type TEXT, entity_id INT, label TEXT, before_json TEXT, after_json TEXT)',
 	) as $sql) {

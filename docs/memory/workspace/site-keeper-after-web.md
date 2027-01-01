@@ -26,6 +26,9 @@ description: The Site keeper's right "Publishes after reading the web" (site_kee
 ## And in the quiet hours?
 - `at_night` of a duty lets it publish in them, never write to a customer (`ws_keeper_held_why()`, where the held time is decided, and `ws_keeper_publish_why()` for the day's count). Else the draft is held and a tick writes and publishes it when they end (`site-keeper-second.md`).
 
+## What does it not promise?
+- A statement of one source alone can go out wrong or steered; the switch says so (`site-keeper-check-texts.md`).
+
 ## Which folder counts?
 - A draft page counts by the folder Publish puts it in, never the drafts' own (`ws_keeper_after_web_inside()`), for the plain right to publish too.
 

@@ -1611,6 +1611,10 @@ function pg_privacy_erase_tables()
         // With the notices about the person's submissions and orders that
         // went to the staff.
         'mail_outbox'                  => array('last' => 1, 'find' => array('recipient' => 'emails', 'id' => 'mail_ids'), 'action' => 'delete', 'fields' => array()),
+        // The bell's lines of messages to the person that could not be sent
+        // (pg_mail_given_up_notices()): the queue drops a message sooner than
+        // the bell, so they are found by the address they show.
+        'mail_failed_bells'            => array('table' => 'notifications', 'find' => array('order_total' => 'emails'), 'where' => "(action = 'mail_failed')", 'action' => 'delete', 'fields' => array()),
         'mail_bounces'                 => array('find' => array('address' => 'bounce_keys'), 'action' => 'delete', 'fields' => array()),
         'sms_outbox'                   => array('last' => 1, 'find' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_outbox'              => array('find' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1919,6 +1923,7 @@ function pg_privacy_erase_labels()
         'lead_browsers'                => lang('Browsers tied to the contact'),
         'email_recipients'             => lang('E-mail campaigns'),
         'mail_outbox'                  => lang('E-mail messages'),
+        'mail_failed_bells'            => lang('Notices of e-mails that could not be sent'),
         'mail_bounces'                 => lang('E-mail bounces and complaints'),
         'sms_outbox'                   => lang('Text messages'),
         'whatsapp_outbox'              => lang('WhatsApp messages'),
@@ -2008,6 +2013,11 @@ function pg_privacy_erase_where(array $find, array $scope, $table = '')
         }
 
         $conditions[] = $condition;
+    }
+
+    // The rows taken at an address or number they had before.
+    if (($table !== '') && !empty($scope['former_' . $table . '_ids']) && array_intersect($find, array('emails', 'tokens', 'phones', 'feedback_hashes', 'bounce_keys'))) {
+        $conditions[] = _pg_privacy_export_in('id', $scope['former_' . $table . '_ids']);
     }
 
     return _pg_privacy_export_any($conditions);
@@ -2166,7 +2176,7 @@ function pg_privacy_fediverse_ids(array $actors)
  * @return array  user_ids, of which member_ids cannot have entered a record in
  *                the panel (pg_privacy_member_accounts()),
  *                contact_ids, emails, tokens, phones, order_ids,
- *                form_ids, of which gone_form_ids are deleted and
+ *                another_form_ids (pg_privacy_forms_for_another()), form_ids, of which gone_form_ids are deleted and
  *                kept_form_ids stay with other people's answers (threads,
  *                pg_privacy_kept_threads()), shared_row_ids (rows another
  *                record keeps, pg_privacy_erase_form_scope()), of which
@@ -2195,6 +2205,10 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
     $meant = pg_privacy_whose($found);
     $plain = !$meant['address_only'] ? $meant['own'] : $person['emails'];
+    // And those they had before, with the tick of what names nobody there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+    $former = pg_privacy_former_plain($found);
+    $plain = array_merge($plain, $former);
 
     $scope = array(
         'meant'            => $meant,
@@ -2230,6 +2244,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         'document_mail_ids' => array(),
         'erp_audit_ids'    => array(),
         'booking_ids'      => array(),
+        'merged_booking_ids' => array(),
         'other_booking_ids' => array(),
         'booking_sms_ids'  => array(),
         'mail_ids'         => array(),
@@ -2244,6 +2259,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // The records of a contact deleted before, by the number it had.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
     $scope = pg_privacy_old_scope($found) + $scope;
+    $scope = pg_privacy_former_scope($found) + array('former_emails' => array_map('strval', array_keys($found['former']['emails'] ?? array()))) + $scope;
 
     $scope['own'] = array('emails' => $meant['own'], 'tokens' => pg_person_marks($meant['own']), 'phones' => array(), 'feedback_hashes' => array());
 
@@ -2255,8 +2271,11 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // that person's contact. One that carries only the address is theirs too
     // (pg_privacy_address_only_forms()). The export takes this list.
     $where = pg_privacy_export_forms_where($scope['user_ids'], pg_privacy_scope_plain_contacts($scope), array(), '', $scope['member_ids']);
-    $own = ($where !== '') ? db_values("SELECT id FROM forms WHERE " . $where) : array();
-    $scope['form_ids'] = _pg_privacy_export_ids(array_merge((array) $own, $scope['old_forms_ids'], pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
+    $own = ($where !== '') ? (array) db_items("SELECT id, user_id, contact_id FROM forms WHERE " . $where) : array();
+    // Not one their account sent or saved for somebody else without a contact.
+    $scope['another_form_ids'] = pg_privacy_forms_for_another($own);
+    $own = array_diff(_pg_privacy_export_column($own, 'id'), $scope['another_form_ids']);
+    $scope['form_ids'] = _pg_privacy_export_ids(array_merge($own, $scope['old_forms_ids'], $found['former']['rows']['forms'] ?? array(), pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
 
     $scope = array_merge($scope, pg_privacy_erase_form_scope($scope['form_ids'], $scope['user_ids'], $scope['actors']));
     $scope['linked_row_ids'] = pg_privacy_linked_row_ids($scope['shared_row_ids'], $scope['user_ids'], pg_privacy_scope_plain_contacts($scope), $scope['old_forms_ids']);
@@ -2272,14 +2291,18 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     }
 
     // Fields of other records that hold the person's address.
+    $not_own = '';
+
+    foreach (array('form_id' => 'form_ids', 'order_id' => 'order_ids') as $column => $key) {
+        $not_own .= $scope[$key] ? " AND NOT (" . _pg_privacy_export_in($column, $scope[$key]) . ")" : '';
+    }
+
     if ($scope['emails']) {
-        $not_own = '';
-
-        foreach (array('form_id' => 'form_ids', 'order_id' => 'order_ids') as $column => $key) {
-            $not_own .= $scope[$key] ? " AND NOT (" . _pg_privacy_export_in($column, $scope[$key]) . ")" : '';
-        }
-
         $scope['cell_ids'] = pg_privacy_address_cell_ids(_pg_privacy_export_ids(db_values("SELECT id FROM form_data WHERE " . _pg_privacy_export_in('data', $scope['emails']) . $not_own)), $meant);
+    }
+
+    if (!empty($found['former']['rows']['form_data'])) {
+        $scope['cell_ids'] = _pg_privacy_export_ids(array_merge($scope['cell_ids'], (array) db_values("SELECT id FROM form_data WHERE " . _pg_privacy_export_in('id', $found['former']['rows']['form_data']) . $not_own)));
     }
 
     // Revisions go with the records deleted and with those that lose a
@@ -2290,15 +2313,16 @@ function pg_privacy_erase_scope(array $found, $listed = false)
 
     // So do those whose earlier revision held the address in a field, the
     // current values no longer.
-    if ($scope['emails'] && pg_schema_has('record_revisions', 'source')) {
+    foreach (pg_schema_has('record_revisions', 'source') ? array_filter(array($scope['emails'], $former)) : array() as $emails) {
         $likes = array();
 
-        foreach (pg_record_revision_value_patterns(pg_email_spellings($scope['emails'])) as $pattern) {
+        foreach (pg_record_revision_value_patterns(pg_email_spellings($emails)) as $pattern) {
             $likes[] = "CAST(LOWER(values_json) AS BINARY) LIKE CAST('" . e($pattern) . "' AS BINARY)";
         }
 
         if ($likes) {
-            $cell_form_ids = array_merge((array) $cell_form_ids, pg_privacy_address_form_ids((array) db_values("SELECT DISTINCT form_id FROM record_revisions WHERE " . implode(' OR ', $likes)), $meant));
+            $of = ($emails === $former) ? array('emails' => $former) + $meant : $meant;
+            $cell_form_ids = array_merge((array) $cell_form_ids, pg_privacy_address_form_ids((array) db_values("SELECT DISTINCT form_id FROM record_revisions WHERE " . implode(' OR ', $likes)), $of));
         }
     }
 
@@ -2369,12 +2393,17 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // number they went to, as well as by the contact.
     $scope['feedback_hashes'] = pg_feedback_person_hashes(array_merge($scope['emails'], $scope['phones']));
 
-    // Bookings made by phone for somebody without an e-mail address, and the
-    // text messages about any of the person's bookings.
+    // Bookings made by phone for somebody without an e-mail address, those
+    // with an address that went in a merge, and the text messages about any
+    // of the person's bookings.
     if (pg_booking_ready()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
 
-        $scope['booking_ids'] = pg_booking_ids_by_phone(array_values($found['contacts']));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_booking_addresses.php');
+
+        $merged = pg_contact_booking_of_found($found, $meant);
+        $scope['merged_booking_ids'] = $merged['all'];
+        $scope['booking_ids'] = _pg_privacy_export_ids(array_merge(pg_booking_ids_by_phone(array_values($found['contacts'])), $merged['own']));
         $scope['other_booking_ids'] = pg_booking_ids_of_others($scope['user_ids'], array_values($found['contacts']), $scope['emails'], pg_privacy_people_other_names($found));
         $where = pg_privacy_erase_where(array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'), $scope, 'bookings');
         $scope['booking_sms_ids'] = ($where !== '') ? pg_booking_sms_ids(_pg_privacy_export_ids(db_values("SELECT id FROM bookings WHERE " . $where))) : array();
@@ -3846,6 +3875,68 @@ function _pg_privacy_erase_apply_orders($where, array $fields, array $scope, $na
     }
 
     _pg_privacy_erase_write('orders', $where, $fields, $name);
+}
+
+/**
+ * Bell lines whose title is the title of the person's customer account get
+ * the name their account has from now on. The line stays with its receipt or
+ * quote, which stay too.
+ *
+ * @param string[] $actions
+ * @param string   $table the table the lines' form_id names
+ * @param string   $where the rows of it that are the person's
+ * @param string   $name
+ */
+function _pg_privacy_erase_bell_titles(array $actions, $table, $where, $name)
+{
+    foreach (array_chunk((array) db_values("SELECT id FROM `" . $table . "` WHERE " . $where), 500) as $chunk) {
+        db("UPDATE notifications SET title = '" . e($name) . "' WHERE (action IN ('" . implode("', '", $actions) . "')) AND " . _pg_privacy_export_in('form_id', array_map('strval', $chunk)));
+    }
+}
+
+/**
+ * A receipt keeps its row under another name; so does the bell line that
+ * told the staff whose money came in.
+ */
+function _pg_privacy_erase_apply_erp_cash_transactions($where, array $fields, array $scope, $name)
+{
+    _pg_privacy_erase_bell_titles(array('erp_money'), 'erp_cash_transactions', $where, $name);
+    _pg_privacy_erase_write('erp_cash_transactions', $where, $fields, $name);
+}
+
+/**
+ * A quote stays; the bell lines that say who signed or declined it, or asked
+ * for a change, lose the name.
+ */
+function _pg_privacy_erase_apply_erp_quotes($where, array $fields, array $scope, $name)
+{
+    _pg_privacy_erase_bell_titles(array('erp_quote_signed', 'erp_quote_declined', 'erp_quote_change'), 'erp_quotes', $where, $name);
+    _pg_privacy_erase_write('erp_quotes', $where, $fields, $name);
+}
+
+/**
+ * A received message goes with the bell line that repeats its words and its
+ * sender.
+ */
+function _pg_privacy_erase_apply_whatsapp_inbox($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    foreach (array_chunk((array) db_values("SELECT id FROM whatsapp_inbox WHERE " . $where), 500) as $chunk) {
+        pg_notification_delete((array) db_values("SELECT id FROM notifications WHERE (action = 'whatsapp_message') AND " . _pg_privacy_export_in('form_id', array_map('strval', $chunk))));
+    }
+
+    _pg_privacy_erase_write('whatsapp_inbox', $where, $fields, $name);
+}
+
+/**
+ * The lines go with everybody's read marks of them.
+ */
+function _pg_privacy_erase_apply_mail_failed_bells($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    pg_notification_delete((array) db_values("SELECT id FROM notifications WHERE " . $where));
 }
 
 /**

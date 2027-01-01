@@ -140,13 +140,18 @@ function pg_payment_refund_driver($order) { return 'stand_in'; }
 function pg_payment_provider_label($driver) { return 'Stand-in'; }
 function pg_refund_attempts_ready() { return true; }
 function pg_refund_attempt_start($order, $driver, $cents) { return array('id' => 1, 'amount' => $cents); }
+function pg_order_refund_given($asked, $said, $step) { return $asked; }
+function pg_refund_attempt_given($attempt, $cents) { return $attempt; }
+function pg_order_refund_short_text($done) { return ""; }
 function pg_refund_attempt_order($order, $attempt) { return $order; }
 function pg_order_money_asked($order) { return (int) $order['total']; }
 function pg_order_short_asked($order) { return (int) ($order['gift_card_short'] ?? 0); }
 function pg_order_exchanged_away($order) { return 0; }
+function pg_order_refund_open($order) { return array('left' => $order['total'] - $order['refunded_amount'], 'paid_back' => 0); }
 function pg_order_refund_source($id, $user) { return null; }
 function pg_order_refund_lines_needed($user) { return false; }
 function pg_order_refund_erp_on() { return false; }
+function pg_order_gift_card_owed($id) { return 0; }
 function pg_order_refund_mail_asked($send, $message) { return array('send' => true, 'message' => ''); }
 function pg_order_amount_currency($order, $currency) { return $currency; }
 function pg_money_fraction_refusal() { return ''; }
@@ -174,6 +179,7 @@ pg_test_functions_define(array(
 	'includes/workspace/change_order_part_paid.php' => array('ws_order_part_paid_asked'),
 	'includes/workspace/change_order_refund.php'    => array('ws_order_refund_write'),
 	'includes/fn/order_refund.php'                  => array('pg_order_refund_send', 'pg_order_refund_plan'),
+	'includes/fn/order_refund_stock.php'            => array('pg_order_refund_cancels', 'pg_order_refund_all_back'),
 	'includes/fn/payments.php'                      => array('pg_order_refund_moved_error'),
 	'includes/fn/ecommerce.php'                     => array('pg_order_record_payment', 'pg_order_mark_paid'),
 	'includes/fn/cash_on_delivery.php'              => array('pg_order_cod_remainder'),

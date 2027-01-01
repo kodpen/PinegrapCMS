@@ -92,7 +92,7 @@ function ws_file_is_markdown($name)
  */
 function ws_markdown_headings($text)
 {
-    $lines = preg_split('/\R/', (string) $text);
+    $lines = preg_split('/\r\n|\r|\n/', (string) $text);
     // The blocks of code as the conversation draws them (render.php): a line
     // that only starts with backticks opens none, and only a bare fence
     // closes one.

@@ -159,6 +159,12 @@ if (!defined('PG_INIT_LOADED')) {
 	</div>
 </div>
 <?php endif ?>
+<?php if (!empty($subscriptions_html)): ?>
+<div class="subscriptions" style="margin-bottom: 2em">
+	<div class="heading" style="border: none; padding-bottom: .5em"><?=h(lang('My Subscriptions'))?></div>
+	<div class="data"><?=$subscriptions_html?></div>
+</div>
+<?php endif ?>
 <?php if ($affiliate): ?>
 <div class="affiliate">
 	<div class="heading"><?=h(lang('Affiliate'))?></div>

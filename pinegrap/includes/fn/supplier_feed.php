@@ -334,7 +334,8 @@ function pg_supplier_feed_answer_set($content_type)
  * is read by a byte order mark, $pick, valid UTF-8, $charset, the guess from
  * the site's language, in this order; $charset is left aside when the file
  * cannot be in it. An XML or JSON feed that is not UTF-8 and names no set of
- * its own is read in $charset, else left as it is.
+ * its own is read in $charset, else left as it is but for damaged letters
+ * (pg_supplier_feed_mend()).
  *
  * @param string     $file
  * @param string     $format  'xml', 'csv' or 'json'
@@ -350,7 +351,7 @@ function pg_supplier_feed_text_ready($file, $format, $pick, $charset, &$read = n
     $csv = ($format === 'csv');
 
     if (!$csv && (($charset === '') || preg_match('/^\s*<\?xml\s[^>]*\bencoding\s*=/i', (string) @file_get_contents($file, false, null, 0, 1024)))) {
-        return '';
+        return pg_supplier_feed_mend($file, $read);
     }
 
     $handle = pg_csv_open($file, $error, $csv ? $pick : '', $read);
@@ -372,7 +373,7 @@ function pg_supplier_feed_text_ready($file, $format, $pick, $charset, &$read = n
     if (($read['encoding'] === 'utf-8') || (!$csv && ($read['source'] !== 'answer'))) {
         fclose($handle);
 
-        return '';
+        return $csv ? '' : pg_supplier_feed_mend($file, $read);
     }
 
     // Beside the file first: a full disk leaves the download whole.
@@ -398,6 +399,27 @@ function pg_supplier_feed_text_ready($file, $format, $pick, $charset, &$read = n
     }
 
     return '';
+}
+
+/**
+ * A UTF-8 feed with a letter the supplier's program cut in two: the letter
+ * becomes the replacement mark. The XML and JSON readers refuse the whole
+ * feed for it, and every product would miss its new price and stock.
+ *
+ * @param string $file
+ * @param array  $read pg_csv_read_state()
+ * @return string '' or 'write'
+ */
+function pg_supplier_feed_mend($file, &$read)
+{
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/outside_text.php';
+    $error = pg_outside_file($file, false);
+
+    if ($error !== '') {
+        $read['error'] = $error;
+    }
+
+    return $error;
 }
 
 /**

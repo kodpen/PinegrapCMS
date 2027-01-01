@@ -35,6 +35,7 @@ function e($value) { return str_replace("'", "''", (string) $value); }
 function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
 function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
 function pg_schema_has($table, $column = null) { return in_array($table, array('orders', 'contacts', 'user'), true) && ($column !== 'type'); }
+function pg_privacy_value_places(array $keys) { return array(); }
 function pg_audit_ready() { return true; }
 function pg_contact_since_list(array $contact_ids) { return array(); }
 function pg_email_one_spelling($address) { return (string) $address; }
@@ -54,6 +55,7 @@ $wanted = array(
 	'privacy_tied_records.php' => null,
 	'privacy_old_numbers.php' => null,
 	'privacy_merged.php' => null,
+	'privacy_former.php' => null,
 	'contact_merged_into.php' => null,
 	'contact_number_since.php' => array('pg_contact_since_erased', 'pg_contact_since_erased_ids'),
 	'person_marks.php' => null,
@@ -99,7 +101,7 @@ foreach (array(
 	'CREATE TABLE contacts (id INT, first_name TEXT, last_name TEXT, email_address TEXT)',
 	'CREATE TABLE user (user_id INT, user_username TEXT, user_email TEXT, user_contact INT)',
 	'CREATE TABLE orders (id INT, billing_first_name TEXT, billing_last_name TEXT, billing_email_address TEXT, contact_id INT, user_id INT)',
-	'CREATE TABLE form_data (form_id INT, data TEXT)',
+	'CREATE TABLE form_data (form_id INT, form_field_id INT, data TEXT)',
 	'CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, request_id TEXT, action TEXT, entity_type TEXT, entity_id INT, label TEXT, before_json TEXT, after_json TEXT)',
 	// Two names at home@, one of them with an address of their own; solo@
 	// has one name; nameless@ a contact that says none.

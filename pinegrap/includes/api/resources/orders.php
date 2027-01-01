@@ -174,10 +174,11 @@ function api_order_present($row, $items = null, $shipments = null) {
 			: (api_orders_tax_lines(array($row['id']))[(int)$row['id']]['order'] ?? array())),
 		// paid_with: a card order's card brand, or the method that paid it
 		// (iDEAL, Klarna, BLIK, ...) as orders.card_type keeps it; '' for
-		// another method or when the service named none.
+		// another method or when the service named none. transaction_id stays
+		// null for an order that never had one, a counter sale.
 		'payment' => array(
 			'method'         => $row['payment_method'],
-			'transaction_id' => pg_payment_unanswered_shown($row['transaction_id']),
+			'transaction_id' => ($row['transaction_id'] === null) ? null : pg_payment_unanswered_shown($row['transaction_id']),
 			'paid_with'      => (isset($row['card_type']) && ($row['payment_method'] === 'Credit/Debit Card')) ? (string)$row['card_type'] : '',
 			// The driver that took the payment (stripe, iyzico, ...); '' for a
 			// gateway that is none and for an older order that does not say.
@@ -1488,7 +1489,7 @@ function api_orders_update($params) {
 		'status'    => isset($params['status']) ? $params['status'] : null,
 		'cancelling' => $cancelling,
 		'restoring' => $restoring
-	) + ($cancelling ? array('subscriptions' => api_orders_cancel_subscriptions($id, $cancel_subscriptions)) : array()));
+	) + ($cancelling ? array('subscriptions' => api_orders_cancel_subscriptions($id, $cancel_subscriptions), 'pickup_note' => api_orders_cancel_pickup_note($id, $params)) : array()));
 
 	$audit_before = pg_audit_fetch('orders', $id);
 
@@ -1694,6 +1695,20 @@ function api_orders_cancel_subscriptions($id, $cancel) {
 		);
 
 	}, pg_order_subscriptions_running($id));
+
+}
+
+// What the order screen's cancel box says of a parcel closed for pickup, for
+// the dry run of a cancel: '' when none is. $params is the call's body.
+function api_orders_cancel_pickup_note($id, $params) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_stock.php');
+
+	$offer = pg_order_cancel_stock_offer($id);
+
+	$line = pg_order_cancel_pickup_line($id, ($offer['here'] > 0) && (!isset($params['put_stock_back']) || (bool)$params['put_stock_back']));
+
+	return ($line === null) ? '' : lang($line);
 
 }
 
@@ -2436,6 +2451,9 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 			// said, and the stock location that took them.
 			'fit_quantity'    => isset($item['fit_quantity']) ? (int)$item['fit_quantity'] : null,
 			'fit_location_id' => !empty($item['fit_location_id']) ? (int)$item['fit_location_id'] : null,
+			// How many of them had never left the shop, as the return said or
+			// its refund counted; null while nobody knows.
+			'unsent_quantity' => !empty($item['never_left']) ? (int)$item['quantity'] : (isset($item['unsent_quantity']) ? (int)$item['unsent_quantity'] : null),
 			// Which pieces of the line, null while it was not said.
 			'pieces'          => !empty($item['pieces']) ? $item['pieces'] : null,
 			// The variant the customer wants instead, null for money back.
@@ -2506,6 +2524,9 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		// What the return's screen suggests giving back, where one return was
 		// asked for and it can be refunded (api_return_with_suggestion()).
 		'refund_suggested' => isset($row['refund_suggested']) ? (int)$row['refund_suggested'] : null,
+		// What was paid back by hand beside the order's refunds, for who is
+		// about to refund it through the payment service.
+		'paid_back_by_hand' => isset($row['paid_back_by_hand']) ? (int)$row['paid_back_by_hand'] : null,
 		// The order the return was exchanged for, null for none and for one
 		// cancelled since.
 		'exchange_order_id'     => ($made !== null) ? (int)$made['id'] : null,
@@ -3037,7 +3058,8 @@ function api_orders_returns_create($params) {
 		'exchange'       => $lines['exchange'],
 		'parts'          => $lines['parts'],
 		'customer_rules' => (isset($params['customer_rules']) && $params['customer_rules']),
-		'no_delivery'    => $no_delivery
+		'no_delivery'    => $no_delivery,
+		'never_left'     => !empty($params['never_left'])
 	);
 
 	$checked = pg_return_create_check($id, $ship_to_id, $lines['quantities'], $params['reason'], $note, $options);
@@ -3071,6 +3093,12 @@ function api_orders_returns_create($params) {
 	);
 
 	$detail['items'] = api_order_returns_asked($checked);
+
+	if ($options['never_left']) {
+
+		$detail['never_left'] = true;
+
+	}
 
 	api_dry_run_stop('created', 'order_return', $detail);
 
@@ -3144,6 +3172,7 @@ function api_order_return_schema() {
 			'parts'           => array(array('product_id' => 'integer', 'quantity' => 'integer', 'kept_quantity' => 'integer', 'kept_amount' => 'integer', 'fit_quantity' => 'integer?')),
 			'fit_quantity'    => 'integer?',
 			'fit_location_id' => 'integer?',
+			'unsent_quantity' => 'integer?',
 			'pieces'          => 'integer[]?',
 			'exchange_product_id' => 'integer?'
 		)),
@@ -3169,6 +3198,7 @@ function api_order_return_schema() {
 		'payment_recorded' => 'boolean?',
 		'refund_may_wait'  => 'boolean?',
 		'refund_suggested' => 'integer?',
+		'paid_back_by_hand' => 'integer?',
 		'exchange_order_id' => 'integer?',
 		'exchange_order_number' => 'string?'
 	);

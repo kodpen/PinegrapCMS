@@ -20,7 +20,7 @@ description: Why an empty $_POST is an error (post_max_size), pg_post_body_disca
 - `request_max` = `post_max_size` − 64 KB (multipart envelope, field names, token are inside the body too).
 
 ## How should uploads stay under the limits?
-- Staying under the limit beats raising it (the limit is the server's; operators often cannot change it).
+- Staying under the limit beats raising it (operators often cannot change it).
 - Multi-file uploads are split into batches sent sequentially (`uploadBatches()` / `sendBatch()` in `assets/js/product_builder.js`; a new multi-file uploader follows them); parallel sending puts the same bytes on the wire at once. One batch failing must not drop later ones: `sendBatch()` never rejects.
 - Exception: the Workspace notes import sends one request on purpose, since a stage is all-or-nothing; its cap counts request_max (`workspace/workspace-notes-import-upload.md`).
 - A single file above `upload_max_filesize` is NOT sent.
@@ -38,4 +38,4 @@ description: Why an empty $_POST is an error (post_max_size), pg_post_body_disca
 - `pg_upload_limit_hint($app_max)` under the box: the lower of the server's and the screen's own limit.
 - Used by the CSV imports (contacts, key codes, campaign profiles, submitted forms, users, products, shipments, short links, translations), Import Zip, Add Theme File and Workspace tables (#3664).
 
-Related: docs/memory/platform/browser-image-preshrink.md, docs/memory/platform/editor-image-upload-refusals.md (editor_add_file.php)
+Related: docs/memory/platform/upload-web-server-limit.md, docs/memory/platform/browser-image-preshrink.md, docs/memory/platform/editor-image-upload-refusals.md (editor_add_file.php)

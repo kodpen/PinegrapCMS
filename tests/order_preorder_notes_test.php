@@ -30,19 +30,25 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_TEST_RUNNER', true);
 require $helpers . '/sqlite.php';
 $pdo = pg_test_sqlite();
-$pdo->exec('CREATE TABLE products (id INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT)');
-$pdo->exec('CREATE TABLE orders (id INT, status TEXT)');
-$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, shipped_quantity INT DEFAULT 0, stock_taken INT DEFAULT 0, stock_returned INT, saved_for_later INT DEFAULT 0, preorder_date TEXT)');
+$pdo->exec('CREATE TABLE products (id INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT, shippable INT DEFAULT 1, grant_private_access INT DEFAULT 0, private_folder INT DEFAULT 0, send_to_page INT DEFAULT 0, gift_card INT DEFAULT 0)');
+$pdo->exec('CREATE TABLE orders (id INT, status TEXT, type TEXT)');
+$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, shipped_quantity INT DEFAULT 0, stock_taken INT DEFAULT 0, stock_returned INT, saved_for_later INT DEFAULT 0, preorder_date TEXT, access_from TEXT, show_shipped_quantity INT DEFAULT 0)');
 $pdo->exec('CREATE TABLE forms (id INT, made_by_order_item_id INT)');
 $day = date('Y-m-d', time() + 86400 * 100);
 $moved = date('Y-m-d', time() + 86400 * 130);
 // The harvest (1), its day moved since; bottles (2); a vintage that came early (3).
-$pdo->exec("INSERT INTO products VALUES (1, 1, 0, 1, '$moved'), (2, 1, 9, 0, NULL), (3, 1, 5, 1, '$moved')");
-$pdo->exec("INSERT INTO orders VALUES (1, 'complete'), (2, 'complete'), (3, 'cancelled'), (4, 'complete')");
+$pdo->exec("INSERT INTO products (id, inventory, inventory_quantity, preorder, preorder_date) VALUES (1, 1, 0, 1, '$moved'), (2, 1, 9, 0, NULL), (3, 1, 5, 1, '$moved')");
+// The e-book of it, not shipped.
+$pdo->exec("INSERT INTO products VALUES (4, 0, 0, 1, '$moved', 0, 1, 7, 0, 0)");
+$pdo->exec("INSERT INTO orders (id, status) VALUES (7, 'complete'), (6, 'complete'), (5, 'complete'), (1, 'complete'), (2, 'complete'), (3, 'cancelled'), (4, 'complete')");
 $pdo->exec("INSERT INTO order_items (id, order_id, ship_to_id, product_id, quantity, shipped_quantity, preorder_date) VALUES
 	(1, 1, 0, 1, 4, 0, '$day'), (2, 1, 0, 2, 2, 0, NULL), (3, 1, 0, 3, 1, 0, '$day'),
 	(4, 2, 8, 1, 6, 0, '$day'), (5, 2, 9, 1, 6, 6, '$day'), (6, 3, 0, 1, 1, 0, '$day'),
-	(7, 4, 0, 1, 2, 0, '$day'), (8, 4, 0, 1, 3, 0, '$day'), (9, 4, 0, 1, 1, 0, '$day'), (10, 4, 0, 1, 4, 1, '$day'), (11, 4, 0, 1, 4, 1, '$day')");
+	(7, 4, 0, 1, 2, 0, '$day'), (8, 4, 0, 1, 3, 0, '$day'), (9, 4, 0, 1, 1, 0, '$day'), (10, 4, 0, 1, 4, 1, '$day'), (11, 4, 0, 1, 4, 1, '$day'),
+	(12, 5, 0, 1, 1, 0, '$day'), (13, 5, 0, 4, 1, 0, '$day'),
+	(14, 6, 10, 1, 1, 0, '$day'), (15, 6, 0, 4, 1, 0, '$day')");
+// Two e-books of an earlier run, one opened on its day and one whose payment is still waited for.
+$pdo->exec("INSERT INTO order_items (id, order_id, ship_to_id, product_id, quantity, preorder_date, access_from) VALUES (16, 7, 0, 4, 1, '$day', '$day'), (17, 7, 0, 4, 1, '$day', '9999-12-31')");
 
 function e($value) { return str_replace("'", "''", (string) $value); }
 function db_items($sql) { global $pdo; return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
@@ -65,7 +71,7 @@ require PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php';
 $read = function ($order_id, $counter) use ($moved) {
 	return array_map(function ($note) use ($moved) { return str_replace($moved, 'MOVED', $note); }, pg_order_view_preorders($order_id, $counter));
 };
-echo json_encode(array('counter' => $read(1, true), 'counter print' => $read(1, false), 'sent' => $read(2, true), 'sent print' => $read(2, false), 'cancelled' => $read(3, false), 'given back' => $read(4, true), 'not coming' => array(array_keys(pg_order_lines_not_coming(1)), array_keys(pg_order_lines_not_coming(3)), array_keys(pg_order_lines_not_coming(4)))));
+echo json_encode(array('opened before' => $read(7, true), 'counter' => $read(1, true), 'counter print' => $read(1, false), 'sent' => $read(2, true), 'sent print' => $read(2, false), 'cancelled' => $read(3, false), 'given back' => $read(4, true), 'with its e-book' => $read(5, true), 'sent with its e-book' => $read(6, true), 'sent with its e-book print' => $read(6, false), 'not coming' => array(array_keys(pg_order_lines_not_coming(1)), array_keys(pg_order_lines_not_coming(3)), array_keys(pg_order_lines_not_coming(4)))));
 PHP
 	);
 }
@@ -81,12 +87,16 @@ function test_order_preorder_notes_of_the_lines_that_wait()
 
 	$note = 'Pre-order, ships from MOVED';
 	pg_assert_same(array(
+		'opened before' => array('17' => 'Pre-order, available from MOVED'),
 		'counter'       => array('1' => $note),
 		'counter print' => array('1' => $note),
 		'sent'          => array(),
 		'sent print'    => array('4' => $note),
 		'cancelled'     => array(),
 		'given back'    => array('8' => $note, '9' => $note, '11' => $note),
+		'with its e-book' => array('12' => $note, '13' => 'Pre-order, available from MOVED'),
+		'sent with its e-book' => array('15' => 'Pre-order, available from MOVED'),
+		'sent with its e-book print' => array('14' => $note, '15' => 'Pre-order, available from MOVED'),
 		'not coming'    => array(array(), array(6), array(7)),
 	), $run, 'the harvest, not the bottles, what came early, was sent, was given back whole or was cancelled');
 }
@@ -95,7 +105,8 @@ function test_order_preorder_notes_places()
 {
 	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
 	pg_assert_contains('pg_order_view_preorders($id, true)', $view, 'a line with no address says it too');
-	pg_assert_contains("\$counter_preorders[(int) \$order_item_id] ?? ''", $view);
+	pg_assert_contains("\$line_states[(int) \$order_item_id] ?? (\$no_address_notes[(int) \$order_item_id] ?? '')", $view, 'beside an address');
+	pg_assert_contains("\$counter_waiting[(int) \$order_item_id]['pills'] ?? (\$no_address_notes[(int) \$order_item_id] ?? '')", $view, 'in an order with no address');
 
 	$print = (string) file_get_contents(PG_FUNCTIONS_DIR . '/print_order.php');
 	pg_assert_contains('pg_order_view_preorders($id)', $print);

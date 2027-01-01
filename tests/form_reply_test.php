@@ -154,6 +154,7 @@ function form_reply_test_classes()
 		'includes/fn/privacy.php'                        => 'meets',
 		'includes/fn/privacy_export.php'                 => 'meets',
 		'includes/fn/privacy_kept_threads.php'           => 'meets',
+		'includes/fn/privacy_still_running.php'          => 'meets',
 		'includes/fn/product_questions.php'              => 'reviews',
 		'includes/fn/reviews.php'                        => 'reviews',
 		'includes/fn/widgets.php'                        => 'site',

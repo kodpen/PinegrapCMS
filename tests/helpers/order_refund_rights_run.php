@@ -36,6 +36,7 @@ function strtotime($text, $from = null) { return \strtotime($text, ($from === nu
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
 require_once(__DIR__ . '/contact_since_none.php');
+require_once(__DIR__ . '/contact_merged_none.php');
 define('BASE_CURRENCY_CODE', 'USD');
 define('ERP_ENABLED', true);
 define('ECOMMERCE_REWARD_PROGRAM', false);
@@ -61,8 +62,13 @@ class db
 	public static $keys = array();
 	public static $broken = '';
 	public static $exchanges = false;
+	public static $card_owed = 0;
+	public static $cancel_lock = false;
+	public static $cancelling = null;
+	public static $restoring = null;
 }
 
+function escape($value) { return e($value); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 
 function lang($text)
@@ -126,8 +132,13 @@ function pg_order_auto_receipt_back($order_id) {}
 function pg_audit_fetch($table, $id) { return array(); }
 function pg_audit_record($action, $table, $id, $before) {}
 function get_absolute_time($time) { return date('H:i', $time['timestamp']); }
-function pg_order_cancel_refund_owed($order) { return array('total' => max(0, $order['total'] - $order['refunded_amount'])); }
-function pg_refund_elsewhere_log($number, $elsewhere, $user) {}
+function pg_order_cancel_refund_owed($order)
+{
+	$payment = max(0, $order['total'] - $order['refunded_amount']);
+
+	return array('payment' => $payment, 'gift_card' => db::$card_owed, 'total' => $payment + db::$card_owed);
+}
+function pg_refund_elsewhere_log($number, $elsewhere, $user = '') {}
 function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
 function pg_money_decimals($number, $currency) { return 2; }
 function pg_order_refund_mail_refusal($order, $to) { return ''; }
@@ -138,14 +149,19 @@ function pg_order_refund_mail_lines($lines, $quantities) { return array_keys($qu
 function pg_order_refund_mail_send($order, $cents, $lines, $message) { db::$mails[] = array($cents, $lines, $message); return array('mailed' => true, 'error' => ''); }
 function process_order_cancellation($order_id, $reason, $admin, $user, $void, $a, $b, $c, $booking)
 {
+	$already = (db_value("SELECT status FROM orders WHERE id = " . (int) $order_id) === 'cancelled');
 	db("UPDATE orders SET status = 'cancelled'");
 	db::$cancels[] = array($user, $booking);
 
-	return array('status' => 'success');
+	return array('status' => $already ? 'already' : 'success');
 }
+function pg_order_money_step($order_id) { return 1; }
+function pg_order_gift_card_owed($order_id) { return db::$card_owed; }
+function pg_order_refund_lines_part_refusal($source, $quantities) { return ''; }
 function pg_order_refund_erp_on() { return true; }
 function pg_order_refund_lines_load() {}
 function pg_order_refund_lines($order_id) { return pg_order_refund_source($order_id, array()); }
+function pg_order_refund_lines_read($order_id) { return array('charged' => db_items("SELECT id, quantity, 100 AS price FROM order_items WHERE order_id = " . (int) $order_id)); }
 function pg_refund_elsewhere($order_id, $cents) { return array('amount' => 0); }
 function pg_refund_elsewhere_asks($elsewhere, $said) { return false; }
 
@@ -174,9 +190,9 @@ function pg_payment_call($driver, $call, $with)
 // The order's own lines, a unit at its price; -1 is the shipping.
 function pg_order_refund_source($order_id, $user)
 {
-	$lines = db_items("SELECT id, product_id FROM order_items WHERE order_id = " . (int) $order_id . " ORDER BY id");
+	$lines = db_items("SELECT id, product_id, 1 AS remaining_qty, 100 AS line_total FROM order_items WHERE order_id = " . (int) $order_id . " ORDER BY id");
 
-	return array('source' => 'order', 'invoice_id' => 0, 'left_out' => array(), 'lines' => array_merge($lines, array(array('id' => -1, 'product_id' => 0))));
+	return array('source' => 'order', 'invoice_id' => 0, 'left_out' => array(), 'lines' => array_merge($lines, array(array('id' => -1, 'product_id' => 0, 'remaining_qty' => 1, 'line_total' => 0))));
 }
 
 function erp_order_refund_amount($source, $quantities)
@@ -258,8 +274,8 @@ real_functions('store_credit_points', array('pg_credit_points_order_lines', 'pg_
 	'pg_credit_points_units_taken', 'pg_credit_points_units_to_take', 'pg_credit_points_lines_marker', 'pg_credit_points_screen_noted', 'pg_credit_points_lines_counted', 'pg_credit_points_orders_counted',
 	'pg_credit_points_lines_refunded', 'pg_credit_points_erp_quantities', 'pg_credit_points_marker'));
 real_functions('order_completion', array('pg_order_extended_until', 'pg_order_folder_access_closed', 'pg_order_folder_access_revoked', 'pg_order_folder_access_lines', 'pg_order_folder_access_held',
-	'pg_order_folder_access_bought_until', 'pg_order_folder_access_left', 'pg_order_folder_access_bought_lines', 'pg_order_folder_access_by_day', 'pg_order_folder_access_back',
-	'pg_order_folder_access_take_back', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_return_lines', 'pg_order_folder_access_lines_refunded',
+	'pg_order_folder_access_bought_until', 'pg_order_folder_access_left', 'pg_order_folder_access_bought_lines', 'pg_order_folder_access_by_day', 'pg_order_folder_access_back', 'pg_order_folder_access_back_from',
+	'pg_order_folder_access_take_back', 'pg_order_folder_access_take_back_in_turn', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_return_lines', 'pg_order_folder_access_lines_refunded',
 	'pg_order_rights_contact_account_sql', 'pg_order_rights_user_id', 'pg_order_rights_contact_id', 'pg_order_account_orders_sql', 'pg_order_given_orders_sql', 'pg_order_membership_lifetime'));
 
 // Nothing here is sold on pre-order, waits for its payment or repeats.
@@ -271,11 +287,42 @@ function pg_order_paid_access_ready() { return false; }
 function pg_preorder_access_day($line) { return date('Y-m-d', (int) $line['order_date']); }
 
 // The stock has stories of its own (order_refund_stock_run.php).
-function pg_order_cancel_lock($order_id) { return false; }
+function pg_order_cancel_lock($order_id)
+{
+	// A restore that held it while this one waited.
+	if (db::$restoring) {
+		$then = db::$restoring;
+		db::$restoring = null;
+		$then();
+	}
 
-foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_refund') as $module) {
+	return db::$cancel_lock;
+}
+function pg_order_cancel_unlock($order_id) {}
+function pg_order_cancel_busy_message() { return 'busy'; }
+// What the order's ERP card paid back: tests/order_refund_paid_back_test.php.
+function pg_order_refund_left($order, $left) { return array('left' => max(0, (int) $left), 'paid_back' => 0); }
+function pg_order_refund_paid_back_text($order, $open, $most = true) { return ''; }
+
+// Nobody else moves the buyer's access in these stories.
+function pg_order_access_in_turn($what, $whose, $work) { return $work(); }
+
+// The lock a cancellation and a refund take their steps under.
+function pg_order_rights_lock($order_id)
+{
+	// A cancellation that held it while this one waited.
+	if (db::$cancelling) {
+		$then = db::$cancelling;
+		db::$cancelling = null;
+		$then();
+	}
+
+	return function () {};
+}
+
+foreach (array('order_membership_back', 'order_refund_rights', 'order_rights_waiting', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_cancel_settled', 'order_refund_processed', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
-	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m'), array('', '', 'function shop_refund_source('), $source);
+	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m', '/^function pg_order_rights_lock\(/m'), array('', '', 'function shop_refund_source(', 'function shop_rights_lock('), $source);
 	eval('namespace PgRefundRights; ' . $source);
 }
 
@@ -306,6 +353,9 @@ function shop(array $order = array())
 	db::$during = null;
 	db::$busy = '';
 	db::$meanwhile = null;
+	db::$card_owed = 0;
+	db::$cancel_lock = false;
+	db::$restoring = null;
 
 	foreach (array(
 		"CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, user_id INT, contact_id INT, total INT, refunded_amount INT, transaction_id TEXT, order_date INT, reference_code TEXT, charged_currency TEXT DEFAULT '', refund_status TEXT DEFAULT '', refunded_at INT, refund_reference TEXT DEFAULT '', erp_invoice_id INT DEFAULT 0,
@@ -596,5 +646,32 @@ foreach (array('exchanged' => 6, 'recorded' => 0) as $kind => $exchange_order_id
 	pg_order_refund_rights_back(5, array(12 => 1, 13 => 1), array('id' => 9, 'amount' => 0));
 	$out['returned'][$kind] = held() + array('counted' => pg_credit_points_lines_counted(5));
 }
+
+// A return of a unit of each, marked refunded, whose refund has no answer
+// yet: what the order still holds, and what its cancel and the close of the
+// refund leave. The same for a refund that was booked before.
+foreach (array('none' => null, 'first' => array(), 'booked' => array('order_refund_id' => 3), 'rest' => array('details' => '{"freed":{"given":100}}')) as $kind => $attempt) {
+	shop();
+	db("INSERT INTO order_returns (id, order_id, refunded_at, refund_amount) VALUES (9, 5, 1, 100)");
+	db("INSERT INTO order_return_items VALUES (9, 12, 1), (9, 13, 1), (9, 14, 1)");
+
+	if ($attempt !== null) {
+		$attempt += array('order_id' => 5, 'return_id' => 9, 'status' => 'unclear', 'attempt_key' => 'k');
+		db_q('INSERT INTO order_refund_attempts (' . implode(', ', array_keys($attempt)) . ') VALUES (' . implode(', ', array_fill(0, count($attempt), '?')) . ')', array_values($attempt));
+	}
+
+	$out['waiting'][$kind] = array('units' => array_map('intval', array_column(pg_order_folder_access_lines(5), 'quantity')), 'points' => pg_credit_points_lines_counted(5), 'cancelled' => cancel(5));
+	db("UPDATE order_refund_attempts SET status = 'done'");
+	pg_order_refund_rights_back(5, array(12 => 1, 13 => 1, 14 => 1), array('id' => 9, 'amount' => 100));
+	$out['waiting'][$kind]['closed'] = held();
+}
+
+shop();
+$out['waiting']['plain_cancel'] = cancel(5);
+
+// The order is cancelled at the moment its refund by lines is booked.
+shop();
+db::$cancelling = function () { cancel(5); };
+$out['waiting']['cancel_beside_lines'] = array_intersect_key(refund(array(12 => 1, 13 => 1)), held()) + array('noted' => pg_credit_points_lines_counted(5));
 
 echo '@@RESULT@@' . json_encode($out);

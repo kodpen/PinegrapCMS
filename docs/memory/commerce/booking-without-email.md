@@ -7,7 +7,7 @@ module: booking_phone_person
 ## Whose is a booking that holds only a name and a phone number?
 - The contact with that number in any of its three phone boxes and the same whole name: `pg_booking_phone_fit()` in `includes/fn/booking_phone_person.php` (loaded with `require_once`). The number alone is no answer, as a family shares one; a first name alone neither.
 - Numbers compare by their national digits (`pg_phone_search_national()`), seven at least, however each is written.
-- A booking with an e-mail address is never found this way: its address and name say whose it is (`core/contact-of-person.md`).
+- A booking with an e-mail address is never found this way: its address and name say whose it is (`core/contact-of-person.md`), also an address that went in a merge (`core/merged-contact-bookings.md`).
 
 ## Who asks?
 - Edit Booking's "Customer card" (`pg_booking_agenda_contact_id()`), after the address and the account.

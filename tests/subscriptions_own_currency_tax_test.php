@@ -94,7 +94,7 @@ function subscriptions_own_currency_days(array $over, array $days, $base = 'EUR'
 		'log' => function ($message) {},
 		'mail' => function ($id, $event_id, $event, $before, $after, $order_id = 0, $detail = '') use (&$out, &$row, &$notices) {
 			if ($event === 'price_notice') {
-				$out['mailed'][] = implode(' | ', array_slice(array_column(pg_subscription_price_mail_fields($row, $notices[0]), 'data'), 0, 2));
+				$out['mailed'][] = implode(' | ', array_slice(array_column(pg_subscription_price_mail_fields(array('vat_profile_idle' => false) + $row, $notices[0]), 'data'), 0, 2));
 			}
 		},
 		'price_notice' => function ($id) use (&$notices) { return $notices; },

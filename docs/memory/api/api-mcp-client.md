@@ -29,6 +29,7 @@ description: The site as an MCP client (includes/mcp/client.php, the Workspace's
 ## What does a timeout say?
 - Symptom: curl's "Operation timed out after 5001 milliseconds with 184 bytes received".
 - `api_http_request()` answers `errno` (`curl_errno()`, else 0); `pg_mcp_client_post()` and `pg_mcp_client_register()` pass it on. 28: "The MCP server took too long to answer.", 7: "could not be reached", 6: "does not resolve"; any other keeps curl's words and the TLS hint.
+- `late` (`pg_mcp_client_call_tool()`): error 28 with curl's "bytes received": the call was sent, the server may go on with it. Not for a connection or handshake that ran out (`workspace/workspace-mcp-agent-conversation.md`).
 
 Related: api-mcp-server.md (the site's own server), api-connected-accounts-usage.md (`api_http_request()`).
 

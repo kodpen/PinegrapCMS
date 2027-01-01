@@ -345,6 +345,31 @@ body:has(.offcanvas.show, .modal.show) .pg-cc .pg-cc-fab {
     transform: translateX(14px);
 }
 
+/* A contrast theme drops every fill, which is all the switch is. */
+@media (forced-colors: active) {
+    .pg-cc .pg-cc-switch {
+        outline: 1px solid CanvasText;
+    }
+
+    .pg-cc .pg-cc-switch::after {
+        forced-color-adjust: none;
+        background: CanvasText;
+    }
+
+    .pg-cc .pg-cc-switch:checked {
+        forced-color-adjust: none;
+        background: Highlight;
+    }
+
+    .pg-cc .pg-cc-switch:checked::after {
+        background: HighlightText;
+    }
+
+    .pg-cc .pg-cc-switch:focus-visible {
+        outline: 2px solid Highlight;
+    }
+}
+
 /* Cookie list */
 .pg-cc .pg-cc-list {
     margin: 6px 0 0;

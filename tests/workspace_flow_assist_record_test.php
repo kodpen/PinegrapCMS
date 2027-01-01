@@ -547,3 +547,13 @@ function test_workspace_flow_assist_record_search_is_no_source()
 	pg_assert_false(strpos($html, '<b>harvest') !== false, 'the words are drawn as text');
 	pg_assert_same(3, substr_count($html, 'Source read'), 'a search is counted among no sources');
 }
+
+function test_workspace_flow_assist_record_an_article_sent_back_for_its_sources_words()
+{
+	$said = function ($values) { return ws_assist_record_sentence(array('kind' => 'refused', 'values' => array('tool' => 'propose_change', 'why' => 'own_words') + $values), array('place' => function () { return ''; }, 'title' => function () { return ''; }, 'assistant' => 'A', 'list' => false, 'memory' => array(), 'names' => array())); };
+	$words = $said(array('words' => 18, 'title' => 1));
+	pg_assert_same('Sent back once: it repeated a source word for word', $words['text']);
+	pg_assert_contains('18', implode(' ', $words['detail']));
+	$title = $said(array('words' => 0, 'title' => 1));
+	pg_assert_same(array('Sent back once: its title is the title of a source', array()), array($title['text'], $title['detail']));
+}

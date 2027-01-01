@@ -28,6 +28,8 @@ module: pack_parcels
 - What its pack counted (`pg_units_left_packed()`), in whatever order the parcels leave. A label's number is its pack's; any other number is the first packed one's that did not leave.
 - "Mark as shipped", the number file, the API and ShipWorks count the next packed parcel, then the one after.
 - Parts of a set in a box that left before the set is whole: the set is not sent, the parts are gone (`pg_pack_orders_loose()`, #23256). A cancel or a deletion puts them back only with the sent units, and a stock count no longer expects them on the shelf. Before, cancelling the rest gave the stock pieces the buyer had.
+- A box that holds only parts of a set is not waited for: the box that makes the set whole goes first, and a set whose late part came in is marked whole, packed or not (`pg_pack_parcels_next()`, `pg_units_parcel_box_short()`, #24156). Before, a pickup in two boxes was never offered "Mark as shipped" and read "1 units are not in the shop yet".
+- A closed parcel of a pickup closes the customer's own cancel: [[customer-cancel-parcel-closed]].
 - A quantity a person typed stays, unless it is just what the packs before hold.
 
 Tests: `tests/pack_parcels_test.php`. Walked on a sandbox: 36, 24, then 2 more.

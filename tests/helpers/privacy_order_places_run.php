@@ -86,11 +86,11 @@ foreach (array(
 	}
 }
 
-state::$pdo = new \PDO('sqlite::memory:');
-state::$pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+require_once __DIR__ . '/sqlite.php';
+state::$pdo = \pg_test_sqlite(array('UNIX_TIMESTAMP' => function () { return 1798783888; }));
 
 foreach (array(
-	'orders'        => 'id, order_number, order_date',
+	'orders'        => 'id, order_number, order_date, status, last_modified_timestamp',
 	'order_items'   => 'id, order_id, product_id, product_name, product_title, quantity',
 	'products'      => 'id, form_quantity_type',
 	'form_fields'   => 'id, contact_field',
@@ -98,7 +98,7 @@ foreach (array(
 	'forms'         => 'id, made_by_order_item_id, address_name',
 	'files'         => 'id, name',
 	'event_tickets' => 'id, order_item_id, unit, calendar_event_id, recurrence_number, state',
-	'subscriptions' => 'id, order_id, order_item_id, line_answers',
+	'subscriptions' => 'id, order_id, order_item_id, line_answers, updated_at',
 	'audit_log'     => 'id, entity_type, entity_id, before_json, after_json',
 ) as $table => $columns) {
 	$typed = array_map(function ($column) {

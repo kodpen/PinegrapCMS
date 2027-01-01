@@ -161,6 +161,7 @@ function test_order_cancel_payment_measure_outlives_the_erp()
 	$dir = sys_get_temp_dir() . '/pgocpb' . getmypid();
 	@mkdir($dir . '/includes/erp', 0777, true);
 	file_put_contents($dir . '/includes/erp/bootstrap.php', '<?php $GLOBALS["loaded"] = true;');
+	file_put_contents($dir . '/includes/erp/paid_back_apart.php', '<?php function erp_order_paid_back_apart() { return array("apart" => 0, "waits" => 0); }');
 	file_put_contents($dir . '/run.php', "<?php\ndefine('PG_FUNCTIONS_DIR', " . var_export($dir, true) . ");\ndefine('ERP_ENABLED', false);\n" . <<<'STUBS'
 function pg_schema_has() { return true; }
 function pg_order_charged_ready() { return true; }
@@ -180,6 +181,7 @@ STUBS
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($dir . '/run.php') . ' 2>&1', $lines);
 	unlink($dir . '/run.php');
 	unlink($dir . '/includes/erp/bootstrap.php');
+	unlink($dir . '/includes/erp/paid_back_apart.php');
 	rmdir($dir . '/includes/erp');
 	rmdir($dir . '/includes');
 	rmdir($dir);
@@ -190,4 +192,23 @@ STUBS
 	pg_assert_same(array(4000, true, false), $out[0][1], 'a part: still to restore');
 	pg_assert_same(array(10000, true, true), $out[0][2], 'all of it: not restored');
 	pg_assert_same(array(5, 'EUR', 2), array($out[1][0], $out[1][1], (int) $out[1][2]), 'at the order\'s own rate');
+}
+
+// What an order can still give back, for a cancel and for the rest of a
+// return: what its ERP card paid back is off, a payment that records a refund
+// of the order comes off once.
+function test_order_refund_left_takes_off_what_the_erp_card_paid_back()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
+
+	$read = pg_test_php_run(pg_test_function_source('pg_credit_refund_sent_part') . pg_test_function_source('pg_order_refund_left') . '
+		function pg_credit_refund_cancel_owed($order, $owed) { return array("sent" => pg_credit_refund_sent_part($order["out"], $order["refunded_amount"], 0, $owed["payment"])); }
+		$left = function ($out, $refunded) { return array_values(pg_order_refund_left(array("id" => 5, "out" => $out, "refunded_amount" => $refunded), 9330 - $refunded)); };
+		echo json_encode(array($left(0, 2165), $left(2165, 2165), $left(4330, 2165), $left(9330, 2165)));');
+
+	pg_assert_same(array(array(7165, 0), array(7165, 0), array(5000, 2165), array(0, 7165)), $read);
+	pg_assert_contains('pg_order_refund_left(', pg_test_function_source('pg_order_cancel_paid_back'));
+	pg_assert_contains('pg_order_refund_left(', pg_test_function_source('pg_return_refund_plan'));
 }

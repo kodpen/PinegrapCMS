@@ -192,7 +192,7 @@ function ws_change_chain_marks($row, $types)
     }
 
     if (($type === 'order') && ((int) $row['record_id'] > 0)) {
-        $order = (array) db_item("SELECT id, contact_id, billing_email_address, " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders WHERE id = '" . (int) $row['record_id'] . "'");
+        $order = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'");
 
         if ($action === 'ship') {
             ws_order_ship_load();
@@ -201,7 +201,9 @@ function ws_change_chain_marks($row, $types)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
             $mails = ws_order_money_mails($action, (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'"), $values);
         } else {
-            $mails = (($values['status'] ?? '') === 'cancelled') && pg_order_cancellation_mail_on() && pg_order_cancellation_mails_customer($order);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_state_warning.php');
+            $mails = (($values['status'] ?? '') === 'cancelled') ? ws_order_cancel_mails($order)
+                : (((string) ($order['status'] ?? '') === 'cancelled') && isset($values['status']) && ws_order_restore_mails($order));
         }
 
         if ($mails) {
@@ -233,7 +235,7 @@ function ws_change_chain_marks($row, $types)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
             $sends = pg_submitted_form_completing_sends($record['page_id'], $record['id'], $record['contact_id'], ws_change_form_given($record, $values));
 
-            if ($sends['visitor']) {
+            if ($sends['visitor'] || ($sends['flow'] === 'sure') || $sends['fee_page']) {
                 $keys[] = 'mail';
             }
         }

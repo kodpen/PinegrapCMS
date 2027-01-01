@@ -705,7 +705,7 @@ function ws_inbox_describe($viewer, $row)
             // the client, as the channel screen draws its message: every
             // client writes through the one OAuth application.
             if ($message && ($message['sender_kind'] === 'app')) {
-                $sender = ws_app_sender((int) $message['sender_id']);
+                $sender = ws_app_sender((int) $message['sender_id'], (int) $message['created_at']);
 
                 if (function_exists('ws_proposals_by_reply') && function_exists('ws_proposal_sender')) {
                     $agent = ws_row_ahead('proposal_by', $message['id']);
@@ -716,6 +716,7 @@ function ws_inbox_describe($viewer, $row)
                     }
                 }
 
+                $sender = ws_message_client_sender($message, $sender);
                 $actor = (string) ($sender['name'] ?? $actor);
             }
 
@@ -1029,7 +1030,13 @@ function ws_inbox_describe($viewer, $row)
         // An application asks with a checklist or a poll (interact.php).
         case 'question_asked':
             $message = ((int) $row['message_id'] > 0) ? ws_message($row['message_id']) : null;
-            $asker = ($message && ($message['sender_kind'] === 'app')) ? (string) (ws_app_sender((int) $message['sender_id'])['name'] ?? '') : $actor;
+            $asker = ($message && ($message['sender_kind'] === 'app')) ? (string) (ws_app_sender((int) $message['sender_id'], (int) $message['created_at'])['name'] ?? '') : $actor;
+
+            // A person's question through their OAuth connection, or one of
+            // the connections' application: the client is named.
+            if ($message && ((int) ($message['via_client_id'] ?? 0) > 0)) {
+                $asker = ($message['sender_kind'] === 'user') ? ws_message_person_writer($message) : (string) ws_message_client_sender($message, ws_app_sender((int) $message['sender_id']))['name'];
+            }
 
             return array(
                 'title' => lang(array('string' => '{var:1} asks you in {var:2}', 'vars' => array($asker, $channel_name))),
@@ -1236,7 +1243,7 @@ function ws_inbox_describe($viewer, $row)
             $last = $task ? ws_row_ahead('task_last_note', (int) ($row['id'] ?? 0)) : null;
 
             if ($last === false) {
-                $last = (function_exists('ws_task_work_ready') && ws_task_work_ready()) ? db_item("SELECT sender_kind, sender_id, body FROM ws_task_notes
+                $last = (function_exists('ws_task_work_ready') && ws_task_work_ready()) ? db_item("SELECT sender_kind, sender_id, body, created_at FROM ws_task_notes
                     WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0
                     AND NOT (sender_kind = 'user' AND sender_id = '" . (int) $row['user_id'] . "')
                     ORDER BY id DESC LIMIT 1") : null;
@@ -1246,7 +1253,7 @@ function ws_inbox_describe($viewer, $row)
 
             if (is_array($last)) {
                 $writer = ($last['sender_kind'] === 'app')
-                    ? (string) (ws_app_sender((int) $last['sender_id'])['name'] ?? $actor)
+                    ? (string) (ws_app_sender((int) $last['sender_id'], (int) $last['created_at'])['name'] ?? $actor)
                     : ws_person_name((int) $last['sender_id']);
             }
 

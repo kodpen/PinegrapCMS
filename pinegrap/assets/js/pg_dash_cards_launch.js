@@ -57,7 +57,7 @@
         // A card taken off the dashboard (closed, or every step done) is not
         // asked for again.
         if (current && pgDash.reload && pgDash.frame && pgDash.frame(current.entry.id)) {
-            pgDash.reload(current.entry);
+            pgDash.reload(current.entry, true);
         }
     }
 

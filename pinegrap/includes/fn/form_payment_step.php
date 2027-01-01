@@ -191,10 +191,12 @@ function pg_form_payment_ruled_html($html, $settings, $map, $choices)
         $over[] = array('join' => 'all', 'conds' => array(array('field' => (string) $row['name'], 'op' => 'is_not', 'answers' => $free)));
     }
 
+    $seen = empty($row['office_use_only']);
+
     foreach (array_reverse($over) as $rule) {
         $attributes = '';
 
-        foreach (pg_cf_rule_attrs(pg_cf_rule_conds($rule), $map, 'data-pg-group') as $name => $value) {
+        foreach (pg_cf_rule_attrs(pg_cf_rule_conds($rule), $map, 'data-pg-group', null, $seen) as $name => $value) {
             $attributes .= ' ' . $name . '="' . h($value) . '"';
         }
 

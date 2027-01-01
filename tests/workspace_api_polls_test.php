@@ -151,7 +151,7 @@ function test_ws_api_polls_create_rehearses_kept_settings()
 {
 	$create = ws_api_polls_test_source('ws_api_polls_create');
 
-	pg_assert_contains('ws_agent_question_ready() ? ws_agent_question_flag($app_id) : 0', $create, 'the stored flag');
+	pg_assert_contains('ws_agent_question_ready() ? ws_agent_question_flag($app_id, $writer[\'via_client_id\']) : 0', $create, 'the stored flag');
 	pg_assert_true(strpos($create, 'ws_api_poll_create_rehearsal(') < strpos($create, 'api_dry_run_stop('), 'built before the stop');
 	pg_assert_contains('ws_agent_question_settings(', ws_api_polls_test_source('ws_api_poll_create_rehearsal'), 'the settings applied');
 }

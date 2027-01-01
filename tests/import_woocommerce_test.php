@@ -291,6 +291,24 @@ function test_import_woocommerce_sale_window()
 	pg_assert_same(1500, pg_import_woocommerce_money(array('regular price' => '20', 'sale price' => '15', 'date sale price starts' => '2026-12-01 00:00:00'), '2026-12-04')['price'], 'with a time');
 }
 
+// A product has no sale days here, so the report says what was lost of them.
+function test_import_woocommerce_sale_days_are_named()
+{
+	$row = function ($starts, $ends, $price = '15.00') {
+		return array('sale price' => $price, 'date sale price starts' => $starts, 'date sale price ends' => $ends);
+	};
+	$note = function ($rows) {
+		return pg_import_woocommerce_sale_note($rows, '2027-01-05');
+	};
+
+	pg_assert_contains('ends its sale price on 2027-01-20', $note(array($row('', '2027-01-31'), $row('2026-12-01', '2027-01-20 23:59:59'))), 'the first day one of them ends');
+	pg_assert_contains('planned from 2027-02-01 on was not taken', $note(array($row('2027-02-01', '2027-02-10'))), 'a sale to come');
+	pg_assert_same('', $note(array($row('2026-12-01', '2027-01-04'), $row('2026-12-01', ''), $row('', '0000-00-00'), $row('', '2027-02-01', ''))), 'over already, without an end, without a sale price');
+
+	$day = date('Y-m-d', time() + 864000);
+	pg_assert_contains($day, implode(' ', pg_test_woocommerce_one(array('sale price' => '5', 'date sale price ends' => $day))['notes']), 'on the product\'s line');
+}
+
 // A row of the export with the given cells, as the reader gives it.
 function pg_test_woocommerce_one($cells, $children = array())
 {

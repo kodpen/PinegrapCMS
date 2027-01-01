@@ -126,6 +126,7 @@ function ws_order_ship_load() { }
 function ws_order_ship_refusal() { return ""; }
 function pg_order_ship_mark_read($id, $address) { return array("offered" => true); }
 function pg_returns_ready() { return true; }
+function pg_return_never_left_rooms($id, $lines) { return array(); }
 function pg_return_staff_open($id, $type, $today) { return array("deliveries" => array(array("breach" => "window", "lines" => array(array("id" => 11, "name" => "Mug", "event" => "Kennel: December 30", "returnable" => 2), array("id" => 12, "name" => "Cup", "returnable" => 0)))), "unpaid" => false, "empty" => ""); }
 function pg_return_staff_breach_text($breach) { return ($breach === "") ? "" : "Late."; }
 function pg_withdrawal_line_name($name, $event) { return ($event === "") ? $name : $name . " - " . $event; }
