@@ -5970,6 +5970,7 @@
     "Customers the file marks tax exempt: {var:1}": "Dosyanın vergiden muaf dediği müşteriler: {var:1}",
     "Customers who bought the headphones often took these two as well.": "Kulaklığı alan müşteriler çoğu zaman bu ikisini de aldı.",
     "Customers who share a membership number are extended together.": "Aynı üyelik numarasını paylaşan müşteriler birlikte uzatılır.",
+    "Customers whose access or membership ends before their next charge: {var:1}. It opens again with the next delivery. Please tell them yourself; the list of the finished run names them.": "Erişimi veya üyeliği sonraki ödemesinden önce sona eren müşteriler: {var:1}. Sonraki teslimatla yeniden açılır. Lütfen kendiniz haber verin; biten işlemin listesi onları gösterir.",
     "Customers without an account can look up their parcel with the order number and the billing e-mail. The page appears where you link to it.": "Hesabı olmayan müşteriler, sipariş numarası ve fatura e-postasıyla kargolarını sorgulayabilir. Sayfa, bağlantı verdiğiniz yerde görünür.",
     "Customers' SMS could not be read from {var:1}: {var:2}": "Müşteri SMS'leri {var:1} üzerinden okunamadı: {var:2}",
     "Customers, affiliates and commissions": "Müşteriler, satış ortakları ve komisyonlar",

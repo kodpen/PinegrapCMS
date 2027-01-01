@@ -411,9 +411,19 @@ function _pg_op_fill_method_row(&$node, $value, $id, $label)
     }
     if ($tag === 'label') {
         unset($node['props']['_bindings']['text'], $node['props']['_sentence']);
-        $node['props']['text'] = $label;
-        $node['children'] = array();
         _pg_member_set_attr($node, 'for', $id);
+        // A label drawn around its radio, as the classic layouts write it,
+        // keeps the radio: only the words and pictures beside it are changed.
+        $radio = array();
+        foreach ((array)($node['children'] ?? array()) as $child) {
+            if (!isset(_pg_op_subtree_marks($child)['controls']['payment_method'])) continue;
+            _pg_op_fill_method_row($child, $value, $id, $label);
+            $radio[] = $child;
+        }
+        $node['props']['text'] = $radio ? '' : $label;
+        $node['children'] = $radio
+            ? array_merge($radio, array(array('type' => 'semantic', 'props' => array('tag' => 'span', 'cssClass' => '', 'text' => ' ' . $label), 'children' => array())))
+            : array();
         return;
     }
     if (empty($node['children']) || !is_array($node['children'])) return;

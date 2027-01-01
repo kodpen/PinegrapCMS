@@ -17,6 +17,7 @@ module: ecommerce, preorder_restore
 - No. Owner (2026-12-20, agent channel poll 329): a cancelled order whose money went back in full is not restored; a new order sells it again (#17076). Money not back, or back only in part, is restored as before.
 - `pg_order_restore_cancelled($id, $status, &$refusal)` refuses first (`pg_order_restore_refused()`, nothing written, `$refusal = 'refunded'`). View Order shows Restore Order disabled with the reason; the panel notice, the API (409 `order_refunded`) and the Workspace answer `pg_order_restore_refunded_message()`: "The payment of this order was refunded in full, so it cannot be restored. Open a new order to sell it again."
 - Rule, `pg_order_refunded_in_full($row)` (pure): `refund_status = 'refunded'` (a void, "Mark refund as processed", store credit); or nothing owed (`pg_order_cancel_refund_owed()` total 0) and something went back (`refunded_amount > 0`, or `gift_card_redeemed > gift_card_owed`). An unpaid bank transfer or a free order had nothing go back: restored.
+- The ERP's card counts too (`erp-restored-order.md`).
 - Gift card amounts returned to the cards by hand leave no record unless the operator marks the refund processed. Test: `tests/order_restore_refunded_test.php`.
 
 ## What when a cancel and a restore run at the same moment?

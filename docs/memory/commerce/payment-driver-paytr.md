@@ -25,7 +25,7 @@ description: PayTR iFrame driver (method 'PayTR', 11.0.122, PR #3036): get-token
 
 ## Limits?
 - Refund: `payment-driver-paytr-refund.md` (#3055); installments: `payment-driver-paytr-installments.md` (#3070). No cancel through PayTR.
-- The visitor who pays reaches the receipt page while the order is completed by the callback: the receipt does not show the order (no session `completed_order_id`).
+- The receipt page shows the order once the message has completed it (`pg_order_paid_while_away()`); before, the page says that a receipt is shown only right after an order.
 - A success for an earlier attempt: `payment-driver-paytr-attempts.md`.
 - A test-mode payment completes the order like a live one; the log line says "(test mode)".
 

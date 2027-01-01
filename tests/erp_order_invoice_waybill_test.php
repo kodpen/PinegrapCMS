@@ -23,9 +23,10 @@ if (!defined('PG_TEST_RUNNER')) {
 
 // Ties the note of order 5 to the new invoice 90. $waybill is the order's
 // note, or a list of them (null for none), $old_status the status of the invoice it is tied
-// to (null when that invoice is gone). Returns the answer and the writes, or
+// to (null when that invoice is gone), $let_go the invoices the restored
+// order let go of. Returns the answer and the writes, or
 // null when PHP cannot be started again.
-function erp_order_invoice_waybill_test_run($waybill, $old_status)
+function erp_order_invoice_waybill_test_run($waybill, $old_status, $let_go = array())
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -73,6 +74,8 @@ function erp_query($sql)
 	return true;
 }
 
+function erp_order_invoices_let_go($order_id) { return $GLOBALS['let_go']; }
+
 function erp_waybill_write_back($waybill_id)
 {
 	$GLOBALS['writes'][] = 'write back ' . (int) $waybill_id;
@@ -90,6 +93,7 @@ PHP;
 		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
 		. '$GLOBALS[\'waybill\'] = ' . var_export($waybill, true) . ";\n"
 		. '$GLOBALS[\'old_status\'] = ' . var_export($old_status, true) . ";\n"
+		. '$GLOBALS[\'let_go\'] = ' . var_export($let_go, true) . ";\n"
 		. $script . "\n");
 
 	$lines = array();
@@ -130,6 +134,21 @@ function test_erp_order_invoice_takes_an_untied_note()
 function test_erp_order_invoice_takes_a_note_of_a_cancelled_invoice()
 {
 	$run = erp_order_invoice_waybill_test_run(array('id' => '12', 'invoice_id' => '83'), 'cancelled');
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	pg_assert_same("UPDATE erp_waybills SET invoice_id = '90', updated_at = 'now' WHERE id = '12' AND invoice_id = '83'", $run['writes'][0] ?? '');
+}
+
+// So does one tied to an invoice returned in full before the order was
+// restored.
+function test_erp_order_invoice_takes_a_note_of_an_invoice_let_go_of()
+{
+	$run = erp_order_invoice_waybill_test_run(array('id' => '12', 'invoice_id' => '83'), 'paid', array(array('id' => '83')));
 
 	if ($run === null) {
 		pg_assert_true(true, 'PHP cannot be started again here');

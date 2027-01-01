@@ -29,7 +29,7 @@ module: order_restore_said, order_restore_stock, stock_sales
 - Before, it had a list of its own, without the missing stock, the booking, the subscription and the e-mail that could not be sent.
 
 ## What does the ERP do at a restore?
-- Nothing; tried with it on (2026-12-31). Clean with the invoice untouched, and with the invoice cancelled first (invoiced again, its receipt closes the new one). An invoice returned in full, or money paid back from the ERP card, is not seen by the restore: issue #23946.
+- `docs/memory/erp/erp-restored-order.md`: money paid back in full refuses it, a part and an invoice returned in full are said.
 
 Tests: `tests/order_restore_said_test.php`.
 
