@@ -14,6 +14,7 @@ description: Turnstile and hCaptcha beside the built-in maths question - where t
 - `get_captcha_fields()` prints the honeypot `body`, a label and `pg_captcha_widget()`; `get_captcha_info()` returns `question` '' (layouts drop their answer box) and the widget in `system`. The designer `captcha` section binding and layout `$system` need no change.
 - The widget speaks the page's language (`lang(array('info' => ''))` through `pg_captcha_widget_language()`): Turnstile as `data-language` on each widget, hCaptcha as `?hl=` on its script (PR #16226). Without it both followed the browser, so a Turkish page in an English browser showed an English check under a Turkish label.
 - The script tag goes out with the first widget of the request only (a static flag): both providers refuse a second load. A widget whose markup is dropped after being built (a register widget without a `captcha` section) spends the flag.
+- Under each widget a hidden line (`pg_captcha_refused_line()`) says why there is no check; the script's `onerror` shows it (#24236).
 - The fill-time field (`pg_cf_issued_field()`) is printed by the renderers, CAPTCHA or not.
 
 ## How is it checked?

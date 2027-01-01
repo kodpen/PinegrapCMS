@@ -160,6 +160,9 @@ function test_workspace_personal_plan_tables_are_read_through_the_module_alone()
 		// The export and the erasure ask which plans a deleted contact's
 		// number leads to: the ids alone, no plan.
 		'includes/fn/privacy_old_numbers.php',
+		// The passive contacts rule asks whether a plan about the person is
+		// dated in the period: its day alone, no plan.
+		'includes/fn/privacy_retention.php',
 		'includes/migrations/2026.11.0.php',
 		'install/index.php',
 	);

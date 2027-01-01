@@ -1407,9 +1407,13 @@
                 }
             }
 
+            /* A 413 without our sentence is the web server's: it takes less in
+               one request than PHP says it does. */
+            var unanswered = (xhr && (xhr.status === 413)) ? label('too_large_server') : label('request_failed');
+
             return $.Deferred().resolve({
                 files:  [],
-                failed: [{ message: (payload && payload.message) ? payload.message : label('request_failed') }]
+                failed: [{ message: (payload && payload.message) ? payload.message : unanswered }]
             }).promise();
         });
     }

@@ -171,7 +171,7 @@ function ws_mail_api_routes()
             'description' => 'Writes a new e-mail from a mailbox the person may send from, as a new conversation held by the person (customer: the first To). It goes through the mail queue: send_state queued, then sent or failed. A key sends only from mailboxes Application Access allowed, within its daily limit (GET /auth/me mail_send), else 403 or 429: keep a draft (POST /workspace/mail/drafts). At most ' . WS_MAIL_SEND_ADDRESSES . ' addresses; a bounced one: 422 to. 403 without the mailbox or channel right; 429 after ' . WS_MAIL_SEND_HOURLY . ' mails an hour. 409 unknown_domain: resend with send_anyway true.',
             'details'     => 'As New e-mail on the E-mails screen does. The mailbox must be able to send, and the person must write in its channel or in a channel one of its routes writes to. The card is in channel_id (the mailbox\'s own channel when left out); the conversation waits for an answer. The text gets the person\'s name and the mailbox\'s Signature under it. The answer is the conversation with the mail; failed carries send_error, and the E-mails screen offers Send again. The team devices session comes from POST /auth/login. An assistant working on its own never sends mail. The site\'s activity log names the application it went through. html sends a formatted mail and file_ids attaches files. To, Cc and Bcc together hold the addresses, separated by commas; one that bounced before is refused by name. 403 when the person may not send from the mailbox or keep the mail in the channel. 409 unknown_domain: an address whose domain has no mail or web record in DNS; it names the domain and a near spelling of the mailbox\'s own domain when there is one. Send an Idempotency-Key: a retry after a timeout must not send the mail twice.',
             'params'      => array(
-                array('name' => 'box_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The mailbox it is sent from.'),
+                array('name' => 'box_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The mailbox it is sent from (GET /workspace/mail/mailboxes).'),
                 array('name' => 'channel_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The channel its card is kept in: the mailbox\'s own or one its routes write to. Left out: the mailbox\'s own.'),
                 array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 6000, 'required' => true, 'description' => 'Addresses, separated by commas.'),
                 array('name' => 'cc', 'in' => 'body', 'type' => 'string', 'max_length' => 6000, 'description' => 'Addresses, separated by commas.'),
@@ -1765,7 +1765,8 @@ function ws_api_mail_send_checked($viewer, $mail)
 
     if (!$checked['ok']) {
         $refusal = ws_api_mail_send_refusal($checked['error']);
-        api_fail($refusal['status'], $refusal['code'], ws_mail_send_error_text($checked['error'], $checked['detail']), $refusal['field']);
+        api_fail($refusal['status'], $refusal['code'], ($checked['error'] === 'no_box') ? ws_api_mail_box_refused_text($viewer)
+            : ws_mail_send_error_text($checked['error'], $checked['detail']), $refusal['field']);
     }
 
     api_dry_run_stop('created', 'workspace_mail', array('box_id' => (int) $checked['box']['id'], 'channel_id' => (int) $checked['channel']['id'],

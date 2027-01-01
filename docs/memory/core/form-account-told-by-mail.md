@@ -27,6 +27,6 @@ module: form_account_mails
 - Once an hour for one account: `pg_form_account_known_turn()` holds by the account's id, so another spelling of the address, browser or IP shares it. `waf_rate_hold()` keeps the full hour, `waf_rate_record()` lets one of two simultaneous forms through. No table, no e-mail. A form that gives nothing does not use the turn up.
 
 ## Why are they sent after the answer?
-- `pg_form_account_after_answer()`: how long the answer takes must not tell which e-mail went. Without `fastcgi_finish_request()` (not PHP-FPM) the visitor still waits for the sending; the mail queue keeps that short.
+- `pg_form_account_after_answer()`: how long the answer takes must not tell which e-mail went. Where `pg_finish_request()` cannot send it first (not PHP-FPM, not LiteSpeed) the visitor still waits for the sending; the mail queue keeps that short.
 
 Tests: `tests/form_account_test.php`, `tests/helpers/form_account_known_run.php`. Related: docs/memory/core/form-account-shared-device.md, docs/memory/core/auto-registration-set-password-link.md

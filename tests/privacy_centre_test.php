@@ -372,3 +372,14 @@ function test_privacy_centre_screen_has_the_rules_view()
 	pg_assert_contains('pg_privacy_rules_present()', $source, 'the card is told which bound rules the site can use');
 	pg_assert_contains('if ($privacy_centre_view === \'rules\') {', $source, 'the screen draws the rules view');
 }
+
+// Whoever switches a rule on reads first what it leaves alone.
+function test_privacy_centre_rules_card_says_what_still_runs()
+{
+	$card = pg_test_function_source('pg_privacy_centre_rules_card');
+	pg_assert_contains('Left alone while it runs, and taken by a later run once it has ended:', $card);
+
+	foreach (array('event, goods or return period', 'membership, an access, reward points, a commission', 'quote or approval', 'application being judged', 'record the team wrote that the site shows', 'snoozed or planned') as $words) {
+		pg_assert_contains($words, $card, $words);
+	}
+}

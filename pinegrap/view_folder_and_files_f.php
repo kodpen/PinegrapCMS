@@ -914,6 +914,27 @@ function pg_explorer_item_address($path, $name)
     return $path . encode_url_path($name);
 }
 
+// What the File Manager says of a file whose own address the web server
+// refuses for its extension (pg_server_config_refused_extension()); '' for a
+// file that opens there. The file is kept: only its address answers 403.
+function pg_explorer_address_refused_message($name, $server = '')
+{
+    $extension = pg_server_config_refused_extension($name, $server);
+
+    return ($extension === '') ? '' : lang(array(
+        'string' => 'A file ending in {var:1} cannot be opened or downloaded at its own address. To share it, upload it as .zip or .txt.',
+        'vars' => '.' . $extension));
+}
+
+// The sentences of pg_explorer_address_refused_message() for several files,
+// each extension once.
+function pg_explorer_address_refused_messages($names)
+{
+    return array_values(array_unique(array_filter(array_map(function ($name) {
+        return pg_explorer_address_refused_message($name);
+    }, $names), 'strlen')));
+}
+
 // The presentations the ERP module keeps (pg_files_include_erp_document()),
 // id => true, read once: a listing asks for each of its presentations.
 function pg_explorer_erp_presentations()

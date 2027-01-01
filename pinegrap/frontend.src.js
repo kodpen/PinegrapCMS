@@ -7360,10 +7360,11 @@ var software = {
         // A modal dialog makes the rest of the page inert, the cookie notice
         // included: while the notice waits for an answer, the dialog opens
         // once it is given. The event comes just before the notice hides,
-        // so the dialog opens a moment later.
+        // so the dialog opens a moment later. A notice a content blocker
+        // hides has no box: nobody can answer it, so nothing waits for it.
         var notice = document.getElementById('pg-cc-card');
 
-        if (modal && notice && !notice.hidden) {
+        if (modal && notice && !notice.hidden && notice.getClientRects().length) {
             document.addEventListener('pg:consent', function answered() {
                 document.removeEventListener('pg:consent', answered);
                 setTimeout(function() {

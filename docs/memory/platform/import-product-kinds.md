@@ -21,7 +21,8 @@ module: importers
 - `reduced-rate` and `zero-rate` become the Rate Class while that field is drawn (`commerce/product-tax-class.md`). Any other class, Shopify's `Tax code`, and all of them without that field are named in the report: check Tax Rate (%).
 
 ## What else is kept?
-- Back order (`Continue selling when out of stock`, `Backorders allowed?`), brand (`Vendor`, `Brands`), barcode (the first of Shopify's several, Squarespace's `GTIN`; without barcodes on the site a valid EAN or UPC is the product's GTIN), search title and description (Shopify's SEO columns; Yoast's or Rank Math's meta without `%placeholders%`).
+- "Sold individually?" is Max. Quantity 1, counted for one order, on the product and each variation.
+- Back order (`Continue selling when out of stock`, `Backorders allowed?`), brand (`Vendor`, `Brands`), barcode (the first of Shopify's several, Squarespace's `GTIN`; a valid EAN or UPC is the product's GTIN too, which the feeds and structured data read, also on a site that uses barcodes), search title and description (Shopify's SEO columns; Yoast's or Rank Math's meta without `%placeholders%`).
 - WooCommerce writes a line break as `\n` and an apostrophe before `= + - @`: both are read back.
 
 ## Which names do Shopify's columns have?
@@ -32,7 +33,7 @@ module: importers
 - The customers marked Tax Exempt, by name: `import-tax-exempt.md`.
 
 ## What is still left out unsaid?
-- Shopify: cost, picture texts, metafields, Google columns, market prices. WooCommerce: shipping class, upsells, cross-sells, purchase note, sold individually. No order file of either is read.
+- Shopify: cost, picture texts, metafields, Google columns, market prices. WooCommerce: shipping class, upsells, cross-sells, purchase note, MPN. No order file of either is read.
 
 Tests: `tests/import_shopify_test.php`, `tests/import_woocommerce_test.php`.
 

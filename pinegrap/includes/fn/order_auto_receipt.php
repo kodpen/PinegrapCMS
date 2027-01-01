@@ -150,9 +150,7 @@ function pg_order_auto_receipt_defer($order_id, $back = null)
                     session_write_close();
                 }
 
-                if (function_exists('fastcgi_finish_request')) {
-                    fastcgi_finish_request();
-                }
+                pg_finish_request();
 
                 // A host can disable it, and PHP 8 then has no such function.
                 if (function_exists('ignore_user_abort')) {

@@ -1716,7 +1716,7 @@ function pg_sheet_html_cell_text($node)
 
     $text = str_replace("\xC2\xA0", ' ', $text);
 
-    return trim((string) preg_replace('~[ \t\r\n\f\v]+~', ' ', $text));
+    return trim((string) preg_replace('~[ \t\r\n\f\x0B]+~', ' ', $text));
 }
 
 /**

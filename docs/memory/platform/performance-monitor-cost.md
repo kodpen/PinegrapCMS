@@ -10,7 +10,7 @@ description: Performance monitor cost rules (perf_monitor_shutdown()): hourly pe
 - A duration below 0 or over an hour is dropped: a summary row never forgets one wrong value, and MySQL clamps out-of-range numbers silently (strict mode is off).
 
 ## What must the monitor never do on the request path?
-- `fastcgi_finish_request()` is PHP-FPM only. mod_php, CGI and IIS lack it, so the shutdown work runs before the response completes and the visitor waits. The `$flushed` flag keeps the sweep (1 in 200 requests: retention `PERF_MONITOR_RETENTION_DAYS`, 30 days, then the `PERF_MONITOR_MAX_ROWS` cap of 200,000 buckets) off a request that could not flush.
+- Only PHP-FPM and LiteSpeed can send the answer first (`pg_finish_request()`). mod_php, CGI and IIS cannot, so the shutdown work runs before the response completes and the visitor waits. The `$flushed` flag keeps the sweep (1 in 200 requests: retention `PERF_MONITOR_RETENTION_DAYS`, 30 days, then the `PERF_MONITOR_MAX_ROWS` cap of 200,000 buckets) off a request that could not flush.
 - It never holds the session through its database work: it runs last among the shutdown functions and closes the session before finishing the response, or the next request of the same browser waits for its insert (`session-lock-light-requests.md`, PR #17234).
 - Indexes are write cost: `idx_peak_memory`, `idx_script` and `idx_duration` on `perf_log` were never used by a report and were dropped (2026.3.1).
 - The sweep with the hour-first key: the retention DELETE is cheaper (26 to 10 ms for 2,000 rows), the row cap's `OFFSET` read dearer (26 to 66 ms at 200,000 buckets), as it walks the table and no longer the small `idx_hour`.

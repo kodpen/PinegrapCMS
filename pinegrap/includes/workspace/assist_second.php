@@ -928,7 +928,7 @@ function ws_assist_second_keep_own($row, $verdicts, $gone)
 
     // The run is told of once, after the last question and the one try to take
     // out what no source holds.
-    if ($keeper && (!$actor || !ws_keeper_second_again($job, $actor, $again))) {
+    if ($keeper && (!$actor || (!ws_keeper_second_again($job, $actor, $again) && !ws_keeper_second_next($job, $actor, (int) $row['id'])))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try.php');
 
         if (!$actor || !ws_keeper_try_ask($job)) {

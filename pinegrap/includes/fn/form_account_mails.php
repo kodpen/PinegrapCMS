@@ -20,7 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * Runs something once the visitor has the answer, so how long the answer
- * takes tells nothing about it. Without fastcgi_finish_request() it still
+ * takes tells nothing about it. Where the server cannot send it first
+ * (pg_finish_request()) it still
  * runs last, but the visitor waits for it. A failure is logged: the form is
  * stored already.
  *
@@ -34,9 +35,7 @@ function pg_form_account_after_answer(callable $work)
             session_write_close();
         }
 
-        if (function_exists('fastcgi_finish_request')) {
-            fastcgi_finish_request();
-        }
+        pg_finish_request();
 
         // A host can disable it, and PHP 8 then has no such function.
         if (function_exists('ignore_user_abort')) {

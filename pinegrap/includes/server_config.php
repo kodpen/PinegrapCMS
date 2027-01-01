@@ -206,6 +206,76 @@ function pg_server_config_software_dir()
     return basename(dirname(dirname(__FILE__)));
 }
 
+/**
+ * The extensions the leftovers rule refuses, in the order it writes them.
+ *
+ * The one list: the rule of all three servers is written from it, and the
+ * file manager asks it which uploaded files do not open at their own address.
+ * The rule looks at the address alone, so it refuses an uploaded file as well
+ * as a dump left in the web root.
+ *
+ * @param string $server 'apache' | 'iis' | 'nginx' | 'unknown', or '' for the server in use
+ * @return array lower-case extensions without the dot
+ */
+function pg_server_config_refused_extensions($server = '')
+{
+    if ($server === '') {
+        $server = pg_server_config_detect_server();
+    }
+
+    if ($server === 'iis') {
+        return array('sql', 'bak', 'log', 'env');
+    }
+
+    return array('sql', 'bak', 'log', 'env', 'ini', 'swp', 'dist', 'orig', 'rej');
+}
+
+/**
+ * Whether the leftovers rule refuses an extension in capitals too.
+ *
+ * IIS compares without case. Apache and nginx compare with case ("notes.LOG"
+ * reaches the router) unless they run on Windows, whose file names have none.
+ *
+ * @param string $server  as above
+ * @param bool   $windows null for the machine in use
+ * @return bool
+ */
+function pg_server_config_refuses_any_case($server = '', $windows = null)
+{
+    if ($server === '') {
+        $server = pg_server_config_detect_server();
+    }
+
+    if ($windows === null) {
+        $windows = (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN');
+    }
+
+    return ($server === 'iis') || $windows;
+}
+
+/**
+ * The extension for which the web server refuses a name's address before the
+ * software is asked, as the name writes it; '' when the address opens.
+ *
+ * @param string $name    a file's stored name
+ * @param string $server  as above
+ * @param bool   $windows as above
+ * @return string
+ */
+function pg_server_config_refused_extension($name, $server = '', $windows = null)
+{
+    $dot = strrpos((string) $name, '.');
+
+    if ($dot === false) {
+        return '';
+    }
+
+    $extension = (string) substr($name, $dot + 1);
+    $asked = pg_server_config_refuses_any_case($server, $windows) ? strtolower($extension) : $extension;
+
+    return in_array($asked, pg_server_config_refused_extensions($server), true) ? $extension : '';
+}
+
 
 /**
  * The blocks, for the server in use.
@@ -312,11 +382,9 @@ function pg_server_config_blocks($server = '')
                     <add segment="node_modules" />
                 </hiddenSegments>
                 <fileExtensions allowUnlisted="true">
-                    <add fileExtension=".sql" allowed="false" />
-                    <add fileExtension=".bak" allowed="false" />
-                    <add fileExtension=".log" allowed="false" />
-                    <add fileExtension=".env" allowed="false" />
-                </fileExtensions>',
+' . implode('', array_map(function ($extension) {
+                    return '                    <add fileExtension=".' . $extension . '" allowed="false" />' . "\n";
+                }, pg_server_config_refused_extensions('iis'))) . '                </fileExtensions>',
             ),
 
             array(
@@ -545,10 +613,37 @@ RewriteRule ^(' . $dir . '/)?includes/ - [F,L]',
             'snippet' =>
 '# pg-block-hidden
 # Version control folders, environment files, dumps and editor leftovers.
-<FilesMatch "(^\\.|\\.(sql|bak|log|env|ini|swp|dist|orig|rej)$)">
+<FilesMatch "(^\\.|\\.(' . implode('|', pg_server_config_refused_extensions('apache')) . ')$)">
 ' . $deny . '
 </FilesMatch>
 RewriteRule (^|/)\\.(git|svn|hg|env)(/|$) - [F,L]',
+        ),
+
+        // The hidden block's "^\." takes the name .well-known too: when the
+        // folder is not on disk, Apache matches <FilesMatch> against the first
+        // part of the address that is missing. The section that comes last
+        // answers, so this one stands below the hidden block, in a file that
+        // already has it as well.
+        array(
+            'key'    => 'well-known',
+            'label'  => 'Addresses under /.well-known/',
+            'why'    => 'Without this rule the one that hides dot files also refuses /.well-known/: an AI application cannot sign in to the site, a team device cannot find it and a certificate may not be renewed.',
+            'level'  => 'recommended',
+            'detect' => '/#\s*pg-well-known\b/i',
+            'anchor' => 'before-rewrite',
+            'snippet' =>
+'# pg-well-known
+# Not a hidden file: fixed addresses other software asks for, answered by the
+# router or, for a certificate, from the folder.
+<Files ".well-known">
+    <IfModule mod_authz_core.c>
+        Require all granted
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Allow from all
+    </IfModule>
+</Files>',
         ),
 
         array(
@@ -560,6 +655,24 @@ RewriteRule (^|/)\\.(git|svn|hg|env)(/|$) - [F,L]',
             'anchor' => 'top',
             'snippet' =>
 'AddCharset UTF-8 .css .js .json .svg',
+        ),
+
+        // mod_proxy_fcgi and mod_fcgid pass every header on but this one.
+        // mod_setenvif rather than CGIPassAuth, which a host that allows only
+        // FileInfo in this file answers with a 500, and rather than a rewrite
+        // flag, which renames the variable on the way to the router.
+        array(
+            'key'    => 'authorization',
+            'label'  => 'Authorization header',
+            'why'    => 'Apache keeps the Authorization header from PHP when PHP runs as FPM or FastCGI: an API call, an AI application or a webhook that sends its key there is answered as one without a key.',
+            'level'  => 'recommended',
+            'detect' => '/^[ \t]*[^#\s].*HTTP_AUTHORIZATION|^[ \t]*CGIPassAuth\s+On/mi',
+            'anchor' => 'top',
+            'snippet' =>
+'# pg-authorization
+<IfModule mod_setenvif.c>
+    SetEnvIfNoCase ^Authorization$ "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>',
         ),
 
         // No Referrer-Policy, for the reason given on the IIS block: PHP
@@ -678,7 +791,7 @@ location ~ (^|/)\.(git|svn|hg|env)(/|$) {
     deny all;
     return 403;
 }
-location ~ \.(sql|bak|log|env|ini|swp|dist|orig|rej)$ {
+location ~ \.(' . implode('|', pg_server_config_refused_extensions('nginx')) . ')$ {
     deny all;
     return 403;
 }
@@ -695,18 +808,46 @@ location ~* ^' . $path . '.+\.(css|js|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf
     gzip_min_length 1024;
     gzip_types text/css application/javascript text/javascript image/svg+xml font/ttf font/otf application/vnd.ms-fontobject;
     expires 7d;
-    try_files $uri ' . $path . $dir . '/router.php;
+    try_files $uri ' . $path . $dir . '/router.php$is_args$args;
 }
 
-# Everything that is not a real file goes to the router.
+# Everything that is not a real file goes to the router, with its query:
+# try_files drops what follows the question mark unless it is named.
 location ' . $path . ' {
-    try_files $uri $uri/ ' . $path . $dir . '/router.php;
+    try_files $uri $uri/ ' . $path . $dir . '/router.php$is_args$args;
 }
 
 # Referrer-Policy comes from the software, which narrows it to no-referrer
 # on the pages that must not pass their address on. add_header would be
 # appended after it and win.
 add_header X-Content-Type-Options "nosniff" always;
+# Uploads. nginx refuses a request over 1 MB before PHP sees it, whatever
+# post_max_size and upload_max_filesize are in php.ini. Set the larger of the
+# two here, unless the server block has the line already:
+#
+# client_max_body_size 64m;
+
+# PHP. The location that hands .php addresses to PHP-FPM is yours, with your
+# own fastcgi_pass, and stands below the rules above. The usual one, for
+# addresses that END in .php, is not enough: the API, the sign-in of other
+# applications and short links carry more after it
+# (integration.php/products, oauth.php/token) or name a file that is not there
+# (mcp.php), and they would be answered with a 404. Write it like this:
+#
+# location ~ \.php(/|$) {
+#     fastcgi_split_path_info ^(.+?\.php)(/.*)$;
+#     set $pinegrap_path_info $fastcgi_path_info;
+#     try_files $fastcgi_script_name ' . $path . $dir . '/router.php$is_args$args;
+#
+#     include fastcgi_params;
+#     fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+#     fastcgi_param PATH_INFO $pinegrap_path_info;
+#     fastcgi_param HTTP_PROXY "";
+#     fastcgi_pass unix:/run/php/php-fpm.sock;
+#     fastcgi_read_timeout 300s;
+#     fastcgi_buffers 16 16k;
+#     fastcgi_buffer_size 32k;
+# }
 ';
     }
 
@@ -768,11 +909,15 @@ add_header X-Content-Type-Options "nosniff" always;
 
 ' . $blocks['headers'] . '
 
+' . $blocks['authorization'] . '
+
 ' . $blocks['compression'] . '
 
 ' . $blocks['cache'] . '
 
 ' . $blocks['hidden'] . '
+
+' . $blocks['well-known'] . '
 
 RewriteEngine on
 

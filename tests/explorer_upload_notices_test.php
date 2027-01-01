@@ -78,3 +78,25 @@ function test_explorer_toast_wraps_a_long_name()
 	pg_assert_true((bool) preg_match('/\.pg-toast-action \{[^}]*flex: none;[^}]*white-space: nowrap;/', $css), 'the action keeps its size');
 	pg_assert_true((bool) preg_match('/\.pg-toast-close \{[^}]*flex: none;/', $css), 'the close button keeps its size');
 }
+
+// nginx refuses a body over its own limit (1 MB by default) with a 413 and an
+// HTML page: "Please try again" sent people round in circles. Every upload of
+// the screen, and the photos of a product, say that the server takes less.
+function test_explorer_upload_server_refusal_says_too_large()
+{
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
+
+	pg_assert_contains("if (status === 413) { return L.upload_too_large_server; }", $screen);
+	pg_assert_contains("'upload_too_large_server' => lang(", $screen);
+	pg_assert_same(3, substr_count($screen, "+ ': ' + failedText(xhr), false); }"), 'a file, its folder and a backup');
+	pg_assert_same(0, preg_match('/uploadAnswerLost\(xhr\)[^\n]*L\.request_failed/', $screen), 'no upload says "try again"');
+
+	pg_assert_contains("(xhr.status === 413)) ? label('too_large_server')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js'), 'a product\'s photos');
+	pg_assert_contains("'too_large_server'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php'), 'with its sentence');
+}
+
+// The limit is the server block's, so the sample names it.
+function test_explorer_upload_nginx_sample_names_its_limit()
+{
+	pg_assert_contains('client_max_body_size', pg_server_config_default('nginx'));
+}

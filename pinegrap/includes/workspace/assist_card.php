@@ -258,13 +258,19 @@ function ws_assist_card_stop_reason($log, $name = '')
     $why = '';
     $of = '';
     $day = null;
+    $early = false;
 
     foreach ((array) $log as $line) {
         if ((string) ($line['kind'] ?? '') === 'stopped') {
+            $early = isset($line['values']['rest']);
             $why = (string) ($line['values']['why'] ?? '');
             $of = (string) ($line['values']['of'] ?? '');
             $day = $line['values']['day'] ?? null;
         }
+    }
+
+    if ($early) {
+        return lang('It stopped writing: the tokens it had left did not cover another step.');
     }
 
     switch ($why) {

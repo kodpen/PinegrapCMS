@@ -220,7 +220,7 @@ function pg_return_rest_refusal(array $plan, $amount, $method = 'manual')
     $most = !empty($plan['second']) ? pg_return_refund_less_worth($plan) : (int) ($plan['rest'] ?? 0);
 
     if ((((int) ($plan['exchanged'] ?? 0) <= 0) && ((int) ($plan['given'] ?? 0) <= 0)) || ((int) $amount <= $most)) {
-        return pg_return_service_refusal($plan, $amount, $method);
+        return ($method === 'credit') ? pg_return_credit_refusal($plan, $amount) : pg_return_service_refusal($plan, $amount, $method);
     }
 
     return trim(pg_return_rest_paid_back_text($plan) . ' ' . lang(array(
@@ -279,8 +279,59 @@ function pg_return_service_warning(array $plan, $most = false)
 }
 
 /**
+ * The most a return's refund can give as store credit: the payment money left
+ * once what the order's ERP card paid back is taken off, and the gift card
+ * part still owed. Pure.
+ *
+ * @param array $plan pg_return_refund_plan()
+ * @return int minor units
+ */
+function pg_return_credit_most(array $plan)
+{
+    return max(0, (int) ($plan['credit_left'] ?? $plan['remaining'] ?? 0)) + max(0, (int) ($plan['gift_card_owed'] ?? 0));
+}
+
+/**
+ * The most a return can give as store credit, in words. Pure but for lang().
+ *
+ * @param array $plan pg_return_refund_plan()
+ * @return string plain text
+ */
+function pg_return_credit_most_text(array $plan)
+{
+    $most = pg_return_credit_most($plan);
+
+    return ($most > 0)
+        ? lang(array('string' => 'At most {var:1} can be given as store credit.', 'vars' => array(pg_return_money_text($most, $plan['order']))))
+        : lang('Nothing is left to give as store credit.');
+}
+
+/**
+ * Why an amount cannot be given as store credit with a return's first refund:
+ * the order's ERP card paid money back, and less than that is left. A payment
+ * by hand is never the record of a credit, so nothing is asked about it. Pure
+ * but for lang().
+ *
+ * @param array $plan   pg_return_refund_plan()
+ * @param int   $amount minor units
+ * @return string plain text, '' when it can be given, or is refused elsewhere
+ */
+function pg_return_credit_refusal(array $plan, $amount)
+{
+    if (!empty($plan['second']) || ((int) ($plan['credit_by_hand'] ?? 0) <= 0) || ((int) $amount <= pg_return_credit_most($plan))) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_erp_paid_back.php');
+
+    return pg_order_erp_paid_back_text((int) $plan['credit_by_hand'], pg_return_money_text((int) $plan['credit_by_hand'], $plan['order']))
+        . ' ' . pg_return_credit_most_text($plan) . ' ' . lang('If it was recorded by mistake, cancel that payment first.');
+}
+
+/**
  * A return's plan as one way to give the money back reads it: for the payment
- * service, what is left is what it can still give (service_left). Pure.
+ * service and for store credit, what is left is what each can still give
+ * (service_left, credit_left). Pure.
  *
  * @param array  $plan   pg_return_refund_plan()
  * @param string $method driver, credit or manual
@@ -288,8 +339,10 @@ function pg_return_service_warning(array $plan, $most = false)
  */
 function pg_return_refund_plan_for(array $plan, $method)
 {
-    if (($method === 'driver') && isset($plan['service_left'])) {
-        $plan['remaining'] = (int) $plan['service_left'];
+    $left = array('driver' => 'service_left', 'credit' => 'credit_left')[(string) $method] ?? '';
+
+    if (($left !== '') && isset($plan[$left])) {
+        $plan['remaining'] = (int) $plan[$left];
         $plan['credit_remaining'] = $plan['remaining'] + (int) ($plan['gift_card_owed'] ?? 0);
     }
 

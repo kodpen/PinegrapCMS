@@ -54,6 +54,20 @@ function test_privacy_mail_conversations_picked()
 	pg_assert_contains("i.send_state IN ('queued', 'later')", $where, 'an answer that waits keeps the conversation');
 	pg_assert_contains("i.send_state = 'draft' AND i.created_at >= '1000'", $where, 'a draft written since keeps it');
 	pg_assert_false(strpos(pg_privacy_mail_conversations_where(array('mail'), 1000, array()), 'send_state') !== false, 'a site without send states');
+	pg_assert_false(strpos($where, 'ws_mail_reminders') !== false, 'a site without reminders');
+}
+
+// Somebody snoozed it, or planned to come back to it: the day they set keeps
+// it, and the period counts on from that day.
+function test_privacy_mail_conversations_set_for_a_later_day_stays()
+{
+	$where = pg_privacy_mail_conversations_where(array('mail'), 1000, array('reminders' => true, 'plans' => true));
+	pg_assert_contains("NOT EXISTS (SELECT 1 FROM ws_mail_reminders r WHERE r.conversation_id = ws_mail_conversations.id AND (r.due_at >= '1000'))", $where, 'a snooze or a reminder');
+	pg_assert_contains("NOT EXISTS (SELECT 1 FROM ws_personal_plans p WHERE p.mail_conversation_id = ws_mail_conversations.id AND (p.starts_at >= '1000'))", $where, 'a plan');
+
+	$has = pg_test_function_source('pg_privacy_mail_conversations_has');
+	pg_assert_contains("pg_schema_has('ws_mail_reminders', 'due_at')", $has, 'asked of the site');
+	pg_assert_contains("pg_schema_has('ws_personal_plans', 'mail_conversation_id')", $has, 'asked of the site');
 }
 
 function test_privacy_mail_conversations_kind()

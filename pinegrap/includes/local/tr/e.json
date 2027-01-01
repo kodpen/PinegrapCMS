@@ -1743,6 +1743,7 @@
     "Event places: {var:1} asked, {var:2} free now.": "Etkinlik yerleri: {var:1} isteniyor, şu an {var:2} boş.",
     "Event sign-up not found": "Etkinlik kaydı bulunamadı",
     "Event start": "Olay",
+    "Event still to come": "Henüz gerçekleşmemiş etkinlik",
     "Event summary": "Etkinlik özeti",
     "Event tickets": "Etkinlik biletleri",
     "Event tickets already given are still accepted at the door, but their page no longer shows the code to scan. New orders get tickets as before.": "Verilmiş etkinlik biletleri kapıda yine kabul edilir, ama sayfaları okutulacak kodu artık göstermez. Yeni siparişler eskisi gibi bilet alır.",

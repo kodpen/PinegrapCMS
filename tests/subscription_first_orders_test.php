@@ -25,9 +25,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
  *
  * @param array $subscription laid over the running one
  * @param array $book         address_book rows
+ * @param array $line         laid over the order's line
  * @return array the run's answer
  */
-function _subscription_first_orders_run(array $subscription = array(), array $book = array())
+function _subscription_first_orders_run(array $subscription = array(), array $book = array(), array $line = array())
 {
 	$to = array('first_name' => 'Mia', 'last_name' => 'Parent', 'address_1' => '9 School Rd', 'city' => 'Austin', 'state' => 'TX', 'zip_code' => '78702', 'country' => 'US');
 	$in = json_encode(array(
@@ -38,7 +39,7 @@ function _subscription_first_orders_run(array $subscription = array(), array $bo
 		'tables'       => array(
 			'orders'                    => array(array('id' => 51, 'order_number' => '1051', 'status' => 'complete')),
 			'ship_tos'                  => array(array('id' => 511, 'order_id' => 51) + $to),
-			'order_items'               => array(array('id' => 5, 'order_id' => 51, 'ship_to_id' => 511, 'quantity' => 1, 'show_shipped_quantity' => 1, 'shipped_quantity' => 1)),
+			'order_items'               => array($line + array('id' => 5, 'order_id' => 51, 'ship_to_id' => 511, 'quantity' => 1, 'show_shipped_quantity' => 1, 'shipped_quantity' => 1)),
 			'shipping_tracking_numbers' => array(array('id' => 1, 'order_id' => 51, 'ship_to_id' => 511, 'number' => 'T1', 'status' => 'delivered')),
 			'address_book'              => $book,
 			'subscriptions'             => array($subscription + array('id' => 1, 'user_id' => 3, 'order_id' => 51, 'order_item_id' => 5, 'status' => 'active')),
@@ -91,4 +92,12 @@ function test_subscription_first_order_is_left_by_the_orders_rule()
 	$one = pg_test_function_source('pg_privacy_rule_one');
 	$asks = strpos($one, "\$facts['subscription'] = pg_subscription_first_orders_running((\$key === 'orders') ? array(\$id) : \$asked['order_ids'])");
 	pg_assert_true(($asks !== false) && ($asks < strpos($one, 'pg_privacy_rule_skip_reason($facts);', $asks)), 'asked of the order, or of all orders of a passive contact, before the rule decides');
+}
+
+function test_subscription_charged_by_paypal_holds_its_order()
+{
+	$ended = array('status' => 'ended');
+	$profile = array('recurring_profile_id' => 'I-1', 'recurring_profile_enabled' => 1);
+	pg_assert_same(array(1, 0), _subscription_first_orders_run($ended, array(), $profile)['first_orders'] ?? null, 'PayPal goes on charging the buyer');
+	pg_assert_same(array(0, 0), _subscription_first_orders_run($ended, array(), array('recurring_profile_enabled' => 0) + $profile)['first_orders'] ?? null, 'a profile that ended holds nothing');
 }

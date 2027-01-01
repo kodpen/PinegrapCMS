@@ -213,6 +213,9 @@ function test_job_post_with_cover_refused_record_said()
 	$run = pg_test_function_source('ws_assist_rn_tool_run');
 	pg_assert_same(2, substr_count($run, "ws_assist_rn_refused_keep((int) \$job['id'], (string) (\$args['type'] ?? ''));") + substr_count($run, "ws_assist_rn_refused_keep((int) \$job['id'], 'record_new');"), 'every way out with an error');
 	pg_assert_contains("ws_assist_rn_refused_keep((int) \$job['id'], '');", $run, 'one that is proposed takes the note away');
+	pg_assert_same('', ws_assist_rn_refused_said(null, true));
+	pg_assert_same(lang('One more proposal for a new record was not accepted.'), ws_assist_rn_refused_said('record_new', true));
+	pg_assert_same(lang('One more proposal for a new product was not accepted.'), ws_assist_rn_refused_said('product_new', true));
 	pg_assert_contains('ws_assist_rn_refused_said(', pg_test_function_source('ws_assist_words_renew'));
 
 	// One left out as too many wait already is not made either.

@@ -317,6 +317,31 @@ function pg_request_uri_from_server($server)
 }
 
 /**
+ * The query string a rewrite dropped on its way to the router, or '' when
+ * none was. nginx's try_files hands the request to its last address without
+ * the query unless the rule names $args, and the rules this software gave
+ * out before 2026.11.0 did not: PHP then sees an empty QUERY_STRING and an
+ * empty $_GET while REQUEST_URI still carries what the visitor asked for.
+ *
+ * Pure.
+ *
+ * @param array $server $_SERVER, or an array shaped like it
+ * @param array $get    $_GET as PHP filled it
+ * @return string without the question mark
+ */
+function pg_request_query_dropped($server, $get)
+{
+    if ($get || (isset($server['QUERY_STRING']) && ((string) $server['QUERY_STRING'] !== ''))) {
+        return '';
+    }
+
+    $uri = isset($server['REQUEST_URI']) ? (string) $server['REQUEST_URI'] : '';
+    $position = strpos($uri, '?');
+
+    return ($position === false) ? '' : (string) substr($uri, $position + 1);
+}
+
+/**
  * Whether X-Rewrite-URL names the request's address: SERVER_SOFTWARE
  * contains IIS, the header is not empty, and the request carries no address
  * of its own, that is the path of REQUEST_URI (query cut off) equals

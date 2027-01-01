@@ -15,6 +15,9 @@ module: subscription_renewal_settle
 - The last try ends the subscription. No flow start hears of that end ("A subscription is cancelled" is the cancel alone), so only the "Subscription Cancelled" profile is named there; a flow on the failure counts as one that may mail.
 - Of the three profiles only "Subscription Renewed" turns into a flow; the other two stay profiles (`pg_profile_flow_moment_reason()`).
 
+## And before a subscription is cancelled?
+- On Subscriptions and on an assistant's card alike (`pg_subscription_cancel_shop_question()`): "the customer is e-mailed" only with a "Subscription Cancelled" profile on or a flow that mails at every run; else that no e-mail tells the customer, and of a flow that only may mail nothing (#24230). Before, both promised the e-mail always, and a new site has no such profile on.
+
 ## Why?
 - The profiles alone were counted: with a flow in their place the card said that no e-mail goes, and one went.
 

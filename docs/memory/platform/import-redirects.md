@@ -8,7 +8,7 @@ module: importers
 - After a made item `pg_import_run()` calls `pg_import_redirect_after()` (`includes/import/write_redirect.php`), which answers one line per redirect.
 - The old addresses (`pg_import_redirect_old_addresses()`, pure): a WordPress or Squarespace post or page by its link (`data.link`; a `?p=` address has no path and gets none), a Shopify product at `/products/<handle>` (the handle from the source key), a Squarespace product at both its addresses (`data.addresses`, `import-squarespace.md`), a Webflow product at `/product/<handle>` (`data.addresses`, `import-webflow.md`), one name once.
 - A file that is not a picture, by its path: `import-file-redirects.md`.
-- The WooCommerce products export carries no address, contacts have none; categories are names in the exports.
+- The WooCommerce products export carries no address: the WordPress export does (`import-shop-posts.md`). Contacts have none; categories are names in the exports.
 - The first redirect's `import_items` key is `redirect:<item key>`, a later one's ends in `:<n>` (`pg_import_redirect_source_key()`, cut to 191 characters with the number kept).
 - The name is the old path through `pg_short_link_name_from_address($address, '/')`: the old host dropped, decoded, stored form, so a visitor's `/2020/01/post/` finds it (`short-link-names.md`).
 
