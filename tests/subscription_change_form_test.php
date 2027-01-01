@@ -27,3 +27,14 @@ function test_subscription_change_form_opens_without_refusing_a_choice_nobody_ma
 	pg_assert_same(pg_subscription_change_refusal_text('gone'), pg_subscription_change_form_refusal_text('gone', null, false), 'any other refusal stays');
 	pg_assert_same('', pg_subscription_change_form_refusal_text('', null, false));
 }
+
+// "Subscription now" beside the form names the day the subscription's own page
+// does: none for one paused past its charge day.
+function test_subscription_change_form_names_no_charge_day_that_went_by()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_subscription.php');
+
+	pg_assert_contains('pg_subscription_operator_next_charge($facts)', $page);
+	pg_assert_contains("lang('Next charge if resumed')", $page);
+	pg_assert_same(false, strpos($page, "'timestamp' => (int) \$facts['next_charge_at']"), 'the stored day is not printed as it is');
+}

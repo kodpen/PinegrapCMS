@@ -23,6 +23,6 @@ module: accounting_sync, accounting_sync_changes, accounting_sync_payout, accoun
 
 ## What was left as an issue?
 - #24041 (the lira rate of a shop with another home currency): fixed in #24062, [[erp-edoc-lira-rate]].
-- #24042: ERP off, a refund or return that names lines is shared over the whole order's tax rates in Xero and QuickBooks, as decided 2026-12-27, while the Tax Report takes the lines' own.
+- #24042: ERP off, a refund or return that names lines went to Xero and QuickBooks over the whole order's tax rates; since #24076 at the lines' own (`api/accounting-sync-refund-lines.md`).
 
 Related: docs/memory/commerce/accounting-sync-hunt.md, docs/memory/api/accounting-sync-rules.md

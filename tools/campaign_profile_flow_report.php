@@ -4,7 +4,7 @@
  *
  * Prints the dry-run report of turning a site's e-mail campaign profiles
  * into flows (includes/fn/campaign_profile_flow.php): per chain the flow it
- * would become, per profile left the reason, with each profile's last 30
+ * would become (or the one it became), per profile left the reason, with each profile's last 30
  * days. Reads only; nothing is written. Run it in a checkout whose
  * pinegrap/data/config.php points at the site (or a copy of it).
  *
@@ -29,8 +29,9 @@ unset($_SERVER['HTTP_HOST']);
 require './init.php';
 require_once PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_flow.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php';
 
-$report = pg_profile_flow_dry_run(time());
+$report = pg_profile_flow_dry_run(time(), pg_profile_flow_switched());
 
 if (in_array('--json', $argv, true)) {
     print json_encode($report['plan'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";

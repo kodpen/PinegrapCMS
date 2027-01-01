@@ -2766,13 +2766,15 @@ if (!$_POST) {
         $cancel_stock_switches = pg_order_cancel_stock_switches(pg_order_cancel_stock_offer($cancel_order_id), $order_is_local);
 
         // The cancelled order's "Mark refund as processed" gives what is owed
-        // as store credit, on the same terms as there. A voided payment
-        // leaves no refund to mark, so the box does not name it then.
+        // as store credit, on the same terms as there. Of an order whose
+        // payment is voided that is what the cards paid.
         $cancel_credit_offer = '';
-        if (($order_card_parts !== null) && ($cancel_payment_plan['action'] !== 'void') && ($refund_credit_owed['total'] > 0)
-            && (pg_credit_refund_card_base((int) $refund_credit_owed['total'], (int) $refund_credit_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id)) !== null)
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
+        $cancel_credit_owed = pg_order_cancel_credit_owed($cancel_payment_plan, $refund_credit_owed);
+        if (($order_card_parts !== null) && ($cancel_credit_owed['total'] > 0)
+            && (pg_credit_refund_card_base($cancel_credit_owed['total'], $cancel_credit_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id)) !== null)
             && pg_credit_refund_possible($order_customer_id)) {
-            $cancel_credit_offer = $order_cents($refund_credit_owed['total']);
+            $cancel_credit_offer = $order_cents($cancel_credit_owed['total']);
         }
 
         // The bought labels whose parcels are still here: the cancel leaves

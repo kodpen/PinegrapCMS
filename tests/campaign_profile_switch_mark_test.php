@@ -41,6 +41,7 @@ $flows = array();
 $rows = array();
 $bell = 0;
 $saved = 500;
+$actions = array();
 function e($text) { return addslashes($text); }
 function escape_like($text) { return str_replace(array("\\\\", "%", "_"), array("\\\\\\\\", "\\\\%", "\\\\_"), $text); }
 function pg_schema_has($table) { return $table === "config_text"; }
@@ -51,7 +52,7 @@ function db_value($sql) {
 	return count($profiles);
 }
 function db_items($sql) {
-	global $profiles, $flows, $rows, $saved;
+	global $profiles, $flows, $rows, $saved, $actions;
 	$out = array();
 	if (strpos($sql, "FROM config_text") !== false) {
 		foreach ($rows as $name => $value) { $out[] = array("name" => $name, "value" => $value); }
@@ -60,7 +61,7 @@ function db_items($sql) {
 			$out[] = array("id" => $id, "version_id" => 1, "draft" => json_encode(array("nodes" => array(array("kind" => "event", "config" => array("profile_id" => $head))))));
 		}
 	} else {
-		foreach ($profiles as $id => $on) { $out[] = array("id" => $id, "enabled" => $on, "last_modified_timestamp" => $saved); }
+		foreach ($profiles as $id => $on) { $out[] = array("id" => $id, "enabled" => $on, "last_modified_timestamp" => $saved, "action" => $actions[$id] ?? "order_shipped", "action_item_id" => 0); }
 	}
 	return $out;
 }
@@ -70,14 +71,20 @@ function db($sql) {
 	foreach ($found as $row) { $rows[$row[1]] = stripslashes($row[2]); }
 	return true;
 }
+mkdir($root . "/includes/fn", 0777, true);
+copy($pg_dir . "/includes/fn/campaign_profile_flow.php", $root . "/includes/fn/campaign_profile_flow.php");
 require $pg_dir . "/includes/fn/campaign_profile_switch.php";
 function file_state($state) { file_put_contents(pg_profile_flow_switch_file(), pg_profile_flow_switch_guard() . json_encode($state)); }
 function state() { return pg_profile_flow_switch_state(); }
+function more() { return pg_profile_flow_switch_mark_learned(3000)["marked"]; }
 function mark() { return pg_profile_flow_switch_mark(2000)["marked"]; }
 $done = array("status" => "done", "done_at" => 1500, "switched" => array(1 => 11, 2 => 12, 3 => 13), "report" => array("plan" => array())) + pg_profile_flow_switch_due(3, 1000);
 $finish = function () use (&$profiles, &$flows, &$done) { $flows = $done["switched"]; $profiles = array(1 => 0, 2 => 0, 3 => 0); pg_profile_flow_switch_write($done); };
 ' . $code . '
 foreach (glob($root . "/data/*") as $left) { unlink($left); }
+unlink($root . "/includes/fn/campaign_profile_flow.php");
+rmdir($root . "/includes/fn");
+rmdir($root . "/includes");
 rmdir($root . "/data");
 rmdir($root);');
 }
@@ -203,6 +210,38 @@ function test_campaign_profile_switch_mark_rows()
 	pg_assert_same(null, pg_profile_flow_switch_from_rows(array()));
 }
 
+// The step after the converter learned more actions: once, and only where a
+// profile of one of them is left.
+function test_campaign_profile_switch_mark_learned_once()
+{
+	$run = campaign_profile_switch_mark_test_run('
+$said = array();
+$profiles[4] = 1;
+$finish();
+$profiles[4] = 1;
+$said["nothing of them left"] = more();
+$actions[4] = "order_abandoned";
+$said["one left"] = more();
+$state = state();
+$said["state"] = array($state["status"], $state["ceiling"], $state["switched"], $state["before"], $state["report"]);
+$said["due already"] = more();
+pg_profile_flow_switch_write(array("status" => "done", "knows" => PG_PROFILE_FLOW_KNOWS) + $state);
+$said["done since"] = more();
+$rows = array();
+$said["no state"] = array(more(), state()["switched"]);
+$profiles = array(); $flows = array(); $rows = array();
+$said["no profile"] = more();
+echo json_encode($said);');
+
+	if ($run === null) {
+		return;
+	}
+
+	$flows = array('1' => 11, '2' => 12, '3' => 13);
+	pg_assert_same(array('nothing of them left' => false, 'one left' => true, 'state' => array('due', 4, $flows, 3, null), 'due already' => false,
+		'done since' => false, 'no state' => array(true, $flows), 'no profile' => false), $run);
+}
+
 function test_campaign_profile_switch_mark_wired()
 {
 	$job = pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php');
@@ -210,5 +249,7 @@ function test_campaign_profile_switch_mark_wired()
 
 	pg_assert_same(0, substr_count($job, 'pg_profile_flow_switch_file('), 'the general job asks the state, not the file');
 	pg_assert_same(1, substr_count($job, 'pg_profile_flow_switch_tick('));
+	pg_assert_same(1, substr_count($step, 'pg_profile_flow_switch_mark_learned(time())'));
+	pg_assert_true(strpos($step, "\tupgrade_2026_11_0_campaign_profile_flows();") < strpos($step, "\tupgrade_2026_11_0_campaign_profile_flows_more();"), 'after the first mark, which a site of an older release is due by');
 	pg_assert_true(strpos($step, "pg_schema_forget('config_text');") < strpos($step, 'pg_profile_flow_switch_mark(time())'), 'the table made in the same run is seen');
 }

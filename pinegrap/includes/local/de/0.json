@@ -237,6 +237,8 @@
     "1 record matches the filters.": "1 Datensatz passt zu den Filtern.",
     "1 record matches the filters; it was not tried.": "1 Datensatz passt zu den Filtern; er wurde nicht ausprobiert.",
     "1 record matches the filters; it was tried.": "1 Datensatz passt zu den Filtern; er wurde ausprobiert.",
+    "1 record names nobody.": "1 Datensatz nennt niemanden.",
+    "1 record of an address or phone number the person had before is left out: it carries another name or belongs to somebody else.": "1 Datensatz zu einer früheren Adresse oder Telefonnummer der Person wird ausgelassen: Er trägt einen anderen Namen oder gehört jemand anderem.",
     "1 record of this address is left out: it carries only the address, or the name of somebody who is not ticked.": "1 Datensatz dieser Adresse wird ausgelassen: Er enthält nur die Adresse oder den Namen einer nicht angekreuzten Person.",
     "1 record was changed since or cannot be put back, and stays as it is.": "1 Datensatz wurde seitdem geändert oder kann nicht zurückgesetzt werden und bleibt, wie er ist.",
     "1 recurring payment is still charged by PayPal until it is ended there": "1 wiederkehrende Zahlung wird weiterhin von PayPal abgebucht, bis sie dort beendet wird",

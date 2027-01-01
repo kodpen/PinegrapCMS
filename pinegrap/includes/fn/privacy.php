@@ -2010,6 +2010,11 @@ function pg_privacy_erase_where(array $find, array $scope, $table = '')
         $conditions[] = $condition;
     }
 
+    // The rows taken at an address or number they had before.
+    if (($table !== '') && !empty($scope['former_' . $table . '_ids']) && array_intersect($find, array('emails', 'tokens', 'phones', 'feedback_hashes', 'bounce_keys'))) {
+        $conditions[] = _pg_privacy_export_in('id', $scope['former_' . $table . '_ids']);
+    }
+
     return _pg_privacy_export_any($conditions);
 }
 
@@ -2195,6 +2200,10 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
     $meant = pg_privacy_whose($found);
     $plain = !$meant['address_only'] ? $meant['own'] : $person['emails'];
+    // And those they had before, with the tick of what names nobody there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+    $former = pg_privacy_former_plain($found);
+    $plain = array_merge($plain, $former);
 
     $scope = array(
         'meant'            => $meant,
@@ -2245,6 +2254,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // The records of a contact deleted before, by the number it had.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
     $scope = pg_privacy_old_scope($found) + $scope;
+    $scope = pg_privacy_former_scope($found) + array('former_emails' => array_map('strval', array_keys($found['former']['emails'] ?? array()))) + $scope;
 
     $scope['own'] = array('emails' => $meant['own'], 'tokens' => pg_person_marks($meant['own']), 'phones' => array(), 'feedback_hashes' => array());
 
@@ -2257,7 +2267,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // (pg_privacy_address_only_forms()). The export takes this list.
     $where = pg_privacy_export_forms_where($scope['user_ids'], pg_privacy_scope_plain_contacts($scope), array(), '', $scope['member_ids']);
     $own = ($where !== '') ? db_values("SELECT id FROM forms WHERE " . $where) : array();
-    $scope['form_ids'] = _pg_privacy_export_ids(array_merge((array) $own, $scope['old_forms_ids'], pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
+    $scope['form_ids'] = _pg_privacy_export_ids(array_merge((array) $own, $scope['old_forms_ids'], $found['former']['rows']['forms'] ?? array(), pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
 
     $scope = array_merge($scope, pg_privacy_erase_form_scope($scope['form_ids'], $scope['user_ids'], $scope['actors']));
     $scope['linked_row_ids'] = pg_privacy_linked_row_ids($scope['shared_row_ids'], $scope['user_ids'], pg_privacy_scope_plain_contacts($scope), $scope['old_forms_ids']);
@@ -2273,14 +2283,18 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     }
 
     // Fields of other records that hold the person's address.
+    $not_own = '';
+
+    foreach (array('form_id' => 'form_ids', 'order_id' => 'order_ids') as $column => $key) {
+        $not_own .= $scope[$key] ? " AND NOT (" . _pg_privacy_export_in($column, $scope[$key]) . ")" : '';
+    }
+
     if ($scope['emails']) {
-        $not_own = '';
-
-        foreach (array('form_id' => 'form_ids', 'order_id' => 'order_ids') as $column => $key) {
-            $not_own .= $scope[$key] ? " AND NOT (" . _pg_privacy_export_in($column, $scope[$key]) . ")" : '';
-        }
-
         $scope['cell_ids'] = pg_privacy_address_cell_ids(_pg_privacy_export_ids(db_values("SELECT id FROM form_data WHERE " . _pg_privacy_export_in('data', $scope['emails']) . $not_own)), $meant);
+    }
+
+    if (!empty($found['former']['rows']['form_data'])) {
+        $scope['cell_ids'] = _pg_privacy_export_ids(array_merge($scope['cell_ids'], (array) db_values("SELECT id FROM form_data WHERE " . _pg_privacy_export_in('id', $found['former']['rows']['form_data']) . $not_own)));
     }
 
     // Revisions go with the records deleted and with those that lose a
@@ -2291,15 +2305,16 @@ function pg_privacy_erase_scope(array $found, $listed = false)
 
     // So do those whose earlier revision held the address in a field, the
     // current values no longer.
-    if ($scope['emails'] && pg_schema_has('record_revisions', 'source')) {
+    foreach (pg_schema_has('record_revisions', 'source') ? array_filter(array($scope['emails'], $former)) : array() as $emails) {
         $likes = array();
 
-        foreach (pg_record_revision_value_patterns(pg_email_spellings($scope['emails'])) as $pattern) {
+        foreach (pg_record_revision_value_patterns(pg_email_spellings($emails)) as $pattern) {
             $likes[] = "CAST(LOWER(values_json) AS BINARY) LIKE CAST('" . e($pattern) . "' AS BINARY)";
         }
 
         if ($likes) {
-            $cell_form_ids = array_merge((array) $cell_form_ids, pg_privacy_address_form_ids((array) db_values("SELECT DISTINCT form_id FROM record_revisions WHERE " . implode(' OR ', $likes)), $meant));
+            $of = ($emails === $former) ? array('emails' => $former) + $meant : $meant;
+            $cell_form_ids = array_merge((array) $cell_form_ids, pg_privacy_address_form_ids((array) db_values("SELECT DISTINCT form_id FROM record_revisions WHERE " . implode(' OR ', $likes)), $of));
         }
     }
 

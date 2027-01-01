@@ -16,7 +16,7 @@ description: Gift cards on cancel and restore, REFUND ACTION REQUIRED for cards 
 
 ## What about gift cards that paid the order?
 - Their amount does not go back to the card by itself. `pg_order_gift_card_refund_line($order_number, $rows, $owed)` writes a "REFUND ACTION REQUIRED" log line (`pg_log_lang()`; masked codes, shop card id, Givex marked) for what the order still owes the cards (`pg_order_gift_card_owed()`), the last cards trimmed first; none at 0. Before #11496 it named what each card paid, also the part a return had given back.
-- `refund_status` keeps what the payment step reported (a successful void stays `refunded`); the gift cards set `manual_required` only when the payment step left no outcome. `orders.total` has the gift card part taken off already (#733). Crediting the card automatically would need restore to take it again from a balance that may be spent; not done.
+- `refund_status`: `manual_required` for what the cards paid, also beside a voided payment (`order-cancel-void-beside-cards.md`). `orders.total` has the gift card part taken off already (#733). Crediting the card automatically would need restore to take it again from a balance that may be spent; not done.
 
 ## How much does a cancelled order still owe?
 - `pg_order_cancel_refund_owed($row)`: `payment` = `total - refunded_amount` (min 0), but 0 when cancelled before the payment arrived (`Offline Payment` or a pending-payment method with `paid_at = 0`, and no receipt: `order-cancel-deposit-owed.md`; no `paid_at` column counts as paid); `gift_card` = what the cards gave less gift card returns, never `gift_card_discount` (`order-gift-card-owed.md`, #10260); `total` both. `pg_order_cancel_refund_owed_sql()` is the SUM form.

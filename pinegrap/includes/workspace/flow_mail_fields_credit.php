@@ -54,7 +54,13 @@ function ws_flow_mail_credit_build($event, $payload, $owner, $to, $now)
     $contact_id = (int) ($content['card']['user_contact'] ?? 0);
     $readable = $content && (($contact_id > 0) ? ws_step_record_get_read($owner, 'contact', $contact_id) : !empty($owner['ecommerce']));
 
-    $why = ($event === 'credit.expiring') ? ws_flow_mail_credit_not_due($content, $now) : '';
+    $why = '';
+
+    if ($event === 'credit.expiring') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mail_not_due.php');
+        $why = pg_credit_expiring_not_due($content, $now);
+    }
+
     $why = (($why === '') && $content && !$readable) ? lang('The flow\'s owner may not read the record the run is about, so no e-mail was sent.') : $why;
 
     // Only the customer's own mail stops: a notice to anybody else goes
@@ -64,26 +70,6 @@ function ws_flow_mail_credit_build($event, $payload, $owner, $to, $now)
     }
 
     return array('fields' => ws_flow_mail_credit_fields((($why === '') && $readable) ? $content['fields'] : pg_credit_mail_fields(array()), $to));
-}
-
-/**
- * Why nobody is told any more that a card ends: it is spent, taken back or
- * over, or its customer cannot sign in to spend it.
- *
- * @param array|null $content pg_credit_mail_content()
- * @param int        $now
- * @return string '' while the notice is due
- */
-function ws_flow_mail_credit_not_due($content, $now)
-{
-    if (!$content || !pg_credit_card_open($content['card'], $now)) {
-        return lang('The store credit was spent or has ended, so nothing was sent.');
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
-
-    return pg_email_campaign_account_disabled('credit_expiring', (string) $content['card']['user_email'])
-        ? lang('The customer\'s account is disabled, so nothing was sent.') : '';
 }
 
 /**

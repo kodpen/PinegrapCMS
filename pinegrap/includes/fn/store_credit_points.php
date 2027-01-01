@@ -1284,7 +1284,9 @@ function pg_credit_points_kept_back($order_id, $return_id, array $lines)
  * (pg_credit_points_units_to_take()): a return recorded as refunded with 0
  * after the order screen gave the same lines back takes nothing, nor does
  * the screen after such a return. A cancelled order's points went back with
- * the cancellation.
+ * the cancellation, but those of a return that stood as refunded then: its
+ * refund was under way or without a clear answer, and the cancellation left
+ * its units to it.
  *
  * @param int        $order_id
  * @param array      $quantities  order item id => quantity refunded
@@ -1305,7 +1307,8 @@ function pg_credit_points_lines_refunded($order_id, array $quantities, $return =
     $order = db_item("SELECT id, user_id, status, order_number FROM orders WHERE id = '" . (int) $order_id . "'");
     $user_id = is_array($order) ? pg_order_rights_user_id($order) : 0;
 
-    if (($user_id <= 0) || in_array((string) $order['status'], array('incomplete', 'cancelled'), true) || pg_credit_points_merged($order['id'])) {
+    if (($user_id <= 0) || ((string) $order['status'] === 'incomplete') || (((string) $order['status'] === 'cancelled') && ($return === null))
+        || pg_credit_points_merged($order['id'])) {
         return $none;
     }
 

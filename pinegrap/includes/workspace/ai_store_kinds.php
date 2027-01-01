@@ -899,7 +899,7 @@ function ws_change_write_return($viewer, $action, $record, $values)
         // refunded, but nobody knows whether the money went back: its words
         // (look on the service's own screen, do not send it again) are shown
         // as on the return's screen, never "applied".
-        return ws_ai_store_refund_answer($done, $id) + ws_return_credit_told($done) + ws_ai_store_return_unmailed(($options['amount'] > 0) ? $to : '', $done);
+        return ws_ai_store_refund_answer($done, $id) + ws_return_credit_told($done) + ws_ai_store_return_unmailed(($options['amount'] > 0) ? $to : '', $done, (string) ($done['short'] ?? ''));
     }
 
     $options['status_was'] = (string) ($record['status'] ?? '');
@@ -942,15 +942,19 @@ function ws_change_write_return($viewer, $action, $record, $values)
  * @param string $to   the move, '' for one that writes to nobody
  * @param array  $done the answer of the return's function: ok, mailed,
  *                     mail_error
+ * @param string $short the sentence of a refund that gave back less than was
+ *                      asked for, told before it
  * @return array told (lines) and their kinds, or empty
  */
-function ws_ai_store_return_unmailed($to, $done)
+function ws_ai_store_return_unmailed($to, $done, $short = '')
 {
-    if (empty($done['ok']) || (($done['mailed'] ?? null) !== false) || !in_array($to, array('approved', 'rejected', 'without_goods', 'refunded'), true)) {
-        return array();
+    $told = (!empty($done['ok']) && ($short !== '')) ? array($short) : array();
+
+    if (!empty($done['ok']) && (($done['mailed'] ?? null) === false) && in_array($to, array('approved', 'rejected', 'without_goods', 'refunded'), true)) {
+        $told[] = pg_return_mail_failure_text(lang('The customer could not be told by e-mail.'), (string) ($done['mail_error'] ?? ''));
     }
 
-    return ws_change_said_told(array(array(array('order' => 0), array(pg_return_mail_failure_text(lang('The customer could not be told by e-mail.'), (string) ($done['mail_error'] ?? ''))))));
+    return $told ? ws_change_said_told(array(array(array('order' => 0), $told))) : array();
 }
 
 /**

@@ -267,6 +267,136 @@ function test_books_exchange_kept_parts_make_the_line()
 	}
 }
 
+/**
+ * Order 1: a cup for 33.33 + 6.67 at 20 %, a book for 20.05 + 2.01 at 10 %
+ * and, with $shipping, 10.00 + 2.00 of shipping at 20 %.
+ */
+function accounting_named_shop($shipping = false)
+{
+	$lines = array(accounting_exchange_line(11, 1, 3333, 20, 667), accounting_exchange_line(12, 1, 2005, 10, 201));
+
+	if ($shipping) {
+		$lines[] = accounting_exchange_line(0, 1, 1000, 20, 200);
+	}
+
+	return array(array('order', 1, array('total' => $shipping ? 7406 : 6206, 'payment_method' => 'Credit/Debit Card', 'order_date' => 1000, 'paid_at' => 1000), $lines),
+		array('paid', 1), array('run'));
+}
+
+// The refunds the books were given, each its total and its tax.
+function accounting_named_refunds(array $books)
+{
+	return array_map(function ($record) { return array($record['total'], $record['tax']); }, array_slice($books['records'], 1));
+}
+
+// A refund that names its lines goes at their own rate and tax: a return's, and a refund by lines.
+function test_books_named_lines_refund_at_their_own_tax()
+{
+	foreach (array('xero', 'quickbooks') as $service) {
+		foreach (array('return' => 'Return request #5', 'refund' => 'lines:12=1') as $type => $notes) {
+			$out = accounting_exchange_sent($service, array_merge(accounting_named_shop(), array(array('return', 5, 1, ($type === 'return') ? array(12 => 1) : array(), 0),
+				array('refund', 9, 1, 2206, $type, $notes, '1970-01-01 00:40:00'), array('run'), array('books'))));
+			pg_assert_same(array(array(2206, 201)), accounting_named_refunds($out[0]), $service . ', ' . $type . ': the book\'s total and tax');
+			pg_assert_same(array(4000, 667), array($out[0]['clearing'], $out[0]['tax']), $service . ', ' . $type . ': the cup is left');
+
+			if ($service === 'xero') {
+				pg_assert_same(array('TEN' => 2206), $out[0]['records'][1]['lines'], $type . ': all of it at 10 %');
+			}
+		}
+	}
+}
+
+// The Tax Report takes the same tax off for the same refunds.
+function test_books_named_lines_refund_as_the_tax_report()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_report.php');
+
+	$sale = array('step' => 1, 'paid' => 7406, 'charges' => 1200, 'entries' => array(array('line' => 11, 'charge' => false, 'tax' => 667), array('line' => 12, 'charge' => false, 'tax' => 201),
+		array('line' => null, 'charge' => true, 'tax' => 200)), 'lines' => array(11 => array('taxable' => 3333, 'tax' => 667, 'quantity' => 1), 12 => array('taxable' => 2005, 'tax' => 201, 'quantity' => 1)));
+
+	// The book whole, a part of its money, and its money with the shipping's.
+	foreach (array(2206, 1000, 3406, 2806) as $amount) {
+		$tax = array_sum(pg_tax_report_back($sale, array(array('amount' => $amount, 'created_at' => '1970-01-01 00:40:00', 'lines' => array(12 => 1))), ''));
+
+		foreach (array('xero', 'quickbooks') as $service) {
+			$out = accounting_exchange_sent($service, array_merge(accounting_named_shop(true), array(array('refund', 9, 1, $amount, 'refund', 'lines:12=1', '1970-01-01 00:40:00'), array('run'), array('books'))));
+			pg_assert_same(array(array($amount, $tax)), accounting_named_refunds($out[0]), $service . ' ' . $amount . ': one tax in the books and in the report');
+		}
+	}
+}
+
+// Money that names no lines is shared over the whole order.
+function test_books_amount_refund_over_the_whole_order()
+{
+	foreach (array('', 'Paid back from a till', 'lines:-1=1', 'lines:99=1') as $notes) {
+		$out = accounting_exchange_sent('xero', array_merge(accounting_named_shop(), array(array('refund', 9, 1, 2206, 'refund', $notes, '1970-01-01 00:40:00'), array('run'), array('books'))));
+		pg_assert_same(array(array(2206, 308)), accounting_named_refunds($out[0]), 'xero, "' . $notes . '": by the whole order\'s rates');
+		pg_assert_same(array('TWENTY' => 1422, 'TEN' => 784), $out[0]['records'][1]['lines'], 'xero, "' . $notes . '": over both');
+	}
+}
+
+// Two refunds of an order come to its lines, whichever way each was given and however often a row is read again.
+function test_books_named_lines_refunds_make_the_lines()
+{
+	$ways = array(
+		'two returns' => array(array('return', 5, 1, array(12 => 1), 0), array('refund', 8, 1, 2206, 'return', 'Return request #5', '1970-01-01 00:40:00'), array('run'),
+			array('return', 6, 1, array(11 => 1), 0), array('refund', 9, 1, 4000, 'return', 'Return request #6', '1970-01-01 00:50:00')),
+		'a return and a refund by lines' => array(array('return', 5, 1, array(12 => 1), 0), array('refund', 8, 1, 2206, 'return', 'Return request #5', '1970-01-01 00:40:00'),
+			array('refund', 9, 1, 4000, 'refund', 'Reward points taken back: 3 lines:11=1', '1970-01-01 00:50:00')),
+		'one return paid twice' => array(array('return', 5, 1, array(11 => 1, 12 => 1), 0), array('refund', 8, 1, 1001, 'return', 'Return request #5', '1970-01-01 00:40:00'), array('run'),
+			array('refund', 9, 1, 5205, 'return_credit', 'Return request #5', '1970-01-01 00:50:00')),
+	);
+
+	foreach (array('xero', 'quickbooks') as $service) {
+		foreach ($ways as $name => $steps) {
+			$out = accounting_exchange_sent($service, array_merge(accounting_named_shop(), $steps, array(array('run'), array('books'))));
+			$refunds = accounting_named_refunds($out[0]);
+			pg_assert_same(array(2, 6206, 868), array(count($refunds), array_sum(array_column($refunds, 0)), array_sum(array_column($refunds, 1))), $service . ', ' . $name . ': the order\'s total and tax');
+		}
+	}
+}
+
+// Three units given back one by one, each a rounded third: nothing strays to another rate.
+function test_books_named_lines_refund_unit_by_unit()
+{
+	$steps = array(array('order', 1, array('total' => 5500 + 10001, 'payment_method' => 'Credit/Debit Card', 'order_date' => 1000, 'paid_at' => 1000),
+		array(accounting_exchange_line(11, 1, 4583, 20, 917), accounting_exchange_line(12, 3, 9092, 10, 909))), array('paid', 1));
+
+	foreach (array(3334, 3334, 3333) as $turn => $amount) {
+		$steps[] = array('refund', 7 + $turn, 1, $amount, 'refund', 'lines:12=1', '1970-01-01 00:4' . $turn . ':00');
+	}
+
+	$out = accounting_exchange_sent('xero', array_merge($steps, array(array('run'), array('books'))));
+	pg_assert_same(array(array(3334, 303), array(3334, 303), array(3333, 303)), accounting_named_refunds($out[0]), 'a third of the tax each');
+	pg_assert_same(array(array('TEN' => 3334), array('TEN' => 3334), array('TEN' => 3333)), array_column(array_slice($out[0]['records'], 1), 'lines'), 'at the line\'s own rate');
+}
+
+// An exchange order refunded by its lines and then cancelled: what gives its sale back is the rest of it.
+function test_books_named_lines_refund_of_a_cancelled_exchange_order()
+{
+	foreach (array('xero', 'quickbooks') as $service) {
+		$steps = accounting_exchange_shop(20000, 13500, array('payment_method' => 'Credit/Debit Card'));
+		$steps[3][3] = array(accounting_exchange_line(21, 1, 11250, 20, 2250), accounting_exchange_line(22, 1, 5909, 10, 591));
+		$out = accounting_exchange_sent($service, array_merge($steps, array(array('refund', 8, 2, 6500, 'refund', 'lines:22=1', '1970-01-01 00:40:00'), array('run'), array('books'),
+			array('set', 'orders', 2, array('status' => 'cancelled', 'cancelled_at' => 3000)), array('changed', 2), array('run'), array('books'))));
+		pg_assert_same(667 + 2250, $out[0]['tax'], $service . ': the cup kept and the line kept');
+		pg_assert_same(array(17500, 2500), array($out[1]['clearing'], $out[1]['tax']), $service . ': as if there had been no exchange');
+	}
+}
+
+// A return refunded beside another return that paid an exchange order.
+function test_books_named_lines_refund_beside_an_exchange()
+{
+	foreach (array('xero', 'quickbooks') as $service) {
+		$steps = accounting_exchange_shop(8000, 8000);
+		$steps[4] = array('return', 5, 1, array(11 => 2), 2);
+		$out = accounting_exchange_sent($service, array_merge($steps, array(array('return', 6, 1, array(12 => 1), 0),
+			array('refund', 9, 1, 5500, 'return', 'Return request #6', '1970-01-01 00:40:00'), array('run'), array('books'))));
+		$refunds = array_slice($out[0]['records'], 2);
+		pg_assert_same(array(array(8000, 1333), array(5500, 500)), array_map(function ($record) { return array($record['total'], $record['tax']); }, $refunds), $service . ': each return its own goods');
+	}
+}
+
 function test_books_exchange_log_label()
 {
 	$item = pg_accounting_sync_log_item(array('id' => 1, 'kind' => 'refund', 'local_table' => 'orders', 'local_id' => 2, 'order_id' => 2, 'number' => '1002', 'status' => 'sent'));

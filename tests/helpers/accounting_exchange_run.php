@@ -173,15 +173,16 @@ require PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php';
 require PG_FUNCTIONS_DIR . '/includes/erp/money.php';
 require PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php';
 
-foreach (array('includes/erp/fx.php' => 'erp_fx_money_currency', 'includes/fn/erp_settled.php' => 'pg_erp_settlements_sql') as $file => $function) {
-	preg_match('/^function ' . $function . '\(.*?^}/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $taken);
-	eval($taken[0]);
+// Taken out of their files, which need the whole site.
+$taken = '';
+
+foreach (array('includes/erp/fx.php' => 'erp_fx_money_currency', 'includes/fn/erp_settled.php' => 'pg_erp_settlements_sql', 'includes/fn/ecommerce.php' => 'pg_tax_spread',
+	'includes/fn/store_credit_points.php' => 'pg_credit_points_screen_noted') as $file => $function) {
+	preg_match('/^function ' . $function . '\(.*?^}/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $found);
+	$taken .= $found[0] . "\n";
 }
 
-
-// Taken out of its file, which needs the whole site.
-preg_match('/^function pg_tax_spread\(.*?^}/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), $spread);
-eval($spread[0]);
+eval($taken);
 
 // The sync's own files answer for SQLite, without the functions above.
 foreach (array('accounting_sync', 'accounting_sync_xero', 'accounting_sync_quickbooks', 'accounting_sync_exchange', 'accounting_sync_payout', 'accounting_sync_changes') as $file) {

@@ -182,16 +182,16 @@ function ws_assist_decided_by($lines, $need)
     }
 
     foreach ($status as $id => $became) {
-        $by = ws_assist_approvals_of($lines, $id);
-
-        if (!$by || (count($by) < (int) $need)) {
+        // Only a yes, or the end of the time, tries to write one.
+        if (in_array($became, array('stale', 'failed'), true)) {
+            $out['failed'] = true;
             continue;
         }
 
-        if (in_array($became, array('applied', 'applying', 'undone'), true)) {
+        $by = ws_assist_approvals_of($lines, $id);
+
+        if ($by && (count($by) >= (int) $need) && in_array($became, array('applied', 'applying', 'undone'), true)) {
             $out['approved'] = array_merge($out['approved'], $by);
-        } elseif (in_array($became, array('stale', 'failed'), true)) {
-            $out['failed'] = true;
         }
     }
 

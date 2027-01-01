@@ -552,6 +552,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $dismiss = 0;
         $asked = 0;
         $designs = 0;
+        $stuck = 0;
 
         foreach ((array) $changes as $change) {
             $designs += (((string) $change['record_type'] === 'page_design') && ((string) $change['status'] === 'pending')) ? 1 : 0;
@@ -565,6 +566,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                 $approve += (!$asks && !empty($entry['can_apply'])) ? 1 : 0;
                 $asked += $asks ? 1 : 0;
                 $dismiss += !empty($entry['can_dismiss']) ? 1 : 0;
+                // Another person's yes would not write it either.
+                $stuck += (!$asks && (!empty($entry['record_gone']) || ((string) ($entry['held'] ?? '') !== ''))) ? 1 : 0;
             }
         }
 
@@ -581,8 +584,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
         if (($pending > 0) && ($approve === 0) && ($dismiss === 0) && ($asked === 0) && (($reader['waits_for'] ?? null) !== '')) {
             $card['foot']['others'] = lang(array('string' => 'Waiting for {var:1} to decide.', 'vars' => ($whom !== '') ? $whom : lang('the person the flow runs for')));
-        } elseif (($approve + $asked) < $pending) {
-            $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => $pending - $approve - $asked));
+        } elseif (($approve + $asked + $stuck) < $pending) {
+            $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => $pending - $approve - $asked - $stuck));
         }
 
         $card['foot']['others'] = trim($card['foot']['others'] . ' ' . (string) ($reader['design'] ?? ''));
@@ -962,6 +965,11 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
     // Pressed once and left waiting, as a picture of it could not be put.
     if (($status === 'pending') && $sees && ((string) ($change['error'] ?? '') !== '')) {
         $row['line'] = lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . (($row['line'] !== '') ? ' · ' . $row['line'] : '');
+    }
+
+    // Why nobody's yes can write it now (ws_assist_decide_actor_refusal()).
+    if (($status === 'pending') && ((string) ($entry['held'] ?? '') !== '')) {
+        $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['held'];
     }
 
     // Why it waits for a person though the box applies (content_rules.php),

@@ -829,6 +829,8 @@ function api_consent_schema() {
 // first, cursor paged by row.
 function api_customers_subscriptions($params) {
 
+	api_subscriptions_open_or_fail();
+
 	$id = (int)$params['id'];
 
 	api_customer_reachable_or_fail($id, 'contacts.id');
@@ -1160,7 +1162,7 @@ function api_customers_subscriptions_addresses($params) {
 // Sends the renewals of a customer's subscription to another address.
 function api_customers_subscriptions_address($params) {
 
-	$row = api_customer_subscription_to_change_or_fail($params);
+	$row = api_customer_subscription_row_or_fail($params);
 
 	$id = (int)$row['id'];
 
@@ -1333,7 +1335,7 @@ function api_customers_subscriptions_change($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
 
-	$row = api_customer_subscription_to_change_or_fail($params);
+	$row = api_customer_subscription_row_or_fail($params);
 
 	if (!isset($params['product_id']) && !isset($params['quantity']) && !isset($params['answers'])) {
 
@@ -1536,9 +1538,24 @@ function api_subscription_move_detail($app) {
 
 }
 
-// A subscription of the customer named in the path, under the customers row
-// rule, or 404.
+// The Subscriptions screen is the store's, so the application's owner has to
+// open it. Every route that reads or changes a subscription asks this before a
+// row is read, a dry run too.
+function api_subscriptions_open_or_fail() {
+
+	if (!api_owner_opens_subscriptions(api_current_app()['owner'])) {
+
+		api_fail_scope('orders:write');
+
+	}
+
+}
+
+// A subscription of the customer named in the path, for an owner who opens the
+// Subscriptions screen and under the customers row rule, or 404.
 function api_customer_subscription_row_or_fail($params) {
+
+	api_subscriptions_open_or_fail();
 
 	$id = (int)$params['id'];
 
@@ -1560,28 +1577,12 @@ function api_customer_subscription_row_or_fail($params) {
 
 }
 
-// The same row for a call that changes it. The Subscriptions screen is the
-// store's, so the application's owner has to open it; refused before any row is
-// read, a dry run too. Every route that changes a subscription takes its row
-// here.
-function api_customer_subscription_to_change_or_fail($params) {
-
-	if (!api_owner_opens_subscriptions(api_current_app()['owner'])) {
-
-		api_fail_scope('orders:write');
-
-	}
-
-	return api_customer_subscription_row_or_fail($params);
-
-}
-
 // Pause, resume, skip, its take back or cancel at the period's end: the moves
 // the customer has in My Account, under the same status rules. Answers the row, or refuses with
 // 404 (not this customer's subscription) or 409.
 function api_customer_subscription_move_check($params, $action) {
 
-	$row = api_customer_subscription_to_change_or_fail($params);
+	$row = api_customer_subscription_row_or_fail($params);
 
 	$refusal = pg_subscription_operator_refusal($row, $action);
 

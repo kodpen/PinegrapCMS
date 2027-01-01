@@ -172,6 +172,33 @@ function test_returns_without_goods_refund()
 	pg_assert_contains('still approved', end($refused['log']));
 }
 
+// What the payment service gave back is booked and told, not what it was asked.
+function test_return_refund_books_what_the_service_gave()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = returns_without_goods_test_run()['given'];
+	$less = $run['less'];
+
+	pg_assert_same(array(true, 2000, '20.00', 2000, 2000, array('amount' => '2000', 'status' => 'done')),
+		array($less['ok'], $less['amount'], $less['amount_text'], $less['refunded'], $less['on_return'], $less['attempt']), 'the order, the return and the attempt hold the sum the service named');
+	pg_assert_same(array(array(2000, 'return')), $less['refunds']);
+	pg_assert_contains('gave back 20.00 of the 50.00 asked for', $less['short']);
+	pg_assert_contains($less['short'], end($less['log']), 'the log tells it too');
+	pg_assert_contains('20.00', implode(' ', $less['mails'][0]), 'and the customer reads it');
+	pg_assert_false(strpos(implode(' ', $less['mails'][0]), '50.00'));
+	pg_assert_false(in_array('commissions', $less['followed'], true), 'the order still holds money');
+
+	foreach (array('same', 'more', 'unnamed') as $said) {
+		pg_assert_same(array(5000, 5000, 5000, ''), array($run[$said]['amount'], $run[$said]['refunded'], $run[$said]['on_return'], $run[$said]['short']), $said);
+		pg_assert_true(in_array('commissions', $run[$said]['followed'], true), $said . ': all of the money went back');
+	}
+
+	pg_assert_same(2500, $run['freed'], 'beside what went back before');
+}
+
 /**
  * The units that never left: counted before the return counts as refunded,
  * put back once the refund stands and its locks are free, and forgotten when

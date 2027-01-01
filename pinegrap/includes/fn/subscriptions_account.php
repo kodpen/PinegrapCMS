@@ -148,6 +148,22 @@ function pg_subscription_cancelled_is_over($row, $now)
 }
 
 /**
+ * Whether a subscription cancelled now ends at the next run, as nothing of
+ * it is paid for any more: a payment is due or being settled, or the charge
+ * day went by while it was paused. Any other runs until its next charge day.
+ * Pure.
+ *
+ * @param array    $row the row before the cancel
+ * @param int|null $now null is the current time
+ * @return bool
+ */
+function pg_subscription_cancel_ends_now($row, $now = null)
+{
+    return ((string) ($row['status'] ?? '') === 'past_due')
+        || pg_subscription_cancelled_is_over(array('status' => 'cancelled') + $row, ($now === null) ? time() : (int) $now);
+}
+
+/**
  * The confirmation link of a past_due row whose renewal waits for the
  * customer (Stripe authentication_required): the link of its latest
  * confirm_needed event, while that is the latest renewal event.
@@ -714,14 +730,9 @@ function pg_subscription_customer_actions_html($row, $action_url, $send_to, $tok
             // only once the customer opened this.
             $html .= '<details class="pg-sw-subscription-cancel"><summary class="btn btn-sm btn-outline-danger">' . h(lang('Cancel subscription')) . '</summary>'
                 . '<form method="post" action="' . h($action_url) . '" class="mt-2">' . $fields
-                // A past_due row, and a paused one whose charge date has
-                // passed, has no paid period left and ends at the next job
-                // run; any other runs until its next charge date
-                // (pg_subscription_cancelled_is_over()).
-                . '<p class="small mb-2">' . h((((string) $row['status'] !== 'past_due')
-                    && (((string) $row['status'] !== 'paused') || (pg_subscription_operator_next_charge($row) > 0)))
-                    ? lang('No further charges will be made. The subscription runs until the end of the period already paid.')
-                    : lang('No further charges will be made and the subscription ends.')) . ' ' . h(lang('This cannot be undone.')) . '</p>'
+                . '<p class="small mb-2">' . h(pg_subscription_cancel_ends_now($row)
+                    ? lang('No further charges will be made and the subscription ends.')
+                    : lang('No further charges will be made. The subscription runs until the end of the period already paid.')) . ' ' . h(lang('This cannot be undone.')) . '</p>'
                 . '<button type="submit" class="btn btn-sm btn-danger">' . h(lang('Yes, cancel')) . '</button>'
                 . '</form></details>';
         } elseif (($action === 'skip') || ($action === 'unskip')) {
@@ -824,9 +835,10 @@ function pg_subscription_customer_view_html($view)
 }
 
 /**
- * The names of the products among these that a customer already has a
- * subscription to: one that charges, or is paused and may go on. Only
- * products an order would start a subscription for now.
+ * The names of the subscriptions a customer already has to one of these
+ * products: one that charges, or is paused and may go on. One changed to
+ * another product counts for those it was sold or charged with too, under the
+ * name it has now. Only products an order would start a subscription for now.
  *
  * @param int   $user_id
  * @param int[] $product_ids
@@ -840,11 +852,17 @@ function pg_subscription_running_names($user_id, $product_ids)
         return array();
     }
 
+    $asked = implode(',', $ids);
+    $sold = "INNER JOIN products AS sold ON sold.id = oi.product_id AND sold.recurring = 1 AND sold.id IN (" . $asked . ")";
+
     return (array) db_values("SELECT DISTINCT COALESCE(NULLIF(p.short_description, ''), p.name)
         FROM subscriptions AS s
-        INNER JOIN products AS p ON p.id = s.product_id AND p.recurring = 1
+        INNER JOIN products AS p ON p.id = s.product_id
         WHERE s.user_id = '" . (int) $user_id . "' AND s.status IN ('active', 'past_due', 'paused')
-            AND s.product_id IN (" . implode(',', $ids) . ")
+            AND ((p.recurring = 1 AND s.product_id IN (" . $asked . "))
+                OR EXISTS (SELECT 1 FROM order_items AS oi " . $sold . " WHERE oi.id = s.order_item_id)
+                OR EXISTS (SELECT 1 FROM subscription_events AS e INNER JOIN order_items AS oi ON oi.order_id = e.order_id " . $sold . "
+                    WHERE e.subscription_id = s.id AND e.kind = 'renewed' AND e.order_id > 0))
         ORDER BY s.product_id");
 }
 

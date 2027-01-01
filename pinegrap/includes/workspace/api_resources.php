@@ -8232,6 +8232,9 @@ function ws_api_change_refused($result, $change = null)
         lang('You may not change a record of this kind.'),
         lang('Your account can read the ERP but not change anything in it.'),
         lang('You cannot post in that channel.'),
+        // The same of the person a job runs for (ws_assist_decide_refused()).
+        lang('The person the flow runs for cannot write in the channel.'),
+        lang('The person the flow runs for may not change this record.'),
         lang('That task could not be found.'),
     );
 

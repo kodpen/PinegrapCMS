@@ -439,6 +439,13 @@ function ws_assist_decide_count($viewer, $job, $settings, $id, $decision)
     ws_assist_log((int) $job['id'], 'approved', $values);
     $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"));
     $pending = ws_assist_decide_pending($job);
+
+    // Closed at the end of its time, refused or written since it was read:
+    // nobody is waited for.
+    if (!in_array((int) $id, $pending, true)) {
+        return array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+    }
+
     $next = ws_assist_decide_next($settings, $lines, $pending, (int) $id);
 
     // Counted but not written yet: the other deciders (or, under "Apply
@@ -565,11 +572,25 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
                 $out[(int) $id] = ws_change_said_answer($reader ?: array('id' => (int) $by, 'role' => 9), $out[(int) $id], db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $id . "'"));
             }
         }
+
+        // So does one its record refused, unless somebody else decided first.
+        if (!$out[(int) $id]['ok'] && ((int) $by > 0) && ((string) $out[(int) $id]['error'] !== lang('Somebody has already decided about this proposal.'))) {
+            db("UPDATE ws_ai_changes SET decided_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status IN ('stale', 'failed')");
+        }
     }
 
     ws_keeper_rhythm_pressed(0);
     ws_assist_applying(false);
     ws_assist_deciding(false);
+
+    // The end of the time counts what it did write: a record may have changed
+    // since, and what stays pending is closed.
+    $wrote = ((int) $by > 0) ? 0 : count(array_filter(array_column($out, 'ok')));
+
+    if ($wrote > 0) {
+        ws_assist_log((int) $job['id'], 'decided', array('applied_on_close' => $wrote));
+    }
+
     ws_message_touch((int) $job['message_id']);
     ws_assist_job_settle((int) $job['id']);
 
@@ -662,7 +683,6 @@ function ws_assist_decide_close($job)
     $plan = ws_assist_close_plan($settings['on_close'], $settings['partial'], $pending);
 
     if (!empty($plan['apply'])) {
-        ws_assist_log((int) $job['id'], 'decided', array('applied_on_close' => count($plan['apply'])));
         ws_assist_decide_apply($job, $plan['apply'], ws_agent_undo_ready() ? 'assist' : false, 0);
     }
 
@@ -676,8 +696,9 @@ function ws_assist_decide_close($job)
 
 /**
  * The card's entries of a job's changes for a reader, as the box decides:
- * the buttons only for a decider (Approve not twice), and the approvals a
- * row still waits for.
+ * the buttons only for a decider (Approve not twice, nor where the person the
+ * job runs for cannot have it written: held says why), and the approvals a row
+ * still waits for.
  *
  * @param array $viewer
  * @param array $job
@@ -703,13 +724,18 @@ function ws_assist_decide_entries($viewer, $job, $entries)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+    $actor = $rows ? ws_ai_viewer((int) $job['actor_id']) : null;
+
     foreach ($entries as $id => $entry) {
         if (!isset($rows[(int) $id])) {
             continue;
         }
 
+        // A record that is gone says so on its row.
+        $entry['held'] = empty($entry['record_gone']) ? ws_assist_decide_actor_refusal($actor, $job, $rows[(int) $id]) : '';
         $approvals = ws_assist_approvals_of($lines, (int) $id);
-        $entry['can_apply'] = empty($entry['record_gone']) && ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'apply') && !in_array((int) $viewer['id'], $approvals, true);
+        $entry['can_apply'] = empty($entry['record_gone']) && ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'apply') && !in_array((int) $viewer['id'], $approvals, true) && ($entry['held'] === '');
         $entry['can_dismiss'] = ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'dismiss');
         $entry['no_right'] = false;
         $entry['approvals'] = ws_assist_approvals_label(count($approvals), $need, array_map('ws_person_name', $approvals), $settings['partial'] === 'none');

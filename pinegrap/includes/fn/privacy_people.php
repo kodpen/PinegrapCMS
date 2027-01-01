@@ -612,7 +612,8 @@ function _pg_privacy_address_ids($table, array $rows, array $meant, array $at = 
  * @param string     $column
  * @param array      $values
  * @param array|null $meant   pg_privacy_whose(); null asks nobody whose a
- *                            record is
+ *                            record is; former in it: table => ids taken
+ *                            beside those
  * @param string     $alias   the table's alias in the query, with its dot
  * @return string  '' when there is nothing to find
  */
@@ -620,6 +621,14 @@ function pg_privacy_address_where($table, $column, array $values, $meant, $alias
 {
     if (!is_array($meant)) {
         return _pg_privacy_export_in($alias . $column, $values);
+    }
+
+    // Those found at an address or number they had before (privacy_former.php).
+    if (!empty($meant['former'])) {
+        return _pg_privacy_export_any(array(
+            pg_privacy_address_where($table, $column, $values, array('former' => array()) + $meant, $alias),
+            _pg_privacy_export_in($alias . 'id', _pg_privacy_export_ids($meant['former'][$table] ?? array())),
+        ));
     }
 
     if (!$values || !pg_schema_has($table, $column)) {
@@ -944,9 +953,21 @@ function pg_privacy_people_fields(array $people, $ticked, $address_only, $id = '
     $number_row = !is_array($number) ? '' : $row('number_only', '1', $number['ticked'], lang('Also the records that carry only the phone number'), trim(pg_privacy_number_text($number) . ' ' . pg_privacy_number_named_text($number['named'] ?? 0)))
         . '<input type="hidden" name="number_shown" value="1">';
 
+    // So is one they had before (privacy_former.php). number_shown says that
+    // the form may be sent with nothing ticked.
+    $former = $people['former'] ?? null;
+    $former_set = '';
+
+    if (is_array($former)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+        $former_set = '<fieldset class="border-0 p-0 m-0"><legend class="pg-title-status">' . h(lang('A former address or phone number')) . '</legend>'
+            . $row('former_only', '1', $former['ticked'], lang('Also the records that carry only what the person had before'), pg_privacy_former_text($former))
+            . '<input type="hidden" name="number_shown" value="1"></fieldset>';
+    }
+
     // Only a number is shared: the person is clear, nobody else is listed.
-    if (!$people['people'] && !$people['nameless_ids'] && !is_array($kept) && ($number_row !== '')) {
-        return '<fieldset class="border-0 p-0 m-0"><legend class="pg-title-status">' . h(lang('A shared phone number')) . '</legend>' . $number_row . '</fieldset>';
+    if (!$people['people'] && !$people['nameless_ids'] && !is_array($kept) && (($number_row !== '') || ($former_set !== ''))) {
+        return (($number_row !== '') ? '<fieldset class="border-0 p-0 m-0"><legend class="pg-title-status">' . h(lang('A shared phone number')) . '</legend>' . $number_row . '</fieldset>' : '') . $former_set;
     }
 
     return '<fieldset class="border-0 p-0 m-0"><legend class="pg-title-status">' . h(lang('Who is meant?')) . '</legend>'
@@ -959,7 +980,7 @@ function pg_privacy_people_fields(array $people, $ticked, $address_only, $id = '
         . $row('address_only', '1', $address_only, lang('Also the records that carry only the address'), is_array($kept)
             ? pg_privacy_address_kept_text($kept)
             : lang('They name nobody, so they may be about any of these people.'))
-        . $number_row . '</fieldset>';
+        . $number_row . '</fieldset>' . $former_set;
 }
 
 /**
@@ -967,7 +988,7 @@ function pg_privacy_people_fields(array $people, $ticked, $address_only, $id = '
  *
  * @param array $post
  * @return array  people (null when the form had none), address_only,
- *                number_only
+ *                number_only, former_only
  */
 function pg_privacy_people_input(array $post)
 {
@@ -975,6 +996,7 @@ function pg_privacy_people_input(array $post)
         'people'       => isset($post['people']) && is_array($post['people']) ? array_values(array_filter($post['people'], 'is_string')) : null,
         'address_only' => (($post['address_only'] ?? '') === '1'),
         'number_only'  => (($post['number_only'] ?? '') === '1'),
+        'former_only'  => (($post['former_only'] ?? '') === '1'),
     );
 }
 
@@ -1020,13 +1042,14 @@ function pg_privacy_address_kept_text(array $kept)
  * The choice as hidden fields, for the forms that act on a person already
  * chosen. Pure.
  *
- * @param array $input  people, address_only, number_only
+ * @param array $input  people, address_only, number_only, former_only
  * @return string markup
  */
 function pg_privacy_people_hidden(array $input)
 {
     $html = !empty($input['address_only']) ? '<input type="hidden" name="address_only" value="1">' : '';
     $html .= !empty($input['number_only']) ? '<input type="hidden" name="number_only" value="1">' : '';
+    $html .= !empty($input['former_only']) ? '<input type="hidden" name="former_only" value="1">' : '';
 
     foreach (is_array($input['people'] ?? null) ? $input['people'] : array() as $key) {
         $html .= '<input type="hidden" name="people[]" value="' . h((string) $key) . '">';
@@ -1060,6 +1083,11 @@ function pg_privacy_people_card($action, array $found, array $input, $sent, $lef
 
     $left_text = empty($found['choose']) ? pg_privacy_address_left_text($left) : '';
     $left_text = ($left_text !== '') ? '<div class="alert theme-warning">' . h($left_text) . '</div>' : '';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+    $former_text = pg_privacy_former_others_text($found);
+    $named_text .= ($former_text !== '') ? '
+            <div class="alert theme-warning">' . h($former_text) . '</div>' : '';
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_merged.php');
     $merged_text = pg_privacy_merged_text($found);
@@ -1125,8 +1153,8 @@ function pg_privacy_request_people_kept($request_id)
     $kept = $_SESSION['pg_privacy_request_people'] ?? null;
 
     return (is_array($kept) && ((int) ($kept['id'] ?? 0) === (int) $request_id))
-        ? array('people' => $kept['people'] ?? null, 'address_only' => !empty($kept['address_only']), 'number_only' => !empty($kept['number_only']))
-        : array('people' => null, 'address_only' => false, 'number_only' => false);
+        ? array('people' => $kept['people'] ?? null, 'address_only' => !empty($kept['address_only']), 'number_only' => !empty($kept['number_only']), 'former_only' => !empty($kept['former_only']))
+        : array('people' => null, 'address_only' => false, 'number_only' => false, 'former_only' => false);
 }
 
 /**
@@ -1142,7 +1170,7 @@ function pg_privacy_request_people_same($request_id, array $choice)
         $people = array_map('strval', is_array($one['people'] ?? null) ? $one['people'] : array());
         sort($people);
 
-        return array($people, !empty($one['address_only']), !empty($one['number_only']));
+        return array($people, !empty($one['address_only']), !empty($one['number_only']), !empty($one['former_only']));
     };
 
     return $plain($choice) === $plain(pg_privacy_request_people_kept($request_id));

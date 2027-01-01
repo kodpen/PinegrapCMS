@@ -176,7 +176,7 @@ function pg_privacy_person_numbers(array $found)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_tied_records.php');
     $meant = pg_privacy_whose($found);
     $scope = array('meant' => $meant, 'contact_ids' => $found['person']['contact_ids'], 'user_ids' => $found['person']['user_ids'], 'emails' => $found['person']['emails'])
-        + pg_privacy_old_scope($found) + array('own' => array('emails' => $meant['own']));
+        + pg_privacy_old_scope($found) + array('own' => array('emails' => $meant['own']), 'former_orders_ids' => $found['former']['rows']['orders'] ?? array());
     $where = _pg_privacy_export_in('id', pg_privacy_erase_order_ids($scope));
 
     return pg_privacy_export_phones(array_merge(
@@ -538,6 +538,7 @@ function pg_privacy_number_meant(array $found, array $phones)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
 
     return array('own' => $own, 'address_only' => $number['ticked'], 'by_number' => true, 'profiles' => $number['profile_names'])
+        + (!empty($found['former']['rows']) ? array('former' => $found['former']['rows']) : array())
         + pg_privacy_held_meant(array(), $found) + (is_array($meant) ? $meant : array('contact_ids' => $found['person']['contact_ids'], 'user_ids' => $found['person']['user_ids'], 'names' => $names));
 }
 

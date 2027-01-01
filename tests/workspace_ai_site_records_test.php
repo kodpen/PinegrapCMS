@@ -85,7 +85,8 @@ function test_workspace_ai_site_records_panel_right()
 	pg_assert_same(array(), ws_record_site_kinds_of($row, $all, $user, workspace_ai_site_records_all_ready()), 'a user role with no right');
 	pg_assert_same(array('campaign'), array_keys(ws_record_site_kinds_of($row, $all, array('emails' => true) + $user, workspace_ai_site_records_all_ready())));
 	pg_assert_same(array('return'), array_keys(ws_record_site_kinds_of($row, $all, array('ecommerce' => true) + $user, workspace_ai_site_records_all_ready())));
-	pg_assert_same(array('subscription'), array_keys(ws_record_site_kinds_of($row, $all, array('contacts' => true) + $user, workspace_ai_site_records_all_ready())));
+	pg_assert_same(array(), ws_record_site_kinds_of($row, $all, array('contacts' => true) + $user, workspace_ai_site_records_all_ready()), 'the Subscriptions screen is the store\'s');
+	pg_assert_same(array('return', 'subscription'), array_keys(ws_record_site_kinds_of($row, $all, array('contacts' => true, 'ecommerce' => true) + $user, workspace_ai_site_records_all_ready())));
 
 	pg_assert_true(ws_record_site_right(array('role' => 2), 'comment'), 'a manager reads comments');
 	pg_assert_true(!ws_record_site_right(array('role' => 3), 'comment'), 'the user role does not');
@@ -99,6 +100,21 @@ function test_workspace_ai_site_records_panel_right()
 	pg_assert_contains('api_has_scope($scopes, $info[$kind][\'scope\'])', $reader);
 	pg_assert_contains('ws_record_site_right($asker, $kind)', $reader);
 	pg_assert_contains('ws_report_ai_channel_passes(ws_report_ai_request_channel($row))', $reader, 'a channel closed to the assistant reads none');
+}
+
+// A subscription is searched and read for who holds the contacts and the store
+// right; for anybody else no row is asked for.
+function test_workspace_ai_site_records_subscription_asks_both_rights()
+{
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/workspace_subscription_read_run.php') . ' 2>&1');
+	$refused = array('search' => 'refused', 'read' => 'refused');
+
+	pg_assert_same(array(
+		'both'     => array('search' => 'read', 'read' => 'read'),
+		'contacts' => $refused,
+		'store'    => $refused,
+		'neither'  => $refused,
+	), json_decode($output, true), substr($output, 0, 600));
 }
 
 // Never in a flow's assistant job or to an MCP server's alias.

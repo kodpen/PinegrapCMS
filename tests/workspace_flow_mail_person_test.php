@@ -115,3 +115,63 @@ function test_workspace_flow_mail_person_booking_cancelled()
 		pg_assert_contains("ws_flow_reservation_over_line(ws_flow_run_context(\$run), (int) (\$run['id'] ?? 0))", pg_test_function_source($function), $function . ' asks with its run');
 	}
 }
+
+// The person of a run three starts of the shop's own e-mails began, read by
+// the real function in a process of its own.
+function workspace_flow_mail_person_test_of($event, $payload, $world = array())
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	return pg_test_php_run('$world = ' . var_export($world + array('status' => 'complete', 'account' => '', 'ecommerce' => true), true) . ";\n"
+		. '$event = ' . var_export($event, true) . "; \$payload = " . var_export($payload, true) . ";\n" . <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function db_value($sql) { global $world; if (strpos($sql, 'SELECT status FROM orders') === 0) { return $world['status']; } throw new Exception($sql); }
+function db_item($sql) { return array('email' => 'billing@example.com', 'contact_id' => 5, 'type' => ''); }
+function pg_contact_since_of($table, $id, $contact_id) { return (int) $contact_id; }
+function pg_order_cancellation_mails_customer($row) { return true; }
+function pg_auto_campaign_order_language($id) { return 'de'; }
+function ws_flow_run_context($run) { return $run; }
+function ws_step_record_get_read($owner, $kind, $id) { return array('id' => $id); }
+function ws_flow_mail_credit_person($payload, $email) { global $world; return array('email' => ($world['account'] !== '') ? $world['account'] : $email, 'language' => ''); }
+$source = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/workspace/watch.php'));
+preg_match('/^function ws_events_record_of\(.*?^\}/ms', $source, $match);
+eval($match[0]);
+require $pg_dir . '/includes/workspace/flow_mail_person.php';
+echo json_encode(ws_flow_mail_person(array('id' => 1, 'ecommerce' => $world['ecommerce']), array('event' => $event, 'event_payload' => $payload)));
+PHP
+	);
+}
+
+// What is written about an ordered product or a due review is in the
+// order's language; a product's follow-up goes with its order.
+function test_workspace_flow_mail_person_of_an_order_mail()
+{
+	$sent = workspace_flow_mail_person_test_of('order.product_ordered', array('id' => 7, 'product_id' => 3));
+
+	if ($sent === null) {
+		return;
+	}
+
+	pg_assert_same(array('email' => 'billing@example.com', 'contact_id' => 5, 'error' => '', 'language' => 'de'), $sent);
+	pg_assert_same('de', workspace_flow_mail_person_test_of('order.review_due', array('id' => 7))['language'] ?? null);
+	pg_assert_false(isset(workspace_flow_mail_person_test_of('order.created', array('id' => 7))['language']));
+
+	$gone = workspace_flow_mail_person_test_of('order.product_ordered', array('id' => 7, 'product_id' => 3), array('status' => 'cancelled'));
+	pg_assert_same(array('', 'The order was cancelled, so nothing was sent.'), array($gone['email'], $gone['error']));
+	pg_assert_same('', workspace_flow_mail_person_test_of('order.review_due', array('id' => 7), array('status' => 'cancelled'))['error'], 'the review box says it itself');
+}
+
+// Store credit belongs to an account, which may have no contact.
+function test_workspace_flow_mail_person_of_credit_without_a_contact()
+{
+	$sent = workspace_flow_mail_person_test_of('credit.expiring', array('id' => 3, 'customer_id' => null), array('account' => 'account@example.com'));
+
+	if ($sent === null) {
+		return;
+	}
+
+	pg_assert_same(array('account@example.com', '', 0), array($sent['email'], $sent['error'], $sent['contact_id']));
+	pg_assert_same('', workspace_flow_mail_person_test_of('credit.expiring', array('id' => 3, 'customer_id' => null))['email'], 'an account without an address');
+	pg_assert_same('', workspace_flow_mail_person_test_of('credit.expiring', array('id' => 3, 'customer_id' => null), array('account' => 'account@example.com', 'ecommerce' => false))['email'], 'an owner without the shop\'s right');
+}

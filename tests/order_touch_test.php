@@ -99,7 +99,7 @@ function test_order_touch_operator_refund_mark_and_exports()
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_unmark_paid_sql'), 'payment taken back', 1);
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_mark_paid'), 'payment arrived', 1);
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_gift_card_short_paid'), 'the gift cards\' part arrived', 1);
-	order_touch_test_assert_touched(pg_test_function_source('pg_order_refund_mark_processed'), 'refund marked as processed', 1);
+	order_touch_test_assert_touched(pg_test_function_source('pg_order_refund_mark_processed_locked'), 'refund marked as processed', 1);
 }
 
 // A marketplace's cancel the order only takes note of (a line cancelled after
