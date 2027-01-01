@@ -7,12 +7,12 @@ description: Screens of plans/assistant-card-redraw.md in words: the Assistant c
 - `ui/dashboard-v2-ai-card-drawing/card.html`; the pin numbers below are its own. Where this file and the sheet differ, the sheet wins.
 
 ## ASC1: which states does the card have?
-- Ready: one of `ws_talk_assistants()` is on (`ws_talk_assistant_on()`: Pinegrap AI, Claude, a tested model assistant) or an application agent is active (`pg_dashboard_v2_ai_agent_active()`). Else: no assistant. One pure function decides it; `ws_claude_ready()` no longer picks the card's shape.
+- Ready: one of `ws_talk_assistants()` is on (`ws_talk_assistant_on()`: Pinegrap AI, Claude, a tested model) or an application agent is active (`pg_dashboard_v2_ai_agent_active()`). Else: no assistant. One pure function decides; `ws_claude_ready()` no longer picks the card's shape.
 - Ready draws in this order: the digest, "Sizi bekleyenler", the box, the agent note where it applies, the foot. Until ASC2 the box is today's field and job box; until ASC3 there is no foot.
 - `pg_dashboard_v2_ai_notice()` with its texts and the `pg-dash-ai-notice*` rules go (board 1, pin 2); so does the pitch, `pg_dashboard_v2_ai_offline()`: the tiles replace it.
 
 ## ASC1: what does the header chip say? (pins 1, 5, 18, 25)
-- Ready: "{name} · ready", tone good, with the 16 px face (`ws_agent_face_of_key()`) of the digest's writer when that one is ready, else of the first ready one: Pinegrap AI, Claude, models, agents. Under 640 px no face.
+- Ready: "{name} · ready", tone good, with the 16 px face (`ws_agent_face_of_key()`) of the digest's writer when it is ready, else the first ready: Pinegrap AI, Claude, models, agents. Under 640 px no face. Not ready: `assistant-card-redraw-not-ready.md`.
 - No assistant: "No assistant", no tone, no face.
 
 ## ASC1: how is "Sizi bekleyenler" put together? (pins 3, 7, 8)
