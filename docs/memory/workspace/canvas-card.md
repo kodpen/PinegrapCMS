@@ -5,7 +5,7 @@ description: The joined card of a canvas with a drawing and a page (CO7c, #9274)
 
 ## When is it drawn?
 - For a message whose canvas has two parts (`workspace/canvas-parts.md`): `ws_canvas_joined_card()` (`includes/workspace/canvas_card.php`) fills `file.joined` in the message payload, and `filePreview()` in workspace.js draws `PGWsPageCard.joined()` (`workspace_page_card.js`) before a part's own card. A canvas with one part keeps its own card (the page card, or the canvas picture).
-- `file.joined`: `name`, `drawing` {`url` (the picture's `?v=` address), `version`, `pending` (the version a member's browser draws, 0 for none), `data` (a data layer in it: drawn again from the reader's rows, `canvas-data-follow.md`)}, `page` (the page card's state from `ws_page_card()` on the page part), `versions`, `can_restore` (may write in the channel).
+- `file.joined`: `name`, `drawing` {`url` (the picture's `?v=` address), `version`, `pending` (the version a member's browser draws, 0 for none), `data` (a data layer in it: drawn again from the reader's rows, `canvas-data-follow.md`)}, `page` (the page card's state from `ws_page_card()` on the page part), `versions`, `can_restore` {drawing, page} (`canvas-restore-rule.md`).
 
 ## What does the card show?
 - The name, part chips Drawing, Page and "Data n" when tables are bound, the agent's line, a segmented switch Drawing / Page, and Versions at the foot. Drawing shows the picture (a click opens the image viewer); Page holds the page card itself (`card(…, {bare: true})`: no name, maker or Download), so Open, Full screen, View source, Undo, the line of tables, Bind a table and the first-write question stay as they are.
@@ -17,7 +17,7 @@ description: The joined card of a canvas with a drawing and a page (CO7c, #9274)
 ## What does the Versions drawer do?
 - It opens from the card's foot and from the message's menu, where a canvas of one part has it too (`workspace/canvas-versions-menu.md`).
 - One list over both parts, newest first (`ws_canvas_card_versions()`, pure): "Page · version 7" or "Drawing · version 2", the maker (@handle, or Put back for a restore), the time, Now on each part's newest; a segmented All / Page / Drawing with counts.
-- Show on a page version opens View source at that version. Put back this version (on this card, which holds a page, for whoever may write in the channel; the whole rule: `canvas-restore-rule.md`; not on the newest) is `ws_canvas_restore` {message_id, part, version} → `ws_canvas_part_restore()`: a new version with source `restore`, every version kept; a drawing version still pending is refused.
+- Show on a page version opens View source at that version. Put back this version (by part, for whoever may edit that part: `canvas-restore-rule.md`; not on the newest) is `ws_canvas_restore` {message_id, part, version} → `ws_canvas_part_restore()`: a new version with source `restore`, every version kept; a drawing version still pending is refused.
 - A drawing version has no Show yet: its pictures are read through the image editor's file rights, not the channel's.
 
 ## Which file do the panel actions read?

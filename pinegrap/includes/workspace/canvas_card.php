@@ -167,16 +167,17 @@ function ws_canvas_cards_read($viewer, $files, $joined, $parts)
  * What the payload carries for a canvas with two parts, or null for a
  * canvas with one (its own card stays): the drawing's picture and state,
  * the page card's state read from the page part, the versions over both,
- * and whether this reader may put a version back.
+ * and which part's versions this reader may put back.
  *
  * @param array      $message  ws_messages row
  * @param bool       $can_post may the reader write in the channel
+ * @param bool       $can_edit may the reader edit the message
  * @param array      $viewer
  * @param array|null $read     ws_message_files_read() of the page the message
  *                             is on; null reads for this one message
  * @return array|null
  */
-function ws_canvas_joined_card($message, $can_post, $viewer, $read = null)
+function ws_canvas_joined_card($message, $can_post, $can_edit, $viewer, $read = null)
 {
     if (!isset($read['cards'])) {
         $read = ws_message_files_read(array($message), $viewer);
@@ -218,31 +219,47 @@ function ws_canvas_joined_card($message, $can_post, $viewer, $read = null)
             'drawing' => $read['cards']['drawings'][$drawing_id] ?? array(),
             'page'    => ws_canvas_card_page_rows($read['cards']['pages'][$page_id] ?? array()),
         )),
-        'can_restore' => ws_canvas_restore_may((string) $message['sender_kind'], true, $can_post, false),
+        'can_restore' => ws_canvas_restore_parts((string) $message['sender_kind'], $can_post, $can_edit),
     );
 }
 
 /**
- * Who may put an earlier version of a canvas back, the one rule of the panel
- * and the API: it follows the right to edit. Of a drawing alone in a
- * person's message whoever may edit it in place, its writer or an agent of
- * the channel; of one in an application's message, and of a canvas that
- * holds a page, whoever may write in the channel. Pure.
+ * Who may put an earlier version of a canvas's part back, the one rule of
+ * the panel and the API: in an application's message whoever may write in
+ * the channel, in any other whoever may edit that part. Each part is asked
+ * for itself, whatever stands beside it. Pure.
  *
  * @param string $sender_kind the message's sender kind
- * @param bool   $has_page    the canvas holds a page
  * @param bool   $can_post    may the caller write in the channel
- * @param bool   $can_edit    may the caller edit the drawing in place
+ * @param bool   $can_edit    may the caller edit this part
  * @return bool
  */
-function ws_canvas_restore_may($sender_kind, $has_page, $can_post, $can_edit)
+function ws_canvas_restore_may($sender_kind, $can_post, $can_edit)
 {
-    return $can_post && ($has_page || ((string) $sender_kind === 'app') || $can_edit);
+    return $can_post && (((string) $sender_kind === 'app') || $can_edit);
 }
 
 /**
- * Whether a message's menu offers Versions, and whether its drawer may put
- * one back; null for no entry. A canvas of two parts has it always, as its
+ * ws_canvas_restore_may() for a reader of the panel, part by part. The
+ * drawing is edited by whoever may edit the message; the page by whoever may
+ * write in the channel, as its Undo (ws_page_undo()). Pure.
+ *
+ * @param string $sender_kind the message's sender kind
+ * @param bool   $can_post    may the reader write in the channel
+ * @param bool   $can_edit    may the reader edit the message
+ * @return array drawing, page
+ */
+function ws_canvas_restore_parts($sender_kind, $can_post, $can_edit)
+{
+    return array(
+        'drawing' => ws_canvas_restore_may($sender_kind, $can_post, $can_edit),
+        'page'    => ws_canvas_restore_may($sender_kind, $can_post, $can_post),
+    );
+}
+
+/**
+ * Whether a message's menu offers Versions, and of which part its drawer
+ * may put one back; null for no entry. A canvas of two parts has it always, as its
  * card's foot does. A live page has it from its second version on for every
  * reader, whom View source shows each of them. A drawing alone shows
  * nothing but the way back, so it has it from its second version on for
@@ -255,21 +272,21 @@ function ws_canvas_restore_may($sender_kind, $has_page, $can_post, $can_edit)
  * @param string     $sender_kind the message's sender kind
  * @param bool       $can_post    may the reader write in the channel
  * @param bool       $can_edit    may the reader edit the message
- * @return array|null can_restore
+ * @return array|null can_restore (drawing, page)
  */
 function ws_canvas_versions_offer($drawing, $page, $joined, $sender_kind, $can_post, $can_edit)
 {
     if ($joined) {
-        return array('can_restore' => !empty($joined['can_restore']));
+        return array('can_restore' => $joined['can_restore']);
     }
+
+    $may = ws_canvas_restore_parts($sender_kind, $can_post, $can_edit);
 
     if ($page) {
-        return ((int) ($page['versions'] ?? 0) > 1) ? array('can_restore' => ws_canvas_restore_may($sender_kind, true, $can_post, $can_edit)) : null;
+        return ((int) ($page['versions'] ?? 0) > 1) ? array('can_restore' => $may) : null;
     }
 
-    $may = ws_canvas_restore_may($sender_kind, false, $can_post, $can_edit);
-
-    return ($may && ((int) ($drawing['version_no'] ?? 0) > 1)) ? array('can_restore' => true) : null;
+    return ($may['drawing'] && ((int) ($drawing['version_no'] ?? 0) > 1)) ? array('can_restore' => $may) : null;
 }
 
 /**
@@ -313,9 +330,9 @@ function ws_canvas_versions_open($viewer, $message)
  * @param string $part       drawing | page
  * @param int    $version    the version_no to put back
  * @param bool   $check_only make every check and write nothing (the API's dry run)
- * @param array|null $by     null for a person; for an application with its own
- *                           key the agent it is in the channel (id, kind,
- *                           handle), an empty array when it is none
+ * @param array|null $by     null for a person; for an application the agent it
+ *                           edits the part as (id, kind, handle), an empty
+ *                           array when it may not edit it
  * @return array ok, status (HTTP), error
  */
 function ws_canvas_part_restore($viewer, $message, $part, $version, $check_only = false, $by = null)
@@ -330,11 +347,21 @@ function ws_canvas_part_restore($viewer, $message, $part, $version, $check_only 
         return $refuse(lang('You cannot write in this channel.'), 403);
     }
 
-    $mine = ($by === null) && ws_message_is_own($message, $viewer['id']);
-    $edit = $mine ? ws_message_edit_check($viewer, $message, (string) $message['body']) : array('ok' => !empty($by), 'error' => '');
+    $page = ($part === 'page');
+    $mine = !$page && ($by === null) && ws_message_is_own($message, $viewer['id']);
 
-    if (!ws_canvas_restore_may((string) $message['sender_kind'], ws_canvas_part_file($message, 'page') > 0, true, $edit['ok'])) {
-        return $refuse($mine ? $edit['error'] : lang('Only the person who posted this drawing, or an agent of the channel with its own key, can put an earlier version of it back.'), 403);
+    // A person changes the page as its Undo does: whoever may write here.
+    $edit = $mine ? ws_message_edit_check($viewer, $message, (string) $message['body'])
+        : array('ok' => !empty($by) || ($page && ($by === null)), 'error' => '');
+
+    if (!ws_canvas_restore_may((string) $message['sender_kind'], true, $edit['ok'])) {
+        if ($mine) {
+            return $refuse($edit['error'], 403);
+        }
+
+        return $refuse($page
+            ? lang('An application can put an earlier version of this page back only as an agent of the channel, or when the person who posted the page signed in to it.')
+            : lang('Only the person who posted this drawing, or an agent of the channel with its own key, can put an earlier version of it back.'), 403);
     }
 
     $target = in_array($part, ws_canvas_part_names(), true) ? ws_canvas_part_message($message, $part) : null;

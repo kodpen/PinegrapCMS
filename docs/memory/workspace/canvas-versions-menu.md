@@ -8,7 +8,7 @@ description: Versions in the message menu of a canvas in a channel: for which ca
 - Before: the question said "The edit stays among the versions", and a drawing alone had no way to them: the Artifact Canvas opened from a channel has no Versions button (it opens without the file's id).
 
 ## Who has the entry?
-- `file.canvas_versions` of a message's payload (`ws_canvas_versions_offer()`, `includes/workspace/canvas_card.php`, pure): null for no entry, else {can_restore}.
+- `file.canvas_versions` of a message's payload (`ws_canvas_versions_offer()`, `includes/workspace/canvas_card.php`, pure): null for no entry, else {can_restore: {drawing, page}}.
 - Two parts: every reader, as the card's own Versions button.
 - A live page alone: every reader from its second version on (View source shows them each version); Put back for whoever may write in the channel.
 - A drawing alone: from its second version on, only for whoever may put one back, since a drawing version has no Show: the rule of `canvas-restore-rule.md`.
