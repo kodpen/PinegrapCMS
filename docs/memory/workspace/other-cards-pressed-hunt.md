@@ -28,6 +28,6 @@ module: assistant_panel
 
 ## What was left?
 - A task's card names who is away, not who would be over their day or off work, which the task window asks about too.
-- Not pressed: bookings, calendar days and events with places reserved, a product taken off sale with carts or listings, comments, users, files, SMS (no card), money received, an e-document, a make, a sent e-mail answer with a real mailbox, a flow inside a chain.
+- Pressed since by `rest-cards-pressed-hunt.md` (#24323): bookings, calendar days, events with places, products, comments, users, files, money received, e-documents, makes, a flow in a chain. Still not: SMS (no card), a sent e-mail answer with a real mailbox.
 
-Related: docs/memory/workspace/workspace-change-card-warning-told.md, docs/memory/workspace/task-handover-away.md
+Related: docs/memory/workspace/rest-cards-pressed-hunt.md, docs/memory/workspace/workspace-change-card-warning-told.md, docs/memory/workspace/task-handover-away.md
