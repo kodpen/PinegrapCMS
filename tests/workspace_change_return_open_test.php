@@ -66,6 +66,7 @@ function pg_return_label_code_change($return, $code, $carrier) { return array("c
 function pg_mail_last_error($set = null) { return ""; }
 function pg_return_send_address() { return "Depo Sokak 1"; }
 function pg_return_exchange_freed($return) { return false; }
+function pg_return_rest_open($return) { return false; }
 function pg_return_without_goods($return) { return ($return["status"] === "approved") && ((int) ($return["goods_waived_at"] ?? 0) > 0); }
 function pg_return_carrier($carrier) { return strtolower(trim((string) $carrier)); }
 function pg_return_carrier_label($carrier) { return strtoupper($carrier); }

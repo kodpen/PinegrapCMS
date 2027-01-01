@@ -272,12 +272,18 @@ function pg_return_can_take_up($return)
 }
 
 /**
- * Why the money of a return cannot go back yet (pg_return_can_refund()).
+ * Why the money of a return cannot go back now (pg_return_can_refund()).
  *
+ * @param array $return a row of order_returns, left out for one that was not
+ *                      refunded before
  * @return string
  */
-function pg_return_not_refundable_text()
+function pg_return_not_refundable_text($return = array())
 {
+    if ((int) ($return['refunded_at'] ?? 0) > 0) {
+        return lang('No more money can be given back with this return now.');
+    }
+
     return lang('Only a return whose goods are back, or one approved without the goods, can be refunded.');
 }
 
@@ -7094,7 +7100,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     if (!$return || !pg_return_can_refund($return)) {
         $release();
 
-        return $fail(pg_return_not_refundable_text(), 'not_received');
+        return $fail(pg_return_not_refundable_text((array) $return), 'not_received');
     }
 
     // A refused refund puts the return back where it was.

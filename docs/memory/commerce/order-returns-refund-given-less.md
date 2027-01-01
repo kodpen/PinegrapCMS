@@ -14,9 +14,9 @@ module: returns
 - `short` of the answer (`pg_order_refund_short_text()`): a warning on View Return, or on Return an Invoice where the refund goes on there, a Site Log line, and a sentence on an assistant's card. The API's `refund.amount` is the sum given.
 
 ## How is the rest refunded?
-- With the ERP off from View Order, or with `POST /orders/{id}/refund`, as an amount: the return is refunded and takes no second refund.
-- With the ERP on a refund there goes by lines and the returned lines are not open any more, so their rest has no door of its own (tried over the API, 2027-01-01); the sentence says "can be refunded again" all the same. A smaller amount typed on View Return leaves the same.
-- What gift cards paid is never asked of the service and stays owed as it was.
+- With another refund of the return, ERP on or off: [[order-returns-refund-the-rest]]. The sentence names the return's screen while that door is open, else the order (only shipping fell short).
+- With the ERP off also from View Order, or with `POST /orders/{id}/refund`, as an amount. With the ERP on a refund there goes by lines, and the returned lines are not open any more.
+- What gift cards paid is never asked of the service; it can go back by hand or as store credit, the second time too.
 
 ## What about the other ways a return's refund is booked?
 - "Send It Again" of a refund that came back: `order_returns.refund_amount` goes down by what was given less, and the press says so.

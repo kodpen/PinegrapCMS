@@ -456,13 +456,16 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
         if ((($values['status'] ?? '') === 'refunded') && pg_return_can_refund($record) && isset($values['amount'])) {
             $return = pg_return_load((int) $record['id']);
             $plan = $return ? pg_return_refund_plan($return) : null;
-            $amount = (int) round((float) $values['amount']);
-            $refusal = is_array($plan) ? pg_return_refund_fraction_refusal($plan, $amount) : '';
-            $refusal = (($refusal === '') && is_array($plan)) ? pg_return_rest_refusal($plan, $amount) : $refusal;
+            $refusal = is_array($plan) ? pg_return_refund_fraction_refusal($plan, (int) round((float) $values['amount'])) : '';
+            $refusal = (($refusal === '') && is_array($plan)) ? pg_return_rest_refusal($plan, (int) round((float) $values['amount'])) : $refusal;
 
             if ($refusal !== '') {
                 return $refusal;
             }
+        }
+
+        if ((($values['status'] ?? '') === 'refunded') && ((int) ($record['refunded_at'] ?? 0) > 0) && !pg_return_can_refund($record)) {
+            return pg_return_not_refundable_text($record);
         }
 
         $status = (string) ($record['status'] ?? '');

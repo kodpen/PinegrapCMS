@@ -500,9 +500,9 @@ function api_return_action_check($row, $params, $context = array()) {
 
 	}
 
-	if (($to === 'refunded') && ($status === 'approved') && !pg_return_can_refund($row)) {
+	if (($to === 'refunded') && (($status === 'approved') || ((int)($row['refunded_at'] ?? 0) > 0)) && !pg_return_can_refund($row)) {
 
-		return $refuse(409, 'return_not_movable', pg_return_not_refundable_text(), 'action');
+		return $refuse(409, 'return_not_movable', pg_return_not_refundable_text($row), 'action');
 
 	}
 

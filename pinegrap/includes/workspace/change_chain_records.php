@@ -259,7 +259,7 @@ function ws_change_return_now($return, $viewer = null)
     return array(
         'status' => array('now' => (string) $return['status'], 'may_become' => $may),
         'refund' => array('possible' => $refund) + ($refund ? array() : array('why_not' => $open
-            ? pg_return_not_refundable_text()
+            ? pg_return_not_refundable_text($return)
             : lang('The order was cancelled: its money goes back with the cancellation, not with the return.'))),
         'label'  => array('possible' => ($label['why'] === '')) + (($label['why'] !== '') ? array('why_not' => $label['why']) : array()),
     ) + ws_return_money_now($return, $viewer);

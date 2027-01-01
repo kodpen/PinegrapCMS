@@ -949,6 +949,7 @@ if ($refund_plan !== null) {
     if ($second) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
         $fell_short = pg_return_fell_short($return, $refund_plan);
+        $refund_plan['suggested'] = min($refund_plan['suggested'], $fell_short['owed'] ?? $refund_plan['suggested']);
         $vars = ($fell_short === null)
             ? array($refund_plan['given'], pg_return_refund_less_worth($refund_plan))
             : array($fell_short['given'], $fell_short['asked'], $fell_short['owed']);
@@ -990,7 +991,7 @@ if ($refund_plan !== null) {
                         <div class="row g-5">
                             <div class="col-12 md:col-3">
                                 <label for="refund_amount" class="form-label">' . h(lang('Amount to refund')) . '</label>
-                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'refund_amount', 'id' => 'refund_amount', 'value' => ($second && ($fell_short === null)) ? '' : pg_money_box($second ? min($fell_short['owed'], $refund_plan['suggested']) : $refund_plan['suggested'], pg_order_amount_currency($refund_plan['order'], BASE_CURRENCY_CODE)), 'inputmode' => 'decimal', 'autocomplete' => 'off', 'class' => 'form-control', 'required' => 'required')) . '
+                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'refund_amount', 'id' => 'refund_amount', 'value' => ($second && ($fell_short === null)) ? '' : pg_money_box($refund_plan['suggested'], pg_order_amount_currency($refund_plan['order'], BASE_CURRENCY_CODE)), 'inputmode' => 'decimal', 'autocomplete' => 'off', 'class' => 'form-control', 'required' => 'required')) . '
                             </div>
                             <div class="col-12 md:col-4">
                                 <label for="refund_reference" class="form-label">' . h(lang('Refund reference')) . ' <span class="fg-secondary fw-normal">(' . h(lang('optional')) . ')</span></label>
