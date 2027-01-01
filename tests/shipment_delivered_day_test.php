@@ -61,6 +61,8 @@ function db_item($sql)
 function pg_schema_has($table, $column = '') { return false; }
 function db_value($sql) { return (strpos($sql, 'SELECT ship_tos.order_id') === 0) ? '3' : ''; }
 function db_items($sql) { return array(); }
+function db($sql) { return true; }
+function pg_order_touch_sql() { return 'last_modified_timestamp = UNIX_TIMESTAMP()'; }
 function pg_shipping_default_carrier() { return ''; }
 function pg_announce($event, $payload) { $GLOBALS['announced'][] = array($event, $payload); }
 
