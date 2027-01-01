@@ -11,7 +11,10 @@ description: A content save (manager, user) keeps the dynamic regions a page or 
 - `pg_designer_merge_restricted_tree($stored, $submitted, $refusal)`, after the merge: `_pg_dm_regions_kept()`. Refused, it gives the STORED tree back and sets `$refusal`, so a caller that forgets the message still writes nothing new. A new caller passes the message on.
 - Callers: `pg_designer_gate_tree()` (page save, SEO check, Site keeper's words; a page with no stored tree may hold none), `shared_component` / `content_update`, `pg_content_proposals_apply()` (the change stays waiting).
 - `pg_designer_save_page()` asks the gate before its dry run answers, so a save of several pages writes none when one is refused.
-- `duplicate_page()` with Find & Replace, for a role below designer: `pg_duplicate_page_regions_kept()` compares the tree and the drawn code, each of which takes the replacement by itself; such a page is left out of the copy and the message says why.
+- `duplicate_page()` with Find & Replace, for a role below designer: `pg_duplicate_page_restricted_tree()` runs the replaced tree through the same merge against the original's. A code node comes back from the original, a marker or PHP tag in replaced text is defused, and a region added, moved or changed leaves that page out of the copy. The body is drawn from the merged tree. A designer's copy, and any copy without Find & Replace, is byte for byte as before.
+
+## Does a copy made with Find & Replace run what a role below designer typed?
+- No. A copy by a manager or user goes through the content save's rules (`pg_duplicate_page_restricted_tree()`): a `<?php` tag or a custom-PHP marker in the replacement is defused, a shared component or code node is restored from the original, and a `<dregion>` leaves the page out of the copy. Tried on a sandbox: a replacement of `<?php echo …` stored defused and did not run; `<dregion>…` refused; a plain word replaced and the original's own regions kept running.
 
 ## What is "the same place"?
 - The same node (`_id`) under the same parents, on the same side of the blocks beside it that are still there. New blocks around it are free; a block moved past it is refused like the region itself moved.

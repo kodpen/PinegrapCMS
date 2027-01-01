@@ -227,6 +227,7 @@ function test_content_save_regions_callers_say_why()
 	};
 
 	pg_assert_contains('pg_designer_merge_restricted_tree($stored_tree, $tree, $refusal)', $read('includes/designer_access.php'));
+	pg_assert_contains('pg_duplicate_page_restricted_tree(', $read('duplicate_page_f.php'));
 	pg_assert_contains("'message' => \$sc_refusal", $read('includes/panel/shared_component.php'));
 	pg_assert_contains("'error' => \$refusal", $read('includes/fn/content_proposals.php'));
 
@@ -240,20 +241,42 @@ function test_content_save_regions_callers_say_why()
 
 function test_content_save_regions_a_copy_with_find_and_replace()
 {
-	$tree = _test_csr_page(array(_test_csr_text('p', 'Words'), _test_csr_region('d', 'News')));
-	$row = array('page_tree_json' => json_encode($tree), 'page_tree_code' => '<p>Words</p><dregion>News</dregion>');
-	$made = function ($find, $replace) use ($row) {
-		$keywords = array(array('find' => $find, 'replace' => $replace));
-
-		return pg_duplicate_page_regions_kept($row, duplicate_page_tree_find_replace($row['page_tree_json'], $keywords), str_replace($find, $replace, $row['page_tree_code']));
-	};
-
 	if (!function_exists('find_replace')) {
 		require_once(PG_FUNCTIONS_DIR . '/find_replace.php');
 	}
 
-	pg_assert_true($made('Words', 'Other words'));
-	pg_assert_false($made('Words', '<dregion>Other</dregion>'), 'a new one');
-	pg_assert_false($made('News', 'Other'), 'another name');
-	pg_assert_false($made('</p>', '</p><dregion>Other</dregion>'), 'in the drawn code alone');
+	$tree = _test_csr_page(array(
+		_test_csr_text('p', 'Words'),
+		_test_csr_region('d', 'News'),
+		_test_csr_node('c', 'content', array('contentType' => 'custom_php', 'source' => 'echo "Words";')),
+	));
+	$stored_json = json_encode($tree);
+
+	// The replaced tree through the content save's rules, as the copy does
+	// (pg_duplicate_page_restricted_tree() then calls the same merge). A copy
+	// of a classic page with no tree is left as the replacement made it.
+	$merge = function ($find, $replace) use ($stored_json, &$out) {
+		$keywords = array(array('find' => $find, 'replace' => $replace));
+		$replaced = json_decode(duplicate_page_tree_find_replace($stored_json, $keywords), true);
+		$out = pg_designer_merge_restricted_tree(json_decode($stored_json, true), $replaced, $refusal);
+
+		return $refusal;
+	};
+
+	pg_assert_same('', $merge('Words', 'Other words'), 'plain text is replaced');
+	pg_assert_same('Other words', $out['children'][1]['children'][0]['props']['text'], 'the replacement is kept');
+	pg_assert_same('echo "Words";', $out['children'][1]['children'][2]['props']['source'], 'code is restored from the original, not replaced');
+
+	$said = pg_designer_region_refusal();
+	pg_assert_same($said, $merge('Words', '<dregion>Other</dregion>'), 'a replacement that makes a region');
+	pg_assert_same($said, $merge('News', 'Other'), 'a replacement that renames the region');
+
+	pg_assert_same('', $merge('Words', '<?php echo 1; ?>'), 'a PHP tag is taken as text');
+	pg_assert_same('&lt;?php echo 1; ?>', $out['children'][1]['children'][0]['props']['text'], 'and defused');
+
+	// A classic page has no tree to merge onto: the copy keeps the replacement.
+	$kept = pg_duplicate_page_restricted_tree(array('page_tree_json' => '', 'page_tree_code' => '<p>x</p>'), '', 'copy', 0, $refusal);
+	pg_assert_same('', $refusal, 'no tree, nothing to refuse');
+	pg_assert_same('<p>x</p>', $kept['code']);
 }
+

@@ -56,24 +56,45 @@ function duplicate_page_tree_find_replace($json, $keywords) {
 }
 
 /**
- * Whether a copy's layout has no dynamic region the original has not, read in
- * the tree and in the code drawn from it, each of which takes the replacement
- * by itself.
+ * The tree and body code of a copy made with Find & Replace by a role below
+ * designer, as the content save would write them: the replaced tree merged
+ * onto the original's through pg_designer_merge_restricted_tree() (code nodes
+ * restored, markers and PHP open tags defused, a changed dynamic region
+ * refused), then the body drawn from the merged tree. `$refusal` is set and
+ * the rest is empty when the merge refuses the copy.
  *
- * @param array  $row  the original's page row
- * @param string $tree_json the copy's
- * @param string $tree_code the copy's
- * @return bool
+ * @param array  $row          the original's page row
+ * @param string $replaced_json the copy's tree after the replacement
+ * @param string $page_name
+ * @param int    $style_id
+ * @param string $refusal      out: the message of a refused copy, else ''
+ * @return array json, code
  */
-function pg_duplicate_page_regions_kept($row, $tree_json, $tree_code) {
+function pg_duplicate_page_restricted_tree($row, $replaced_json, $page_name, $style_id, &$refusal) {
 
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
 
-    $stored = json_decode((string) ($row['page_tree_json'] ?? ''), true);
-    $copied = json_decode((string) $tree_json, true);
+    $refusal = '';
+    $stored   = json_decode((string) ($row['page_tree_json'] ?? ''), true);
+    $replaced = json_decode((string) $replaced_json, true);
 
-    return _pg_dm_regions_kept(is_array($stored) ? $stored : array(), is_array($copied) ? $copied : array())
-        && _pg_dm_regions_kept(array('code' => (string) ($row['page_tree_code'] ?? '')), array('code' => (string) $tree_code));
+    // A page with no stored tree of its own (a classic one) has nothing to
+    // merge onto; its copy is left as the replacement made it.
+    if (!is_array($stored) || !is_array($replaced)) {
+        return array('json' => (string) $replaced_json, 'code' => (string) ($row['page_tree_code'] ?? ''));
+    }
+
+    $merged = pg_designer_merge_restricted_tree($stored, $replaced, $refusal);
+
+    if ($refusal !== '') {
+        return array('json' => '', 'code' => '');
+    }
+
+    $abc = (string) db_value("SELECT additional_body_classes FROM style WHERE style_id = '" . (int) $style_id . "' LIMIT 1");
+
+    return array(
+        'json' => pg_designer_tree_encode($merged),
+        'code' => generate_style_code_from_tree($merged, (string) $page_name, $abc));
 }
 
 /**
@@ -364,10 +385,23 @@ function duplicate_page($request) {
 
         $page_tree_json = duplicate_page_tree_find_replace($page_tree_json, $request['find_replace_keywords']);
 
-        // A replacement by a role below designer leaves the copy the dynamic
-        // regions of the original, as their save of a page does.
-        if (((int) $user['role'] > 1) && !pg_duplicate_page_regions_kept($row, $page_tree_json, $page_tree_code)) {
-            return error_response($original_page_name . ': ' . pg_designer_region_refusal(false));
+        // A copy made with Find & Replace by a role below designer goes through
+        // the content save's own rules, as a save by that role does
+        // (pg_designer_merge_restricted_tree() against the original's tree):
+        // a code node (custom_php, custom_html, a shared component) comes back
+        // from the original, so a replacement cannot turn text into code; a
+        // render marker or a PHP open tag in the replaced text is defused; and
+        // a dynamic region added, moved or changed refuses the copy. The body
+        // is then drawn from that tree, not carried from a string the
+        // replacement also touched. A designer's copy, and any copy made
+        // without Find & Replace, is byte for byte as it was.
+        if (((int) $user['role'] > 1) && ($page_tree_json !== '')) {
+            $gated = pg_duplicate_page_restricted_tree($row, $page_tree_json, $page_name, (int) $page_style, $refusal);
+            if ($refusal !== '') {
+                return error_response($original_page_name . ': ' . $refusal);
+            }
+            $page_tree_json = $gated['json'];
+            $page_tree_code = $gated['code'];
         }
     }
 
