@@ -25,7 +25,7 @@ module: order_refund_attempts
 
 ## What do the readers of order_refunds show in between?
 - Sums per order (referral report and commission, ERP till and settlement): without this refund; right again after the resend. No report sums the table by day.
-- The buyer's order timeline and Google Analytics leave a row of 0 out. A refund already sent to Analytics, Xero or QuickBooks stays there.
+- The buyer's order timeline and Google Analytics leave a row of 0 out. A refund already sent to Analytics stays there; Xero and QuickBooks take theirs back and make it again after the resend (`api/accounting-sync-changes.md`).
 - Readers of the noted lines (units to send, order list, points, proofs, booked places) still count the lines as given back.
 
 Tests: `tests/order_refund_attempts_test.php`, `tests/payment_stripe_webhook_test.php`, `tests/payment_paypal_webhook_test.php`. Related: docs/memory/commerce/order-refund-attempts.md, docs/memory/commerce/payment-callback-known-refund.md

@@ -28,6 +28,6 @@ module: contact_account
 - An account of a deleted contact that shares the number with a second one is undecided, and its notice offers "Link the contact", which is refused as there is no contact. "Not this contact's" on one of them settles both.
 - An account moved by a merge gets no `contact_link` line, so its day stays the one it was opened. The card names it; it matters only for a second account of the merged contact under a kept number that was given again.
 
-Not tried: a checkout by a signed-in member, Paraşüt, İşbaşı, QuickBooks and Xero (read alone).
+Not tried: a checkout by a signed-in member, Paraşüt and İşbaşı (read alone). Xero and QuickBooks: `commerce/accounting-after-december-hunt.md`.
 
 Related: docs/memory/erp/erp-account-contact-holder.md, docs/memory/erp/erp-account-contact-link.md, docs/memory/core/contact-merge-earlier-holder.md
