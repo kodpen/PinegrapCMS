@@ -15030,7 +15030,7 @@
     "This quote was valid until {var:1}. Please ask us for a new one.": "Ce devis était valable jusqu’au {var:1}. Demandez-nous-en un nouveau.",
     "This range holds more than {var:1} messages. Choose a shorter range.": "Cette plage contient plus de {var:1} messages. Choisissez une plage plus courte.",
     "This range is already over.": "Cette plage est déjà passée.",
-    "This rate is right today": "Ce taux est valable aujourd'hui",
+    "This rate is right today": "Ce taux est valable aujourd’hui",
     "This reaches {var:1} records; one bulk change takes at most {var:2}. Narrow it (a group, a word of the name, only the empty ones) or propose it in parts.": "Enregistrements touchés : {var:1} ; un changement en masse en prend au plus {var:2}. Restreignez-le (un groupe, un mot du nom, seulement les vides) ou proposez-le en plusieurs parties.",
     "This reaches {var:1} records; one card takes at most {var:2}. Narrow it, by a due date or a channel, and propose it in parts.": "Ceci touche {var:1} enregistrements ; une carte en accepte au plus {var:2}. Réduisez la sélection, par une échéance ou un canal, et proposez par parties.",
     "This ready text works on each record of a list. Change “Kind of job” to “Over a list” and choose the records? Cancel keeps “One job”; then name the record in the instruction.": "Ce texte prêt agit sur chaque enregistrement d’une liste. Passer « Type de tâche » à « Sur une liste » et choisir les enregistrements ? Annuler garde « Un travail » ; nommez alors l’enregistrement dans l’instruction.",
