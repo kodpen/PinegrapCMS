@@ -58,7 +58,9 @@ function erp_order_other_person($order)
 {
     $contact_id = (int) ($order['contact_id'] ?? 0);
 
-    if ($contact_id <= 0) {
+    // A number somebody else had when the order was placed: today's card is
+    // not the card of the order's customer.
+    if (($contact_id <= 0) || !pg_contact_since_holds($contact_id, (int) ($order['order_date'] ?? 0))) {
         return array();
     }
 

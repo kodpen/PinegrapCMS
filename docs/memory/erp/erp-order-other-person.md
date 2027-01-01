@@ -7,7 +7,7 @@ module: order_billing
 ## Which order waits?
 - One whose billing name is another person's than the contact card's, with no company on the order, while the invoice would go to the customer's own account, there already or opened by the invoice itself. Before, the order of Jane Doe was invoiced by itself to John Smith's firm (#24009).
 - Architect (2027-01-01): it waits, on the ground of the owner's decision of 2026-10-23 (warn and hold, #1307, `erp-order-tax-number-difference.md`): no invoice goes out by itself to somebody other than the order says.
-- An order bound to another account (`orders.erp_account_id`) does not wait; one bound to the customer's own account ("Put it on my account") does. An order whose account cannot be told is refused for that, as before.
+- An order bound to another account (`orders.erp_account_id`) does not wait; one bound to the customer's own account ("Put it on my account") does. An order whose account cannot be told is refused for that, as before; one older than the contact its number stands for now (`core/contact-number-since.md`) is not compared with today's card.
 - The names are compared by `pg_order_billing_from_contact()`, the rule of `commerce/order-preview-asks-billing-rule.md`: letter case and spare spaces are no difference, nor is a card or an order that names nobody. `erp_order_names_other()` holds a company out to it and sees whether the order takes it.
 - Open (owner): whether such an order carries the card's tax number at all (`commerce/order-own-tax-number.md`).
 
