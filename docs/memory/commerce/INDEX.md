@@ -106,6 +106,7 @@
 - beekeeper-year-hunt.md: Bug hunt of a beekeeper's year (2026-12-28, #23157): jars by weight, pre-order, market stall, standing order, two tax rates, gift card, year's end; the one fault fixed, what read clean, what was left
 - bicycle-shop-hunt.md: Bug hunt of one week in a bicycle shop that sells, rents by the hour and repairs (2026-12-28, #22973): where the three meet, three faults fixed, what read clean, what was left
 - billing-asked-other-orders-hunt.md: Bug hunt of the other orders of an Order Preview that asks the billing details (2026-12-31, #24001): 3-D Secure, PayTR, tickets, pre-orders, invoice, cart reminder, API; fixed, clean, left
+- board-game-first-print-hunt.md: "Bug hunt (2027-01-01) of a game printed only if enough people order it ahead: many orders of one product over five months, both endings, year's end between money and parcel; fixed, clean, left"
 - boat-trips-hunt.md: Bug hunt of a small firm that sells boat trips (2026-12-28), first ticket to the day the wind stops the boat: review requests, cart reminders, the customer's cancel fixed; what is left [decision: decisions-made-product-432.md]
 - book-launch-hunt.md: Bug hunt of a writer who brings out a book (#19349): advance orders in pick waves, the automatic label and the Google and OpenAI feeds; what read clean and what was left
 - booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers [decision: decisions-made-schema-105.md]
@@ -828,6 +829,7 @@
 - order-documents-address.md: How the site's order documents (Order Summary widget, its e-mail, the recipients list, the legal documents) print the district and the country, and the starter's payment and arrival date labels
 - order-documents-given-by-staff.md: Contract, pre-information and KVKK consent accepted by staff in a "Log in as User" session (#20751): order_documents.source and consent_log say panel, no IP; who the staff was [decision: here]
 - order-emails-hunt.md: The bug hunt of the e-mails an order sends its customer (2026-12-02, PR #12964): eight faults fixed, the e-mails rendered on a sandbox at 600 and 390 px, what read clean, what was left
+- order-estimate-too-early.md: Which estimated ship and delivery day a buyer is not told: one before the day a put-off pre-order can leave, or before the day the address was sent; where it is asked, what keeps the stored dates
 - order-event-names-day.md: Where the customer reads which event, day and hour an order's line reserved: the design templates' order page and receipt e-mail, one helper for both, the classic papers (#19348)
 - order-exchange-hunt.md: Bug hunt of exchange orders and orders sent again (2026-12-28): a return's worth given twice, exchanges that never finished, money owed again after a cancel; what read clean, what was left [decision: decisions-made-product-416.md]
 - order-exchange-made.md: What an exchange order's lines cost (pg_return_exchange_order_price()): what was paid for the returned piece plus or less the variants' difference, its discount and its tax, to the cent
