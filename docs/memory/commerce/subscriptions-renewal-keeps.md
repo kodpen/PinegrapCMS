@@ -19,6 +19,9 @@ module: subscription_renewal
 ## Which tax details does it take over?
 - The ticked tax-exempt box while the exemption holds, and the VAT id with its latest check while VIES confirms it (`subscriptions-renewal-vat-id.md`), and the member state on the line (`order_items.tax_country`). Before, the amount was free of tax but the receipt and the invoice carried no reverse charge note, and the OSS report did not know the sale.
 
+## Whose contact does it carry?
+- The first order's; one that was deleted is replaced on both orders (`core/order-contact-gone.md`).
+
 ## Which answer to marketing mail does it carry?
 - The first order's, and no where the address has refused since (`order-opt-in-nobody-asked.md`).
 
