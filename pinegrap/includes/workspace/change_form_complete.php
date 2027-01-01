@@ -248,6 +248,10 @@ function ws_change_form_complete_warning($action, $record, $values)
         $lines[] = lang('An automation flow e-mails the visitor.');
     }
 
+    if ($sends['fee_page']) {
+        $lines[] = lang('The e-mail of the fee\'s product goes to the visitor.');
+    }
+
     if ($lines) {
         array_unshift($lines, lang('Completing it writes to people.'));
     }

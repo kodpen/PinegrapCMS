@@ -5399,6 +5399,7 @@
     "The e-mail is on its way again.": "El correo vuelve a estar en camino.",
     "The e-mail is on its way.": "El correo está en camino.",
     "The e-mail of subscription {var:1} could not be prepared: {var:2}": "No se pudo preparar el correo de la suscripción {var:1}: {var:2}",
+    "The e-mail of the fee's product goes to the visitor.": "El correo electrónico del producto de la tarifa se envía al visitante.",
     "The e-mail reminder of task {var:1} could not be sent.": "No se pudo enviar el recordatorio por correo de la tarea {var:1}.",
     "The e-mail still holds {var:1} sample photo(s) of a ready design: put your own pictures in the design before it is sent.": "El correo aún contiene {var:1} foto(s) de ejemplo de un diseño predefinido: ponga sus propias imágenes en el diseño antes de enviarlo.",
     "The e-mail that tells the customer that the order stands could not be sent. Tell the customer yourself.": "No se pudo enviar el correo que comunica al cliente que el pedido sigue en pie. Avísele usted.",
