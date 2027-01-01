@@ -61,3 +61,58 @@ function test_person_leave_hunt_somebody_gone_is_never_the_writer()
 	pg_assert_same(array(1), $out['nobody'], 'nobody named: the writer, as before');
 	pg_assert_same(array(9), $out['kept'], 'an item that names them already stays theirs');
 }
+
+/**
+ * Runs saves and removals of one leave over ws_leave_tell() with an inbox of
+ * its own. Person 3 is who the leave is about, 1 and 2 plan for them.
+ *
+ * @param string $steps PHP that calls $tell($actor, $before, $after) with $state(...)
+ * @return array|null the lines left unread: user id => [kind, told]
+ */
+function person_leave_hunt_test_inbox($steps)
+{
+	return pg_test_php_run('
+		define("PG_FUNCTIONS_DIR", $pg_dir);
+		$lines = array(); $next = 0;
+		function lang($text) { return is_array($text) ? $text["string"] : $text; }
+		function e($text) { return $text; }
+		function ws_meetings_ready() { return true; }
+		function ws_is_team_member($id) { return true; }
+		function ws_push_batch_done($queued) {}
+		function pg_schema_has($table, $column) { return true; }
+		function who($where) { return preg_match("/user_id = \'(\d+)\'/", $where, $match) ? (int) $match[1] : 0; }
+		function ws_inbox_delete($where) { global $lines; unset($lines[who($where)]); }
+		function ws_notify($user_id, $kind, $data) { global $lines, $next; $lines[$user_id] = array("id" => ++$next, "kind" => $kind, "actor" => $data["actor_id"], "told" => null); return $next; }
+		function db_value($sql) { global $lines; $line = $lines[who($sql)] ?? null; return ($line && ($line["kind"] === "leave_entered") && (strpos($sql, "actor_id = \'" . $line["actor"] . "\'") !== false)) ? $line["id"] : null; }
+		function db_item($sql) { global $lines; $line = $lines[who($sql)] ?? null; return ($line && (strpos($sql, "\'" . $line["kind"] . "\'") !== false)) ? array("text" => json_encode($line["told"])) : null; }
+		function db($sql) { global $lines; foreach ($lines as $id => $line) { if (strpos($sql, "VALUES (\'" . $line["id"] . "\'") !== false) { preg_match("/0, \'(.*)\', \'\d+\'\)$/s", trim($sql), $match); $lines[$id]["told"] = json_decode($match[1], true); } } }
+		require $pg_dir . "/includes/workspace/leave_told.php";
+		$state = function ($maker, $start, $end, $title = "Leave") { return array("maker" => $maker, "people" => array(3), "start" => $start, "end" => $end, "title" => $title, "note" => ""); };
+		$tell = function ($actor, $before, $after) { ws_leave_tell(array("id" => $actor), 7, $before, $after); };
+		' . $steps . '
+		echo json_encode(array("lines" => array_map(function ($line) { return array($line["kind"], $line["told"]); }, $lines)));
+	');
+}
+
+// The person's own leave, made shorter by the lead, then removed by them: no
+// one else is to hear, and the unread line about it goes all the same.
+function test_person_leave_hunt_line_goes_with_what_the_person_did()
+{
+	$out = person_leave_hunt_test_inbox('
+		$tell(2, $state(3, "2027-01-11", "2027-01-15"), $state(3, "2027-01-11", "2027-01-12"));
+		if (array_keys($lines) !== array(3)) { echo "{}"; exit(1); }
+		$tell(3, $state(3, "2027-01-11", "2027-01-12"), null);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_false(isset($out['error']), $out['error'] ?? '');
+	pg_assert_same(array(), $out['lines'], 'nothing unread of a leave they removed themselves');
+
+	$out = person_leave_hunt_test_inbox('
+		$tell(2, $state(3, "2027-01-11", "2027-01-15"), $state(3, "2027-01-11", "2027-01-12"));
+		$tell(3, $state(3, "2027-01-11", "2027-01-12"), $state(3, "2027-01-11", "2027-01-12"));');
+
+	pg_assert_same(array(3), array_keys($out['lines'] ?? array()), 'a save that changes nothing leaves the line');
+}

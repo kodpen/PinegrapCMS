@@ -116,14 +116,21 @@ function ws_leave_tell($viewer, $event_id, $before, $after)
     $news = ws_leave_news($viewer['id'], $before, $after);
     $queued = false;
 
-    if (empty($news) || !function_exists('ws_notify') || !ws_meetings_ready()) {
+    if (!function_exists('ws_notify') || !ws_meetings_ready()) {
         return;
     }
 
     $about = " AND event_id = '" . (int) $event_id . "' AND kind IN ('" . implode("','", ws_leave_kinds()) . "') AND read_at = 0";
 
-    // What the actor was told of it is answered by what they did.
-    ws_inbox_delete("user_id = '" . (int) $viewer['id'] . "'" . $about);
+    // What the actor was told of it is answered by what they did, also when
+    // nobody else is to hear of it: their own leave, which somebody changed.
+    if (($before !== null) && ($before !== $after)) {
+        ws_inbox_delete("user_id = '" . (int) $viewer['id'] . "'" . $about);
+    }
+
+    if (empty($news)) {
+        return;
+    }
 
     foreach ($news as $user_id => $kind) {
         if (!ws_is_team_member($user_id)) {
