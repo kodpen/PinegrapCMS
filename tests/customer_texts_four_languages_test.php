@@ -23,3 +23,14 @@ function test_customer_texts_yes_cancel_does_not_read_as_leave_it()
 	// the question and cancels nothing.
 	pg_assert_same('Ja, stornieren', pg_test_language_map('de')['Yes, cancel']);
 }
+
+function test_customer_texts_total_left_after_a_refund_is_no_net_price()
+{
+	// It is the total less what went back, and stands beside the tax: "HT",
+	// "Netto" and the like say a price without tax.
+	foreach (array('tr' => '~\bnet\b~iu', 'de' => '~netto~iu', 'es' => '~\bneto\b~iu', 'fr' => '~\bHT\b|\bnet\b~u') as $code => $net) {
+		$text = pg_test_language_map($code)['Net Total'];
+
+		pg_assert_false((bool) preg_match($net, $text), $code . ': ' . $text);
+	}
+}
