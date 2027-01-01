@@ -12,7 +12,7 @@ module: waf_rescue
 - A range is compared as its network (`pg_waf_unban_entry_key()`: base masked to the prefix, a mapped range as its IPv4 range), so `2001:db8:1:2:abcd::/64` finds the ban stored as `2001:db8:1:2::/64` (#17019). An address is taken normalised (`::ffff:a.b.c.d` as `a.b.c.d`), the form the offence counters are keyed on.
 - `pg_waf_unban()` (`includes/fn/waf_rescue.php`) deletes the rows, clears their offence buckets (`waf_offence_clear()`, for the given address too), reloads `waf_ip_lists(true)` and rewrites the shield (`waf_ban_shield_refresh(true)`); the script prints each removed row and writes a `log_activity` line under the user name `waf_unban.php`.
 - Each row is deleted by its entry and its source (`pg_waf_unban_delete()`): a hand-written row and an automatic ban may name the same address, and `--all` deleting by the entry alone took the hand-written one too.
-- The script answers 404 to anything but `PHP_SAPI === 'cli'`, checked before `init.php` loads; unlike `waf_ranges_job.php` it is not reachable through the general job (`PG_CRON_DISPATCH`) or by a manager.
+- The script answers 404 to anything but the command line (`pg_command_line()`), checked before `init.php` loads; unlike `waf_ranges_job.php` it is not reachable through the general job (`PG_CRON_DISPATCH`) or by a manager.
 - The single-ban e-mail names the command with the banned subject (`pg_waf_unban_command()`, `waf-ban-notice.md`).
 
 ## What does Site Settings › Firewall and HTTPS refuse?

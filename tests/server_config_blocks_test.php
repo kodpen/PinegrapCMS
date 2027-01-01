@@ -233,7 +233,7 @@ function test_server_config_blocks_nginx_static_location()
 
 	pg_assert_true(is_int($deny) && is_int($static) && ($deny < $static), 'after the deny rules');
 	pg_assert_true(is_int($router) && ($static < $router), 'before the router location');
-	pg_assert_true((bool) preg_match('/location ~\* \^\/\.\+[^{]*\{[^}]*gzip on;[^}]*expires 7d;[^}]*try_files \$uri \/pinegrap\/router\.php;[^}]*\}/', $sample), 'gzip, expires and the router fallback in the static location');
+	pg_assert_true((bool) preg_match('/location ~\* \^\/\.\+[^{]*\{[^}]*gzip on;[^}]*expires 7d;[^}]*try_files \$uri \/pinegrap\/router\.php\$is_args\$args;[^}]*\}/', $sample), 'gzip, expires and the router fallback in the static location');
 	pg_assert_false((bool) preg_match('/^gzip on;/m', $sample), 'gzip not switched on for the whole server');
 }
 
@@ -269,4 +269,58 @@ function test_server_config_blocks_iis_webp_mime_map()
 	// The shipped web-root web.config carries it too.
 	$shipped = (string) file_get_contents(dirname(__DIR__) . '/web.config');
 	pg_assert_true((bool) preg_match('/<mimeMap fileExtension="\.webp" mimeType="image\/webp" \/>/', $shipped), 'web-root web.config');
+}
+
+// The dot file rule refuses .well-known as well, so the section that opens it
+// again stands below that rule: in a new file, in one that has the rule from
+// an older version, and in one that gets both at once.
+function test_server_config_blocks_apache_well_known_stays_open()
+{
+	$router = "RewriteEngine on\n\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule . pinegrap/router.php [L]\n";
+	$hidden = '';
+
+	foreach (pg_server_config_blocks('apache') as $block) {
+		if ($block['key'] === 'hidden') {
+			$hidden = $block['snippet'];
+		}
+	}
+
+	$files = array(
+		'default' => pg_server_config_default('apache'),
+		'older file' => server_config_blocks_test_repair($hidden . "\n\n" . $router, 'apache'),
+		'bare file' => server_config_blocks_test_repair($router, 'apache')
+	);
+
+	foreach ($files as $name => $file) {
+		pg_assert_same(1, preg_match_all('/<Files "\.well-known">/', $file), $name . ': once');
+		pg_assert_true((int) strpos($file, '<FilesMatch "(^\\.|') < (int) strpos($file, '<Files ".well-known">'), $name . ': below the dot file rule');
+		pg_assert_same($file, server_config_blocks_test_repair($file, 'apache'), $name . ': a repair adds nothing more');
+	}
+}
+
+// Apache gives PHP-FPM every header but Authorization. A line of the
+// operator's own that does, in any of its usual forms, counts as present; one
+// that is commented out does not.
+function test_server_config_blocks_apache_authorization_reaches_php()
+{
+	$detect = '';
+
+	foreach (pg_server_config_blocks('apache') as $block) {
+		if ($block['key'] === 'authorization') {
+			$detect = $block['detect'];
+		}
+	}
+
+	pg_assert_true($detect !== '', 'the block is there');
+
+	if ($detect === '') {
+		return;
+	}
+
+	pg_assert_true(strpos(pg_server_config_default('apache'), "\n    SetEnvIfNoCase ^Authorization$ \"(.+)\" HTTP_AUTHORIZATION=$1\n") !== false, 'in the default');
+
+	foreach (array('CGIPassAuth On', 'RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]', '  SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1') as $own) {
+		pg_assert_same(1, preg_match($detect, "RewriteEngine on\n" . $own . "\n"), $own);
+		pg_assert_same(0, preg_match($detect, "RewriteEngine on\n# " . $own . "\n"), 'commented out: ' . $own);
+	}
 }

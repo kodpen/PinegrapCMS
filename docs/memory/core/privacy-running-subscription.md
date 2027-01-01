@@ -6,7 +6,7 @@ module: subscription_first_orders, privacy_retention, privacy_gift_recipients
 
 ## Why is the first order of a subscription not like any other old order?
 - Each renewal copies the buyer, the bill and the recipient of the first order (`commerce/subscriptions-renewal.md`), however old that is. Emptied, the card is charged and the order is one of "Deleted customer" with no address, no account and no customer.
-- `includes/fn/subscription_first_orders.php` is the one place that is asked. Running: active, past due or paused (a resume charges it again).
+- `includes/fn/subscription_first_orders.php` is the one place that is asked. Running: active, past due or paused (a resume charges it again), and a PayPal recurring profile that is on (#24243).
 
 ## What do the retention rules do?
 - `orders` leaves the first order of a running subscription, `contacts` the customer of one: skip reason `subscription`, "Running subscription". Once it is cancelled or ended the next pass takes them.

@@ -153,8 +153,42 @@ function test_docker_nginx_php_takes_path_info()
 
 	// try_files resets $fastcgi_path_info, so it is kept in a variable first.
 	$kept = array_search('set $pinegrap_path_info $fastcgi_path_info;', $directives, true);
-	$try = array_search('try_files $fastcgi_script_name /pinegrap/router.php;', $directives, true);
+	$try = array_search('try_files $fastcgi_script_name /pinegrap/router.php$is_args$args;', $directives, true);
 
 	pg_assert_true(is_int($kept) && is_int($try) && ($kept < $try), 'path info kept before try_files');
 	pg_assert_contains('fastcgi_param PATH_INFO $pinegrap_path_info;', $directives);
+}
+
+// try_files hands the request on without its query unless the last address
+// names it: a picture's ?w=, a feed's ?rss=true and a record's ?r= are lost.
+function test_docker_nginx_router_gets_the_query()
+{
+	foreach (array('docker/nginx.conf' => docker_nginx_test_conf(), 'the sample' => pg_server_config_default('nginx')) as $name => $text) {
+		$rules = preg_grep('/^try_files .*router\.php/', docker_nginx_test_directives($text));
+
+		pg_assert_true(count($rules) >= 2, $name . ' sends missing files to the router');
+
+		foreach ($rules as $rule) {
+			pg_assert_true((bool) preg_match('/router\.php\$is_args\$args;$/', $rule), $name . ': ' . $rule);
+		}
+	}
+}
+
+// The sample cannot know the site's fastcgi_pass, so it shows the PHP location
+// in its comments: the image's own, but for where PHP listens.
+function test_docker_nginx_sample_shows_the_php_location()
+{
+	$conf = docker_nginx_test_directives(docker_nginx_test_conf());
+	$image = array_slice($conf, (int) docker_nginx_test_php_location($conf));
+	$image = array_slice($image, 0, (int) array_search('}', $image, true) + 1);
+
+	$sample = (string) pg_server_config_default('nginx');
+	$shown = docker_nginx_test_directives(preg_replace('/^# ?/m', '', (string) strstr($sample, '# location ~ \.php(/|$) {')));
+
+	$listens = function ($line) {
+		return (strpos($line, 'fastcgi_pass ') === 0) ? 'fastcgi_pass' : $line;
+	};
+
+	pg_assert_true(count($image) > 5, 'the image has one');
+	pg_assert_same(array_map($listens, $image), array_map($listens, $shown));
 }

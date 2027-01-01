@@ -155,6 +155,14 @@
         return !!(box && box.getAttribute('data-ready'));
     }
 
+    // Whether the open notice is on the screen: a content blocker may hide it
+    // with a style rule while its script runs, and it then has no box.
+    function noticeShown(doc) {
+        var card = doc.getElementById('pg-cc-card');
+
+        return !!(card && !card.hidden && card.getClientRects().length);
+    }
+
     // Whether the visitor's stored answer allows marketing: the pg_consent
     // cookie as pg_consent.js writes it ("1" then ".m1" among the answers).
     function marketingAllowed(cookie) {
@@ -281,7 +289,7 @@
         };
     }
 
-    var api = { distance: distance, order: order, formatKm: formatKm, nearOffered: nearOffered, arrange: arrange, fold: fold, matches: matches, phoneParts: phoneParts, nearBounds: nearBounds, marketingAllowed: marketingAllowed, noticeRuns: noticeRuns, gate: gate, whenAllowed: whenAllowed, pictureFolder: pictureFolder, libraryLoader: libraryLoader };
+    var api = { distance: distance, order: order, formatKm: formatKm, nearOffered: nearOffered, arrange: arrange, fold: fold, matches: matches, phoneParts: phoneParts, nearBounds: nearBounds, marketingAllowed: marketingAllowed, noticeRuns: noticeRuns, noticeShown: noticeShown, gate: gate, whenAllowed: whenAllowed, pictureFolder: pictureFolder, libraryLoader: libraryLoader };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = api;
@@ -638,17 +646,27 @@
             ask.style.maxWidth = '90%';
             var open = el('button', 'btn btn-primary w-100 text-wrap', t('Show the map'));
             open.type = 'button';
+
+            var blocked = t('The map cannot be shown: something in your browser, an ad blocker for example, stops the cookie settings from opening.');
+            var line = el('p', 'small text-body-secondary mb-0', asks
+                ? t('The map shows once you allow marketing in the cookie settings.')
+                : blocked);
+
+            line.setAttribute('role', 'status');
             open.addEventListener('click', function () {
                 notice.click();
+
+                if (!noticeShown(root.document)) {
+                    line.textContent = blocked;
+                    ask.removeChild(open);
+                }
             });
 
             if (asks) {
                 ask.appendChild(open);
             }
 
-            ask.appendChild(el('p', 'small text-body-secondary mb-0', asks
-                ? t('The map shows once you allow marketing in the cookie settings.')
-                : t('The map cannot be shown: something in your browser, an ad blocker for example, stops the cookie settings from opening.')));
+            ask.appendChild(line);
             picture.appendChild(ask);
         }
 

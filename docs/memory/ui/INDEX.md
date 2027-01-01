@@ -168,6 +168,7 @@
 - client-list-turkish-search.md: Turkish search of lists searched in the browser (the list table driver's browser mode): the rule of pgListTurkishMatch(), the fold of I, İ, ı and i [decision: decisions-made-product-10.md]
 - code-editor-escape-in-dialogs.md: Escape inside a code editor that sits in a dialog: an Escape the editor used (completion list, search panel, full window) stops at the editor; only a free one closes the dialog
 - code-field-keyboard-exit.md: Leaving a code field from the keyboard: Tab indents, Ctrl+M (Mac Shift+Alt+M) switches Tab to moving focus, the hint line under an editable field and its aria-describedby
+- colours-not-told-apart-hunt.md: Bug hunt as somebody who cannot tell colours apart or uses a Windows contrast theme: which screens were walked in which setting, what was fixed, what read clean, what was left
 - combobox-native-size.md: Why the posted select behind a pg_fields.js combobox is pinned to 1px with !important, and the inline width:100% it overrides (#5558)
 - command-palette-chips.md: Which screens and settings the panel's Ctrl+K box offers a viewer (the main-menu entry's gate), how typed text matches their names and keys, their order, Enter, fast typing and reopening
 - command-palette-full-name.md: Panel search box (Ctrl+K): a contact's first and last name typed together find the contact and their orders; word order, doubled spaces, a NULL half, what it costs
@@ -307,6 +308,7 @@
 - dashboard-v2-ai-card-claude-off.md: Dashboard Assistant card while Claude is not connected: the pitch alone or the notice above questions, proposals and the field Ask the assistant; the agent note while no application agent is active [decision: decisions-made-panel-13.md]
 - dashboard-v2-ai-card-digest.md: The daily digest on the dashboard's Assistant card (DD3): its states in words, where a line opens, Ask about it and Open it, Pinegrap AI's picture, who sees what [decision: decisions-made-product-500.md]
 - dashboard-v2-ai-card-drawing.md: The drawing of the dashboard Assistant card's redraw: one sheet of six boards in the product's own markup and stylesheets, what each board holds, how the pictures are made [decision: decisions-made-product-500.md]
+- dashboard-v2-ai-card-states.md: The dashboard Assistant card's two states, an assistant ready or none: what decides it, the header chip, "Waiting for you" as one list, the four tiles and where their buttons open [decision: here]
 - dashboard-v2-ai-card.md: Dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js): Claude connected or not, proposals, a job for Claude, the field "Ask the assistant" opening the docked panel [decision: decisions-made-panel-13.md, decisions-made-panel-9.md, decisions-made-product-500.md]
 - dashboard-v2-bookings-card.md: New dashboard Bookings card (DG9): the agenda's scope and readiness as its gate, today's bookings (six, from the first not over), the requested count from today on, tags and links
 - dashboard-v2-brief.md: The old dashboard's brief on the new dashboard (#6431): placement in the greeting card, v2 wording and hour, the phone box, the Top section switch, pg_dash_brief.js [decision: here]

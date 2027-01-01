@@ -63,5 +63,5 @@ function test_cross_site_request_refused_by_token_less_json_endpoints()
 	$slots = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_slots.php');
 	$check = strpos($slots, 'if (pg_request_cross_site($_SERVER))');
 	pg_assert_true($check !== false, 'booking_slots.php checks');
-	pg_assert_true(($check !== false) && ($check < strpos($slots, "\$request = json_decode((string) file_get_contents('php://input'")), 'booking_slots.php checks before reading the body');
+	pg_assert_true(($check !== false) && ($check < strpos($slots, "file_get_contents('php://input'")), 'booking_slots.php checks before reading the body');
 }

@@ -4,9 +4,10 @@
  *
  * Tests for the new dashboard's Assistant card
  * (includes/dashboard/v2/cards/ai.php): chip texts and order, where a
- * proposal opens, a change's name, the card when Claude is not connected,
- * the field "Ask the assistant", the talk's newest line under it and the
- * job box.
+ * proposal opens, a change's name, which assistant the head's chip names,
+ * what waits for the person as one list, the four ways while no assistant
+ * works, the field "Ask the assistant", the talk's newest line under it and
+ * the job box.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -87,22 +88,6 @@ function test_dashboard_v2_ai_asked_by_a_job()
 	pg_assert_same(array(), pg_dashboard_v2_ai_asked_chips(array(), array(), $types));
 }
 
-function test_dashboard_v2_ai_offline()
-{
-	$all = pg_dashboard_v2_ai_offline(true, true);
-	pg_assert_same(false, $all['connected'], 'not connected');
-	pg_assert_same(array('settings_workspace_assistants.php#pgset-ws-claude', 'api_settings.php'), array_column($all['buttons'], 'url'), 'both buttons');
-	pg_assert_same('', $all['ask'], 'no line for somebody who connects it');
-
-	$manager = pg_dashboard_v2_ai_offline(false, true);
-	pg_assert_same(array('api_settings.php'), array_column($manager['buttons'], 'url'), 'Connections only');
-
-	$member = pg_dashboard_v2_ai_offline(false, false);
-	pg_assert_same(array(), $member['buttons'], 'no buttons');
-	pg_assert_true($member['ask'] !== '', 'who connects it');
-	pg_assert_true($member['note'] !== '', 'the MCP note for everyone');
-}
-
 function test_dashboard_v2_ai_summary_lines()
 {
 	pg_assert_same(array('3 orders wait to be shipped', 'Task #12 is late', 'Two comments wait'), pg_dashboard_v2_ai_summary_lines("- 3 orders wait to be shipped\n\n2) Task #12 is late\r\n• Two comments wait\nA fourth line"), 'list markers dropped, empty lines left out, three kept');
@@ -164,6 +149,8 @@ function dashboard_v2_ai_talk_node($script)
 function dashboard_v2_ai_parts($overrides = array())
 {
 	return array_merge(array(
+		'chip'         => array('text' => 'Pinegrap AI · ready', 'tone' => 'good', 'avatar' => '/pg/ai.svg', 'avatar_kind' => ''),
+		'claude'       => true,
 		'chips'        => array(),
 		'questions'    => array(),
 		'talk'         => null,
@@ -188,26 +175,6 @@ function dashboard_v2_ai_talk_line($html, $mine = false, $time = '15:24')
 	return array('id' => 9, 'mine' => $mine, 'quiet' => false, 'html' => $html, 'time' => $time, 'day' => '2026-12-15', 'day_label' => 'Today', 'place' => 'Dashboard');
 }
 
-/**
- * Every filled (main) button in a card's data.
- */
-function dashboard_v2_ai_main_buttons($data)
-{
-	$main = 0;
-
-	foreach ((array) ($data['buttons'] ?? array()) as $button) {
-		$main += !empty($button['main']) ? 1 : 0;
-	}
-
-	foreach (array('notice', 'agent') as $part) {
-		if (!empty($data[$part]['button']['main'])) {
-			$main++;
-		}
-	}
-
-	return $main;
-}
-
 function test_dashboard_v2_ai_agent_active()
 {
 	pg_assert_same(false, pg_dashboard_v2_ai_agent_active(array()), 'no agents');
@@ -218,68 +185,144 @@ function test_dashboard_v2_ai_agent_active()
 	pg_assert_same(true, pg_dashboard_v2_ai_agent_active(array(array('kind' => 'app', 'status' => 'active'))), 'an active application agent');
 }
 
-function test_dashboard_v2_ai_off_with_an_assistant()
+function test_dashboard_v2_ai_ready_ones()
 {
-	$data = pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('talk' => dashboard_v2_ai_talk_part(), 'agent_active' => true)));
+	$agents = array(
+		array('id' => 4, 'kind' => 'claude', 'status' => 'active', 'name' => 'Claude'),
+		array('id' => 7, 'kind' => 'model', 'status' => 'active', 'name' => 'Atlas'),
+		array('id' => 8, 'kind' => 'app', 'status' => 'paused', 'name' => 'Asleep'),
+		array('id' => 9, 'kind' => 'app', 'status' => 'active', 'name' => 'Stock agent'),
+	);
 
-	pg_assert_same(false, $data['connected'], 'not connected');
-	pg_assert_same('Claude · not connected', $data['chip']['text'], 'the head chip names Claude');
-	pg_assert_true(!isset($data['title']), 'no pitch title');
-	pg_assert_same('Claude is not connected', $data['notice']['title'], 'one notice');
-	pg_assert_same('ai', $data['talk']['assistant'], 'the field is drawn');
-	pg_assert_true(!array_key_exists('job', $data) && !array_key_exists('no_job', $data), 'no job box');
-	pg_assert_true(!array_key_exists('digest', $data), 'no digest');
-	pg_assert_true(!array_key_exists('agent', $data), 'an active agent: no agent note');
+	pg_assert_same(array('ai' => 'Pinegrap AI', 'model:7' => 'Atlas', 'agent:9' => 'Stock agent'),
+		pg_dashboard_v2_ai_ready_ones(array('ai' => 'Pinegrap AI', 'model:7' => 'Atlas'), $agents), 'the talks\' assistants, then the active application agents');
+	pg_assert_same(array('agent:9' => 'Stock agent'), pg_dashboard_v2_ai_ready_ones(array(), $agents), 'an agent alone is an assistant that works');
+	pg_assert_same(array(), pg_dashboard_v2_ai_ready_ones(array(), array_slice($agents, 0, 3)), 'Claude\'s row, a model\'s and a paused agent are none');
 }
 
-function test_dashboard_v2_ai_off_with_nothing()
+function test_dashboard_v2_ai_named_one()
 {
-	$pitch = pg_dashboard_v2_ai_offline(true, true);
-	$data = pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts());
+	$ready = array('ai' => 'Pinegrap AI', 'claude' => 'Claude', 'model:7' => 'Atlas', 'agent:9' => 'Stock agent');
+	$all = array('ai', 'claude', 'model:7');
 
-	foreach (array('title', 'text', 'ask', 'buttons', 'note') as $key) {
-		pg_assert_same($pitch[$key], $data[$key], 'the pitch as today: ' . $key);
+	pg_assert_same(array('key' => 'claude', 'able' => true), pg_dashboard_v2_ai_named_one($ready, $all, 'claude'), 'the digest\'s writer');
+	pg_assert_same(array('key' => 'ai', 'able' => true), pg_dashboard_v2_ai_named_one($ready, $all, ''), 'no digest: the first');
+	pg_assert_same(array('key' => 'ai', 'able' => true), pg_dashboard_v2_ai_named_one($ready, $all, 'model:99'), 'a writer that is gone: the first');
+	pg_assert_same(array('key' => 'claude', 'able' => true), pg_dashboard_v2_ai_named_one($ready, array('claude', 'model:7'), 'ai'), 'a writer that lacks something: the first that lacks nothing');
+	pg_assert_same(array('key' => 'agent:9', 'able' => true), pg_dashboard_v2_ai_named_one(array('ai' => 'Pinegrap AI', 'agent:9' => 'Stock agent'), array(), 'ai'), 'an agent before an assistant that lacks something');
+	pg_assert_same(array('key' => 'ai', 'able' => false), pg_dashboard_v2_ai_named_one(array('ai' => 'Pinegrap AI'), array(), 'ai'), 'switched on alone');
+	pg_assert_same(array('key' => 'ai', 'able' => false), pg_dashboard_v2_ai_named_one(array('ai' => 'Pinegrap AI', 'claude' => 'Claude'), array(), 'claude'), 'two that lack something: the first, whoever writes the digest');
+	pg_assert_same(array('key' => '', 'able' => false), pg_dashboard_v2_ai_named_one(array(), array(), 'ai'), 'none');
+}
+
+function test_dashboard_v2_ai_head_chip()
+{
+	$chip = pg_dashboard_v2_ai_head_chip('Atlas', array('avatar' => '/pg/atlas.png', 'avatar_kind' => 'agent'));
+	pg_assert_same(array('text' => 'Atlas · ready', 'tone' => 'good', 'name' => 'Atlas', 'avatar' => '/pg/atlas.png', 'avatar_kind' => 'agent'), $chip, 'its name, its face, the good tone');
+	pg_assert_same(array('text' => 'Atlas · not ready', 'tone' => '', 'name' => 'Atlas', 'avatar' => '/pg/atlas.png', 'avatar_kind' => 'agent'), pg_dashboard_v2_ai_head_chip('Atlas', array('avatar' => '/pg/atlas.png', 'avatar_kind' => 'agent'), false), 'on but lacking something: no tone, the same face');
+	pg_assert_same(array('text' => 'No assistant', 'tone' => ''), pg_dashboard_v2_ai_head_chip('', array()), 'none: no tone, no face');
+}
+
+/**
+ * So many chips of one kind, the newest last.
+ */
+function dashboard_v2_ai_some_chips($kind, $count)
+{
+	$chips = array();
+
+	for ($i = 1; $i <= $count; $i++) {
+		$chips[] = array('kind' => $kind, 'text' => $kind . ' ' . $i, 'url' => 'workspace.php?channel=1&message=' . $i, 'time' => $i);
 	}
-	pg_assert_true(!isset($data['notice']), 'no notice beside the pitch');
-	pg_assert_true(!isset($data['talk']), 'no field without a talk to ask into');
-	pg_assert_same('Workspace agents', $data['agent']['title'], 'then the agent note');
 
-	$agent = pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('agent_active' => true)));
-	pg_assert_true(!isset($agent['agent']), 'no note while an agent is active');
-	pg_assert_same($pitch['title'], $agent['title'], 'the pitch still');
+	return $chips;
 }
 
-function test_dashboard_v2_ai_off_with_chips()
+function test_dashboard_v2_ai_waiting()
 {
-	$question = pg_dashboard_v2_ai_question_chips(array(array('question' => 'Which one?', 'asker' => array('name' => 'Architect'), 'url' => 'agent_question.php?id=1', 'created_at' => 5)));
-	$change = array(pg_dashboard_v2_ai_chip('change', 'H1', 'workspace.php?channel=1&message=2', 9));
+	$changes = dashboard_v2_ai_some_chips('change', 7);
+	$questions = dashboard_v2_ai_some_chips('question', 2);
+	$both = pg_dashboard_v2_ai_waiting($changes, $questions, true);
 
-	$asked = pg_dashboard_v2_ai_off_data(false, false, dashboard_v2_ai_parts(array('questions' => $question)));
-	pg_assert_same('Claude is not connected', $asked['notice']['title'], 'a question: the notice');
-	pg_assert_same(1, count($asked['questions']['chips']), 'the question under it');
-	pg_assert_true(!isset($asked['title']), 'no pitch');
-	pg_assert_true(!isset($asked['talk']), 'no field without a talk to ask into');
+	pg_assert_same('Waiting for you · 9', $both['title'], 'one title with both counted');
+	pg_assert_same(array('question 2', 'question 1', 'change 7', 'change 6'), array_column($both['chips'], 'text'), 'questions first, each the newest first, four in all');
+	pg_assert_same('2 questions, 7 proposals · 5 more in the Workspace', $both['count'], 'how many of each, and how many do not fit');
 
-	$proposed = pg_dashboard_v2_ai_off_data(false, false, dashboard_v2_ai_parts(array('chips' => $change)));
-	pg_assert_same(1, count($proposed['proposals']['chips']), 'a proposal under the notice');
-	pg_assert_same('', $proposed['proposals']['none'], 'no "nothing waiting" line while Claude is off');
+	$fits = pg_dashboard_v2_ai_waiting(dashboard_v2_ai_some_chips('task', 1), dashboard_v2_ai_some_chips('question', 1), true);
+	pg_assert_same('1 question, 1 proposal', $fits['count'], 'all fit: no second half');
+
+	pg_assert_same('4 proposals', pg_dashboard_v2_ai_waiting(dashboard_v2_ai_some_chips('change', 4), array(), true)['count'], 'no question: not named');
+	pg_assert_same('5 questions · 1 more in the Workspace', pg_dashboard_v2_ai_waiting(array(), dashboard_v2_ai_some_chips('question', 5), true)['count'], 'no proposal: not named');
+
+	pg_assert_same(array('none' => 'Nothing is waiting for you.'), pg_dashboard_v2_ai_waiting(array(), array(), true), 'nothing waits: one line');
+	pg_assert_same(null, pg_dashboard_v2_ai_waiting(array(), array(), false), 'and none of it while no assistant works');
 }
 
-function test_dashboard_v2_ai_on_as_today()
+function test_dashboard_v2_ai_on()
 {
 	$data = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('agent_active' => true, 'talk' => dashboard_v2_ai_talk_part())));
 
-	pg_assert_same(array('connected', 'chip', 'proposals', 'questions', 'digest', 'job', 'no_job', 'talk'), array_keys($data), 'the data: the field in the chat\'s place');
-	pg_assert_same(true, $data['connected'], 'connected');
-	pg_assert_same('Claude · connected', $data['chip']['text'], 'the chip');
-	pg_assert_true($data['proposals']['none'] !== '', 'nothing waiting is said while Claude is ready');
+	pg_assert_same(array('ready', 'chip', 'waiting', 'digest', 'job', 'no_job', 'talk'), array_keys($data), 'the data');
+	pg_assert_same(true, $data['ready'], 'an assistant works');
+	pg_assert_same('Pinegrap AI · ready', $data['chip']['text'], 'the chip');
+	pg_assert_same('Nothing is waiting for you.', $data['waiting']['none'], 'nothing waiting is said');
 	pg_assert_same(3, $data['job']['channel_id'], 'the job box');
 	pg_assert_same('<@app:6>', $data['job']['tag'], 'Claude\'s tag');
 
 	$none = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('job_channel' => null)));
 	pg_assert_same(null, $none['job'], 'no channel: no box');
 	pg_assert_true($none['no_job'] !== '', 'the line saying why');
-	pg_assert_same('Workspace agents', $none['agent']['title'], 'no agent: the note, Claude ready too');
+	pg_assert_same('Workspace agents', $none['agent']['title'], 'no agent: the note');
+}
+
+function test_dashboard_v2_ai_on_without_claude()
+{
+	$digest = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => dashboard_v2_ai_digest_written(30))));
+	$data = pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('claude' => false, 'job_channel' => null, 'digest' => $digest, 'talk' => dashboard_v2_ai_talk_part())));
+
+	pg_assert_same('today', $data['digest']['state'], 'the digest, whoever writes it');
+	pg_assert_same('ai', $data['talk']['assistant'], 'the field');
+	pg_assert_same(array(null, ''), array($data['job'], $data['no_job']), 'the job box is Claude\'s: neither it nor its line');
+	pg_assert_same(false, strpos(json_encode($data, JSON_UNESCAPED_UNICODE), 'Claude'), 'not a word about Claude');
+}
+
+function test_dashboard_v2_ai_none()
+{
+	$data = pg_dashboard_v2_ai_none_data(true, array(), array());
+
+	pg_assert_same(array('ready', 'chip', 'lead', 'options', 'note', 'waiting'), array_keys($data), 'no digest, field, agent note');
+	pg_assert_same(false, $data['ready'], 'no assistant works');
+	pg_assert_same('No assistant', $data['chip']['text'], 'the chip');
+	pg_assert_same('No assistant works on this site yet', $data['lead']['title'], 'the lead');
+	pg_assert_same(array('Pinegrap AI', 'Model assistant', 'Claude', 'AI agent'), array_column($data['options'], 'name'), 'four ways in this order');
+	pg_assert_same(array('Comes with your licence', '', '', ''), array_column($data['options'], 'pill'), 'one pill');
+	pg_assert_same(array('Turn Pinegrap AI on', 'Connect a model', 'Connect Claude', 'Connect an agent'), array_column(array_column($data['options'], 'button'), 'label'), 'a button each');
+	pg_assert_same(array('pgset-ws-ai', 'pgset-ws-agent-0', 'pgset-ws-claude', 'pgset-ws-agent-0'), array_map(function ($option) {
+		return substr($option['button']['url'], strpos($option['button']['url'], '#') + 1);
+	}, $data['options']), 'where each opens');
+	pg_assert_same(array(1, 3, 1, 1), array_map('count', array_column($data['options'], 'faces')), 'three faces for the models');
+
+	foreach (array_merge(...array_column($data['options'], 'faces')) as $face) {
+		pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/' . substr($face, strlen(PATH . SOFTWARE_DIRECTORY . '/'))), 'the picture is there: ' . $face);
+	}
+
+	pg_assert_same('They all stand under Site Settings › Assistants and agents.', $data['note'], 'the note');
+	pg_assert_same(null, $data['waiting'], 'nothing waits: no line');
+}
+
+function test_dashboard_v2_ai_none_without_the_settings()
+{
+	$data = pg_dashboard_v2_ai_none_data(false, dashboard_v2_ai_some_chips('change', 1), array());
+
+	pg_assert_same(array(null, null, null, null), array_column($data['options'], 'button'), 'no button for who may not open the settings');
+	pg_assert_same('An administrator turns an assistant on under Site Settings › Assistants and agents.', $data['note'], 'who turns one on, in the note\'s place');
+	pg_assert_same('Waiting for you · 1', $data['waiting']['title'], 'what still waits is shown');
+}
+
+function test_dashboard_v2_ai_card_state()
+{
+	$card = pg_test_function_source('pg_dashboard_v2_card_ai');
+	pg_assert_contains('if (!$ready) {', $card, 'the state hangs on the assistants that work');
+	pg_assert_contains('$ready = pg_dashboard_v2_ai_ready_ones(', $card, 'all of them, not Claude alone');
 }
 
 function test_dashboard_v2_ai_agent_note()
@@ -295,45 +338,12 @@ function test_dashboard_v2_ai_agent_note()
 	pg_assert_same('An administrator connects agents under Site Settings › Assistants and agents.', $member['ask'], 'the administrator line');
 }
 
-function test_dashboard_v2_ai_notice()
-{
-	$settings = pg_dashboard_v2_ai_notice(true);
-	pg_assert_same('Connect Claude', $settings['button']['label'], 'Connect Claude for who may open the settings');
-	pg_assert_same('', $settings['ask'], 'no line beside it');
-
-	$member = pg_dashboard_v2_ai_notice(false);
-	pg_assert_same(null, $member['button'], 'no button');
-	pg_assert_true($member['ask'] !== '', 'the administrator line');
-}
-
-function test_dashboard_v2_ai_one_filled_button()
-{
-	foreach (array(true, false) as $settings) {
-		foreach (array(true, false) as $manager) {
-			foreach (array(array(), array('talk' => dashboard_v2_ai_talk_part())) as $parts) {
-				$data = pg_dashboard_v2_ai_off_data($settings, $manager, dashboard_v2_ai_parts($parts));
-				pg_assert_true(dashboard_v2_ai_main_buttons($data) <= 1, 'at most one filled button');
-			}
-		}
-	}
-
-	foreach (array(pg_dashboard_v2_ai_notice(true), pg_dashboard_v2_ai_agent_note(true)) as $part) {
-		pg_assert_same(false, $part['button']['main'], 'the notice\'s and the note\'s buttons are quiet');
-	}
-}
-
 function test_dashboard_v2_ai_short_lines()
 {
 	foreach (array(true, false) as $settings) {
-		$notice = pg_dashboard_v2_ai_notice($settings);
 		$note = pg_dashboard_v2_ai_agent_note($settings);
-		$lines = array_merge(array($notice['title'], $notice['text'], $notice['ask'], $note['title'], $note['ask']), $note['lines']);
-
-		foreach (array($notice['button'], $note['button']) as $button) {
-			if ($button) {
-				$lines[] = $button['label'];
-			}
-		}
+		$none = pg_dashboard_v2_ai_none_data($settings, array(), array());
+		$lines = array_merge(array($note['title'], $note['ask'], $none['lead']['title'], $none['note']), $note['lines'], array_column($none['options'], 'text'));
 
 		foreach ($lines as $line) {
 			pg_assert_true(mb_strlen($line) <= 110, 'at most 110 characters: ' . $line);
@@ -376,45 +386,37 @@ function dashboard_v2_ai_classes($drawn)
 	}, (array) $drawn);
 }
 
-function test_dashboard_v2_ai_rendered_off()
+function test_dashboard_v2_ai_rendered_waiting()
 {
-	$question = pg_dashboard_v2_ai_question_chips(array(array('question' => 'Which one?', 'url' => 'agent_question.php?id=1', 'created_at' => 5)));
-	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('talk' => dashboard_v2_ai_talk_part(), 'questions' => $question))));
+	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_on_data(dashboard_v2_ai_parts(array('claude' => false, 'job_channel' => null, 'talk' => dashboard_v2_ai_talk_part(),
+		'chips' => dashboard_v2_ai_some_chips('change', 7), 'questions' => dashboard_v2_ai_some_chips('question', 2)))));
 
 	if ($drawn === null) {
 		return;
 	}
 
 	$classes = dashboard_v2_ai_classes($drawn);
-	$at = function ($class) use ($classes) {
-		$index = array_search($class, $classes, true);
-		return ($index === false) ? -1 : $index;
-	};
-
-	pg_assert_same(1, count(array_keys($classes, 'pg-dash-ai-notice', true)), 'one notice');
-	pg_assert_same(-1, $at('pg-dash-ai-off-title'), 'no pitch title');
-	pg_assert_same(-1, $at('pg-dash-ai-job'), 'no job box');
-	pg_assert_same(-1, $at('pg-dash-ai-summary'), 'no summary');
-	pg_assert_true($at('pg-dash-ai-job pg-dash-ai-ask') > 0, 'the field is drawn');
-	pg_assert_true(($at('pg-dash-ai-notice') < $at('pg-dash-ai-chips')) && ($at('pg-dash-ai-chips') < $at('pg-dash-ai-talk')) && ($at('pg-dash-ai-talk') < $at('pg-dash-ai-agents')), 'notice, question, field, agent note');
-	pg_assert_same(0, count(array_keys($classes, 'pg-dash-btn pg-dash-btn-main', true)), 'no filled button beside the field\'s send');
-	pg_assert_same(2, count(array_keys($classes, 'pg-dash-btn-sm', true)), 'the notice\'s and the note\'s buttons are quiet and small');
+	pg_assert_same(array('pg-dash-rows-title', 'pg-dash-ai-chips', 'pg-dash-ai-chip', 'pg-dash-ai-chip', 'pg-dash-ai-chip', 'pg-dash-ai-chip', 'pg-dash-card-note', 'pg-dash-ai-talk'), array_slice($classes, 0, 8), 'one title, one list, the count line, then the field: no job box');
+	pg_assert_same('2 questions, 7 proposals · 5 more in the Workspace', $drawn[6][2], 'the count line');
+	pg_assert_true(array_search('pg-dash-ai-talk', $classes, true) < array_search('pg-dash-ai-agents', $classes, true), 'the agent note last');
 }
 
-function test_dashboard_v2_ai_rendered_pitch()
+function test_dashboard_v2_ai_rendered_none()
 {
-	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_off_data(false, false, dashboard_v2_ai_parts()));
+	$drawn = dashboard_v2_ai_render_node(pg_dashboard_v2_ai_none_data(true, dashboard_v2_ai_some_chips('change', 1), array()));
 
 	if ($drawn === null) {
 		return;
 	}
 
 	$classes = dashboard_v2_ai_classes($drawn);
-	pg_assert_true(in_array('pg-dash-ai-off-title', $classes, true), 'the pitch');
-	pg_assert_true(!in_array('pg-dash-ai-notice', $classes, true), 'no notice');
-	pg_assert_true(!in_array('pg-dash-ai-talk', $classes, true) && !in_array('pg-dash-card-empty', $classes, true), 'nothing else');
-	pg_assert_true(array_search('pg-dash-ai-off', $classes, true) < array_search('pg-dash-ai-agents', $classes, true), 'the agent note last');
-	pg_assert_true(!in_array('pg-dash-btn-sm', $classes, true), 'no button: the administrator line');
+	pg_assert_same(array('pg-dash-ai-lead', 'pg-dash-ai-options', 'pg-dash-ai-option', 'pg-dash-ai-option-name', 'pg-pill pg-tone-teal', 'pg-dash-ai-option-text', 'pg-dash-btn-sm', 'pg-dash-ai-option', 'pg-dash-ai-faces'), array_slice($classes, 0, 9), 'the lead, then the tiles');
+	pg_assert_same(4, count(array_keys($classes, 'pg-dash-btn-sm', true)), 'four small buttons, none filled');
+	pg_assert_same(array('pg-dash-card-note', 'pg-dash-rows-title', 'pg-dash-ai-chips', 'pg-dash-ai-chip', 'pg-dash-card-note'), array_slice($classes, -5), 'the note, and under it what still waits');
+
+	$member = dashboard_v2_ai_classes(dashboard_v2_ai_render_node(pg_dashboard_v2_ai_none_data(false, array(), array())));
+	pg_assert_true(!in_array('pg-dash-btn-sm', $member, true), 'no button');
+	pg_assert_same(1, count(array_keys($member, 'pg-dash-card-note', true)), 'one line in their place');
 }
 
 function test_dashboard_v2_ai_rendered_on()
@@ -548,20 +550,6 @@ function test_dashboard_v2_ai_digest_ask()
 	pg_assert_same('About yesterday\'s digest:', $early['ask']['text'], 'yesterday\'s lines: yesterday\'s digest');
 }
 
-function test_dashboard_v2_ai_off_with_a_digest()
-{
-	$digest = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('today' => dashboard_v2_ai_digest_written(30))));
-	$data = pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('digest' => $digest)));
-	pg_assert_same('Claude is not connected', $data['notice']['title'], 'a written digest: the notice, not the pitch');
-	pg_assert_same('No jobs for Claude until it is connected.', $data['notice']['text'], 'the notice does not say there is no digest');
-	pg_assert_same('today', $data['digest']['state'], 'the digest on the card');
-
-	$off = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('digest' => array('on' => false), 'admin' => true)));
-	$pitch = pg_dashboard_v2_ai_off_data(true, true, dashboard_v2_ai_parts(array('digest' => $off)));
-	pg_assert_true(isset($pitch['title']) && !isset($pitch['notice']), 'off: the pitch still');
-	pg_assert_same('off', $pitch['digest']['state'], 'with the line for the administrator');
-}
-
 function test_dashboard_v2_ai_rendered_digest()
 {
 	$digest = pg_dashboard_v2_ai_digest_data(dashboard_v2_ai_digest_facts(array('now_hour' => 7, 'yesterday' => dashboard_v2_ai_digest_written(20), 'ask' => array('key' => 'ai'))));
@@ -634,7 +622,7 @@ function test_dashboard_v2_ai_talk_gate()
 	pg_assert_contains('ws_talk_last_line($viewer, $talk)', $body, 'the newest line read through the talk module');
 
 	$card = pg_test_function_source('pg_dashboard_v2_card_ai');
-	pg_assert_contains("'talk'         => pg_dashboard_v2_ai_talk(\$viewer)", $card, 'the card reads its field with its own load');
+	pg_assert_contains('$talk = pg_dashboard_v2_ai_talk($viewer);', $card, 'the card reads its field with its own load');
 	pg_assert_same(false, strpos($card, 'pg_dashboard_v2_ai_chat'), 'the channel chat is gone from the card');
 }
 

@@ -284,6 +284,7 @@
     "Quote {var:1} has expired.": "Le devis {var:1} a expiré.",
     "Quote {var:1} saved.": "Devis {var:1} enregistré.",
     "Quote {var:1} was declined": "Le devis {var:1} a été refusé",
+    "Quote, approval, review or waiting list still open": "Devis, approbation, évaluation ou liste d’attente encore ouverts",
     "Quote: Pull Quote": "Citation : en exergue",
     "Quote: Spotlight": "Citation : à la une",
     "Quoted text": "Texte cité",

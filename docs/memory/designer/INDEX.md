@@ -1730,6 +1730,7 @@
 - signature-timestamp-rfc3161.md: RFC 3161 timestamping of signatures: what is stamped, storage, network call policy, config columns, settings-test pitfall, auth list, hand-written ASN.1.
 - signature-typed-name.md: Signing a signature form field by typing the name: what is posted, the server-drawn picture, the strokes column, allowed letters, where "not drawn" is said, the privacy export. [decision: here]
 - site-banner.md: The home page's banner of a "Describe it" run (SC6b): drawn by Pinegrap AI on the Artifact Canvas when it may draw, kept in the "Photos" folder; otherwise the free photo stays
+- site-contrast-theme.md: A visitor's page in a Windows contrast theme (forced colours), pg_design_contrast_style(): ticked boxes, chosen tabs, booking calendar days, cookie switches, closed product options
 - site-from-brief.md: A whole site from one brief, the "Describe it" start: what it may and may not make, where it starts, what it costs, where nothing is stored, and which file holds each part [decision: here]
 - site-kit-publish.md: What a run's site kit sets up beyond its tabs (SC3b): sign-in region and cart link in the header, the contact form on the plan's contact page, the switches at Publish
 - site-kit-run.md: How a "Describe it" run adds its plan's site kit (SC3a): designer/site_kit, the kit named by the plan, the draft tabs framed in the run's header and footer, the last line's count

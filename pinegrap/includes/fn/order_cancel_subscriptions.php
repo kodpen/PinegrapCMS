@@ -278,6 +278,37 @@ function pg_order_subscriptions_switch(array $rows, $date)
 }
 
 /**
+ * What became of the subscriptions of a cancelled order, a sentence each.
+ * Pure but for lang().
+ *
+ * @param array $result the 'subscriptions' of process_order_cancellation()'s
+ *                      answer
+ * @return array[] id, outcome (cancelled, left, kept), text (plain), row
+ */
+function pg_order_subscriptions_cancel_texts(array $result)
+{
+    $texts = array(
+        'cancelled' => array('string' => 'The subscription to {var:1} was cancelled too. Its card is not charged again.'),
+        'left'      => array('string' => 'The subscription to {var:1} could not be cancelled and its card is charged again. Cancel it on its own screen.'),
+        'kept'      => array('string' => 'The subscription to {var:1} keeps running.'),
+    );
+    $said = array();
+
+    foreach ($texts as $outcome => $text) {
+        foreach ((array) ($result[$outcome] ?? array()) as $row) {
+            $said[] = array(
+                'id'      => (int) ($row['id'] ?? 0),
+                'outcome' => $outcome,
+                'text'    => lang($text + array('vars' => array(pg_order_subscription_name($row)))),
+                'row'     => $row,
+            );
+        }
+    }
+
+    return $said;
+}
+
+/**
  * What staff read of the subscriptions after a cancel.
  *
  * @param array $result the 'subscriptions' of process_order_cancellation()'s
@@ -286,24 +317,12 @@ function pg_order_subscriptions_switch(array $rows, $date)
  */
 function pg_order_subscriptions_cancel_notices(array $result)
 {
-    $texts = array(
-        'cancelled' => array('string' => 'The subscription to {var:1} was cancelled too. Its card is not charged again.'),
-        'left'      => array('string' => 'The subscription to {var:1} could not be cancelled and its card is charged again. Cancel it on its own screen.'),
-        'kept'      => array('string' => 'The subscription to {var:1} keeps running.'),
-    );
-    $notices = array();
-
-    foreach ($texts as $outcome => $text) {
-        foreach ((array) ($result[$outcome] ?? array()) as $row) {
-            $notices[] = array(
-                'warning' => ($outcome === 'left'),
-                'html'    => h(lang($text + array('vars' => array(pg_order_subscription_name($row)))))
-                    . (($outcome === 'cancelled') ? '' : ' ' . pg_order_subscription_link($row)),
-            );
-        }
-    }
-
-    return $notices;
+    return array_map(function ($said) {
+        return array(
+            'warning' => ($said['outcome'] === 'left'),
+            'html'    => h($said['text']) . (($said['outcome'] === 'cancelled') ? '' : ' ' . pg_order_subscription_link($said['row'])),
+        );
+    }, pg_order_subscriptions_cancel_texts($result));
 }
 
 /**

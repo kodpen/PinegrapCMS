@@ -466,6 +466,7 @@ $explorer_lang = array(
     'upload_blocked_named' => lang('Not uploaded, files of that type are not allowed: {var:1}'),
     'leave_during_job' => lang('A job is still running on this screen. If you leave now it stops where it is.'),
     'upload_too_large' => lang('The file is too large. The maximum allowed size is {var:1}.'),
+    'upload_too_large_server' => lang('The upload is larger than this server accepts in one request.'),
     'upload_read_failed' => lang('The browser could not read the file, so it was not sent.'),
     'upload_unanswered' => lang('No answer came back for {var:1}. It may have arrived all the same: look in the folder before you send it again.'),
     'upload_done' => lang('{var:1} file(s) were uploaded.'),
@@ -868,6 +869,7 @@ $explorer_lang = array(
     'copy_name' => lang('Copy name'),
     'copied' => lang('Copied'),
     'copy_failed' => lang('The address could not be copied.'),
+    'address_refused' => lang('A file ending in {var:1} cannot be opened or downloaded at its own address. To share it, upload it as .zip or .txt.'),
     'moved_to_bin_count' => lang('{var:1} item(s) moved to the Recycle Bin'),
     // The fallback when an endpoint answers without a sentence of its own.
     'updated' => lang('Updated'),
@@ -2852,6 +2854,39 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return url + ((url.indexOf('?') === -1) ? '?' : '&') + 'f=original';
     }
 
+    // The extensions the web server refuses by the address alone, as the
+    // rule of includes/server_config.php writes them for this server.
+    var ADDRESS_REFUSED = <?php echo encode_json(array('extensions' => pg_server_config_refused_extensions(), 'any_case' => pg_server_config_refuses_any_case())); ?>;
+
+    // What is said of a name whose address the web server refuses, '' for
+    // one that opens there.
+    function addressRefusedText(name) {
+
+        var dot = String(name || '').lastIndexOf('.');
+        var extension = (dot === -1) ? '' : String(name).slice(dot + 1);
+        var asked = ADDRESS_REFUSED.any_case ? extension.toLowerCase() : extension;
+
+        return (ADDRESS_REFUSED.extensions.indexOf(asked) === -1) ? '' : fmt(L.address_refused, ['.' + extension]);
+    }
+
+    // The same of a listed item: a file that is served at its own address.
+    // A backup, an ERP document and a short link are not.
+    function itemAddressRefused(item) {
+        return (item && (item.kind === 'file') && !item.backup && !item.erp && !item.short_link)
+            ? addressRefusedText(String(item.url || '').split('?')[0]) : '';
+    }
+
+    // Says it in place of opening or downloading such a file; true when it
+    // was said.
+    function sayAddressRefused(item) {
+
+        var text = itemAddressRefused(item);
+
+        if (text !== '') { toast(text, true, null, { tone: 'warning', sticky: true }); }
+
+        return (text !== '');
+    }
+
     function storageGet(key) {
         try { return window.localStorage.getItem(key); } catch (e) { return null; }
     }
@@ -2921,7 +2956,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     function copyAddresses(items, shape) {
 
-        var lines = items.map(function (item) { return itemAddress(item, shape); }).filter(function (line) { return line !== ''; });
+        // An address that answers 403 is not copied; the others are.
+        var refused = items.filter(function (item) { return itemAddressRefused(item) !== ''; });
+        var lines = items.filter(function (item) { return refused.indexOf(item) === -1; })
+            .map(function (item) { return itemAddress(item, shape); }).filter(function (line) { return line !== ''; });
+
+        if (refused.length > 0) { sayAddressRefused(refused[0]); }
+        if ((lines.length === 0) && (refused.length > 0)) { return; }
 
         if (lines.length === 0) { toast(L.copy_failed, false); return; }
 
@@ -3141,9 +3182,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     // What a request without a usable answer is told as. A 503 is the server
     // saying that it, or its database, is away for a moment; the action may
-    // have been carried out before that.
+    // have been carried out before that. A 413 with no sentence of ours is the
+    // web server's: it takes less in one request than PHP does (nginx stops
+    // at 1 MB unless it is told otherwise), and trying again does not help.
     function failedText(xhr) {
-        return ((Number(xhr && xhr.status) || 0) === 503) ? L.server_busy : L.request_failed;
+        var status = Number(xhr && xhr.status) || 0;
+
+        if (status === 413) { return L.upload_too_large_server; }
+
+        return (status === 503) ? L.server_busy : L.request_failed;
     }
 
     function itemKey(item) { return item.kind + ':' + item.id; }
@@ -7914,6 +7961,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (item.kind === 'product') { window.location.href = item.edit_url + '&send_to=' + encodeURIComponent(currentSendTo()); return; }
         if (item.kind === 'folder') { load(item.id, highlightTree); return; }
         if (item.closed) { toast(L.file_closed, false); return; }
+        if (sayAddressRefused(item)) { return; }
         window.open(item.url, '_blank');
     }
 
@@ -7951,7 +7999,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // it), opens as itself, as the bin's Open in new tab does.
         if (item.can_edit && !insideBin()) {
             openFileEditor(item);
-        } else {
+        } else if (!sayAddressRefused(item)) {
             window.open(item.url, '_blank');
         }
     }
@@ -8201,7 +8249,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 main = { label: erpGotoLabel(item), icon: erpGotoIcon(item), style: 'quiet', onClick: function () { window.location.href = item.edit_url; } };
             }
         } else if ((item.kind === 'file') && item.can_edit && !item.closed) {
-            download = { onClick: function () { quickLookDownload(originalUrl(item.url), item.name); } };
+            download = { onClick: function () { if (!sayAddressRefused(item)) { quickLookDownload(originalUrl(item.url), item.name); } } };
             main = { label: L.edit, icon: 'bi-pencil-square', style: 'quiet', onClick: function () {
                 var editing = quickLookItem;
                 closeQuickLook();
@@ -8214,7 +8262,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }
 
         if (item.url && !item.closed) {
-            menu.open = { label: L.open_in_new_tab, onClick: function () { window.open(item.url, '_blank', 'noopener'); } };
+            menu.open = { label: L.open_in_new_tab, onClick: function () { if (!sayAddressRefused(item)) { window.open(item.url, '_blank', 'noopener'); } } };
         }
 
         if (((item.kind === 'file') || (item.kind === 'page')) && !item.erp) {
@@ -8687,7 +8735,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }
 
         if (((item.kind === 'file') || (item.kind === 'page')) && item.url && !item.backup && !item.short_link && !binned) {
-            rows += '<tr><th>' + esc(L.address) + '</th><td><code class="text-break user-select-all small">' + esc(fullAddress(item.url)) + '</code></td></tr>';
+            var refusedText = itemAddressRefused(item);
+            rows += '<tr><th>' + esc(L.address) + '</th><td>' + (refusedText
+                ? '<span class="small" data-role="address-refused">' + esc(refusedText) + '</span>'
+                : '<code class="text-break user-select-all small">' + esc(fullAddress(item.url)) + '</code>') + '</td></tr>';
         }
 
         if (!item.backup && !binned) {
@@ -8767,7 +8818,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (binned) {
             // The park address a binned item has stops working on restore.
             quickTools = binActionsHtml();
-        } else if (((item.kind === 'file') || (item.kind === 'page')) && !item.backup && !item.short_link) {
+        } else if (((item.kind === 'file') || (item.kind === 'page')) && !item.backup && !item.short_link && !itemAddressRefused(item)) {
 
             quickTools =
                 '<div class="btn-group btn-group-sm w-100 mb-5">' +
@@ -10149,7 +10200,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 else { window.location.href = item.edit_url + '&send_to=' + encodeURIComponent(currentSendTo()); }
                 break;
             case 'download':
-                if (item) {
+                if (item && !sayAddressRefused(item)) {
                     var link = document.createElement('a');
                     link.href = originalUrl(item.url);
                     link.download = item.name;
@@ -10318,6 +10369,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                             toast(response.message, true, null, { tone: 'warning', sticky: true });
                         } else {
                             toast(response.message || L.request_failed, response.status !== 'error');
+                        }
+
+                        if (response.status !== 'error') {
+                            (response.warnings || []).forEach(function (text) { toast(text, true, null, { tone: 'warning', sticky: true }); });
                         }
 
                         if ((response.status !== 'error') && response.created && response.created.length > 0 && state.recycle.available) {
@@ -12510,6 +12565,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var endpoint = insideCatalog() ? 'explorer_catalog_rename' : 'explorer_rename';
         var back = [];
         var errors = [];
+        var warnings = [];
         var done = 0;
 
         hideModal(bulkRenameOffcanvas, 'bulk_rename_offcanvas', 'drawer');
@@ -12536,6 +12592,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     undoToast(fmt(L.rename_done, [done]), entry);
                 }
 
+                if (warnings.length > 0) { toastRenameLinks({ warnings: warnings }); }
+
                 reload();
                 return;
             }
@@ -12550,6 +12608,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     done++;
                     // Pushed in front, so undoing walks back the way it came.
                     back.unshift({ kind: row.item.kind, id: row.item.id, name: row.item.name });
+                    (response.warnings || []).forEach(function (text) { if (warnings.indexOf(text) === -1) { warnings.push(text); } });
                 } else if (response.status !== 'success') {
                     errors.push({ name: row.item.name, message: response.message || L.request_failed });
                 }
@@ -14325,7 +14384,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     // A request that never came back still has to move the
                     // queue on, or the bar sits at the same number for good.
                     failed++;
-                    if (uploadAnswerLost(xhr)) { lostNames.push(entry.file.name); } else { toast(entry.file.name + ': ' + L.request_failed, false); }
+                    if (uploadAnswerLost(xhr)) { lostNames.push(entry.file.name); } else { toast(entry.file.name + ': ' + failedText(xhr), false); }
                     next();
                 });
             };
@@ -14495,7 +14554,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                     done(response.folder.id);
                 }, function (xhr) {
-                    if (uploadAnswerLost(xhr)) { lostNames.push(name); } else { toast(name + ': ' + L.request_failed, false); }
+                    if (uploadAnswerLost(xhr)) { lostNames.push(name); } else { toast(name + ': ' + failedText(xhr), false); }
                     folderIds[path] = null;
                     done(null);
                 });
@@ -14534,7 +14593,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     // A video most browsers cannot play was kept; its
                     // warning stands on the file's own line under the count.
                     if (codecWarnings.length > 0) {
-                        toast(esc(doneText) + '<ul class="list-unstyled mb-0 mt-2">' + codecWarnings.map(function (warned) {
+                        // Files with the same warning share its line.
+                        toast(esc(doneText) + '<ul class="list-unstyled mb-0 mt-2">' + uploadWarningsGrouped(codecWarnings).map(function (warned) {
                             return '<li class="d-flex gap-2 mt-1"><i class="bi bi-exclamation-triangle flex-shrink-0" aria-hidden="true"></i>' +
                                 '<span class="min-w-0"><span class="fw-semibold">' + esc(warned.name) + '</span>: ' + esc(warned.text) + '</span></li>';
                         }).join('') + '</ul>', true, null, { html: true, tone: 'warning', sticky: true });
@@ -14609,7 +14669,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         // A request that never came back still has to move
                         // the queue on, or the bar sits at the same number
                         // for good.
-                        if (uploadAnswerLost(xhr)) { lostNames.push(file.name); } else { toast(file.name + ': ' + L.request_failed, false); }
+                        if (uploadAnswerLost(xhr)) { lostNames.push(file.name); } else { toast(file.name + ': ' + failedText(xhr), false); }
                         next();
                     });
                 };
@@ -14621,6 +14681,27 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         setProgress(L.uploading, 0, entries.length);
         next();
+    }
+
+    // An upload's warnings with the same sentence written once, the names of
+    // its files before it: five names, then how many more.
+    function uploadWarningsGrouped(warnings) {
+
+        var groups = [];
+
+        warnings.forEach(function (warned) {
+            var group = groups.filter(function (each) { return each.text === warned.text; })[0];
+
+            if (!group) { group = { names: [], text: warned.text }; groups.push(group); }
+
+            group.names.push(warned.name);
+        });
+
+        return groups.map(function (group) {
+            var more = group.names.length - 5;
+
+            return { name: group.names.slice(0, 5).join(', ') + ((more > 0) ? (' +' + more) : ''), text: group.text };
+        });
     }
 
     // ── The upload window ───────────────────────────────────────────────
@@ -14768,6 +14849,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var oversize = 0;
         var refused = 0;
         var html = '';
+        var addressNotes = [];
 
         uploadPicked.forEach(function (entry) {
 
@@ -14776,7 +14858,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             if (blocked) { refused++; }
             if (tooBig) { oversize++; }
-            if ((!tooBig) && (!blocked)) { total += entry.file.size; }
+            if ((!tooBig) && (!blocked)) {
+                total += entry.file.size;
+
+                // Accepted, but not to be opened at its own address. A backup
+                // has no address to speak of.
+                var addressNote = backupArea ? '' : addressRefusedText(entry.relative);
+
+                if ((addressNote !== '') && (addressNotes.indexOf(addressNote) === -1)) { addressNotes.push(addressNote); }
+            }
 
             html += '<div class="upload-row' + (tooBig ? ' is-too-big' : '') + (blocked ? ' is-blocked' : '') + '">' +
                 uploadMarkHtml(entry) +
@@ -14800,7 +14890,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         box.innerHTML = '<div class="d-flex align-items-baseline gap-3 mb-1">' +
             '<span class="fw-semibold flex-grow-1">' + esc(heading) + '</span>' +
             '<button type="button" class="btn btn-sm btn-link p-0" id="upload_clear">' + esc(L.clear) + '</button>' +
-            '</div>' + html;
+            '</div>' + addressNotes.map(function (text) {
+                return '<div class="d-flex gap-2 mb-2" data-role="address-refused"><i class="bi bi-exclamation-triangle flex-shrink-0" aria-hidden="true"></i><span class="min-w-0">' + esc(text) + '</span></div>';
+            }).join('') + html;
 
         box.classList.remove('d-none');
 
@@ -15809,6 +15901,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             var shrunkText = uploadShrunkText(files);
 
             toast(fmt(L.upload_done, [files.length]) + shrunkText, true, null, (shrunkText !== '') ? { tone: 'warning', sticky: true } : null);
+
+            uploadWarningsGrouped(files.filter(function (file) { return file && (addressRefusedText(file.name) !== ''); }).map(function (file) {
+                return { name: file.name, text: addressRefusedText(file.name) };
+            })).forEach(function (warned) { toast(warned.name + ': ' + warned.text, true, null, { tone: 'warning', sticky: true }); });
 
             if (state.recycle.available) {
                 var undoItems = files.filter(function (file) { return file && file.id; }).map(function (file) { return { kind: 'file', id: file.id }; });
@@ -17341,7 +17437,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         // Nothing to change on a file you may only look at; the file itself
         // is still one click away.
-        if (!item.can_edit) { window.open(item.url, '_blank'); return; }
+        if (!item.can_edit) { if (!sayAddressRefused(item)) { window.open(item.url, '_blank'); } return; }
 
         fetchFileEditor(item.id, item);
     }
@@ -17559,7 +17655,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             facts.push('<span>' + file.modified + modifiedByHtml(file) + '</span>');
         }
 
-        document.getElementById('file_edit_facts').innerHTML = facts.join('');
+        var refused = itemAddressRefused(file);
+
+        document.getElementById('file_edit_facts').innerHTML = facts.join('') +
+            (refused ? '<div class="mt-2" data-role="address-refused">' + esc(refused) + '</div>' : '');
     }
 
     // A quarter turn to the right, done on the server and shown back here.
@@ -18275,7 +18374,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             }, function (xhr) {
                 settle();
 
-                if (!uploadAnswerLost(xhr)) { toast(L.request_failed, false); return; }
+                if (!uploadAnswerLost(xhr)) { toast(failedText(xhr), false); return; }
 
                 lostUploadsToast([pictureName]);
                 reload();
@@ -18324,10 +18423,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 break;
 
             case 'open':
+                if (sayAddressRefused(file)) { break; }
                 window.open(file.url, '_blank');
                 break;
 
             case 'download':
+                if (sayAddressRefused(file)) { break; }
                 var link = document.createElement('a');
                 link.href = originalUrl(file.url);
                 link.download = file.name;

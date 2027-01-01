@@ -84,7 +84,7 @@ foreach (array(
 	'orders'                    => 'id, order_number, status, type, billing_first_name, billing_last_name, billing_address_1, billing_address_2, billing_district, billing_city, billing_state, billing_zip_code, billing_country, billing_phone_number, special_instructions',
 	'ship_tos'                  => 'id, order_id, ship_date, delivery_date, ' . $address,
 	'address_book'              => 'id, user_id_unused, user, ' . $address,
-	'order_items'               => 'id, order_id, ship_to_id, quantity, show_shipped_quantity, shipped_quantity',
+	'order_items'               => 'id, order_id, ship_to_id, quantity, show_shipped_quantity, shipped_quantity, recurring_profile_id, recurring_profile_enabled',
 	'shipping_tracking_numbers' => 'id, order_id, ship_to_id, number, status, status_at, source, shipped_at, delivered_at',
 	'shipment_labels'           => 'id, order_id, ship_to_id, label_file',
 	'erp_waybills'              => 'id, order_id, ship_to_id, account_title, account_address, ship_to_title, ship_to_address, ship_to_district, ship_to_city, ship_to_state, notes',

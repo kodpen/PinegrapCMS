@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The IIS URL Rewrite module (the product's web.config) leaves the pretty
 // address in REQUEST_URI: a client-sent X-Rewrite-URL never replaces it.
 function test_request_uri_rewrite_header_ignored_when_request_uri_is_an_address()
@@ -116,4 +118,29 @@ function test_request_uri_callers_share_the_choice()
 		pg_assert_contains('pg_request_uri_from_server(', $source, $file);
 		pg_assert_true(strpos($source, "return \$_SERVER['HTTP_X_REWRITE_URL']") === false, $file . ' reads the header itself');
 	}
+}
+
+// nginx's try_files gives the router no query string when the rule does not
+// name it; the address still has it.
+function test_request_query_dropped_by_the_rewrite_is_read_from_the_address()
+{
+	$nginx = array('SERVER_SOFTWARE' => 'nginx/1.24.0', 'SCRIPT_NAME' => '/pinegrap/router.php', 'QUERY_STRING' => '');
+
+	pg_assert_same('rss=true&a=%C3%A7', pg_request_query_dropped($nginx + array('REQUEST_URI' => '/blog?rss=true&a=%C3%A7'), array()), 'dropped');
+	pg_assert_same('a=1?b', pg_request_query_dropped($nginx + array('REQUEST_URI' => '/blog?a=1?b'), array()), 'a question mark in the query');
+	pg_assert_same('', pg_request_query_dropped($nginx + array('REQUEST_URI' => '/blog'), array()), 'none asked');
+	pg_assert_same('', pg_request_query_dropped($nginx + array('REQUEST_URI' => '/blog?'), array()), 'an empty one');
+	pg_assert_same('', pg_request_query_dropped(array('REQUEST_URI' => '/blog?a=1', 'QUERY_STRING' => 'a=1'), array('a' => '1')), 'one that arrived');
+	pg_assert_same('', pg_request_query_dropped(array('REQUEST_URI' => '/blog?a=1', 'QUERY_STRING' => 'b=2'), array()), 'one the rule wrote itself');
+	pg_assert_same('a=1', pg_request_query_dropped(array('REQUEST_URI' => '/blog?a=1'), array()), 'no QUERY_STRING at all');
+}
+
+// The router reads it back before the firewall's first pass.
+function test_request_query_dropped_is_restored_before_the_firewall()
+{
+	$router = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/router.php');
+	$restored = strpos($router, 'pg_request_query_dropped($_SERVER, $_GET)');
+
+	pg_assert_true($restored !== false, 'the router asks');
+	pg_assert_true(($restored !== false) && ($restored < strpos($router, "waf_run('router')")), 'before the firewall');
 }

@@ -34,6 +34,7 @@
 - agent-guide-engine.md: The guide for AI agents (agent_guide.php): topic registry, topic files, GET /guide (guide.read, no scope), MCP guide_read, pinegrap://guide resources, "Guide: <topic>." on tools, size limits
 - agent-guide-hints.md: Hints on API refusals: hint and guide on the error object from pg_agent_guide_hints(), the designer's own refusal codes on design.proposals.create, the hash check (design_page_changed)
 - agent-guide-job-recipes.md: The recipes for an assistant's everyday jobs (variants, work given out, decisions, plans, an open screen filled) in the guide, the skills and Pinegrap AI's tool texts
+- agent-guide-not-found.md: What the AI agent guide answers for a topic, recipe or section it does not have: the list of what this caller can open, in the message and as error.topics or error.sections, at every door
 - agent-guide-overview.md: The AI agent guide as a whole (2026.11.0, #10709 to #11236): decisions, its parts, which file holds what, how a part is added, what was left out [decision: decisions-made-product-139.md, decisions-made-product-85.md]
 - agent-guide-panel-door.md: The guide for a browser agent through the panel session: agent_guide.php, llms.txt in the software folder, the rel="help" head link, "AI agent guide" in the account menu, the designer link
 - agent-guide-panel-foot.md: The panel's foot names the guide: "AI agent guide" and a sentence on every panel screen, the documentation's llms.txt without a private label, where it is not drawn, and the count behind it
@@ -184,6 +185,7 @@
 - api-oauth-client-compat.md: What keeps real OAuth/MCP clients (Cursor, VS Code, Gemini CLI, Codex, mcp-remote, Claude) connecting: lenient registration, app schemes, loopback matching, unknown scopes, discovery, panel guide
 - api-oauth-codes-forget-user.md: Ending all of a person's devices (password change or reset, sign out everywhere, a blocked or deleted account) also removes their OAuth codes not yet exchanged
 - api-oauth-consent-log-in-as.md: The OAuth consent screen refuses a connection while an operator is signed in as another person through "Log in as" (bug hunt 2026-12-10), as device pairing does
+- api-oauth-consent-not-held.md: OAuth consent screen: the one line that names the permissions this site's sign-in application (Application Access) does not hold, what is named and what is not, and who gets the link
 - api-oauth-consent-presets.md: OAuth consent screen presets (Workspace, Design, Content, Store, Accounting, All; #1716, #10709): what each ticks, why record writes are ticked by hand [decision: decisions-made-product-202.md]
 - api-oauth-server.md: The site as an OAuth 2.1 server (oauth.php, includes/oauth/, 2026.4.10): api_devices tokens, the oauth app, scopes, resources, error format, CIMD clients, switching clients off, ending connections [decision: decisions-made-product-35.md]
 - api-offers-create.md: POST /offers and POST /offers/{id}/duplicate through the offer editor's validate and save: body shape, refusals before the editor, key code 409, offer.* events

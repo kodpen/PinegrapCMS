@@ -54,13 +54,15 @@ function pg_privacy_mail_conversation_kind_sql(array $has)
 
 /**
  * The conversations the rule takes: of a ticked kind, with no message in or
- * out since the cutoff, none waiting to be sent and no draft written since.
- * Pure.
+ * out since the cutoff, none waiting to be sent, no draft written since, and
+ * nothing set for a day since or still to come: a snooze, a plan. Pure.
  *
  * @param string[] $kinds  the ticked kinds
  * @param int      $cutoff
  * @param array    $has    see pg_privacy_mail_conversation_kind_sql();
- *                         states (ws_mail_items.send_state is there)
+ *                         states (ws_mail_items.send_state is there),
+ *                         reminders (ws_mail_reminders), plans
+ *                         (ws_personal_plans.mail_conversation_id)
  * @return string '' when nothing is ticked
  */
 function pg_privacy_mail_conversations_where(array $kinds, $cutoff, array $has)
@@ -74,13 +76,15 @@ function pg_privacy_mail_conversations_where(array $kinds, $cutoff, array $has)
     return "(GREATEST(ws_mail_conversations.last_in_at, ws_mail_conversations.last_out_at, ws_mail_conversations.created_at) < '" . (int) $cutoff . "')"
         . " AND (" . pg_privacy_mail_conversation_kind_sql($has) . " IN ('" . implode("', '", $kinds) . "'))"
         . (empty($has['states']) ? '' : " AND NOT EXISTS (SELECT 1 FROM ws_mail_items i WHERE i.conversation_id = ws_mail_conversations.id"
-            . " AND (i.send_state IN ('queued', 'later') OR (i.send_state = 'draft' AND i.created_at >= '" . (int) $cutoff . "')))");
+            . " AND (i.send_state IN ('queued', 'later') OR (i.send_state = 'draft' AND i.created_at >= '" . (int) $cutoff . "')))")
+        . (empty($has['reminders']) ? '' : " AND NOT EXISTS (SELECT 1 FROM ws_mail_reminders r WHERE r.conversation_id = ws_mail_conversations.id AND (r.due_at >= '" . (int) $cutoff . "'))")
+        . (empty($has['plans']) ? '' : " AND NOT EXISTS (SELECT 1 FROM ws_personal_plans p WHERE p.mail_conversation_id = ws_mail_conversations.id AND (p.starts_at >= '" . (int) $cutoff . "'))");
 }
 
 /**
  * Which of the columns the condition reads this site has.
  *
- * @return array transport, phone, states
+ * @return array transport, phone, states, reminders, plans
  */
 function pg_privacy_mail_conversations_has()
 {
@@ -88,6 +92,8 @@ function pg_privacy_mail_conversations_has()
         'transport' => pg_schema_has('ws_mail_boxes', 'transport'),
         'phone'     => pg_schema_has('ws_mail_conversations', 'customer_phone'),
         'states'    => pg_schema_has('ws_mail_items', 'send_state'),
+        'reminders' => pg_schema_has('ws_mail_reminders', 'due_at'),
+        'plans'     => pg_schema_has('ws_personal_plans', 'mail_conversation_id'),
     );
 }
 

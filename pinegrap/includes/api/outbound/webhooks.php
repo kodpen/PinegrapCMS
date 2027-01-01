@@ -1227,7 +1227,7 @@ function api_webhook_give_up_spent() {
 		// Only the run that marks the row writes its line.
 		$marked = db("UPDATE api_webhook_queue SET
 				next_attempt_at = 0,
-				last_error = '" . escape(substr($error, 0, 500)) . "'
+				last_error = '" . escape(mb_substr($error, 0, 500, 'UTF-8')) . "'
 			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'
 			  AND attempts = '" . (int)$row['attempts'] . "'");
 
@@ -1397,7 +1397,7 @@ function api_webhook_deliver($row, &$reached = null) {
 	db("UPDATE api_webhook_queue SET
 			attempts = '" . $attempts . "',
 			last_status_code = '" . (int)$outcome['status'] . "',
-			last_error = '" . escape(substr($error, 0, 500)) . "',
+			last_error = '" . escape(mb_substr($error, 0, 500, 'UTF-8')) . "',
 			next_attempt_at = '" . ($exhausted ? 0 : (time() + $retry_in)) . "'
 		WHERE id = '" . (int)$row['id'] . "'");
 

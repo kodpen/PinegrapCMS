@@ -385,8 +385,9 @@ function pg_explorer_page_mail_flows_of($rows, $page_ids)
 
 // The names of the live flows that send one of the pages as an e-mail, only
 // those the person reaches, as "Where used" lists them. The Workspace's
-// files are loaded only when a flow does.
-function pg_explorer_page_mail_flows($user, $page_ids)
+// files are loaded only when a flow does. $viewer: ws_viewer() of the person,
+// where the caller has it.
+function pg_explorer_page_mail_flows($user, $page_ids, $viewer = null)
 {
     if (!$page_ids || !defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !pg_flows_enabled()) {
         return array();
@@ -407,7 +408,7 @@ function pg_explorer_page_mail_flows($user, $page_ids)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-    $viewer = ws_viewer($user);
+    $viewer = ($viewer === null) ? ws_viewer($user) : $viewer;
 
     return array_column(array_filter($rows, function ($row) use ($viewer) {
         return ws_flow_access($viewer, $row) !== '';

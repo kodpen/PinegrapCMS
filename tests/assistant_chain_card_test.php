@@ -33,6 +33,7 @@ $GLOBALS['invoice'] = array('id' => 90, 'status' => 'issued', 'full_number' => '
 db("DROP VIEW IF EXISTS orders");
 db("CREATE VIEW orders AS SELECT id, status, 'local' AS type, 4 AS contact_id, 'buyer@example.com' AS billing_email_address, 4000 AS total, 1000 AS refunded_amount, 'manual_required' AS refund_status, '' AS charged_currency FROM records WHERE kind = 'order'");
 function pg_order_cancellation_mail_on() { return true; }
+function pg_order_mail_address($id) { return "a@example.test"; }
 function pg_order_cancellation_mails_customer($order) { return $order['billing_email_address'] !== ''; }
 function pg_order_charged_ready() { return true; }
 // The payment service gave nothing back.

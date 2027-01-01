@@ -580,6 +580,15 @@ function pg_privacy_rules_labels()
             'balance'     => lang('Gift card or store credit balance'),
             'booking'     => lang('Booking ahead'),
             'subscription' => lang('Running subscription'),
+            'event'       => lang('Event still to come'),
+            'to_send'     => lang('Goods or access still to come'),
+            'return_period' => lang('Return period still open'),
+            'access'      => lang('Membership or access still running'),
+            'points'      => lang('Reward points'),
+            'commission'  => lang('Commission not paid yet or still earned'),
+            'waiting'     => lang('Quote, approval, review or waiting list still open'),
+            'judged'      => lang('Application still being judged'),
+            'shown'       => lang('Written by the team and shown on the site'),
             'request'     => lang('Open privacy request'),
             'link'        => lang('Download link not used yet'),
             'active'      => lang('Active within the period'),
@@ -951,6 +960,23 @@ function pg_privacy_rule_cutoff($key, $period, $now)
 }
 
 /**
+ * The moment the period of a form's submissions began: the form's own years,
+ * else the rule's. Pure.
+ *
+ * @param array $pages   page id => years (the forms rule's own periods)
+ * @param int   $page_id
+ * @param int   $cutoff  the rule's
+ * @param int   $now
+ * @return int
+ */
+function pg_privacy_rule_form_cutoff(array $pages, $page_id, $cutoff, $now)
+{
+    $years = (int) ($pages[(int) $page_id] ?? 0);
+
+    return ($years > 0) ? pg_privacy_retention_cutoff($years, $now) : (int) $cutoff;
+}
+
+/**
  * The condition that a row still holds personal data: one of the field
  * set's columns differs from what anonymising writes. A name placeholder is
  * no sign (any value may stand there); an address column is personal until
@@ -1205,7 +1231,7 @@ function pg_privacy_rule_amazon_bases(array $rule, $now, $provider = 'amazon')
  */
 function pg_privacy_rule_skip_reasons()
 {
-    return array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'subscription', 'request', 'link', 'active');
+    return array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'subscription', 'event', 'to_send', 'return_period', 'access', 'points', 'commission', 'waiting', 'judged', 'shown', 'request', 'link', 'active');
 }
 
 /**
@@ -1274,6 +1300,19 @@ function pg_privacy_rule_open_order_where($now, $has_refund)
 }
 
 /**
+ * The gift cards and store credit that can still be spent: a balance, and no
+ * last day that has gone. A gift card keeps its balance after that day, so
+ * without it the card held its person for good. Pure.
+ *
+ * @param int $now
+ * @return string
+ */
+function pg_privacy_rule_balance_where($now)
+{
+    return "(balance > 0) AND ((expiration_date = '0000-00-00') OR (expiration_date >= '" . date('Y-m-d', (int) $now) . "'))";
+}
+
+/**
  * Whether a rule's pass is owed: switched on, with a period and its yes, and
  * either a pass under way or the interval gone since the last one. Pure.
  *
@@ -1294,6 +1333,44 @@ function pg_privacy_rule_due(array $rule, array $state, $interval, $now)
     }
 
     return (int) ($state['last_run_at'] ?? 0) <= ((int) $now - max(1, (int) $interval) * 86400);
+}
+
+/**
+ * The rules that are due, in the order a call goes through them: those that
+ * begin a pass first, as most are soon done, then those under way, so what
+ * the short ones leave of the time goes to the long ones. Pure.
+ *
+ * @param array $rules  pg_privacy_rules()
+ * @param array $state  pg_privacy_rules_state()
+ * @param int   $now
+ * @return string[] rule keys
+ */
+function pg_privacy_rules_turns(array $rules, array $state, $now)
+{
+    $turns = array(array(), array());
+
+    foreach (array_keys(pg_privacy_rules_catalogue()) as $key) {
+        if (pg_privacy_rule_due($rules[$key], $state[$key], $rules['interval'], $now)) {
+            $turns[empty($state[$key]['started_at']) ? 0 : 1][] = $key;
+        }
+    }
+
+    return array_merge($turns[0], $turns[1]);
+}
+
+/**
+ * When a rule's turn ends: an even part of the time left for it and the
+ * rules after it. A rule with more records than one night takes would else
+ * keep those behind it from ever running. Pure.
+ *
+ * @param float $from      when its turn begins
+ * @param float $deadline  when the call ends
+ * @param int   $left      the rules not run yet, this one among them
+ * @return float
+ */
+function pg_privacy_rule_turn_end($from, $deadline, $left)
+{
+    return $from + max(0, $deadline - $from) / max(1, (int) $left);
 }
 
 /**
@@ -1498,7 +1575,7 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
     ));
 
     if (($cards !== '') && pg_schema_has('gift_cards', 'balance')) {
-        $facts['balance'] = (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (balance > 0) AND " . $cards);
+        $facts['balance'] = (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE " . pg_privacy_rule_balance_where($now) . " AND " . $cards);
     }
 
     $bookings = _pg_privacy_export_any(array(_pg_privacy_export_in('user_id', $scope['user_ids']), _pg_privacy_export_in('email', $scope['emails']), pg_privacy_former_where('bookings', $scope), _pg_privacy_export_in('id', array_merge($scope['booking_ids'] ?? array(), $scope['merged_booking_ids'] ?? array()))));
@@ -1531,7 +1608,9 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
  * yesterday. Neither do a booking and the appointment itself, a chat on
  * the site, a WhatsApp message or a mail received and a survey answered,
  * nor a visit the team pays the customer and an invoice or a quote typed in
- * the accounting without an order. Pure.
+ * the accounting without an order, nor a letter the team wrote them, what is
+ * said in their room in the Workspace, a plan somebody made about them, a
+ * cart quote made for them and a wait for a product or a place. Pure.
  *
  * @param array $scope  order_ids, form_ids, contact_ids, user_ids, emails,
  *                      phones, feedback_hashes, former_<table>_ids, booking_ids,
@@ -1554,6 +1633,13 @@ function pg_privacy_rule_activity_checks(array $scope)
         pg_privacy_former_where('bookings', $scope),
         // Also one a merge brought in another name: it stands on the card.
         _pg_privacy_export_in('id', array_merge($list('booking_ids'), $list('merged_booking_ids'))),
+    ));
+
+    $letters = _pg_privacy_export_any(array(
+        _pg_privacy_export_in('customer_email', $list('emails')),
+        pg_privacy_scope_contact_rows('ws_mail_conversations', $scope),
+        pg_privacy_former_where('ws_mail_conversations', $scope),
+        _pg_privacy_export_in('user_id', $list('user_ids')),
     ));
 
     return array(
@@ -1579,10 +1665,13 @@ function pg_privacy_rule_activity_checks(array $scope)
             pg_privacy_scope_contact_rows('whatsapp_inbox', $scope),
             pg_privacy_former_where('whatsapp_inbox', $scope),
         ))),
-        array('ws_mail_conversations', 'last_in_at', _pg_privacy_export_any(array(
-            _pg_privacy_export_in('customer_email', $list('emails')),
-            pg_privacy_scope_contact_rows('ws_mail_conversations', $scope),
-            pg_privacy_former_where('ws_mail_conversations', $scope),
+        array('ws_mail_conversations', 'last_in_at', $letters),
+        array('ws_mail_conversations', 'last_out_at', $letters),
+        array('ws_channels', 'last_message_at', pg_privacy_scope_contact_rows('ws_channels', $scope), 'contact_id'),
+        array('ws_personal_plans', 'starts_at', pg_privacy_scope_contact_rows('ws_personal_plans', $scope), 'contact_id'),
+        array('cart_quotes', 'created_at', pg_privacy_scope_contact_rows('cart_quotes', $scope)),
+        array('stock_notify', 'created_at', _pg_privacy_export_any(array(
+            _pg_privacy_export_in('email_address', $list('emails')),
             _pg_privacy_export_in('user_id', $list('user_ids')),
         ))),
         array('feedback_responses', 'answered_at', _pg_privacy_export_any(array(
@@ -1777,7 +1866,7 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
     if ($key === 'contacts') {
         $input = array('contact_id' => $id);
     } elseif ($key === 'forms') {
-        $row = db_item("SELECT user_id, contact_id, ip_address, submitted_timestamp FROM forms WHERE id = '" . $id . "'");
+        $row = db_item("SELECT page_id, user_id, contact_id, ip_address, submitted_timestamp FROM forms WHERE id = '" . $id . "'");
         $row = is_array($row) ? $row : array();
         $contact_id = pg_privacy_number_then($row['contact_id'] ?? 0, $row['submitted_timestamp'] ?? 0);
 
@@ -1792,6 +1881,7 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
         // The sender's own answers under it are not other people's.
         $sender = _pg_privacy_export_ids(array($row['user_id'] ?? 0));
         $forms = pg_privacy_erase_form_scope(array($id), $sender);
+        $stays = isset($forms['threads']['kept'][$id]);
 
         // A submission that stayed at an earlier pass has nothing left to go.
         if (isset($forms['threads']['kept'][$id]) && !pg_privacy_kept_owes($id, pg_privacy_erase_tables()['kept_forms']['fields'])) {
@@ -1842,6 +1932,14 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
     if (in_array($key, array('orders', 'contacts'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_first_orders.php');
         $facts['subscription'] = pg_subscription_first_orders_running(($key === 'orders') ? array($id) : $asked['order_ids']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
+        $facts += pg_privacy_running_orders(($key === 'orders') ? array($id) : $asked['order_ids'], $now);
+        $facts += ($key === 'contacts') ? pg_privacy_running_rights($found, $person, $now) + pg_privacy_running_waits($person, $now) : array();
+    }
+
+    if ($key === 'forms') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
+        $facts += pg_privacy_running_form($id, pg_privacy_rule_form_cutoff(pg_privacy_rules()['forms']['pages'], $row['page_id'] ?? 0, $cutoff, $now), $now, $stays);
     }
 
     // Without its buyer an order that waits for its invoice gets none any more.
@@ -2064,7 +2162,8 @@ function pg_privacy_rules_due($now = null)
 
 /**
  * The nightly rules pass: each rule due goes through its rows in slices,
- * from the last id done, within the time budget; a pass that reaches its
+ * from the last id done, within its part of the time budget
+ * (pg_privacy_rules_turns(), pg_privacy_rule_turn_end()); a pass that reaches its
  * end writes its audit line (pg_privacy_rule_audit_entry()) and the time.
  * The Data table rows this call deleted get one Site Log line, so do a
  * finished run's customer conversations, by kind, and a rule whose sections
@@ -2090,22 +2189,26 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
 
     pg_contact_left_behind_batch(true);
 
-    foreach (pg_privacy_rules_catalogue() as $key => $spec) {
+    $catalogue = pg_privacy_rules_catalogue();
+    $turns = pg_privacy_rules_turns($rules, $state, $now);
+
+    foreach (array_keys($catalogue) as $key) {
+        if ($state[$key]['started_at'] && (!$rules[$key]['on'] || !$rules[$key]['approved_at'])) {
+            $state[$key] = array_merge($state[$key], array('started_at' => 0, 'cursor' => 0, 'counts' => pg_privacy_rule_counts()));
+            pg_config_text_save('privacy_rules_state', json_encode($state));
+        }
+    }
+
+    foreach ($turns as $turn => $key) {
+        $spec = $catalogue[$key];
         $rule = $rules[$key];
         $st = $state[$key];
-
-        if (!pg_privacy_rule_due($rule, $st, $rules['interval'], $now)) {
-            if ($st['started_at'] && (!$rule['on'] || !$rule['approved_at'])) {
-                $state[$key] = array_merge($st, array('started_at' => 0, 'cursor' => 0, 'counts' => pg_privacy_rule_counts()));
-                pg_config_text_save('privacy_rules_state', json_encode($state));
-            }
-
-            continue;
-        }
 
         if (microtime(true) >= $deadline) {
             break;
         }
+
+        $turn_end = pg_privacy_rule_turn_end(microtime(true), $deadline, count($turns) - $turn);
 
         if (!$st['started_at']) {
             $st = array('last_run_at' => $st['last_run_at'], 'started_at' => $now, 'cursor' => 0, 'counts' => pg_privacy_rule_counts(), 'left' => $st['left']);
@@ -2116,13 +2219,15 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
         $done[$key] = pg_privacy_rule_counts();
         $unfinished = 0;
         $through = ($where === '');
+        $moved = false;
 
-        while (!$through && (microtime(true) < $deadline)) {
+        while (!$through && (microtime(true) < $turn_end)) {
             $ids = db_values("SELECT id FROM `" . $spec['table'] . "` WHERE (id > '" . (int) $st['cursor'] . "') AND " . $where . " ORDER BY id LIMIT " . (int) $limits['slice']);
             $through = (count($ids) < $limits['slice']);
 
             foreach ($ids as $id) {
-                if (microtime(true) >= $deadline) {
+                // One record a turn at least: finding them may take the turn.
+                if ($moved && (microtime(true) >= $turn_end)) {
                     $through = false;
                     break;
                 }
@@ -2145,6 +2250,7 @@ function pg_privacy_rules_run($seconds = 5, $now = null)
                 $done[$key] = pg_privacy_rule_counts_add($done[$key], $one);
                 $wtables = pg_privacy_rule_wtables_add($wtables, isset($one['wtables']) ? $one['wtables'] : array());
                 $st['cursor'] = (int) $id;
+                $moved = true;
             }
         }
 

@@ -35,7 +35,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `cookie-consent-*`: 7 files.
 - `drawing-3d-*`: 10 files; start at `drawing-3d-overview.md`.
 - `encryption-key-*`: 6 files.
-- `file-manager-*`: 6 files.
+- `file-manager-*`: 7 files.
 - `get-file-*`: 7 files.
 - `image-server-*`: 6 files.
 - `install-baseline-*`: 9 files.
@@ -48,7 +48,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `office-formula-*`: 7 files.
 - `office-pptx-*`: 9 files.
 - `office-sheet-*`: 30 files; start at `office-sheets.md`.
-- `page-cache-*`: 27 files; start at `page-cache-overview.md`.
+- `page-cache-*`: 28 files; start at `page-cache-overview.md`.
 - `problem-report-*`: 11 files; start at `problem-report.md`.
 - `scheduled-job-*`: 6 files.
 - `share-card-*`: 6 files; start at `share-card.md`.

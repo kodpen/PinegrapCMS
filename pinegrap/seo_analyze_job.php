@@ -35,7 +35,13 @@
 // address, and the pages were drawn with that manager's session (their cart,
 // their signed-in view). Set before init.php, which loads the user. The
 // dispatcher has loaded init.php already and defines PG_CRON_DISPATCH first.
-if ((PHP_SAPI !== 'cli') && !defined('PG_CRON_DISPATCH')) {
+if (!defined('PG_FUNCTIONS_DIR')) {
+    define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+
+if (!pg_command_line() && !defined('PG_CRON_DISPATCH')) {
     define('PG_ANONYMOUS_RENDER', true);
 }
 
