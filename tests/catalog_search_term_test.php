@@ -98,12 +98,11 @@ function test_catalog_search_term_catalog_and_rss_share_it()
 	pg_assert_false(strpos($catalog, "\$search_query = trim(\$_GET") !== false, 'system layout reads the query itself');
 	pg_assert_false(strpos($catalog, "\$query = \$form->get(\$page_id . '_query');") !== false, 'custom layout reads the query itself');
 
+	// The RSS link's address is read for both by one function, which the
+	// classic page tells how its layout reads a search (page_feed_icon.php).
 	$page_content = file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$feed = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_feed_icon.php');
 
-	// The case the condition stands in is the last one before it.
-	$rss = strpos($page_content, "if (pg_catalog_search_term(\$system_region_properties['page_id'], get_layout_type(\$system_region_properties['page_id'])) == '') {");
-	$case = strrpos(substr($page_content, 0, (int) $rss), "case 'catalog':");
-
-	pg_assert_true(($case !== false) && ($rss !== false), 'catalog RSS link does not ask the helper');
-	pg_assert_true(($rss - $case) < 1000, 'catalog RSS condition is not the first in its case');
+	pg_assert_contains("pg_page_type_feed_address(\$system_region_properties, get_layout_type(\$system_region_properties['page_id']))", $page_content, 'the classic page names its layout');
+	pg_assert_contains("(pg_catalog_search_term(\$page['page_id'], \$layout_type) != '')", $feed, 'catalog RSS link does not ask the helper');
 }

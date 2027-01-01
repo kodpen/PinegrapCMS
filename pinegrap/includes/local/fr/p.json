@@ -210,6 +210,7 @@
     "Page details: {var:1}": "Détails de la page : {var:1}",
     "Page editing controls": "Commandes de modification de la page",
     "Page from a document": "Page à partir d’un document",
+    "Page has an RSS feed": "La page a un flux RSS",
     "Page header": "En-tête de page",
     "Page information": "Informations sur la page",
     "Page is required.": "La page est obligatoire.",

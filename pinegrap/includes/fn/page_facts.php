@@ -43,12 +43,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The facts of the visit a page condition may read: whether the visitor is
 // signed in, whether the cart holds a product, how many it holds; and one of
 // the shop, the same for everyone: whether buyers can withdraw from an order
-// online (read only when a condition names it). A yes is
+// online (read only when a condition names it); and one of the page: the
+// address of the feed it has by its page type (page_feed_icon.php), which a
+// link may also open (pg_page_record_bind_props()). A yes is
 // '1', a no and a count of zero are '' (as an entity's yes/no and zero,
 // widgets_entity_fields.php), so not_empty / empty read them.
 function pg_page_fact_tokens()
 {
-    return array('__visit_signed_in', '__visit_cart_has_items', '__visit_cart_count', '__shop_withdrawal_online');
+    return array('__visit_signed_in', '__visit_cart_has_items', '__visit_cart_count', '__shop_withdrawal_online', '__page_feed');
 }
 
 // The record a page opens by its address: the product of a product page,
@@ -176,7 +178,7 @@ function pg_page_record_mark($html, $nonce = null)
     if (strpos($html, '{pg-r') === false) return $html;
     if ($nonce === null) $nonce = pg_page_record_nonce();
     if (!preg_match('/^[0-9a-f]{12}$/', (string)$nonce)) return $html;
-    return preg_replace('/\{pg-r([vu]):(__record__[a-z0-9_]+)\}/', '{pg-r$1.' . $nonce . ':$2}', $html);
+    return preg_replace('/\{pg-r([vu]):(__record__[a-z0-9_]+|__page_feed)\}/', '{pg-r$1.' . $nonce . ':$2}', $html);
 }
 
 // The record tokens with the published record's values: every token is
@@ -213,7 +215,8 @@ function pg_page_record_value_tokens()
 // $props of a node drawn outside any widget with each binding that names a
 // value of the page's record (a text, a link's address, a picture's address
 // or its alt text) turned into a placeholder the stored body keeps:
-// {pg-rv:TOKEN} for a text, {pg-ru:TOKEN} for an address. Every request
+// {pg-rv:TOKEN} for a text, {pg-ru:TOKEN} for an address. A link's address
+// may also name the page's own feed (__page_feed). Every request
 // fills it (pg_page_record_fill()); the binding is taken off, so the
 // widget's own binding pass never sees it. Plain characters, so they pass
 // h() in an attribute as they are. $rich: the node prints its text as
@@ -225,10 +228,11 @@ function pg_page_record_bind_props($props, $rich = false)
     static $slots = array('text' => 'rv', 'alt' => 'rv', 'href' => 'ru', 'src' => 'ru');
     $tokens = null;
     foreach ($props['_bindings'] as $prop => $token) {
-        if (!isset($slots[$prop]) || !is_string($token) || strpos($token, '__record__') !== 0) continue;
+        $feed = ($prop === 'href' && $token === '__page_feed');
+        if (!isset($slots[$prop]) || !is_string($token) || (!$feed && strpos($token, '__record__') !== 0)) continue;
         if ($tokens === null) $tokens = pg_page_record_value_tokens();
         $token = strtolower($token);
-        if (!in_array($token, $tokens, true) && !pg_page_record_field_token($token)) continue;
+        if (!$feed && !in_array($token, $tokens, true) && !pg_page_record_field_token($token)) continue;
         $slot = '{pg-' . $slots[$prop] . ':' . $token . '}';
         $props[$prop] = ($rich && $prop === 'text' && isset($props['text'])) ? pg_binding_text_slot($props['text'], $slot) : $slot;
         unset($props['_bindings'][$prop]);
@@ -250,7 +254,7 @@ function pg_page_record_fill($html, $values, $nonce = null)
 {
     if (strpos($html, '{pg-r') === false) return $html;
     $mark = ($nonce === null) ? '' : '\.' . preg_quote((string)$nonce, '/');
-    if (!preg_match_all('/\{pg-r([vu])' . $mark . ':(__record__[a-z0-9_]+)\}/', $html, $m, PREG_SET_ORDER)) return $html;
+    if (!preg_match_all('/\{pg-r([vu])' . $mark . ':(__record__[a-z0-9_]+|__page_feed)\}/', $html, $m, PREG_SET_ORDER)) return $html;
     $map = array();
     foreach ($m as $hit) {
         $value = isset($values[$hit[2]]) ? (string)$values[$hit[2]] : '';
@@ -397,20 +401,25 @@ function pg_page_fact_values($email = false)
     ) + pg_page_record_values();
 }
 
+// Whether a condition or a link's address in $html reads the fact $token.
+function pg_page_fact_named($html, $token)
+{
+    if (strpos($html, ':' . $token . '}') !== false) return true;
+    preg_match_all('/<!--pg-pf:[0-9a-f]{12}:([A-Za-z0-9_-]+)-->/', $html, $found);
+    foreach (array_unique($found[1]) as $spec) {
+        if (strpos((string)base64_decode(strtr($spec, '-_', '+/')), '"' . $token . '"') !== false) return true;
+    }
+    return false;
+}
+
 // The shop's facts the conditions in $html read, token => value.
 function pg_page_shop_values_for($html)
 {
-    preg_match_all('/<!--pg-pf:[0-9a-f]{12}:([A-Za-z0-9_-]+)-->/', $html, $found);
-
-    foreach (array_unique($found[1]) as $spec) {
-        if (strpos((string)base64_decode(strtr($spec, '-_', '+/')), '"__shop_withdrawal_online"') !== false) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
-            // In one read with the switch every page asks for its picture.
-            pg_config_text_ahead(array('share_card', 'withdrawal_online'));
-            return array('__shop_withdrawal_online' => pg_withdrawal_online_on() ? '1' : '');
-        }
-    }
-    return array();
+    if (!pg_page_fact_named($html, '__shop_withdrawal_online')) return array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+    // In one read with the switch every page asks for its picture.
+    pg_config_text_ahead(array('share_card', 'withdrawal_online'));
+    return array('__shop_withdrawal_online' => pg_withdrawal_online_on() ? '1' : '');
 }
 
 // $text with the {{year}} of a copyright line (© {{year}}, © 2019–{{year}})
@@ -456,12 +465,14 @@ function pg_year_live($html, $keep = true, $year = null)
 // The page conditions of a drawn page decided for this visit, the marked
 // years renewed, then the record's values filled in; the facts are read only when the page holds a
 // condition, the audience values (page_audience.php) only those its
-// conditions name.
-function pg_page_facts_apply($html, $email = false)
+// conditions name. $page: the facts of the drawn page itself, token => value
+// (__page_feed); a drawing that gives none has no feed.
+function pg_page_facts_apply($html, $email = false, $page = array())
 {
     $background = pg_page_fact_background($email);
+    $page += array('__page_feed' => '');
     if (strpos($html, '<!--pg-pf:') !== false) {
-        $html = pg_page_facts_resolve($html, pg_page_fact_values($email) + pg_page_shop_values_for($html) + pg_audience_values_for($html, $background));
+        $html = pg_page_facts_resolve($html, $page + pg_page_fact_values($email) + pg_page_shop_values_for($html) + pg_audience_values_for($html, $background));
     }
     $html = pg_year_live($html, false);
     $nonce = pg_page_record_pass_open() ? pg_page_record_nonce() : null;
@@ -471,5 +482,5 @@ function pg_page_facts_apply($html, $email = false)
         $slot = _pg_page_record_slot();
         $html = pg_form_mail_option_record($html, is_array($slot) ? $slot['values'] : array(), $nonce);
     }
-    return pg_page_record_fill($html, pg_page_record_values(), $nonce);
+    return pg_page_record_fill($html, $page + pg_page_record_values(), $nonce);
 }

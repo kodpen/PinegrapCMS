@@ -54601,7 +54601,8 @@ const StyleDesigner = (function () {
         ['__visit_signed_in',      _sdT('Visitor is signed in')],
         ['__visit_cart_has_items', _sdT('Cart has products')],
         ['__visit_cart_count',     _sdT('Number of products in the cart')],
-        ['__shop_withdrawal_online', _sdT('Buyers can withdraw from an order online')]
+        ['__shop_withdrawal_online', _sdT('Buyers can withdraw from an order online')],
+        ['__page_feed',            _sdT('Page has an RSS feed')]
     ];
 
     // The page's record (pg_page_record_tokens()): whether the record the
@@ -54739,7 +54740,7 @@ const StyleDesigner = (function () {
                 recordOpts += '<option value="' + esc(o.token) + '"' + (o.token === current ? ' selected' : '') + '>' + esc(o.label) + '</option>';
             });
             html += (withPage && recordOpts) ? '<optgroup label="' + esc(_sdT('This page\'s record')) + '">' + recordOpts + '</optgroup>' : recordOpts;
-            if (current && !listed) html += '<option value="' + esc(current) + '" selected>' + esc(current) + '</option>';
+            if (current && !listed) html += '<option value="' + esc(current) + '" selected>' + esc(current === '__page_feed' ? _sdT('The page\'s RSS feed') : current) + '</option>';
             var extra = (withPage && current === SW_PAGE_LINK_TOKEN) ? _sdPageLinkPageRow(node) : '';
             if (extra) pageRow = true;
             rows += row(b.label, '<select class="form-control form-control-sm sd-sw-bind-sel" data-bind-prop="' + esc(b.prop) + '">' + html + '</select>' + extra);

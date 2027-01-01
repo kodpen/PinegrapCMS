@@ -92,7 +92,7 @@ function test_mail_link_hostname_feed_titles_name_the_setting()
 	$page = file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_same(0, preg_match_all('/\bh\(HOSTNAME\)/', $page), 'a feed title on the host of the request');
-	pg_assert_same(5, substr_count($page, 'h(HOSTNAME_SETTING)'), 'the feed titles');
+	pg_assert_same(6, substr_count($page, 'h(HOSTNAME_SETTING)'), 'the feed titles');
 
 	// The feed document itself: its links and pictures.
 	$feed = array_filter(file(PG_FUNCTIONS_DIR . '/get_page.php'), function ($line) {

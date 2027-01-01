@@ -8725,6 +8725,7 @@
     "The page {var:1} lost {var:2} % of its Google clicks: {var:3} against {var:4} in the period before.": "La página {var:1} perdió el {var:2} % de sus clics de Google: {var:3} frente a {var:4} en el periodo anterior.",
     "The page {var:1} was not duplicated: its layout could not be copied on the disk.": "La página {var:1} no se duplicó: su disposición no se pudo copiar en el disco.",
     "The page's CSS was changed after this proposal was made, so nothing was replaced; ask again.": "El CSS de la página se cambió después de hacerse esta propuesta, así que no se reemplazó nada; pídalo de nuevo.",
+    "The page's RSS feed": "El canal RSS de la página",
     "The page's content": "El contenido de la página",
     "The page's content is now part of the page; save the page to keep it.": "El contenido de la página forma ahora parte de ella; guarde la página para conservarlo.",
     "The page's record is the product, event or form record its address opens.": "El registro de la página es el producto, el evento o el registro de formulario que abre su dirección.",
