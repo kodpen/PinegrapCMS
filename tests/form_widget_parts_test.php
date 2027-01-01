@@ -93,6 +93,7 @@ function test_form_parts_the_form_a_record_was_sent_with()
 	pg_assert_same(0, pg_form_part_of_record($parts, array(9)), 'nor a field of neither');
 	pg_assert_same(42, pg_form_part_of_record(array(41 => array(1, 2), 42 => array(2)), array(2)), 'a small form inside a larger one: the larger one would have its name');
 	pg_assert_same(41, pg_form_part_of_record(array(41 => array(1, 2)), array(1)), 'one form');
+	pg_assert_same(32, pg_form_part_of_record($parts, array(2, 3, 9)), 'a question taken off the page with its answers kept is drawn by no form and says nothing');
 }
 
 function test_form_parts_fields_of_the_other_form_are_not_missing()

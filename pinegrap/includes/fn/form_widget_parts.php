@@ -195,7 +195,8 @@ function pg_form_part_other_confirmed($get, $page_id, $widget_id, $widgets = nul
  * The widget a stored record was sent with. A sent form stores a row for each
  * field it asks for, so the record's fields all belong to its widget. Where
  * they fit several, it is the one that lies inside all the others; the
- * larger ones would have stored more. 0 when that is not clear. Pure.
+ * larger ones would have stored more. A question no widget draws any more,
+ * its answers kept, tells nothing. 0 when that is not clear. Pure.
  *
  * @param array $parts  widget id => field ids
  * @param array $stored the field ids the record has rows for
@@ -203,7 +204,7 @@ function pg_form_part_other_confirmed($get, $page_id, $widget_id, $widgets = nul
  */
 function pg_form_part_of_record($parts, $stored)
 {
-    $stored = array_unique(array_map('intval', $stored));
+    $stored = array_intersect(array_unique(array_map('intval', $stored)), $parts ? array_merge(...array_values($parts)) : array());
 
     $fits = $stored ? array_filter($parts, function ($ids) use ($stored) {
         return !array_diff($stored, $ids);
