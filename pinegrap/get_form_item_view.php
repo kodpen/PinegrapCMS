@@ -1068,6 +1068,7 @@ function get_form_item_view($properties) {
             
             // start the output off with just the layout
             $output = $layout;
+            $rich_text_profile = '';
 
             // The signed links (^^email_preferences_url^^, ^^confirm_subscription_url^^)
             // are filled in only while the e-mail to the person who sent the form is
@@ -1285,10 +1286,16 @@ function get_form_item_view($properties) {
                             $data = $submitted_form['field_' . $field_id] ?? '';
 
                             // if this field is a WYSIWYG field, then do not prepare for HTML;
-                            // the markup was typed by the submitter, so it is filtered instead
+                            // the markup is filtered instead, by who wrote the record
                             if ($field_wysiwyg == 1) {
                                 $prepare_for_html = FALSE;
-                                $data = pg_sanitize_rich_text($data);
+
+                                if ($rich_text_profile === '') {
+                                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
+                                    $rich_text_profile = pg_record_rich_text_profile($submitted_form['id']);
+                                }
+
+                                $data = pg_sanitize_rich_text($data, $rich_text_profile);
                             }
 
                             break;

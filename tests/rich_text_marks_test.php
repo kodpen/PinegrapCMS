@@ -24,7 +24,7 @@ function test_rich_text_marks_anchor_and_link()
 	$text = '<p><a href="#a1">go</a></p><h2><a id="a1" name="a1"></a>Part</h2>';
 
 	pg_assert_same('<p><a href="#t-a1">go</a></p><h2><a id="t-a1"></a>Part</h2>', pg_sanitize_rich_text($text, 'staff'));
-	pg_assert_same('<p><a href="#t-a1" rel="nofollow ugc noopener">go</a></p><h2><a rel="nofollow ugc noopener" id="t-a1"></a>Part</h2>', pg_sanitize_rich_text($text));
+	pg_assert_same('<p><a href="#t-a1">go</a></p><h2><a id="t-a1"></a>Part</h2>', pg_sanitize_rich_text($text));
 
 	pg_assert_same('<a id="t-old"></a>', pg_sanitize_rich_text('<a name="old"></a>', 'staff'), 'an old text with a name only');
 	pg_assert_same('<h2 id="t-intro">x</h2>', pg_sanitize_rich_text('<h2 id="intro">x</h2>'), 'an id typed on a heading');

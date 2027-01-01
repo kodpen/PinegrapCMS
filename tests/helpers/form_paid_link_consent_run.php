@@ -59,6 +59,7 @@ class db { public static $con = null; }
 
 // Rows read at once: SQLite does not count the rows of a SELECT.
 function pg_record_likes_forget_own($record_id) { return true; }
+function run_give_claimed($form_id, $claim) { return $claim(); }
 function db_q($sql, $params = array())
 {
 	global $pdo, $affected;
@@ -145,8 +146,8 @@ foreach ($found as $function) {
 	}
 
 	$code = str_replace(
-		array('mysqli_query(', 'mysqli_affected_rows(', 'mysqli_insert_id(', 'mysqli_num_rows(', PG_TEST_CONTACT_NUMBER_LOAD),
-		array('run_query(', 'run_affected(', 'run_insert_id(', 'count(', ''), $function[0]);
+		array('mysqli_query(', 'mysqli_affected_rows(', 'mysqli_insert_id(', 'mysqli_num_rows(', 'pg_record_give_claimed(', PG_TEST_CONTACT_NUMBER_LOAD),
+		array('run_query(', 'run_affected(', 'run_insert_id(', 'count(', 'run_give_claimed(', ''), $function[0]);
 
 	$code = str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_join_mail.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_submitted_mail.php');"), '', $code);
 

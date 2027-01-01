@@ -104,14 +104,16 @@ function pg_ap_time($time)
 }
 
 /**
- * Rich text as it goes out: sanitized as for visitors, every site address
- * made absolute (a follower's server reads it far from the site).
+ * Rich text as it goes out: sanitized as the record's page prints it, every
+ * site address made absolute (a follower's server reads it far from the
+ * site).
  *
  * @param string $html
- * @param array  $site pg_ap_site()
+ * @param array  $site    pg_ap_site()
+ * @param string $profile pg_record_rich_text_profile()
  * @return string
  */
-function pg_ap_content_html($html, $site)
+function pg_ap_content_html($html, $site, $profile = 'visitor')
 {
     $html = (string) $html;
 
@@ -120,7 +122,7 @@ function pg_ap_content_html($html, $site)
     }
 
     if (function_exists('pg_sanitize_rich_text')) {
-        $html = pg_sanitize_rich_text($html);
+        $html = pg_sanitize_rich_text($html, $profile);
     }
 
     $parts = parse_url($site['base']);
@@ -161,14 +163,15 @@ function pg_ap_html_without_email($html)
  * @param array $item id, url, name, description (HTML), published (time),
  *                    updated (time), images (list of absolute addresses),
  *                    hide_email (whether the description leaves out the
- *                    e-mail addresses in it)
+ *                    e-mail addresses in it), rich_profile (the filter of
+ *                    the description, a visitor's without it)
  * @return array
  */
 function pg_ap_article($site, $item)
 {
     $urls = pg_ap_urls($site);
     $link = htmlspecialchars((string) $item['url'], ENT_QUOTES, 'UTF-8');
-    $description = pg_ap_content_html(isset($item['description']) ? $item['description'] : '', $site);
+    $description = pg_ap_content_html(isset($item['description']) ? $item['description'] : '', $site, $item['rich_profile'] ?? 'visitor');
 
     if (!empty($item['hide_email'])) {
         $description = pg_ap_html_without_email($description);
@@ -247,7 +250,8 @@ function pg_ap_object_for_page($page, $site)
  *
  * @param array $row  id, url (absolute), title, description (HTML or
  *                    text), images, published (time), updated (time),
- *                    address (only when it was put back)
+ *                    address (only when it was put back), rich_profile
+ *                    (pg_record_rich_text_profile())
  * @param array $site pg_ap_site()
  * @return array
  */
@@ -265,6 +269,7 @@ function pg_ap_object_for_record($row, $site)
         'url'         => (string) $row['url'],
         'name'        => ($title !== '') ? $title : (string) $row['url'],
         'description' => (string) $row['description'],
+        'rich_profile' => $row['rich_profile'] ?? 'visitor',
         'published'   => (int) $row['published'],
         'updated'     => (int) $row['updated'],
         'images'      => isset($row['images']) ? (array) $row['images'] : array(),
@@ -1040,6 +1045,7 @@ function pg_ap_record_fields($row, $record_page)
     $text = pg_sw_submitted_form_rss_text($form_id);
 
     $description = '';
+    $profile = 'visitor';
     $values = pg_form_list_view_rss_fields((array) db_items(
         "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only
          FROM form_data
@@ -1049,6 +1055,11 @@ function pg_ap_record_fields($row, $record_page)
     $value = $values[0] ?? null;
 
     if (is_array($value)) {
+        if ($value['type'] === 'html') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
+            $profile = pg_record_rich_text_profile($form_id);
+        }
+
         $description = ($value['type'] === 'html') ? (string) $value['data'] : nl2br(htmlspecialchars((string) $value['data'], ENT_QUOTES, 'UTF-8'));
     }
 
@@ -1090,6 +1101,7 @@ function pg_ap_record_fields($row, $record_page)
         'url'         => $origin . pg_sw_record_url($record_page['page_name'], $row['reference_code'], $row['address_name'], $pretty, PATH),
         'title'       => $text['title'],
         'description' => $description,
+        'rich_profile' => $profile,
         'images'      => $images,
         'published'   => ($own === null) ? (int) $row['submitted_timestamp'] : $own,
         'dated'       => ($own !== null),
