@@ -145,7 +145,7 @@ function test_erp_stock_supplier_units_are_known_by_the_followed_item()
 	foreach (array(
 		'erp/stock.php'                  => 'pg_stock_supplier_held(',
 		'erp/stock_plan.php'             => 'pg_stock_own_units($held',
-		'erp/api_stock_plan.php'         => 'pg_stock_own_units($ctx[\'supplier_held\']',
+		'erp/api_stock_plan.php'         => 'pg_stock_own_units($ctx[\'supplier_held\'] ?? array()',
 		'erp/stock_count_value.php'      => "pg_stock_supplier_held_where('c.product_id')",
 		'erp/profit_goods_lost.php'      => "pg_stock_supplier_held_where('m.product_id', 'm.location_id')",
 		'dashboard/widgets/widget_9.php' => 'products.price * " . pg_stock_own_units_sql()',
@@ -167,7 +167,7 @@ function test_erp_stock_supplier_units_are_not_dead_stock()
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_stock_plan.php');
 
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/api_stock_plan.php') . pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php');
-	pg_assert_contains("pg_stock_own_units(\$ctx['supplier_held'], \$row['product_id'], \$stock)", $source);
+	pg_assert_contains("pg_stock_own_units(\$ctx['supplier_held'] ?? array(), \$row['product_id'], \$stock)", $source);
 	pg_assert_same(array('dead' => false, 'value' => null), erp_stock_plan_dead(0, '2025-01-01', '2024-01-01', '2026-12-24', 90, 33000));
 }
 
