@@ -1132,6 +1132,7 @@ function pg_privacy_request_input(array $request, array $choice = array())
 
     return array('email' => (string) $request['email'], 'contact_id' => pg_privacy_request_contact($request), 'user_id' => (int) $request['user_id'],
         'people' => $choice['people'] ?? null, 'address_only' => !empty($choice['address_only']), 'number_only' => !empty($choice['number_only']),
+        'former_only' => !empty($choice['former_only']),
         'gift_recipients' => $choice['gift_recipients'] ?? array(), 'order_places' => $choice['order_places'] ?? array());
 }
 
@@ -1150,7 +1151,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  *                accounts left out, pg_privacy_person_accounts()), old_left
  *                (pg_privacy_old_left_text()), number_named (records of the
  *                number under another name), number_talks
- *                (pg_privacy_talks_said()), merged
+ *                (pg_privacy_talks_said()), former_others
+ *                (pg_privacy_former_others_text()), merged
  *                (pg_privacy_merged_text()), lists (pg_privacy_request_gather_lists()),
  *                raw and own (what the lists were made of: the answer names
  *                them again in the person's language),
@@ -1186,10 +1188,11 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_merged.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
         $dry['order_places'] = pg_privacy_places_count($dry);
         $dry['status'] = ($dry['status'] === 'unticked') ? 'not_found' : $dry['status'];
 
-        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'accounts_left' => count($dry['scope']['left_account_ids'] ?? array()), 'old_left' => (int) ($dry['found']['old']['left'] ?? 0), 'number_named' => empty($dry['found']['choose']) ? (int) ($dry['found']['number']['named'] ?? 0) : 0, 'number_talks' => pg_privacy_talks_said($dry['found'] ?? array()), 'merged' => pg_privacy_merged_text($dry['found'] ?? array()), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
+        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'accounts_left' => count($dry['scope']['left_account_ids'] ?? array()), 'old_left' => (int) ($dry['found']['old']['left'] ?? 0), 'number_named' => empty($dry['found']['choose']) ? (int) ($dry['found']['number']['named'] ?? 0) : 0, 'number_talks' => pg_privacy_talks_said($dry['found'] ?? array()), 'former_others' => pg_privacy_former_others_text($dry['found'] ?? array()), 'merged' => pg_privacy_merged_text($dry['found'] ?? array()), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
             'to_invoice' => $dry['to_invoice'] ?? array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
@@ -1223,6 +1226,8 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $out['number_named'] = (int) ($found['number']['named'] ?? 0);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_number_talks.php');
         $out['number_talks'] = pg_privacy_talks_said($found);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+        $out['former_others'] = pg_privacy_former_others_text($found);
         $out['unsure_forms'] = $document['unsure_forms'] ?? array();
         $out['raw'] = array('counts' => pg_privacy_export_counts($document), 'cut' => array_keys(array_filter((array) ($document['sections'] ?? array()), function ($section) {
             return !empty($section['truncated']);
@@ -1244,15 +1249,21 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
  */
 function pg_privacy_request_unsure($gathered)
 {
-    foreach (array('accounts_left', 'old_left', 'number_named', 'left', 'places', 'gifts', 'unsure_forms') as $key) {
+    foreach (array('accounts_left', 'old_left', 'number_named', 'former_others', 'left', 'places', 'gifts', 'unsure_forms') as $key) {
         if (!empty($gathered[$key])) {
             return true;
         }
     }
 
-    $number = $gathered['people']['number'] ?? null;
+    foreach (array('number', 'former') as $key) {
+        $asked = $gathered['people'][$key] ?? null;
 
-    return is_array($number) && !$number['ticked'] && ((int) ($number['left'] ?? 0) > 0);
+        if (is_array($asked) && !$asked['ticked'] && ((int) ($asked['left'] ?? 0) > 0)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -1773,6 +1784,14 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
         $left .= '<div class="alert theme-warning small py-3">' . h(pg_privacy_number_text($number) . ' ' . lang('Left out unless it is ticked under Gather.')) . '</div>';
     }
 
+    $former = is_array($gathered) ? ($gathered['people']['former'] ?? null) : null;
+
+    if (is_array($former) && !$former['ticked']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_former.php');
+        $left .= '<div class="alert theme-warning small py-3">' . h(pg_privacy_former_text($former) . ' ' . lang('Left out unless it is ticked under Gather.')) . '</div>';
+    }
+
+    $left .= (is_array($gathered) && !empty($gathered['former_others'])) ? '<div class="alert theme-warning small py-3">' . h($gathered['former_others']) . '</div>' : '';
     $named = pg_privacy_number_named_text(is_array($gathered) ? (int) ($gathered['number_named'] ?? 0) : 0);
     $left .= ($named !== '') ? '<div class="alert theme-warning small py-3">' . h($named) . '</div>' : '';
     $left .= (is_array($gathered) && !empty($gathered['number_talks'])) ? '<div class="alert theme-warning small py-3">' . h($gathered['number_talks']) . '</div>' : '';

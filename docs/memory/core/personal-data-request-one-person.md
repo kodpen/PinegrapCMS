@@ -10,6 +10,7 @@ module: privacy_people, privacy_own_forms
 - So it is when a record of the address is tied to somebody with another name (`tied-record-is-a-sign.md`).
 - Records that carry only the address have a tick of their own; without it they are left out and the screen says how many.
 - Records that carry only a shared phone number have their own: `shared-phone-number-tick.md`.
+- An address they had before: `former-address-followed.md`.
 - With one name at the address, a record tied to another contact or account stays that one's: `tied-record-goes-by-owner.md`.
 - What a pack holds is unchanged (owner, 2026-10-28).
 
@@ -20,7 +21,7 @@ module: privacy_people, privacy_own_forms
 - Any other e-mail field (a second parent, a referee) loses its value, and the export gives that field alone, with the form, the day and a `note` (`pg_privacy_export_named_in()`).
 - An answer given for a place of somebody else's order is ticked place by place: `privacy-order-places.md`.
 - One that answers a first or last name goes by the name. A record entered by staff for somebody counts; one under the person's own staff account is for staff to look at (`submission-sent-over-ipv6.md`). A row another record lists is that record's.
-- Both read `form_ids` of `pg_privacy_erase_scope()` (`pg_privacy_address_only_forms()`), found by the index on `form_data.data`.
+- Both read `form_ids` of `pg_privacy_erase_scope()` (`pg_privacy_address_only_forms()`).
 
 ## Where is it asked?
 - Personal data export, Personal data erasure, and a request's Answer tab under Gather. The request is sent only with the ticks whose records were shown; "Send a new link" asks again.

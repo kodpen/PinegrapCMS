@@ -463,6 +463,8 @@ function test_privacy_erase_continues_from_what_is_kept()
 	}, array_keys(pg_privacy_erase_number_finds(pg_privacy_erase_tables()))), array(14));
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
 	$scope = array_fill_keys(array_keys(pg_privacy_old_scope(array())), array(15)) + $scope;
+	$scope = array_fill_keys(preg_grep('/^former_\w+_ids$/', pg_privacy_erase_lone_ids()), array(16)) + $scope;
+	pg_assert_same(array(16), $scope['former_bookings_ids'] ?? null, 'the trail that led to a former address goes with the erasure');
 	$kept = array_merge(array('tokens'), array_keys(pg_privacy_erase_scope_ids($scope)));
 	$again = array('emails', 'plain_emails', 'phones', 'customer_keys', 'feedback_hashes', 'bounce_keys', 'public_addresses');
 	$anew = array();
