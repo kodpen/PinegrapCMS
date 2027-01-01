@@ -17,6 +17,8 @@ module: privacy_former
 - An erasure that leaves such records marks the address or number (`address-shared-once.md`); `left` of its audit line counts them.
 - The former address is emptied in the trail with the other lines of the contact and the account, so a second request does not find it.
 
+- The notice after an erasure says that records were left out, on the erase screen and after "Erase and send" (`pg_privacy_request_sent_text()`, #24166). Not after one that broke off and was finished: the trail's line is empty by then. The Answer tab said it before the first press.
+
 ## What if somebody else has the address today?
 - With another name on a contact or an account: "Who is meant?" is asked, by names alone, and its tick for what carries only the address counts there. The address of today stays the person's alone.
 - With the same name: not asked; what is tied to that other contact is left and counted.

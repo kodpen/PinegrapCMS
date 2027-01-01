@@ -2114,6 +2114,22 @@ function local_sale_doc_type_label($account_id)
 }
 
 /**
+ * That the days of several pieces add up for the sale's one customer. Pure
+ * but for lang() and the site's number format.
+ *
+ * @param array $row pg_order_access_quantity_rows() item
+ * @return string plain text
+ */
+function local_sale_adds_up_text(array $row)
+{
+    $vars = array(pg_format_number($row['quantity'], 0), pg_format_number($row['days'], 0));
+
+    return ($row['kind'] === 'membership')
+        ? lang(array('string' => '{var:1} × {var:2} days of membership, all for this one customer', 'vars' => $vars))
+        : lang(array('string' => '{var:1} × {var:2} days of access, all for this one customer', 'vars' => $vars));
+}
+
+/**
  * What a cart line says of its product under the stock: the day a pre-order
  * ships from, as nobody at the till can hand it over, that the product's form
  * (a check of the buyer's age) is theirs to ask, and that the days of several
@@ -2136,11 +2152,7 @@ function local_sale_line_notes_html(array $line, array $preorders)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
 
         foreach (pg_order_access_quantity_rows(array($line)) as $row) {
-            $vars = array(pg_format_number($row['quantity'], 0), pg_format_number($row['days'], 0));
-
-            $notes[] = ($row['kind'] === 'membership')
-                ? lang(array('string' => '{var:1} × {var:2} days of membership, all for this one customer', 'vars' => $vars))
-                : lang(array('string' => '{var:1} × {var:2} days of access, all for this one customer', 'vars' => $vars));
+            $notes[] = local_sale_adds_up_text($row);
         }
     }
 

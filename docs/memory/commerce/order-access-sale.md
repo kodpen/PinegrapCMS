@@ -21,7 +21,7 @@ module: order_access_sale, widgets_order_told
 - Days times quantity, for one account. Cart and checkout say it before payment for more than one piece: "Monthly access: 8 × 30 days for one account" (`pg_order_access_quantity_line()`); membership days too.
 - Access without an end is held at 1 in `check_quantity()`, with a sentence that says why, only where it is all a piece gives: a shippable product, a gift card, one that also sells membership days or has a minimum above 1 keeps its quantity (`pg_order_access_one_is_enough()`).
 - Create Order says it under the cart line: "20 × 365 days of membership, all for this one customer" (`local_sale_line_notes_html()`, #24113). Before, twenty fees sold to a firm in one line gave its contact twenty years and the screen said nothing.
-- `POST /orders` says nothing of it: its result's `warnings` name only what nobody was given.
+- `POST /orders` and its dry run say it in `warnings`, each line by its product's name, beside what nobody is given (`api_local_sale_adds_up()`, #24166).
 - Places for several people are a plan, not built.
 
 ## And the store API's cart?
