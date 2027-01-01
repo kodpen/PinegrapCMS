@@ -405,6 +405,60 @@ function test_privacy_ws_changes_of_an_erased_erp_account_follow_it()
 	pg_assert_same(array(), $out['found2']);
 }
 
+// The person's submissions, orders, returns, bookings and account are found by
+// their numbers as the contact is.
+function test_privacy_ws_changes_of_the_persons_records_follow_them()
+{
+	$answers = privacy_ws_test_json(array(array('name' => 'answers', 'from' => array('name' => 'Dora'), 'to' => array('name' => 'Dora Test'))));
+	$note = privacy_ws_test_json(array(array('name' => 'staff_note', 'from' => '', 'to' => 'Dora called')));
+	$ship = privacy_ws_test_json(array(array('name' => 'tracking_numbers', 'from' => '', 'to' => 'TR1')));
+	$rows = array(
+		array('id' => 1, 'record_type' => 'form', 'record_id' => 71, 'fields' => $answers, 'decision_message_id' => 51),
+		array('id' => 2, 'record_type' => 'record_new', 'action' => 'create', 'record_id' => 71, 'fields' => $answers),
+		array('id' => 3, 'record_type' => 'form', 'record_id' => 72, 'fields' => $answers),
+		array('id' => 4, 'record_type' => 'order', 'record_id' => 81, 'fields' => $note),
+		array('id' => 5, 'record_type' => 'order', 'record_id' => 81, 'fields' => $note, 'status' => 'pending'),
+		array('id' => 6, 'record_type' => 'order', 'record_id' => 82, 'fields' => $note),
+		array('id' => 7, 'record_type' => 'return', 'record_id' => 83, 'fields' => $note),
+		array('id' => 8, 'record_type' => 'booking', 'record_id' => 84, 'fields' => $note),
+		array('id' => 9, 'record_type' => 'booking', 'record_id' => 85, 'fields' => $note),
+		array('id' => 10, 'record_type' => 'user', 'record_id' => 86, 'fields' => $note, 'status' => 'pending'),
+		array('id' => 11, 'record_type' => 'order', 'record_id' => 81, 'action' => 'ship', 'fields' => $ship, 'status' => 'pending'),
+		array('id' => 12, 'record_type' => 'contact', 'record_id' => 81, 'fields' => $note),
+	);
+	$out = privacy_ws_test_run(array('contacts' => array(8), 'rows' => $rows, 'messages' => array(array('id' => 51, 'parent_id' => 41, 'body' => 'Dora')),
+		'scope' => array('form_ids' => array(71), 'order_ids' => array(81), 'return_ids' => array(83), 'booking_ids' => array(84), 'waiting_bookings_ids' => array(85), 'user_ids' => array(86))));
+
+	pg_assert_same(array(1, 2, 4, 5, 7, 8, 9, 10, 11), $out['found1']);
+	pg_assert_same(array(), $out['found2'], 'a second run finds nothing left');
+
+	foreach (array(1, 2, 4, 5, 7, 8, 9, 10) as $id) {
+		pg_assert_same(array(pg_privacy_ws_mark(), ''), array($out['now'][$id]['snapshot'], $out['now'][$id]['reason']), 'emptied, ' . $id);
+		pg_assert_false(strpos($out['now'][$id]['fields'], 'Dora'));
+		pg_assert_true(ws_change_erased($out['now'][$id]), 'its card says so, ' . $id);
+	}
+
+	pg_assert_same(array('dismissed', 'dismissed'), array($out['now'][5]['status'], $out['now'][10]['status']), 'one that waits would write the words again');
+	pg_assert_same(array('pending', $ship, ''), array($out['now'][11]['status'], $out['now'][11]['fields'], $out['now'][11]['reason']), 'what the order still needs waits on, without its reason');
+	pg_assert_same(array($out['was'][3], $out['was'][6], $out['was'][12]), array($out['now'][3], $out['now'][6], $out['now'][12]), 'other records, and a contact with the same number, stay');
+	pg_assert_same('<#form:71> was changed.', $out['messages'][51]);
+}
+
+function test_privacy_ws_job_on_the_persons_records()
+{
+	$words = array('question' => '{"text":"Dora?"}', 'answer' => 'Dora', 'note' => 'Dora');
+	$out = privacy_ws_test_run(array('contacts' => array(), 'rows' => array(), 'scope' => array('form_ids' => range(71, 190), 'order_ids' => array(81)),
+		'items' => array(array('id' => 1, 'record_type' => 'form', 'record_id' => 71) + $words, array('id' => 2, 'record_type' => 'order', 'record_id' => 81) + $words, array('id' => 3, 'record_type' => 'form', 'record_id' => 9) + $words),
+		'ws_assist_jobs' => array(
+			array('id' => 1, 'status' => 'done', 'log' => privacy_ws_test_line('record_read', 190, array('title' => 'Dora'), 'form')),
+			array('id' => 2, 'status' => 'done', 'log' => privacy_ws_test_line('record_read', 9, array('title' => 'Ali'), 'form')),
+		)));
+
+	pg_assert_same(array(array(1, 2), array(), array(1), array()), array($out['items1'], $out['items2'], $out['jobs1'], $out['jobs2']));
+	pg_assert_same(array('Deleted record (Submitted form #71)', 'Order #81', 'Dora Test'), array_column($out['now_items'], 'title'), 'an order stays without the person');
+	pg_assert_same(array(privacy_ws_test_line('record_read', 190, array(), 'form'), privacy_ws_test_line('record_read', 9, array('title' => 'Ali'), 'form')), array_values($out['logs']));
+}
+
 function privacy_ws_test_line($kind, $id, array $values = array(), $type = 'contact')
 {
 	return privacy_ws_test_json(array('t' => 700, 'kind' => $kind, 'values' => array('record_type' => $type, 'record_id' => $id) + $values, 'tokens' => 5, 'item' => 1)) . "\n";
