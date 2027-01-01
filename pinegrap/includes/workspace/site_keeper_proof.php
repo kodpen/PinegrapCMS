@@ -30,6 +30,9 @@ define('WS_KEEPER_SOURCE_UNREAD', 'UNREAD');
 /** From how many characters a text written after a read of the web is an article. */
 define('WS_KEEPER_ARTICLE_CHARS', 500);
 
+/** What the sources of a text are headed with, as a pattern. */
+define('WS_KEEPER_SOURCES_WORDS', 'sources|kaynaklar|kaynakça|quellen|fuentes|fontes|fonti|bronnen|источники|المصادر');
+
 // ----------------------------------------------------------------------------
 // Figures and addresses in a text
 // ----------------------------------------------------------------------------
@@ -1177,7 +1180,7 @@ function ws_keeper_elements_cut($text, $names, $with, $too)
 function ws_keeper_sources_part($text, &$read = true)
 {
     $text = ws_keeper_letters_whole($text);
-    $heads = ws_keeper_reading('all', '/(?:sources|kaynaklar|kaynakça|quellen|fuentes|fontes|fonti|bronnen|источники|المصادر)/iu', $text, $read, PREG_OFFSET_CAPTURE);
+    $heads = ws_keeper_reading('all', '/(?:' . WS_KEEPER_SOURCES_WORDS . ')/iu', $text, $read, PREG_OFFSET_CAPTURE);
     $last = end($heads);
 
     return $last ? substr($text, (int) $last[0][1]) : '';

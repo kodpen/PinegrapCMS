@@ -124,8 +124,8 @@ function ws_keeper_second_control($change)
     }
 
     $breach = ws_keeper_second_breach();
-    $stood = (array) ($change[WS_KEEPER_STOOD_KEY] ?? array());
-    unset($change[WS_KEEPER_STOOD_KEY]);
+    $stood = array_intersect_key($change, array(WS_KEEPER_STOOD_KEY => 1, WS_KEEPER_SOURCES_KEY => 1));
+    $change = array_diff_key($change, $stood);
     array_walk_recursive($change, function (&$value) {
         $value = is_string($value) ? mb_substr($value, 0, WS_KEEPER_SECOND_CONTROL_SHORT) : $value;
     });
@@ -149,9 +149,10 @@ function ws_keeper_second_control($change)
     }
 
     $at = ws_keeper_second_excerpt($longest, $breach);
-    $stood = ws_keeper_stood_within($stood, $at);
 
-    return $change + ($stood ? array(WS_KEEPER_STOOD_KEY => $stood) : array());
+    return $change + array_filter(array_map(function ($list) use ($at) {
+        return ws_keeper_stood_within((array) $list, $at);
+    }, $stood));
 }
 
 /**

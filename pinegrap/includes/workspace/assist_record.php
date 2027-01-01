@@ -370,6 +370,11 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Refused: a person turned down its proposal on this subject'), 'detail' => array());
             }
 
+            // A source address an article keeps (site_keeper_second_sources.php).
+            if ((string) ($values['why'] ?? '') === 'source_gone') {
+                return array('text' => lang('Sent back: it took away a source that stands in the article'), 'detail' => array_filter(array((string) ($values['what'] ?? '')), 'strlen'));
+            }
+
             // A claim of the Site keeper that rests on nothing its run read.
             if (in_array((string) ($values['why'] ?? ''), array('unread', 'unsaid'), true)) {
                 $about = array(

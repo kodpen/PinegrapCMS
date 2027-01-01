@@ -568,6 +568,34 @@ function test_site_keeper_second_stood_asks_for_what_the_run_wrote()
 	}
 }
 
+// The old addresses under the sources go with the change, by the same conditions as the old sentences.
+function test_site_keeper_second_stood_hands_over_the_old_addresses()
+{
+	site_keeper_second_stood_test_start(site_keeper_second_stood_test_seed());
+	$was = array('title' => 'Mill', 'body' => '<p>The mill is old.</p><p>Sources: https://old.example/mill</p>');
+	$to = array('body' => '<p>The mill is old.</p><p>A wheel came.</p><p>Sources: https://old.example/mill, https://news.example/wheel</p>');
+	$row = site_keeper_second_stood_test_row(array('fields' => json_encode(array(array('name' => 'answers', 'from' => array('body' => $was['body']), 'to' => $to)))));
+	\PgKeeperStood\S::$now = $was;
+	$text = site_keeper_second_stood_test_start($row);
+	pg_assert_same(1, preg_match('/"' . preg_quote(WS_KEEPER_SOURCES_KEY, '/') . '": (\{.*?\n\s*\})/s', $text, $found));
+	pg_assert_same(array('body' => array('https://old.example/mill')), json_decode($found[1], true));
+	pg_assert_contains(implode("\n", ws_keeper_sources_rules()), $text);
+	pg_assert_same(array('The mill is old.'), site_keeper_second_stood_test_listed($text));
+
+	// Written on since the run began, or hidden from visitors: no list.
+	\PgKeeperStood\S::$written = 1000;
+	pg_assert_same(false, strpos(site_keeper_second_stood_test_start($row), WS_KEEPER_SOURCES_KEY));
+	\PgKeeperStood\S::$written = 900;
+	\PgKeeperStood\S::$url = '';
+	pg_assert_same(false, strpos(site_keeper_second_stood_test_start($row), WS_KEEPER_SOURCES_KEY));
+}
+
+/** A change of another kind, by which the made-up site is set up before its parts are. */
+function site_keeper_second_stood_test_seed()
+{
+	return array('id' => 3, 'record_type' => 'record_new', 'action' => 'create', 'record_id' => 0, 'fields' => json_encode(array(array('name' => 'answers', 'to' => array('title' => 'Mill')))));
+}
+
 // The whole text handed over for a new article and a publication, sign for sign as it was.
 function test_site_keeper_second_stood_leaves_the_other_questions_as_they_were()
 {

@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_try_guard.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_sentences.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_sources.php');
 
 /** Under which name an item of the check lists them. */
 define('WS_KEEPER_STOOD_KEY', 'sentences that stood on the site before');
@@ -232,17 +233,25 @@ function ws_keeper_stood_names($text, $skip = 0)
  * end of the one before? A heading between the two breaks that. The first old
  * sentence of the text alone may have new paragraphs before it, where it shares
  * a word with the title. Its own first word does not count: "Their" and "These"
- * open a sentence about somebody else just as well. Pure.
+ * open a sentence about somebody else just as well. A line of sources between
+ * the two says nothing of anybody, so what stands before it counts. Pure.
  *
  * @param array[] $units ws_keeper_stood_units() of the new text
  * @param int[]   $pairs ws_keeper_stood_matched()
  * @param int     $at    the place of the sentence
  * @param string  $title the article's title
+ * @param array   $end   ws_keeper_sources_places()
  * @return bool
  */
-function ws_keeper_stood_after_new($units, $pairs, $at, $title)
+function ws_keeper_stood_after_new($units, $pairs, $at, $title, $end = array())
 {
-    if (($at === 0) || isset($pairs[$at - 1])) {
+    $before = $at - 1;
+
+    while (isset($end[$before]) && !$units[$before]['head']) {
+        $before--;
+    }
+
+    if (($before < 0) || isset($pairs[$before])) {
         return false;
     }
 
@@ -250,7 +259,7 @@ function ws_keeper_stood_after_new($units, $pairs, $at, $title)
         return false;
     }
 
-    if ($units[$at - 1]['run'] === $units[$at]['run']) {
+    if ($units[$before]['run'] === $units[$at]['run']) {
         return true;
     }
 
@@ -269,14 +278,17 @@ function ws_keeper_stood_after_new($units, $pairs, $at, $title)
  * One new word makes a sentence new. So does something new right before it
  * (ws_keeper_stood_after_new()), and that the one before it went or was
  * altered: whom or what it speaks of ("They were fined.") may hang on that
- * one. Pure.
+ * one. The line of sources and the note about AI that end an article speak of
+ * nobody: as they stood before they stay old, whatever stands before them. Pure
+ * but for the note's language.
  *
  * @param string $was
  * @param string $is
  * @param string $title the article's title
+ * @param callable $mark the note of a text, as for ws_keeper_marked_texts()
  * @return array stood, fresh (string[])
  */
-function ws_keeper_stood_sentences($was, $is, $title)
+function ws_keeper_stood_sentences($was, $is, $title, $mark = 'ws_keeper_mark_said')
 {
     $before = ws_keeper_stood_units($was);
     $after = ws_keeper_stood_units($is);
@@ -287,13 +299,15 @@ function ws_keeper_stood_sentences($was, $is, $title)
 
     $pairs = ws_keeper_stood_matched($before, $after);
     $kept = array_flip($pairs);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
+    $end = ws_keeper_sources_places($after, $pairs, (string) $mark($was));
     $out = array('stood' => array(), 'fresh' => array());
 
     foreach ($after as $at => $unit) {
         $old = $pairs[$at] ?? null;
-        $same = ($old !== null) && (($old === 0) || isset($kept[$old - 1])) && !ws_keeper_stood_after_new($after, $pairs, $at, $title) && (array_map(function ($head) use ($pairs) {
+        $same = isset($end[$at]) || (($old !== null) && (($old === 0) || isset($kept[$old - 1])) && !ws_keeper_stood_after_new($after, $pairs, $at, $title, $end) && (array_map(function ($head) use ($pairs) {
             return $pairs[$head] ?? -1;
-        }, $unit['heads']) === $before[$old]['heads']);
+        }, $unit['heads']) === $before[$old]['heads']));
         $out[$same ? 'stood' : 'fresh'][] = $unit['text'];
     }
 
@@ -386,7 +400,8 @@ function ws_keeper_stood_on_site($job, $row)
 }
 
 /**
- * The changes as the check reads them, each with its old sentences beside it.
+ * The changes as the check reads them, each with its old sentences and the old
+ * source addresses beside it.
  * It is told nothing it is not shown already: they all stand in the new text.
  * One with none, or too long with them, stays as it is.
  *
@@ -411,11 +426,15 @@ function ws_keeper_stood_listed($job, $changes, $rows)
         // A change holds the answers it changes alone, so the title comes from the record.
         $title = ws_change_current_value(array('answers', array(), '', '__answers'), ws_change_record('form', (int) $row['record_id']));
         $title = is_array($title) ? ($title[(string) array_search('title', $roles, true)] ?? '') : '';
-        $stood = ws_keeper_stood_of(json_decode((string) $row['fields'], true)[0]['from'], $after, $roles, is_string($title) ? $title : '');
-        $with = $changes[$id] + array(WS_KEEPER_STOOD_KEY => $stood);
+        $from = json_decode((string) $row['fields'], true)[0]['from'];
+        $lists = array(WS_KEEPER_STOOD_KEY => ws_keeper_stood_of($from, $after, $roles, is_string($title) ? $title : ''), WS_KEEPER_SOURCES_KEY => ws_keeper_sources_of($from, $after, 'kept'));
 
-        if ($stood && (mb_strlen((string) ws_keeper_second_item_text($with)) <= WS_KEEPER_SECOND_CHARS)) {
-            $changes[$id] = $with;
+        foreach (array_filter($lists) as $key => $list) {
+            $with = $changes[$id] + array($key => $list);
+
+            if (mb_strlen((string) ws_keeper_second_item_text($with)) <= WS_KEEPER_SECOND_CHARS) {
+                $changes[$id] = $with;
+            }
         }
     }
 
@@ -453,7 +472,8 @@ function ws_keeper_stood_rules()
 /**
  * Where a run is told to put news, for a duty that may change an article by
  * itself: an old sentence right after something new counts as new, so news in
- * the middle waits for a person. Pure.
+ * the middle waits for a person. So does a change that takes a source away
+ * (ws_keeper_sources_held()). Pure.
  *
  * @param array|null $duty
  * @return string '' for every other duty
@@ -461,5 +481,5 @@ function ws_keeper_stood_rules()
 function ws_keeper_stood_writer($duty)
 {
     return (($duty['areas']['records'] ?? '') === 'apply')
-        ? "\n\n" . 'What you add to an article that is on the site goes at the top of it or at its end, nowhere between.' : '';
+        ? "\n\n" . 'What you add to an article that is on the site goes at the top of it or at its end, nowhere between. Where a line of sources or a note about AI ends the article, its end is before them, after the last paragraph. The sources that stand in an article stay where they are, letter for letter; a new one is added beside them.' : '';
 }

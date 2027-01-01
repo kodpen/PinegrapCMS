@@ -378,7 +378,8 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_before.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
-    $why = ws_keeper_own_held($job, $change) ?: ws_keeper_before_held($change);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_sources.php');
+    $why = ws_keeper_own_held($job, $change) ?: (ws_keeper_before_held($change) ?: ws_keeper_sources_held($change));
 
     // A connected service of the duty, or one this run was given: neither the
     // second check nor the end of the quiet hours lets out what it would put
@@ -431,7 +432,7 @@ function ws_keeper_publish_after_words($job, $change)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | undone (its kind is paused, undone in two runs) | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | service | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | undone (its kind is paused, undone in two runs) | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | source_gone | service | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -589,6 +590,7 @@ function ws_keeper_why_said($why)
         'embed'      => lang('The article holds a script, a form or an embedded page.'),
         'twin'       => lang('The site has another article on this subject by now.'),
         'links'      => lang('A link in this article leads to nothing a visitor finds any more.'),
+        'source_gone' => lang('It takes away a source that stands in this article on the site, so a person applies it.'),
         'day'        => lang('This duty has published as many today as it may by itself.'),
         'service'    => lang('This duty uses a connected service, so a person puts this on the site.'),
         'calendar'   => lang('Visitors see this calendar, so a person puts the event on it.'),
