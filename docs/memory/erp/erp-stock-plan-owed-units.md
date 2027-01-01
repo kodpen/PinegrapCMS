@@ -10,7 +10,7 @@ description: Where Stock Planning reads the units sold on back order and still o
 ## Where are the owed units read?
 - Architect (2026-12-19, agent channel message 3825): from the order lines. `order_items.stock_taken` (`commerce/order-stock-taken.md`) holds what the sale took; a line owes quantity − stock_taken. A bundle line owes on its components (`order_item_components.stock_taken`).
 - Counted: the lines `pg_stock_waiting_lines()` answers, the same that goods coming in are given to (`commerce/arrived-goods-waiting-orders.md`); what has left is read by `commerce/units-to-send.md`. Until #19470 a ship date that had come counted as sent, but the checkout fills it in as an estimate, so back orders dropped out while buyers still waited.
-- Not counted: a line with `stock_taken` NULL (sold before step 11.0.268), a counter sale (`type = 'local'`, handed over), an order older than 90 days.
+- Not counted: a line with `stock_taken` NULL (sold before step 11.0.268), a counter sale (`type = 'local'`, handed over), an order older than 90 days that was no pre-order and not wanted for a later day (`commerce/arrival-date-counts-the-days.md`).
 - `erp_stock_plan_rebuild_batch()` reads the sum for its batch's products (`erp_stock_plan_owed_units()`) and hands the forecast `inventory_quantity` less the owed units; days left stay 0 below 0. Built by #16558; tests `tests/stock_waiting_test.php`, `tests/erp_stock_plan_owed_test.php`.
 
 ## Why 90 days, and no column?

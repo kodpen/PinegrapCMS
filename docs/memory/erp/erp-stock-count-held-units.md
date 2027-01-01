@@ -16,7 +16,7 @@ module: stock_count_held
 ## How many pieces of a line?
 - `pg_stock_count_held_units()`: what the sale took less what was sent, never more than is still to send. Sent and to send come from `pg_orders_units_to_send()` (`commerce/units-to-send.md`), the one reader. A half sent address keeps its other half; pieces refunded before sending are free again (confirmed 1, 2026-12-26).
 - A bundle holds its components (`order_item_components`), not itself.
-- An order older than `PG_PICK_WAITING_DAYS` with nothing recorded holds nothing: nobody knows whether its goods left.
+- An order older than `PG_PICK_WAITING_DAYS` with nothing recorded holds nothing: nobody knows whether its goods left. A pre-order and an address with a requested arrival date count from their day (`commerce/arrival-date-counts-the-days.md`).
 
 ## What of an order without a shipping address?
 - The same rule: its line has a Shipped quantity box on View Order too, and until one is typed its pieces are to send. A shop that hands such orders over without typing it sees them named on the count's line.
