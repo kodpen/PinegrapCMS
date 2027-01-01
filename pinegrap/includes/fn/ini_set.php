@@ -110,7 +110,11 @@ function pg_ignore_user_abort($on = true)
  * Whether PHP runs on the command line. LiteSpeed's own binary (lsphp) names
  * itself "litespeed" there as in a web request; such a run has the script as
  * its first argument and nothing a request always has. A web request never
- * passes: the server sets its method and the visitor's address. Pure.
+ * passes: the server sets its method and the visitor's address.
+ *
+ * Without $server it is about the run itself, and the first answer holds to
+ * its end: the installer's command line and a page drawn as a visitor write a
+ * method into $_SERVER on the way.
  *
  * @param string     $sapi   PHP_SAPI
  * @param array|null $server $_SERVER
@@ -118,12 +122,18 @@ function pg_ignore_user_abort($on = true)
  */
 function pg_command_line($sapi = PHP_SAPI, $server = null)
 {
-    if ($sapi !== 'litespeed') {
-        return $sapi === 'cli';
-    }
+    static $run = array();
 
     if ($server === null) {
-        $server = $_SERVER;
+        if (!isset($run[$sapi])) {
+            $run[$sapi] = pg_command_line($sapi, $_SERVER);
+        }
+
+        return $run[$sapi];
+    }
+
+    if ($sapi !== 'litespeed') {
+        return $sapi === 'cli';
     }
 
     $argv = (isset($server['argv']) && is_array($server['argv'])) ? array_values($server['argv']) : array();

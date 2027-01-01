@@ -276,6 +276,24 @@ function test_ini_set_command_line_told_apart_under_litespeed()
 	pg_assert_false(pg_command_line('fpm-fcgi', $line), 'never another server');
 }
 
+// The installer's command line writes a method into $_SERVER on the way: the
+// run stays what it was.
+function test_ini_set_command_line_answer_holds_for_the_run()
+{
+	$code = '
+require PG_FUNCTIONS_DIR . "/includes/fn/ini_set.php";
+unset($_SERVER["REQUEST_METHOD"], $_SERVER["REQUEST_URI"], $_SERVER["REMOTE_ADDR"]);
+$_SERVER["SCRIPT_FILENAME"] = $_SERVER["argv"][0];
+$answers = array(pg_command_line("litespeed"));
+$_SERVER["REQUEST_METHOD"] = "POST";
+$answers[] = pg_command_line("litespeed");
+$answers[] = pg_command_line("litespeed", $_SERVER);
+echo json_encode($answers);
+';
+
+	pg_assert_same(array(true, true, false), json_decode(ini_set_test_run($code, ''), true));
+}
+
 // The doors a crontab line comes in by ask the helper.
 function test_ini_set_scheduled_scripts_ask_for_the_command_line()
 {
