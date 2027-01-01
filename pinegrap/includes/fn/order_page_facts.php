@@ -209,6 +209,51 @@ function pg_order_page_state_html($order, $money = null, $back = null)
 }
 
 /**
+ * What went back of an order, as the buyer's printed summary says it: the
+ * order page's words for the refund, and the rows under the total. An order
+ * whose refund wrote no amount has the words alone. Pure when $back is given.
+ *
+ * @param array    $order the orders row with pg_order_print_refund_row()
+ * @param int|null $back  what came off the order (pg_order_net_of())
+ * @return array words ('' without a refund); rows of label, amount (minor
+ *               units), negative and grand, as pg_order_print_totals() has them
+ */
+function pg_order_print_refund(array $order, $back = null)
+{
+    $net = pg_order_net_of($order, $back);
+    $rows = array();
+
+    foreach (array('refunded' => lang('Total Refunded'), 'credited' => lang('Credited on return invoices')) as $key => $label) {
+        if ($net[$key] > 0) {
+            $rows[] = array('label' => $label, 'amount' => $net[$key], 'negative' => true, 'grand' => false);
+        }
+    }
+
+    if ($rows) {
+        $rows[] = array('label' => lang('Net Total'), 'amount' => max(0, $net['net']), 'negative' => false, 'grand' => true);
+    }
+
+    return array('words' => pg_order_page_refund_words($order), 'rows' => $rows);
+}
+
+/**
+ * The columns pg_order_print_refund() reads beside an order's total and
+ * status, those a later upgrade brings left out while they are missing.
+ *
+ * @param int $order_id
+ * @return array
+ */
+function pg_order_print_refund_row($order_id)
+{
+    $columns = array_filter(array('refunded_amount', 'refund_status', 'paid_at', 'erp_invoice_id'), function ($column) {
+        return pg_schema_has('orders', $column);
+    });
+    $row = $columns ? db_item("SELECT " . implode(', ', $columns) . " FROM orders WHERE id = '" . (int) $order_id . "'") : null;
+
+    return (is_array($row) ? $row : array()) + pg_order_refund_cards_of($order_id);
+}
+
+/**
  * Whether My Account's order page prints the products' order receipt
  * messages. They are written for a purchase that was made ("Thank you",
  * "Download now"): a cart has none yet, and of a cancelled order

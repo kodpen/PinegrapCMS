@@ -14,7 +14,7 @@ description: Steps AM1-AM11 of the plan assistants-any-model: the provider regis
 - AM8 (M) after AM5 and AS1 of `assistant-asks-alike-steps.md`: the setup card and the picker's rows of `assistants-any-model-cards.md`, for a model assistant, Pinegrap AI and Claude. Screen check.
 - AM9 (M) after AM4: "Add an assistant" as the plan describes; its application is made with it. Screen check, and the speed of the settings pane as its last check.
 - AM10 (S) `free` (`includes/api/app_guides.php`): the guides for the assistant apps that connect to the site's MCP server today, each read on its own help page on the day.
-- AM11 (S) after all, by the architect: each provider of the first round run through the test on dev with a real key the owner connects, then asked in a talk and on the canvas. The models that passed become the setup's hints. Findings with their counts to `workspace/`, this plan and its files deleted.
+- AM11 (S) after all, by the architect: each provider of the first round run through the test on dev with a real key the owner connects, then asked in a talk and on the canvas. The models that passed become the setup's hints. Findings with their counts to `workspace/`, this plan and its files deleted. Owner (2026-12-31, `workflow/decisions-made-product-496.md`): made after the launch, once he connects a key on dev; the step is given to nobody before that.
 
 ## What does every step keep?
 - `php tools/test.php workspace_model`, `check_api_schema.php`; texts through `lang()` and `php tools/tr_add.php`; no key in a log, an error or a test.

@@ -635,11 +635,13 @@ function pg_order_access_refunded_products(array $lines)
 
 /**
  * The folders an order sold that its account can no longer open because the
- * time it bought has ended.
+ * time it bought has ended, or because the subscription or the recurring
+ * profile that gave it did.
  *
  * @param int   $order_id
  * @param array $lines    rows with grant_private_access and private_folder
- * @return array folder id => last day, Y-m-d
+ * @return array folder id => last day, Y-m-d; '' for one that closed with its
+ *               subscription, which keeps no day
  */
 function pg_order_access_ended_folders($order_id, array $lines)
 {
@@ -666,9 +668,19 @@ function pg_order_access_ended_folders($order_id, array $lines)
         return array();
     }
 
+    $over = null;
+
     foreach (array_keys($folders) as $folder_id) {
-        if (pg_folder_private_access($folder_id, $user_id, $account['user_role'])['expired']) {
+        $held = pg_folder_private_access($folder_id, $user_id, $account['user_role']);
+
+        if ($held['expired']) {
             $folders[$folder_id] = pg_order_access_ended_until($folder_id, $user_id);
+        } elseif (!$held['access']) {
+            $over = $over ?? pg_order_access_over_folders($order_id);
+
+            if (in_array($folder_id, $over, true)) {
+                continue;
+            }
         }
 
         if (!pg_order_access_ended_since($folders[$folder_id], $order['order_date'])) {
@@ -677,6 +689,29 @@ function pg_order_access_ended_folders($order_id, array $lines)
     }
 
     return $folders;
+}
+
+/**
+ * The folders whose every line of an order gave its access up when the line's
+ * subscription or recurring profile ended.
+ *
+ * @param int $order_id
+ * @return int[]
+ */
+function pg_order_access_over_folders($order_id)
+{
+    $lines = array_filter(pg_order_folder_access_lines($order_id), function ($line) {
+        return (int) $line['quantity'] > 0;
+    });
+    $ended = pg_subscription_folder_access_ended_lines($lines, $order_id);
+    $over = array();
+
+    foreach ($lines as $line) {
+        $folder = (int) $line['private_folder'];
+        $over[$folder] = ($over[$folder] ?? true) && (!empty($line['profile_ended']) || isset($ended[(int) $line['order_item_id']]));
+    }
+
+    return array_keys(array_filter($over));
 }
 
 /**
@@ -738,7 +773,7 @@ function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled,
         } elseif (isset($refunded[$product_id])) {
             $sentence = lang('The access you bought was refunded.');
         } elseif (isset($ended[$folder_id])) {
-            $sentence = lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($ended[$folder_id], 'date', false))));
+            $sentence = ($ended[$folder_id] === '') ? lang('Your access to what you bought has ended.') : lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($ended[$folder_id], 'date', false))));
         } else {
             $message = trim((string) ($line['order_receipt_message'] ?? ''));
 
@@ -1010,7 +1045,8 @@ function pg_order_access_order_link_html($order_number, $order_url)
 
 /**
  * What the account page lists of the access an account bought: the products
- * of its orders not refunded whose folder it holds, with the last day, then what waits
+ * of its orders not refunded whose folder it holds, with the last day it opens
+ * the folder (pg_order_access_open_until()), then what waits
  * for its payment, and what it bought on pre-order that is not out, with the
  * day it opens.
  *
@@ -1029,6 +1065,7 @@ function pg_order_access_bought($user_id, $today)
             products.id,
             " . pg_order_line_title_sql() . " AS name,
             aclfolder.expiration_date,
+            products.private_folder,
             order_items.id AS line_id,
             order_items.order_id,
             order_items.id AS order_item_id,
@@ -1057,10 +1094,50 @@ function pg_order_access_bought($user_id, $today)
 
     $rows = pg_order_access_newest_names(pg_order_access_lines_kept($rows, $returned));
 
+    foreach ($rows as $index => $row) {
+        $rows[$index]['expiration_date'] = pg_order_access_open_until((int) $row['private_folder'], $user_id, (string) $row['expiration_date']);
+    }
+
     return array_merge(
         pg_order_access_bought_rows($rows, $today),
         pg_order_paid_access_bought_rows($user_id),
         pg_preorder_bought_rows($user_id, $today));
+}
+
+/**
+ * The last day an account opens a folder it bought: its own row's, or a later
+ * one of a folder above, which opens what is inside it.
+ *
+ * @param int    $folder_id
+ * @param int    $user_id
+ * @param string $own_day   the last day of the folder's own row
+ * @return string Y-m-d, 0000-00-00 without an end
+ */
+function pg_order_access_open_until($folder_id, $user_id, $own_day)
+{
+    $above = in_array($own_day, array('', '0000-00-00'), true) ? array() : array_diff(pg_order_access_folder_and_above($folder_id), array((int) $folder_id));
+
+    if ($above === array()) {
+        return $own_day;
+    }
+
+    $rights = db_items(
+        "SELECT aclfolder_rights, expiration_date
+        FROM aclfolder
+        WHERE
+            (aclfolder_user = '" . (int) $user_id . "')
+            AND (aclfolder_folder IN (" . implode(', ', $above) . "))
+            AND (aclfolder_rights IN (1, 2))");
+
+    foreach (is_array($rights) ? $rights : array() as $right) {
+        if (((int) $right['aclfolder_rights'] === 2) || in_array((string) $right['expiration_date'], array('', '0000-00-00'), true)) {
+            return '0000-00-00';
+        }
+
+        $own_day = max($own_day, (string) $right['expiration_date']);
+    }
+
+    return $own_day;
 }
 
 /**

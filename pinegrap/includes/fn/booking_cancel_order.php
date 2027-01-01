@@ -252,24 +252,37 @@ function pg_booking_cancel_order_stays_text($why, $number)
 }
 
 /**
+ * Whether a person of the panel may read orders, and so the number of a
+ * booking's order. Pure.
+ *
+ * @param array $user validate_user()
+ * @return bool
+ */
+function pg_booking_cancel_order_named($user)
+{
+    return ((int) $user['role'] <= 2) || !empty($user['manage_ecommerce']);
+}
+
+/**
  * The booking's order under the reason for cancelling on Edit Booking: the
- * switch "Also cancel the unpaid order", or the line that says why it stays.
+ * switch "Also cancel the unpaid order", or the line that says that it stays,
+ * in the words of a proposed cancel's card.
  *
  * @param array|null $order pg_booking_cancel_order_read()
  * @param bool       $on    the switch as it was left
+ * @param bool       $names pg_booking_cancel_order_named()
  * @return string HTML, '' for no order
  */
-function pg_booking_cancel_order_html($order, $on)
+function pg_booking_cancel_order_html($order, $on, $names)
 {
     if ($order === null) {
         return '';
     }
 
     $asks = ($order['kind'] === 'goes');
-    $line = $asks
-        ? lang(array('string' => 'Order #{var:1}. Switched off, it stays open for payment.', 'vars' => array($order['order_number'])))
-            . ($order['offline'] ? ' ' . lang('It waits for an offline payment: the money may already be on its way.') : '')
-        : pg_booking_cancel_order_stays_text($order['kind'], $order['order_number']);
+    $line = pg_booking_cancel_order_ahead_text($order, $names)
+        . ($asks ? ' ' . lang('Switched off, it stays open for payment.') : '')
+        . (($asks && $names && $order['offline']) ? ' ' . lang('It waits for an offline payment: the money may already be on its way.') : '');
 
     return ($asks ? '<input type="hidden" name="cancel_order_shown" value="1">' : '')
         . '<div class="pg-card-inner mt-5"><div class="pg-card-inner-row">
@@ -288,12 +301,23 @@ function pg_booking_cancel_order_html($order, $on)
  * What staff read of the order after they cancelled its booking.
  *
  * @param array|null $result pg_booking_cancel_order_result()
+ * @param bool       $names  whether the reader may read orders; else it says
+ *                           what became of the order and names nothing
  * @return array|null warning, text (plain)
  */
-function pg_booking_cancel_order_notice($result)
+function pg_booking_cancel_order_notice($result, $names)
 {
     if ($result === null) {
         return null;
+    }
+
+    if (!$names) {
+        $texts = array(
+            'cancelled' => 'A linked order was cancelled too.',
+            'failed'    => 'A linked order could not be cancelled and stays. Someone who manages orders can cancel it.',
+        );
+
+        return array('warning' => $result['outcome'] === 'failed', 'text' => lang($texts[$result['outcome']] ?? 'A linked order stays as it is.'));
     }
 
     if ($result['outcome'] === 'cancelled') {
@@ -308,16 +332,23 @@ function pg_booking_cancel_order_notice($result)
 }
 
 /**
- * The line of a proposed cancel's card about the order. Plain text, '' for
- * a booking without one.
+ * What a cancel of the booking does to its order, before it is done: on a
+ * proposed cancel's card and on Edit Booking. Plain text, '' for a booking
+ * without one.
  *
  * @param array|null $order pg_booking_cancel_order_read()
+ * @param bool       $names whether the reader may read orders; else it says
+ *                          what happens to the order and names nothing
  * @return string
  */
-function pg_booking_cancel_order_ahead_text($order)
+function pg_booking_cancel_order_ahead_text($order, $names)
 {
     if ($order === null) {
         return '';
+    }
+
+    if (!$names) {
+        return ($order['kind'] === 'goes') ? lang('A linked order will be cancelled too.') : lang('A linked order stays as it is.');
     }
 
     return ($order['kind'] === 'goes')

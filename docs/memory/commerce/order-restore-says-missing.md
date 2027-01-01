@@ -22,7 +22,7 @@ module: order_restore_said, order_restore_stock, stock_sales
 - "The booking stays cancelled: <service · time>.", with a link for who may open it. A booking kept at the cancel stands: nothing is said.
 
 ## Does the customer's e-mail wait for staff?
-- No. It goes inside the restore, with its text unchanged; the question before it is where staff read the shortage.
+- No. It goes inside the restore; the question before it is where staff read the shortage. What it says is missing: `order-restored-mail-missing.md`.
 
 ## What of the Workspace?
 - The order's change out of Cancelled says the same list, a sentence a line (`ws_change_write_order()`, #23933). `names` of a row gives the records it names beside the order: product, calendar event, booking, subscription; each reader reads it by their own right (`workspace-change-said-by-right.md`), else one general line.

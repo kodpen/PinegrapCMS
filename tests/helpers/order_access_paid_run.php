@@ -108,6 +108,9 @@ function mysqli_rollback($con) { db::$transactions[] = 'rollback'; }
 function mysqli_affected_rows($con) { return db::$changed; }
 function mysqli_fetch_assoc($statement) { return $statement->fetch(\PDO::FETCH_ASSOC) ?: null; }
 
+// No line here had a unit refunded before it came (tests/preorder_address_left_test.php).
+function pg_order_line_has_rest_sql() { return ''; }
+
 function pg_schema_has($table, $column = '')
 {
 	return !in_array($table . '.' . $column, db::$missing, true) && !in_array($table, array('order_item_components'), true);

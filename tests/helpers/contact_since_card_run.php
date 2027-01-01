@@ -153,6 +153,8 @@ _take('includes/fn/subscription_vat.php', array('pg_subscription_vat_rows_sql'))
 _take('includes/fn/form_account_mails.php', array('pg_form_account_gift_missing'));
 _take('includes/fn/order_receipt_notes.php', array('pg_order_receipt_notes', 'pg_order_receipt_before_lines', 'pg_order_receipt_member_after', 'pg_order_receipt_member_lines', 'pg_order_receipt_member_number_shown'));
 _take('includes/fn/auth.php', array('pg_order_receipt_audience'));
+_take('includes/fn/forms.php', array('pg_membership_ended'));
+_take('includes/fn/forms.php', array('pg_date_input_iso'));
 _take('includes/fn/order_paid_mail.php', array('pg_order_paid_mail_memberships', 'pg_order_paid_mail_member_note'));
 _take('includes/fn/order_access_account.php', array('pg_order_access_membership_units', 'pg_order_access_membership_missing', 'pg_order_access_membership_waits'));
 _take('includes/fn/seo.php', array('pg_submitted_form_author_name'));

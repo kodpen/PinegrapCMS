@@ -14,7 +14,7 @@ module: subscriptions
 - Only the request that completed the order made the rows. When Stripe's message won (3-D Secure, or the visitor closed the page), no subscription was made: one charge, never renewed.
 
 ## What does a renewal payment no row waits for do? (#11422)
-- `pg_subscription_renewal_confirmed()` answers `unrecorded` for a row of that driver that is not held and whose renewals hold no such payment (io `recorded`: a `renewed` event with the pi id, or a renewal order with it as `transaction_id`). `pg_payment_callback_renewal()` logs it and sends a `payment_notice` alert; nothing is written. Otherwise `nothing`, as before.
+- `pg_subscription_renewal_confirmed()` answers `unrecorded` for a row of that driver that is not held, nor still due for that very charge (a run cut short), and whose renewals hold no such payment (io `recorded`: a `renewed` event with the pi id, or a renewal order with it as `transaction_id`). `pg_payment_callback_renewal()` logs it and sends a `payment_notice` alert, one a payment; nothing is written. Otherwise `nothing`, as before.
 - Symptom fixed: a row cancelled while it waited for the customer's confirmation, then confirmed on Stripe's page, took the money with no order and no log line.
 - The cron's own paid charge is never flagged: its order is written before the lock is let go, and the message waits for that lock.
 - A held row that never gets an outcome: `subscriptions-held-renewal.md`.

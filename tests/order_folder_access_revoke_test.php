@@ -131,7 +131,9 @@ function test_order_folder_access_left_keeps_what_other_purchases_give()
 	pg_assert_same($until('2026-07-01'), pg_order_folder_access_left($delete, '0000-00-00', '2026-07-01', $today), 'a never-ending access falls back to the days bought beside it');
 	pg_assert_same($keep, pg_order_folder_access_left($delete, '0000-00-00', '0000-00-00', $today), 'another never-ending purchase keeps it');
 	pg_assert_same($delete, pg_order_folder_access_left($delete, '0000-00-00', '', $today), 'nothing else bought');
-	pg_assert_same($delete, pg_order_folder_access_left($delete, '0000-00-00', '2026-06-09', $today), 'the other purchase has ended');
+	pg_assert_same($until('2026-06-09'), pg_order_folder_access_left($delete, '0000-00-00', '2026-06-09', $today), 'the other purchase has ended: the row says when');
+	pg_assert_same($until('2026-01-31'), pg_order_folder_access_left($delete, '2026-07-01', '2026-01-31', $today), 'the unit that is kept ran out in January');
+	pg_assert_same($keep, pg_order_folder_access_left($delete, '2026-01-20', '2026-01-31', $today), 'a row that ended before that stays as it is');
 	pg_assert_same($until('2026-09-01'), pg_order_folder_access_left($until('2026-09-01'), '2026-10-01', '2026-07-01', $today), 'days a person added stay');
 	pg_assert_same($keep, pg_order_folder_access_left($until('2026-06-15'), '2026-06-20', '2026-07-01', $today), 'an end a person brought forward is never moved on');
 	pg_assert_same($keep, pg_order_folder_access_left($keep, '2026-06-20', '2026-07-01', $today), 'nothing to take back');
