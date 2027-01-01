@@ -1,6 +1,6 @@
 ---
 name: site-keeper-research-writer
-description: How a Site keeper's article is written from its research: when a run starts with the pass, the check of the sheet, what the writer sees and reads, how a failed one ends, when the article goes out
+description: How a Site keeper's article is written from its research: when a run starts with the pass, the check of the sheet, what the writer sees and reads, how a failed one ends
 ---
 
 # The writer after the research
@@ -44,17 +44,6 @@ It is not the check of the finished article (`site-keeper-second-facts.md`), whi
   answers with its kept facts: no fetch, no call. They count as facts of the run for the second check.
 - Another address of the web is refused as "not listed".
 
-## When does the article wait?
-
-- It goes on the site by itself only in a duty whose permission holds "Publishes after reading the web"
-  (`ws_keeper_facts_why()` asks `ws_keeper_after_web_lets()`), and after two yeses of the second check.
-- In every other duty it waits with the reason `words`; one press publishes it. The plain right to publish and
-  `outside_texts` do not let it out, as pages nobody listed are behind it.
-- With or without that right: one answer `source_order` holds it (`second`), and a research that kept no fact waits as
-  `refused` or `factless`.
-- The draft is saved by itself either way. The switch's line on the card names the pages found by searching where the
-  duty searches and the site offers it.
-
 ## How does it end without an article?
 
 - Fewer than 3 checked facts (`WS_KEEPER_RESEARCH_LEAST`): with addresses of its own the duty goes on as one that did
@@ -69,4 +58,4 @@ It is not the check of the finished article (`site-keeper-second-facts.md`), whi
 2026-12-31: median 4,192 in and 1,080 out a page, rounded up). A plan kept before has its old figure.
 
 Tests: `tests/site_keeper_research_run_test.php`.
-Related: docs/memory/workspace/site-keeper-research-pass.md, docs/memory/workspace/site-keeper-research-record.md, docs/memory/workspace/site-keeper-after-web.md
+Related: docs/memory/workspace/site-keeper-research-published.md, docs/memory/workspace/site-keeper-research-pass.md, docs/memory/workspace/site-keeper-research-record.md, docs/memory/workspace/site-keeper-after-web.md
