@@ -148,7 +148,7 @@ function api_schema() {
 				array('name' => 'barcode',       'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Exact match on the product barcode (EAN/UPC), which is a different thing from the SKU.'),
 				array('name' => 'search',        'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the name, the short description, the MPN, the GTIN or a barcode, whole or word by word; the dashes, slashes and blanks of a code do not matter.'),
 				array('name' => 'enabled',       'in' => 'query', 'type' => 'bool',   'description' => 'Limit to published or unpublished products.'),
-				array('name' => 'in_stock',      'in' => 'query', 'type' => 'bool',   'description' => 'Limit to products that are or are not out of stock.'),
+				array('name' => 'in_stock',      'in' => 'query', 'type' => 'bool',   'description' => 'true: products not marked out of stock; false: those marked. It looks at the mark (inventory.out_of_stock), not the number: a product that does not track stock counts as in stock.'),
 				array('name' => 'without_zone',  'in' => 'query', 'type' => 'bool',   'description' => 'true: only shippable products no address can get, as none of their shipping zones has a country. false: the others.'),
 				array('name' => 'without_alt',   'in' => 'query', 'type' => 'bool',   'description' => 'true: only products with a picture that has no alt text; image_details says which. false: the others.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int',    'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
@@ -165,13 +165,14 @@ function api_schema() {
 			'path'    => '/products/{id}',
 			'scope'   => 'products:read',
 			'handler' => 'api_products_get',
-			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
-			'returns' => 'Product',
+			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same. text_lengths and the four texts after it are in the answer only with include_texts true; a text is given as stored and an empty one is an empty string, so what is read can be sent back with PATCH (which trims spaces and line ends around a text, and takes details up to 20,000 characters). meta_keywords and notes, which PATCH takes as well, are in no answer. If-Match on an update takes the ETag of this address read without include_texts and units.',
+			'returns' => 'ProductWithTexts',
 			'summary' => 'One product',
-			'description' => 'The long texts (full_description, details, meta_description, keywords) are not in the answer, which does not mean they are empty; seo.note says when the analysis is older than the product. prices_include_tax says the shop\'s setting: true, price is what a buyer pays and holds its tax; false, the checkout adds the tax to it. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
+			'description' => 'The long texts (full_description, details, meta_description, keywords) come only with include_texts true: read them before you change one. Left out does not mean empty; seo.note says when the analysis is older than the product. prices_include_tax says the shop\'s setting: true, price is what a buyer pays and holds its tax; false, the checkout adds the tax to it. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: pounds and inches; site: the units the site\'s screens show (Units of measure). weight_unit and dimension_unit name those answered.')
+				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: pounds and inches; site: the units the site\'s screens show (Units of measure). weight_unit and dimension_unit name those answered.'),
+				array('name' => 'include_texts', 'in' => 'query', 'type' => 'bool', 'default' => false, 'description' => 'true adds the four long texts whole, as stored, and text_lengths, the characters of each. A text shorter than its length was cut on its way to you: do not send it back.')
 			)
 		),
 
@@ -667,7 +668,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'location',      'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Only this location\'s units in locations (0 or left out: every location). An id that is not a location is refused with 422 location.'),
 				array('name' => 'product_id',    'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this product.'),
-				array('name' => 'in_stock',      'in' => 'query', 'type' => 'bool', 'description' => 'With location: only the products that hold units there (true) or none (false). Without it: by the total.'),
+				array('name' => 'in_stock',      'in' => 'query', 'type' => 'bool', 'description' => 'With location: only the products that hold units there (true) or none (false). Without it: by the total. It looks at the number, not the out-of-stock mark that GET /products goes by.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
 				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) lists by product id, oldest first; newest lists the newest product first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.')
