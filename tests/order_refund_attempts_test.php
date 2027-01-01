@@ -365,3 +365,18 @@ function test_order_refund_given_sum()
 	pg_assert_same(array(4330, 4330, 4330), array_map($given, array(null, 0, -5)), 'a service that names no sum gave what was asked');
 	pg_assert_same(array(4330, 4200), array($given(4300, 100), $given(4200, 100)), 'the part of a yen no service counts is no difference');
 }
+
+function test_refund_attempt_whose_order_is_cancelled_meanwhile_leaves_no_gift_card()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('refused', 'unclear', 'died') as $how) {
+		pg_assert_same(array(), array_values(array_filter($run['meanwhile'][$how]['cards'], function ($days) { return ($days === '') || ($days >= 0); })), $how . ': no card of a cancelled order can be spent');
+	}
+
+	pg_assert_contains('because order #1005 was cancelled. Its expiration date was', implode('', $run['meanwhile']['refused']['card_notes']), 'a restore reads the day it had');
+}

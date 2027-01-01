@@ -33,6 +33,9 @@ function pg_money_fraction_refusal($label, $minor, $code, $stored = null, $typed
 	return (($code === 'JPY') && ($minor % 100) && ((int) $minor !== (int) $stored)) ? 'fraction' : '';
 }
 
+preg_match('/^function pg_order_cancel_gift_cards\(.*?^}$/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php')), $cancel_cards);
+eval('namespace PgRefundRights; ' . $cancel_cards[0]);
+
 class Died extends \Exception {}
 
 function the_order() { return db_item("SELECT * FROM orders WHERE id = 5"); }
@@ -344,5 +347,33 @@ $out['short_again'] = booked($back);
 shop();
 answered(array('amount' => 300));
 $out['not_short'] = pg_order_refund_short_text(pg_order_refund_send(5, ask($lines)));
+
+// The order is cancelled while the service thinks.
+function cancelled_meanwhile(array $answer, array $ask)
+{
+	shop();
+	answered($answer);
+	db::$during = function () {
+		db("UPDATE orders SET status = 'cancelled', refund_status = 'manual_required'");
+		pg_order_cancel_gift_cards(5, '1005', time());
+	};
+	$done = pg_order_refund_send(5, ask($ask));
+	$followed = $done['ok'] ? pg_order_refund_follow($done, array('send' => true, 'message' => ''), 9, array()) : null;
+
+	return array('followed' => $followed, 'refund_status' => the_order()['refund_status'], 'card_notes' => db_values("SELECT notes FROM gift_cards ORDER BY id")) + booked($done);
+}
+
+$out['meanwhile'] = array(
+	'part' => cancelled_meanwhile(array(), $lines),
+	'whole' => cancelled_meanwhile(array(), array('cents' => 9000)),
+	'refused' => cancelled_meanwhile(array('success' => false, 'error' => 'No.'), $lines),
+	'unclear' => cancelled_meanwhile(array('success' => false, 'unclear' => true, 'error' => 'No answer.'), $lines),
+);
+
+// The same where the request ended before its answer.
+died($lines);
+db("UPDATE orders SET status = 'cancelled', refund_status = 'manual_required'");
+older(301);
+$out['meanwhile']['died'] = settle(false);
 
 echo '@@RESULT@@' . json_encode($out);
