@@ -1314,7 +1314,10 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
         }
         $count = 0;
         $ref = pg_di_mk('shared_ref', array('sharedId' => (int)$w['id'], 'sharedName' => (string)$w['name']));
-        $new_tree = pg_ltd_type_splice($trees[$page_id], $ref, $count);
+        // With the RSS icon the classic page prints after its System region.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_feed_icon.php');
+        $type = (string)($facts['type'] ?? '');
+        $new_tree = pg_ltd_type_splice($trees[$page_id], pg_page_type_box($type, $ref), $count, pg_page_feed_icon_nodes($type));
         if ($count === 0) continue;
         $page['tree_json'] = pg_designer_tree_encode($new_tree);
         $saved = pg_ltd_save_page($design_id, $page, $user);

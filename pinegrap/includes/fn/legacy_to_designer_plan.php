@@ -1538,11 +1538,13 @@ function pg_ltd_plan_type_kinds($plan)
  * Pure: no query.
  *
  * @param array $tree
- * @param array $node  the shared_ref of the page type's widget
+ * @param array $node  the shared_ref of the page type's widget, in its box
+ *                     (pg_page_type_box()) where the type has one
  * @param int   &$count  1 when it was replaced
+ * @param array $after  nodes put right behind it
  * @return array
  */
-function pg_ltd_type_splice($tree, $node, &$count)
+function pg_ltd_type_splice($tree, $node, &$count, $after = array())
 {
     if (!is_array($tree) || $count > 0 || (string)($tree['type'] ?? '') === 'shared_ref') return $tree;
     if (!isset($tree['children']) || !is_array($tree['children'])) return $tree;
@@ -1552,11 +1554,11 @@ function pg_ltd_type_splice($tree, $node, &$count)
             && (string)($child['props']['regionType'] ?? '') === 'system'
             && (string)($child['props']['regionName'] ?? '') === '') {
             if (!empty($child['_id'])) $node['_id'] = $child['_id'];
-            $tree['children'][$i] = $node;
+            array_splice($tree['children'], $i, 1, array_merge(array($node), $after));
             $count = 1;
             break;
         }
-        $tree['children'][$i] = pg_ltd_type_splice($child, $node, $count);
+        $tree['children'][$i] = pg_ltd_type_splice($child, $node, $count, $after);
     }
     return $tree;
 }
