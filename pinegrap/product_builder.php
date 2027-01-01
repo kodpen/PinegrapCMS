@@ -4293,8 +4293,9 @@ function pg_pb_bin_location_ids()
 /**
  * The pre-order switch beside the back order one, with the date the stock
  * is expected and how many may be pre-ordered (includes/fn/preorder.php),
- * with how many already are; '' before the upgrade adds the columns. An ended pre-order is drawn off: saving it again would be
- * refused for its past date.
+ * with how many already are and how many of those are in bundles; '' before
+ * the upgrade adds the columns. An ended pre-order is drawn off: saving it
+ * again would be refused for its past date.
  *
  * @param  callable $v The screen's value reader.
  * @return string
@@ -4311,12 +4312,22 @@ function pg_pb_render_preorder_row($v)
     $limit = '';
 
     if (pg_preorder_limit_ready()) {
-        $sold = $running ? pg_preorder_sold((int) $v('id', 0)) : 0;
+        $so_far = '';
+
+        if ($running) {
+            $sold = pg_preorder_sold_counts((int) $v('id', 0));
+            $so_far = ' ' . lang(array('string' => 'Pre-ordered so far: {var:1}.', 'vars' => array(number_format(array_sum($sold), 0, '', pg_pb_thousands_separator()))));
+
+            if ($sold['bundles'] > 0) {
+                $so_far .= ' ' . lang(array('string' => 'In bundles: {var:1}; each holds its place even when its goods are already here.', 'vars' => array(number_format($sold['bundles'], 0, '', pg_pb_thousands_separator()))));
+            }
+        }
+
         $limit = '
                 <div class="col-12 pg-field-span-3 mt-3">
                     <label for="preorder_limit" class="form-label">' . lang('How many may be pre-ordered') . '</label>
                     <input type="number" min="1" max="999999999" step="1" inputmode="numeric" name="preorder_limit" id="preorder_limit" class="form-control" value="' . h($running ? (string) $v('preorder_limit', '') : '') . '" aria-describedby="preorder_limit_help" />
-                    <div class="form-text" id="preorder_limit_help">' . lang('Empty: no limit.') . ($running ? ' ' . lang(array('string' => 'Pre-ordered so far: {var:1}.', 'vars' => array(number_format($sold, 0, '', pg_pb_thousands_separator())))) : '') . '</div>
+                    <div class="form-text" id="preorder_limit_help">' . lang('Empty: no limit.') . $so_far . '</div>
                 </div>';
     }
 

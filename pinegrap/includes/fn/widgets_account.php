@@ -2276,19 +2276,7 @@ function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
         }
     }
     if (($viewer['id'] > 0) && pg_shop_part_open('subscriptions')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
-
-        // The actions post back to the page the member is on; ?change_address=
-        // opens the address form of one of the member's own rows,
-        // ?change_subscription= the one of its product and quantity.
-        $here = pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/');
-        $out['subscriptions'] = pg_subscription_customer_view_rows(
-            pg_subscription_change_account_rows(pg_subscription_address_account_rows(pg_subscription_customer_rows($viewer['id']), $here,
-                ($links['__address_book_url'] !== '') ? $links['__address_book_url'] : pg_tr_script_url(_pg_acct_software_path() . '/update_address_book.php'),
-                (isset($_GET['change_address']) && is_scalar($_GET['change_address'])) ? (int)$_GET['change_address'] : 0), $_GET),
-            _pg_acct_software_path() . '/subscription_action.php',
-            $here,
-            isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
+        $out['subscriptions'] = pg_acct_subscriptions_view($viewer['id'], $links['__address_book_url']);
         $out['sections']['subscriptions'] = pg_subscription_customer_view_html($out['subscriptions']);
         $out['flags']['has_subscriptions'] = !empty($out['subscriptions']);
         list($listed, $total) = pg_subscription_customer_over_count($viewer['id'], $out['subscriptions'], $tree);
@@ -2320,6 +2308,29 @@ function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
         }
     }
     return $out;
+}
+
+/**
+ * What My Account shows of a member's subscriptions, on a designed page and
+ * on the classic one. The actions post back to the page the member is on;
+ * ?change_address= opens the address form of one of the member's own rows,
+ * ?change_subscription= the one of its product and quantity.
+ *
+ * @param int    $user_id
+ * @param string $book_url the address book page, '' for the built-in one
+ * @return array pg_subscription_customer_view_rows()
+ */
+function pg_acct_subscriptions_view($user_id, $book_url)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+    $here = pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/');
+    return pg_subscription_customer_view_rows(
+        pg_subscription_change_account_rows(pg_subscription_address_account_rows(pg_subscription_customer_rows($user_id), $here,
+            ($book_url !== '') ? $book_url : pg_tr_script_url(_pg_acct_software_path() . '/update_address_book.php'),
+            (isset($_GET['change_address']) && is_scalar($_GET['change_address'])) ? (int)$_GET['change_address'] : 0), $_GET),
+        _pg_acct_software_path() . '/subscription_action.php',
+        $here,
+        isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
 }
 
 /**
@@ -2374,25 +2385,63 @@ function pg_acct_bought_access_html($rows)
     return $html . '</div></div>';
 }
 
-// Puts the member's store credit (pg_credit_account_section_html()) under the
-// orders of a My Account tree that names it nowhere, with a heading; the
-// saved tree is not written. A tree with a place of its own, a member with no
-// credit and no points to convert, and a page header's greeting are left alone.
-function pg_acct_place_store_credit(&$tree, $html)
+/**
+ * What a My Account tree names nowhere and the member has, each under its
+ * heading, for pg_acct_place_bought_access(): the subscriptions, the bought
+ * access (no design has an element for it) and the store credit, in this
+ * order. A part the tree has a place for is left to that place.
+ *
+ * @param array  $tree
+ * @param array  $sections the sections' HTML: subscriptions, store_credit
+ * @param string $note     pg_acct_newest_note() of the subscriptions
+ * @param string $bought   pg_acct_bought_access_html()
+ * @return string HTML, '' when nothing is missing
+ */
+function pg_acct_unplaced_html($tree, $sections, $note, $bought)
 {
-    if ($html === '' || !is_array($tree) || strpos((string)json_encode($tree), 'store_credit') !== false) return false;
-    return pg_acct_place_bought_access($tree, '<div class="mb-5"><h2 class="h5 mb-3">' . h(lang('Store credit')) . '</h2>' . $html . '</div>');
+    $html = '';
+    if ($sections['subscriptions'] !== '' && !pg_acct_names_subscriptions($tree)) {
+        $html .= '<div class="my-4"><h2 class="h5 fw-semibold mb-3">' . h(lang('My Subscriptions')) . '</h2>'
+               . pg_acct_subscriptions_html($sections['subscriptions'], $note) . '</div>';
+    }
+    $html .= $bought;
+    if ($sections['store_credit'] !== '' && strpos((string)json_encode($tree), 'store_credit') === false) {
+        $html .= '<div class="mb-5"><h2 class="h5 mb-3">' . h(lang('Store credit')) . '</h2>' . $sections['store_credit'] . '</div>';
+    }
+    return $html;
+}
+
+// The subscriptions section under the sentence of a list that leaves rows out
+// (pg_acct_newest_note()), for a page that has no element for either.
+function pg_acct_subscriptions_html($section, $note)
+{
+    return (($section !== '' && $note !== '') ? '<div class="small text-muted mb-2">' . h($note) . '</div>' : '') . $section;
+}
+
+// Whether a My Account tree draws the subscriptions itself: the section, or
+// the list it is opened into. A link, a heading or a condition that only
+// speaks of them is no place.
+function pg_acct_names_subscriptions($node)
+{
+    if (!is_array($node)) return false;
+    $props = (array)($node['props'] ?? array());
+    if (($props['_bindings']['section'] ?? '') === 'subscriptions') return true;
+    if (($node['type'] ?? '') === 'loop_area' && ($props['source'] ?? '') === 'account.subscriptions') return true;
+    foreach ((array)($node['children'] ?? array()) as $child) {
+        if (pg_acct_names_subscriptions($child)) return true;
+    }
+    return false;
 }
 
 /**
- * Puts the bought access into a my account tree, which has no element for
- * it: right after the order history (the section, or the opened list with
- * the table or the condition it stands in). An account page without one gets
+ * Puts a block into a my account tree that has no element for it, such as
+ * the bought access: right after the order history (the section, or the
+ * opened list, with the table or the condition it stands in). An account page without one gets
  * it before its submissions list. A tree that is neither, such as a greeting
  * in a header, gets nothing.
  *
  * @param array  $tree
- * @param string $html pg_acct_bought_access_html()
+ * @param string $html pg_acct_unplaced_html()
  * @return bool whether the tree took it
  */
 function pg_acct_place_bought_access(&$tree, $html)
@@ -2420,7 +2469,7 @@ function pg_acct_place_bought_access(&$tree, $html)
             $row = in_array($tag, array('table', 'thead', 'tbody', 'tr', 'ul', 'ol', 'dl'), true)
                 || strpos(' ' . ($node['props']['cssClass'] ?? '') . ' ', ' list-group ') !== false
                 || !empty($node['props']['_bindings']['eo_visible_if']) || !empty($node['props']['_bindings']['show_if']);
-            if ($orders && $found === 'up' && $row) return 'up';
+            if ($orders && $row) return 'up';
             array_splice($node['children'], $orders ? $i + 1 : $i, 0, array($new));
             return 'done';
         }

@@ -5,7 +5,7 @@ module: order_access_account, membership_link, widgets, widgets_account
 ---
 
 ## What does a file say when the access to its folder has ended?
-- What a page of the same folder says: the day the access ended and a link to where it is bought again, the order that sold it or the product's page (`get_file_ended_message()` in `get_file.php`: `pg_order_access_ended_message()`; a members' file `pg_membership_page_ended_message()`). Before #18767 a file only said that access was denied (#18620).
+- What a page of the same folder says: the day the access ended and a link to where it is bought again, the order that sold it or the product's page (`get_file_ended_message()` in `get_file.php`: `pg_order_access_ended_told()`; a members' file `pg_membership_page_ended_message()`). Before #18767 a file only said that access was denied (#18620).
 - Only the signed-in visitor whose own access it was reads the day and the order. Everybody else keeps the general sentence.
 - A file whose folder is ordered already and not open yet (a pre-order before its day, a transfer that has not arrived) says what its page says: "You have ordered this already, and it is not open yet.", the product and when it opens. Page and file ask one reader, `pg_order_access_ordered()`. Before #24157 the file offered the product for sale again.
 - A folder closed by a skipped delivery of a subscription: the reason and the payment that opens it again, no link to buy (`subscription-skipped-month-closes.md`).
@@ -15,7 +15,7 @@ module: order_access_account, membership_link, widgets, widgets_account
 
 ## Where does a designed account page list the access an account bought?
 - The Account widget lists it with its last day, as the classic My Account page does (`pg_order_access_bought()`, #18621). No designer element is needed.
-- `pg_acct_place_bought_access()` puts it right after the order history, also when that history is empty. A page without an order history gets it before the devices and other account sections, if the widget links to the profile or the password page.
+- `pg_acct_place_bought_access()` puts it right after the order history (after the box, when that box is shown with orders alone), also when that history is empty; the subscriptions stand before it and the store credit after it (`my-account-subscriptions-placed.md`). A page without an order history gets it before the devices and other account sections, if the widget links to the profile or the password page.
 - Any other Account widget, such as the greeting of a page header, shows nothing. A Preview's sample account and an account that bought nothing show nothing either.
 
 ## What does the designed Membership widget show a signed-in account?

@@ -139,7 +139,26 @@ function pg_order_access_ordered($folder_id, $user_id)
 }
 
 /**
- * That sentence for the private page or file the account came for. Pure but
+ * The membership days an account ordered that wait for their payment.
+ *
+ * @param int $user_id
+ * @return array rows of pg_order_access_ordered()
+ */
+function pg_order_access_membership_ordered($user_id)
+{
+    if (((int) $user_id <= 0) || !defined('ECOMMERCE') || !ECOMMERCE) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+
+    return array_values(array_filter(pg_order_paid_access_bought_rows($user_id), function ($row) {
+        return !empty($row['membership']);
+    }));
+}
+
+/**
+ * That sentence for the page or file the account came for. Pure but
  * for lang().
  *
  * @param array $ordered pg_order_access_ordered()
@@ -241,6 +260,24 @@ function pg_order_access_ended_way($message, $folder_id)
     }
 
     return rtrim($message . ' ' . pg_order_access_sales_html(pg_order_access_sales($folder_id)));
+}
+
+/**
+ * What a signed-in visitor reads on a private page or file their access to
+ * which has ended: the last day, then what they have ordered already and when
+ * it opens, else the way to buy it again.
+ *
+ * @param int $folder_id
+ * @param int $user_id
+ * @return string HTML
+ */
+function pg_order_access_ended_told($folder_id, $user_id)
+{
+    $ordered = pg_order_access_ordered($folder_id, $user_id);
+
+    return ($ordered !== array())
+        ? pg_order_access_ended_html(pg_order_access_ended_until($folder_id, $user_id), '', '') . ' ' . pg_order_access_ordered_html($ordered)
+        : pg_order_access_ended_way(pg_order_access_ended_message($folder_id, $user_id), $folder_id);
 }
 
 /**

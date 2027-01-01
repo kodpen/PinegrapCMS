@@ -150,6 +150,21 @@ return array($part, $card, ws_order_refund_write(array("id" => 1, "role" => 0) +
 	pg_assert_contains('return invoice', implode(' ', $ran['out'][2]['told']));
 }
 
+// Who only reads the ERP is not told to issue the return invoice.
+function test_workspace_change_order_refund_tells_the_accountant_who_issues()
+{
+	$ran = pg_test_order_refund_scene('$GLOBALS["holds"]["erp"] = true; $GLOBALS["lines"] = array("source" => "invoice", "invoice_number" => "SAT7", "lines" => array(array("id" => 4, "remaining_qty" => 3)));
+propose(array($refund, $here)); return ws_order_refund_write(array("id" => 1, "role" => 3, "erp_readonly" => true) + $GLOBALS["holds"], 7, card());');
+
+	if ($ran === null) {
+		return;
+	}
+
+	$told = implode(' ', $ran['out']['told']);
+	pg_assert_contains('The return invoice for SAT7 is not issued here: someone who uses the ERP must issue it', $told);
+	pg_assert_false(strpos($told, 'to finish'));
+}
+
 function test_workspace_change_order_refund_card_and_answer_say_what_happens()
 {
 	$ran = pg_test_order_refund_scene('$who = $me + $GLOBALS["holds"]; $out = array(ws_order_documents_warning($who, "refund", 7, array()), ws_order_documents_warning($who, "refund", 7, array("amount" => 2000)));

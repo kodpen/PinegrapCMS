@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The cancelled orders of the classic My Account page: one block for the
- * built-in layout and for a site's own layout file from before the block,
- * under which get_my_account.php prints it.
+ * The cancelled orders and the subscriptions of the classic My Account page:
+ * one block each for the built-in layout and for a site's own layout file
+ * from before the block, under which get_my_account.php prints it.
  *
  * Loaded by get_my_account.php and the built-in layout, not by functions.php.
  *
@@ -84,6 +84,56 @@ function pg_my_account_cancelled_under($orders, $source, $email)
     }
 
     return pg_my_account_cancelled_block($orders);
+}
+
+/**
+ * The few Bootstrap 5 rules the subscriptions section stands on, for a
+ * classic page whose theme has another Bootstrap or none: without them its
+ * words and amounts run together.
+ *
+ * @return string a style element
+ */
+function pg_my_account_subscriptions_style()
+{
+    $rules = array(
+        '.list-group-item' => 'padding: .75rem 1rem',
+        '.list-group-item + .list-group-item' => 'border-top: 1px solid rgba(128, 128, 128, .35)',
+        '.d-flex' => 'display: flex',
+        '.flex-wrap' => 'flex-wrap: wrap',
+        '.justify-content-between' => 'justify-content: space-between',
+        '.gap-2' => 'gap: .5rem',
+        '.mt-2' => 'margin-top: .5rem',
+        '.me-2' => 'margin-right: .5rem',
+        '.fw-semibold' => 'font-weight: 600',
+        'form' => 'margin-bottom: 0',
+        '.btn' => 'margin: 0',
+        '.visually-hidden' => 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap',
+    );
+    $css = '';
+
+    foreach ($rules as $selector => $rule) {
+        $css .= '.pg-sw-subscriptions ' . $selector . ' { ' . $rule . ' } ';
+    }
+
+    return '<style>' . trim($css) . '</style>';
+}
+
+/**
+ * The block for the end of a page drawn by a site's own layout file. A file
+ * that names $subscriptions_html, in a comment too, has decided about them
+ * itself. Pure but for the block's words.
+ *
+ * @param string $html   $subscriptions_html of get_my_account()
+ * @param string $source the layout file's text, '' for a shipped layout
+ * @return string HTML, '' when nothing is added
+ */
+function pg_my_account_subscriptions_under($html, $source)
+{
+    if (($html === '') || ($source === '') || (strpos($source, '$subscriptions_html') !== false)) {
+        return '';
+    }
+
+    return '<div class="subscriptions" style="margin: 2em 0"><h2>' . h(lang('My Subscriptions')) . '</h2>' . $html . '</div>';
 }
 
 /**

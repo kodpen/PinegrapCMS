@@ -100,6 +100,28 @@ function pg_order_cancel_stock_offer($order_id)
 }
 
 /**
+ * What who cancels an order reads of a parcel closed for its customer to
+ * fetch: nothing says whether it was fetched, and what is in it counts as
+ * units that have not left.
+ *
+ * @param int  $order_id
+ * @param bool $back whether the units that have not left go back to the stock
+ * @return array|null a lang() argument, null when no parcel is closed
+ */
+function pg_order_cancel_pickup_line($order_id, $back)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
+
+    if (!pg_pack_order_pickup_closed($order_id)) {
+        return null;
+    }
+
+    return array('string' => $back
+        ? 'A parcel of this order was closed for pickup. What is in it goes back to the stock.'
+        : 'A parcel of this order was closed for pickup.');
+}
+
+/**
  * Put back what the cancel of an order gives, the write of
  * pg_order_cancel_stock_offer().
  *

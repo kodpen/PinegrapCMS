@@ -198,6 +198,7 @@ function test_subscription_address_goes_the_road_of_the_other_actions()
 	}
 
 	$account = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
-	pg_assert_contains("pg_subscription_address_account_rows(pg_subscription_customer_rows(\$viewer['id']), \$here,", $account, 'only the customer\'s own rows');
+	pg_assert_contains("pg_subscription_address_account_rows(pg_subscription_customer_rows(\$user_id), \$here,", $account, 'the rows of the one account');
+	pg_assert_contains("pg_acct_subscriptions_view(\$viewer['id'], ", $account, 'only the customer\'s own rows');
 	pg_assert_contains("\$send_to     = _pg_member_query_path('send_to');", $account, 'the Address Book brings the customer back');
 }

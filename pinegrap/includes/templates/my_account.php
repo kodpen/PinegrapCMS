@@ -182,6 +182,10 @@ if (!defined('PG_INIT_LOADED')) {
 	</div>
 	<?php endif ?>
 </div>
+<?php if (!empty($subscriptions_html)): ?>
+<h2><?=h(lang('My Subscriptions'))?></h2>
+<?=$subscriptions_html?>
+<?php endif ?>
 <?php if ($affiliate): ?>
 <h2><?=h(lang('Affiliate'))?></h2>
 <?php if ($affiliate_note !== ''): ?>

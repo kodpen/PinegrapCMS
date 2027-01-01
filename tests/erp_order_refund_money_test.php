@@ -127,7 +127,7 @@ function test_erp_order_refund_money_in_the_order_currency()
 	pg_assert_true(strpos($source, 'h(erp_money_out(') === false, 'every figure in the order currency');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
-	pg_assert_contains('$refunded_amount_cents, $refund_remaining_cents, $charged_code);', $screen);
+	pg_assert_contains('$refunded_amount_cents, $refund_remaining_cents, $charged_code, false, pg_return_erp_hand_off($user));', $screen);
 }
 
 // The script runs inside the dialog's body, before its footer: the Refund

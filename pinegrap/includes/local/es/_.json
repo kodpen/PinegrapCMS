@@ -3092,6 +3092,7 @@
     "{var:1} refunded before sending": "{var:1} reembolsadas antes del envío",
     "{var:1} refunded before sending: take them out of the box ({var:2}).": "{var:1} reembolsadas antes del envío: sáquelas de la caja ({var:2}).",
     "{var:1} refunded earlier has no return invoice yet. Issue it before refunding more, so the same goods are not refunded twice.": "{var:1} reembolsados antes todavía no tienen factura de devolución. Emítala antes de reembolsar más, para que la misma mercancía no se reembolse dos veces.",
+    "{var:1} refunded earlier has no return invoice yet. Someone who uses the ERP must issue it before more is refunded, so the same goods are not refunded twice.": "{var:1} reembolsados antes todavía no tienen factura de devolución. Alguien que use el ERP debe emitirla antes de que se reembolse más, para que la misma mercancía no se reembolse dos veces.",
     "{var:1} refunded on the order's screen": "{var:1} reembolsado en la pantalla del pedido",
     "{var:1} refund{suffix:1}": "{var:1} reembolso(s)",
     "{var:1} refund{suffix:1} waiting": "{var:1} reembolso(s) en espera",

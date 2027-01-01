@@ -172,6 +172,36 @@ function test_pack_parcels_a_box_of_loose_parts_is_not_waited_for()
 	pg_assert_same(1, pg_pack_parcels_next($parcels(array($shirts)), array(1 => 0)), 'alone it still waits for the trousers');
 }
 
+// What is in the closed boxes and not told as sent: a set of two shirts (7) and
+// trousers (8), a cap (9) beside it.
+function test_pack_parcels_what_waits_in_closed_boxes()
+{
+	$items = function ($sets, $caps, $sets_left = null, $caps_left = null) {
+		$item = function ($id, $ordered, $sent, $left) {
+			return array('sold_id' => $id, 'sent' => $sent, 'to_send' => ($left === null) ? $ordered - $sent : $left);
+		};
+
+		return array($item(7, 2, 2 * $sets, ($sets_left === null) ? null : 2 * $sets_left), $item(8, 1, $sets, $sets_left), $item(9, 1, $caps, $caps_left));
+	};
+	$shirts = pack_parcels_test_pack(1, PG_PACK_PACKED, array(7 => 2), array(8 => 1, 9 => 1));
+	$rest = pack_parcels_test_pack(2, PG_PACK_PACKED, array(8 => 1, 9 => 1));
+
+	pg_assert_same(array(), pg_pack_rows_closed($items(0, 0), array()), 'no pack');
+	pg_assert_same(array(7 => 2), pg_pack_rows_closed($items(0, 0), array($shirts)), 'parts of a set');
+	pg_assert_same(array(7 => 2, 8 => 1, 9 => 1), pg_pack_rows_closed($items(0, 0), array($shirts, $rest)));
+	pg_assert_same(array(), pg_pack_rows_closed($items(1, 1), array($shirts, $rest)), 'all told as fetched');
+	pg_assert_same(array(9 => 1), pg_pack_rows_closed($items(1, 0), array($shirts, $rest)), 'the set is, the cap is not');
+	pg_assert_same(array(), pg_pack_rows_closed($items(0, 0, 0, 0), array($shirts, $rest)), 'refunded before it was fetched: nothing is left to send');
+
+	foreach (array(PG_PACK_OPEN => 'being packed', PG_PACK_SHORT => 'short') as $status => $why) {
+		pg_assert_same(array(), pg_pack_rows_closed($items(0, 0), array(pack_parcels_test_pack(1, $status, array(7 => 2)))), $why . ': not closed');
+	}
+
+	pg_assert_same(array(9 => 1), pg_pack_rows_closed(
+		array(array('sold_id' => 9, 'sent' => 2, 'to_send' => 1)),
+		array(pack_parcels_test_pack(1, PG_PACK_PACKED, array(9 => 1), array(), array('apart' => array(9 => 2))))), 'what left before the first pack is no box\'s');
+}
+
 function test_pack_parcels_which_pack_a_label_is_for()
 {
 	$first = pack_parcels_test_pack(1, PG_PACK_PACKED, array(7 => 36), array(7 => 24));

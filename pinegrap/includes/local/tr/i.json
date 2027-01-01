@@ -824,6 +824,7 @@
     "In an old industrial quarter by the water": "Su kıyısındaki eski bir sanayi mahallesinde",
     "In analysis": "İnceleniyor",
     "In appeal": "İtirazda",
+    "In bundles: {var:1}; each holds its place even when its goods are already here.": "Paketlerde: {var:1}; her biri, malı gelmiş olsa bile yerini korur.",
     "In cash {var:1} is rounded to {var:2}; the difference is booked as cash rounding.": "Nakitte {var:1}, {var:2} olarak yuvarlanır; fark nakit yuvarlama olarak kaydedilir.",
     "In catalogue approval": "Katalog onayında",
     "In centimetres, if you know it.": "Biliyorsanız, santimetre olarak.",
