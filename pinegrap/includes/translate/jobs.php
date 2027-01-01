@@ -483,12 +483,25 @@ function pg_tr_job_run_server($job_id, $budget = 20)
         return $result;
     }
 
+    // Pinegrap AI is waited for in one of the site's places: with none left
+    // the texts stay waiting, for the screen's next call or the next round.
+    $placed = ($job['engine'] === 'ai');
+
+    if ($placed && !pg_ai_place_take()) {
+        $result['busy'] = true;
+        return $result;
+    }
+
     // Only a plain 0 means another run holds the job; a server that cannot
     // answer (null) still works it, without the protection the lock adds.
     $lock = pg_tr_job_lock_sql($job_id);
     $got = db_value("SELECT GET_LOCK(" . $lock . ", 0)");
 
     if (($got !== null) && ((string) $got === '0')) {
+        if ($placed) {
+            pg_ai_place_leave();
+        }
+
         $result['busy'] = true;
         return $result;
     }
@@ -595,6 +608,10 @@ function pg_tr_job_run_server($job_id, $budget = 20)
         }
 
         $slowest = max($slowest, microtime(true) - $batch_started);
+    }
+
+    if ($placed) {
+        pg_ai_place_leave();
     }
 
     $result['finished'] = (pg_tr_job_close_if_complete($job_id) !== '');

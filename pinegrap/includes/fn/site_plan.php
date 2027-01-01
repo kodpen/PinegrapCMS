@@ -493,22 +493,7 @@ function pg_site_plan_request($request, $user)
         return $fail(lang('You are asking for drafts too quickly. Please wait a moment.'));
     }
 
-    $cap = pg_ai_write_daily_cap();
-    $take = pg_ai_write_usage_take($cap);
-
-    if (!$take['taken']) {
-        return $fail(lang(array('string' => 'This site has used its {var:1} drafts for today. Writing with AI is open again tomorrow.', 'vars' => $cap)));
-    }
-
-    if (session_status() === PHP_SESSION_ACTIVE) {
-        session_write_close();
-    }
-
-    if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
-        pg_time_limit(ws_ai_call_timeout() + 30);
-    }
-
-    $reply = pg_ai_chat(pg_site_plan_messages($in['brief'], pg_ai_write_site_language()['name']), array(
+    $reply = pg_ai_press(pg_site_plan_messages($in['brief'], pg_ai_write_site_language()['name']), array(
         'temperature' => 0.5,
         'max_tokens'  => pg_site_plan_room(count($in['brief']['pages'])),
     ));
@@ -517,6 +502,7 @@ function pg_site_plan_request($request, $user)
         return $fail($reply['error']);
     }
 
+    $cap = pg_ai_write_daily_cap();
     $answer = pg_sketch_ai_json($reply['text']);
     $site = pg_site_plan_site_taken();
     $pages = pg_site_plan_pages($answer, count($in['brief']['pages']), $in['brief']['pages'], $site);
@@ -555,7 +541,7 @@ function pg_site_plan_request($request, $user)
         ) + ($run !== null ? array('run' => $run) : array()),
         'drafts' => array(
             'cap'  => $cap,
-            'left' => max(0, $cap - (int) $take['count']),
+            'left' => max(0, $cap - $reply['count']),
             'run'  => pg_site_plan_cost($pages),
         ),
     );

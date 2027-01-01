@@ -807,7 +807,10 @@ function ws_assist_notes_ask_later($job)
             pg_ignore_user_abort(true);
         }
 
-        ws_assist_notes_ask($job_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_later.php');
+        ws_ai_later_do('rule', $job_id, function () use ($job_id) {
+            ws_assist_notes_ask($job_id);
+        });
     });
 }
 

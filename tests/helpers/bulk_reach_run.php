@@ -48,6 +48,8 @@ function escape_like($text) { return $text; }
 function lang($text) { return is_array($text) ? preg_replace_callback('/\{var:(\d)\}/', function ($at) use ($text) { return (string) (((array) $text['vars'])[$at[1] - 1] ?? ''); }, preg_replace('/\{suffix:\d\}/', 's', $text['string'])) : $text; }
 function waf_table_has_column($table, $column) { return ($column !== 'recycled'); }
 function pg_time_limit() {}
+function ws_run_slot_take() { return true; }
+function ws_run_slot_leave() {}
 function pg_contact_identity_message() { return 'A contact needs a name, a company or an e-mail address.'; }
 function pg_email_address_pasted($text) { return $text; }
 function pg_shop_money_step() { return 1; }

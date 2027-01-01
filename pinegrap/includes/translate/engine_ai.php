@@ -126,6 +126,83 @@ function pg_ai_state_read()
 }
 
 /**
+ * Takes one of the site's places for a request that waits for a model
+ * (includes/workspace/run_lock.php), without waiting for one: the assistants
+ * and the pressed buttons share them. Each is given back with
+ * pg_ai_place_leave(), and with the process however it ends.
+ *
+ * @return bool false while every place is taken
+ */
+function pg_ai_place_take()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/run_lock.php');
+
+    return ws_run_slot_take();
+}
+
+/**
+ * Gives the place of pg_ai_place_take() back.
+ */
+function pg_ai_place_leave()
+{
+    ws_run_slot_leave();
+}
+
+/**
+ * What a person is told whose press found every place taken.
+ *
+ * @return string
+ */
+function pg_ai_busy_words()
+{
+    return lang('Several AI answers are being written on this site at the moment. Try again in a moment.');
+}
+
+/**
+ * A pressed button's one call to Pinegrap AI, counted among the site's drafts
+ * of the day. The place is taken first, so a press that finds none costs no
+ * draft; then the draft is counted, the session let go (the person's other
+ * screens do not wait for the answer) and the model asked.
+ *
+ * @param array $messages as for pg_ai_chat()
+ * @param array $options  as for pg_ai_chat()
+ * @return array pg_ai_chat()'s, with stop (why the model was not asked: busy |
+ *               cap, '' when it was) and count (the day's drafts, this one in)
+ */
+function pg_ai_press($messages, $options = array())
+{
+    $stopped = function ($stop, $error) {
+        return array('ok' => false, 'text' => '', 'error' => $error, 'cut' => false, 'stop' => $stop, 'count' => 0);
+    };
+
+    if (!pg_ai_place_take()) {
+        return $stopped('busy', pg_ai_busy_words());
+    }
+
+    try {
+        $cap = pg_ai_write_daily_cap();
+        $usage = pg_ai_write_usage_take($cap);
+
+        if (!$usage['taken']) {
+            return $stopped('cap', lang(array('string' => 'This site has used its {var:1} drafts for today. Writing with AI is open again tomorrow.', 'vars' => $cap)));
+        }
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        // A host's 30-second limit would end the request before a slow answer.
+        if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
+            pg_time_limit(ws_ai_call_timeout() + 30);
+        }
+
+        return pg_ai_chat($messages, $options) + array('stop' => '', 'count' => (int) $usage['count']);
+    } finally {
+        pg_ai_place_leave();
+    }
+}
+
+/**
  * One chat completion from Pinegrap AI: the answer's words, or why there are
  * none. A failed call puts the connection on hold for a minute the way the
  * Workspace does, so a queue of jobs does not knock on a door that is shut.
@@ -142,7 +219,12 @@ function pg_ai_state_read()
  * refused is true when the request itself was refused (ai_refusal.php): asked
  * again unchanged, it can only be refused again.
  *
- * @return array('ok' => bool, 'text' => string, 'error' => string, 'cut' => bool, 'refused' => bool)
+ * A web request waits in one of the site's places (pg_ai_place_take()); one
+ * that holds a place already, an assistant's run among them, goes on in it.
+ * busy is true when every place was taken and nothing was asked: a job leaves
+ * its work for its next round.
+ *
+ * @return array('ok' => bool, 'text' => string, 'error' => string, 'cut' => bool, 'refused' => bool, 'busy' => bool)
  */
 function pg_ai_chat($messages, $options = array())
 {
@@ -166,14 +248,22 @@ function pg_ai_chat($messages, $options = array())
 
     $timeout = isset($options['timeout']) ? (int) $options['timeout'] : (function_exists('ws_ai_call_timeout') ? ws_ai_call_timeout() : 500);
 
-    $response = ws_ai_http('POST', '/chat/completions', array(
-        'model'            => $model,
-        'messages'         => $messages,
-        'temperature'      => isset($options['temperature']) ? (float) $options['temperature'] : 0.2,
-        'reasoning_effort' => 'low',
-        'max_tokens'       => isset($options['max_tokens']) ? (int) $options['max_tokens'] : 4000,
-        'stream'           => false,
-    ), max(20, $timeout));
+    if (!pg_ai_place_take()) {
+        return array('ok' => false, 'text' => '', 'error' => pg_ai_busy_words(), 'cut' => false, 'busy' => true);
+    }
+
+    try {
+        $response = ws_ai_http('POST', '/chat/completions', array(
+            'model'            => $model,
+            'messages'         => $messages,
+            'temperature'      => isset($options['temperature']) ? (float) $options['temperature'] : 0.2,
+            'reasoning_effort' => 'low',
+            'max_tokens'       => isset($options['max_tokens']) ? (int) $options['max_tokens'] : 4000,
+            'stream'           => false,
+        ), max(20, $timeout));
+    } finally {
+        pg_ai_place_leave();
+    }
 
     // Reads the licence verdict, clears or sets the hold, forgets a model
     // that is no longer served - the same bookkeeping the Workspace does.

@@ -11,6 +11,7 @@ description: Bug hunt of a team's open panel and Workspace screens beside a shop
 - Six questions to a slow MCP agent took all five workers, and the home page waited 24.7 s: `workspace/assistants-waited-for-at-once.md`.
 - Timers asked again while the last question was still out. All workers held for 45 s: My Notes sent 7 and had 7 out at once, a channel 4, the others 3; now 4, 3 and 2, each question once. Also Team chat and the visitor's chat bubble (every 2 to 5 s), the door check-in and the Studio's beat: `ui/panel-background-polls.md`.
 - New dashboard: one failed refresh replaced the figures with "This card could not be loaded."; old dashboard: a refused batch was asked again card by card, 1 request became 4: `ui/panel-load-failures.md`.
+- Later (#24317): a pressed AI button counts among the same three places (`workspace/ai-buttons-share-the-places.md`).
 - The Activity tab of Channel info went on asking every minute in a hidden tab.
 - My Notes said the failure of its own 30 second look of the list, which nobody had asked for.
 - In 2026.4.10 already: the bell and the heartbeat, the chat, the old dashboard. The rest is newer.
@@ -25,7 +26,6 @@ description: Bug hunt of a team's open panel and Workspace screens beside a shop
 - The queue screens (`queue_reads.js`, `queue_page.js`), the guest page, a run of a flow: one question at a time, by reading.
 
 ## What was left?
-- A direct press of an AI button has no limit for the site: #24273.
 - The Studio beats every 20 s in a hidden tab too: the page's lock lives on it (`designer/designer-collab-locking.md`).
 - How long an MCP agent is waited for (45 s, 90 s in the job) is a question with the owner.
 - Not tried: the Studio with a page open, a canvas or a live page, the queue screens in a browser, a call, a big upload, a backup, an import, an e-mail fetch, a campaign, a webhook's delivery, a slow payment or carrier service, an order posted while the connections run out.

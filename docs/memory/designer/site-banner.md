@@ -15,7 +15,7 @@ module: site_banner
 - `pg_site_banner_refusal()` (`includes/fn/site_banner.php`): Pinegrap AI set up with its application's permissions (`pg_ai_write_problem()`: `ws_ai_missing()` and the daily drafts allowance on), the asker's "May use assistants" (`ws_user_may_use_assistants()`), Pinegrap AI not on hold (`pg_ai_state()`), the file versions table and a server that draws a canvas (`pg_image_draw_can()['svg']`). Any refusal answers `off: true` with the reason.
 - The drawing is one SVG layer: with `shapes` asked, a server without librsvg passed the check, took a draft and never drew.
 - The state is `pg_site_banner_state()`, which the Studio Assistant's drawing asks too (`designer/assistant-page-photo.md`).
-- A drawing takes one draft of the site's daily allowance (`pg_ai_write_usage_take()`); 4 requests a minute a person.
+- A drawing takes one draft of the site's daily allowance (`pg_ai_press()`); 4 requests a minute a person.
 
 ## How is it drawn and kept?
 - Pinegrap AI answers one SVG of 1600 x 900, no words in it, from the intro's photo words, the brief's name and line, the writer's shared rules (`pg_ai_prompt_rules()`) and the canvas guide draw_canvas gives (`ws_canvas_guide_text()`), by its part Illustration, in at most 120 elements without filter, mask or blend mode (`workspace/agent-canvas-guide-illustration.md`).

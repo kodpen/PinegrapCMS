@@ -239,26 +239,13 @@ function pg_site_banner_request($request, $user)
         return $fail(lang('You are asking for drafts too quickly. Please wait a moment.'));
     }
 
-    $cap = pg_ai_write_daily_cap();
-
-    if (!pg_ai_write_usage_take($cap)['taken']) {
-        return $fail(lang(array('string' => 'This site has used its {var:1} drafts for today. Writing with AI is open again tomorrow.', 'vars' => $cap)), true);
-    }
-
-    if (session_status() === PHP_SESSION_ACTIVE) {
-        session_write_close();
-    }
-
-    if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
-        pg_time_limit(ws_ai_call_timeout() + 30);
-    }
-
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
-    $reply = pg_ai_chat(pg_site_banner_messages($in, ws_canvas_guide_text()), array('temperature' => 0.6, 'max_tokens' => 8000));
+    $reply = pg_ai_press(pg_site_banner_messages($in, ws_canvas_guide_text()), array('temperature' => 0.6, 'max_tokens' => 8000));
 
     if (!$reply['ok']) {
-        return $fail($reply['error']);
+        // With the day's drafts used up the run asks for no more.
+        return $fail($reply['error'], $reply['stop'] === 'cap');
     }
 
     $alt = ($in['q'] !== '') ? $in['q'] : $in['name'];

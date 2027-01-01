@@ -353,21 +353,7 @@ function pg_document_sort_request($posted, $user)
         return $fail(lang('You are asking for drafts too quickly. Please wait a moment.'));
     }
 
-    $cap = pg_ai_write_daily_cap();
-
-    if (!pg_ai_write_usage_take($cap)['taken']) {
-        return $fail(lang(array('string' => 'This site has used its {var:1} drafts for today. Writing with AI is open again tomorrow.', 'vars' => $cap)));
-    }
-
-    if (session_status() === PHP_SESSION_ACTIVE) {
-        session_write_close();
-    }
-
-    if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
-        pg_time_limit(ws_ai_call_timeout() + 30);
-    }
-
-    $reply = pg_ai_chat(pg_document_sort_messages($in['sections'], pg_ai_write_site_language()['name']), array('temperature' => 0.2, 'max_tokens' => 6000));
+    $reply = pg_ai_press(pg_document_sort_messages($in['sections'], pg_ai_write_site_language()['name']), array('temperature' => 0.2, 'max_tokens' => 6000));
 
     if (!$reply['ok']) {
         return $fail($reply['error']);
