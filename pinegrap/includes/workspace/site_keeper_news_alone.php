@@ -152,7 +152,8 @@ function ws_keeper_news_alone_without($config, $orders)
 }
 
 /**
- * How an entry stands. A letter counts where a fact the run was given rests on
+ * How an entry stands. A letter that makes a sentence no evidence
+ * (WS_KEEPER_RESEARCH_CHECK_EVIDENCE) counts where a fact the run was given rests on
  * its sentence, and an order wherever it stands; of two answers the stricter
  * counts. Pure.
  *
@@ -179,7 +180,7 @@ function ws_keeper_news_alone_state($one, $facts, $now)
 
     $bad = function ($letters) use ($rests) {
         return (bool) array_filter($rests, function ($at) use ($letters) {
-            return ($letters[$at] ?? '-') !== 'n';
+            return strpos(WS_KEEPER_RESEARCH_CHECK_EVIDENCE, $letters[$at] ?? '-') === false;
         });
     };
     $own = $one['own'] ?? null;

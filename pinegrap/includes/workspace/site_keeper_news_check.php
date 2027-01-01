@@ -111,7 +111,7 @@ function ws_keeper_news_check_stricter($own, $first)
     $joint = str_repeat('-', strlen($own));
 
     for ($at = 0; $at < min(strlen($own), strlen($first)); $at++) {
-        if ((strpos('nr', $own[$at]) !== false) && (strpos(WS_KEEPER_RESEARCH_CHECK_NONE, $first[$at]) !== false)) {
+        if ((strpos(WS_KEEPER_RESEARCH_CHECK_EVIDENCE, $own[$at]) !== false) && (strpos(WS_KEEPER_RESEARCH_CHECK_NONE, $first[$at]) !== false)) {
             $own[$at] = $joint[$at] = $first[$at];
         }
     }

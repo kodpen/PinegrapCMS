@@ -188,13 +188,31 @@ function test_site_keeper_news_alone_an_order_waits_for_a_person()
 	pg_assert_same('source_order', $next['configs'][7]['second_seen'][10]['kind']);
 }
 
-// Every other answer than "nobody" for a sentence a fact rests on, one that
+// A sentence that speaks to the reader is evidence, as the first check has it.
+function test_site_keeper_news_alone_takes_as_evidence_what_the_first_check_does()
+{
+	foreach (array('nn', 'nr', 'rr') as $joint) {
+		foreach (array('n', 'r') as $letter) {
+			pg_assert_same(array('alone_waits', '', '', 1), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run(array(7 => site_keeper_news_alone_test_config(array(1), $joint)), array('Pier 1 opens at 2.' => $letter))), $joint . ' ' . $letter);
+		}
+	}
+
+	// Each letter of the answer stands on one side, in both checks.
+	pg_assert_same('nr', WS_KEEPER_RESEARCH_CHECK_EVIDENCE);
+	pg_assert_same(array(), array_intersect(str_split(WS_KEEPER_RESEARCH_CHECK_EVIDENCE), str_split(WS_KEEPER_RESEARCH_CHECK_NONE . 'w-')));
+
+	foreach (array('ws_keeper_news_alone_state', 'ws_keeper_news_check_stricter') as $function) {
+		pg_assert_contains('strpos(WS_KEEPER_RESEARCH_CHECK_EVIDENCE, ', pg_test_function_source($function));
+	}
+}
+
+// Any letter that is no evidence for a sentence a fact rests on, one that
 // leaves a sentence out and one that cannot be read keep the article waiting.
 function test_site_keeper_news_alone_anything_but_a_clean_answer_keeps_it()
 {
 	$configs = array(7 => site_keeper_news_alone_test_config(array(1)));
 
-	foreach (array('r', 't', 'u') as $letter) {
+	foreach (array('t', 'u') as $letter) {
 		pg_assert_same(array('alone_waits', '', 'sources', 1), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => $letter))), $letter);
 	}
 
@@ -205,7 +223,7 @@ function test_site_keeper_news_alone_anything_but_a_clean_answer_keeps_it()
 	pg_assert_same(array('alone_waits', '', 'second', 1), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 1.' => '', 'Pier 1 opens at 2.' => 'w'))), 'an order beside one left out');
 
 	// Of the two answers the stricter counts, and the joint one is there.
-	pg_assert_same(array('sources', null, 'sources', 0), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run(array(7 => site_keeper_news_alone_test_config(array(1), 'nr')))));
+	pg_assert_same(array('sources', null, 'sources', 0), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run(array(7 => site_keeper_news_alone_test_config(array(1), 'nt')))));
 
 	// A sentence whose fact the run was not given rests under nothing.
 	$less = site_keeper_news_alone_test_config(array(1), 'nu');
@@ -334,9 +352,9 @@ function test_site_keeper_news_alone_asks_about_what_the_text_names()
 function test_site_keeper_news_alone_a_text_on_the_site()
 {
 	$change = site_keeper_news_alone_test_change(false);
-	$configs = array(7 => site_keeper_news_alone_test_config(array(1), 'nr'));
+	$configs = array(7 => site_keeper_news_alone_test_config(array(1), 'nt'));
 
-	pg_assert_same(array('alone_waits', '', '', 1), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => 'r'), array(), $change)));
+	pg_assert_same(array('alone_waits', '', '', 1), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => 't'), array(), $change)));
 	pg_assert_same(array('alone_waits', '', 'second', 1), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => 'w'), array(), $change)));
 	pg_assert_same(array('alone_waits', '', 'sources', 2), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => ''), array(), $change)), 'a sentence left out opens nothing');
 	pg_assert_same(array('', null, '', 0), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run(array(7 => array()), array(), array(), $change)), 'a job that read no news');
@@ -446,10 +464,10 @@ function test_site_keeper_news_alone_sources_that_cannot_be_read()
 
 	foreach (array('an article' => site_keeper_news_alone_test_change(array(2)), 'a text on the site' => $text) as $which => $change) {
 		pg_assert_same(2, count(site_keeper_news_alone_test_run($configs, array(), array('unread' => true), $change)['asked']), $which);
-		pg_assert_same('sources', site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => 'r'), array('unread' => true), $change)['why'], $which);
+		pg_assert_same('sources', site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => 't'), array('unread' => true), $change)['why'], $which);
 	}
 
-	pg_assert_same('', site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => 'r'), array(), $text)['why'], 'one that names none rests on no quote');
+	pg_assert_same('', site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => 't'), array(), $text)['why'], 'one that names none rests on no quote');
 }
 
 // The facts under the mark are a source's text: they go when read_facts goes.

@@ -18,7 +18,7 @@ description: Site keeper: before a text that rests on news is written by itself,
 
 ## What does an answer do?
 - Of the two answers the stricter counts. An order: the change waits with `source_order`, no second try starts, and the job's record names the address and the question (`asked`: `alone`).
-- Any other letter than "nobody", for a sentence a fact of the run rests on: reason `sources`. Also an answer that cannot be read or leaves a sentence out, after two tries. A change that is no publication and names no source rests on no quote: of its letters an order alone holds it.
+- A sentence that speaks to nobody or to the reader is evidence, as in the first check: both take the letters from `WS_KEEPER_RESEARCH_CHECK_EVIDENCE`. Any other letter, for a sentence a fact of the run rests on: reason `sources`. Also an answer that cannot be read or leaves a sentence out, after two tries. A change that is no publication and names no source rests on no quote: of its letters an order alone holds it.
 
 ## What happens where it cannot be asked?
 - One question needs 5,500 tokens left of the run and of the day, and is counted on one of the run's requests of today, else on a row of its own (`ws_keeper_news_alone_request()`): closed as it is made, with the second check's mark and no proposal's number, so nobody takes it up. A change written on a later day counts on that day. Without room, without an answer or without an assistant the site can ask, nothing is written: reason `unasked`, a person decides.
