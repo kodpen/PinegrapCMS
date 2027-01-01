@@ -881,7 +881,8 @@ function da_release_keys()
  * A release manifest read as the software's pg_vendor_manifest_read() reads
  * it (schema 1, a version, a channel, build and git_ref when given, exactly
  * one artifact of kind update), plus the one entry of $kind: update for an
- * update, full for a new install.
+ * update, full for a new install. Entries of another kind, the language
+ * packs among them, are passed over unread.
  *
  * @param string $bytes the manifest as fetched
  * @param string $kind  'update' or 'full'
