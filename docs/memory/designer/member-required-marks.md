@@ -18,6 +18,6 @@ module: widgets
 ## What about the other screens?
 - The built-in registration and membership screens (no page of the type) already show the star: `backend.src.js` marks every `required` control (`ui/panel-accessible-names.md`). The classic layouts have `*` in their labels.
 - Sign-in and Forgot Password show none, on the classic layouts too: every field there is needed.
-- The designed Change Password, Set Password, My Profile, address book and affiliate sign-up draw no star from `_swAcctField()`, where their classic layouts do: not changed here.
+- The designed Change Password, Set Password, My Profile, address book and affiliate sign-up show the star the same way, on what their handler refuses when it is empty.
 
 Related: docs/memory/designer/member-widgets-rendering.md, docs/memory/designer/member-widgets-handlers-and-forms.md, docs/memory/commerce/checkout-required-by-country.md
