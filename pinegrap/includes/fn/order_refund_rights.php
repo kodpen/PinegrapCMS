@@ -575,7 +575,7 @@ function pg_order_refund_back_texts($order_id, $source, array $quantities, $reco
     pg_credit_points_units_asked($order_id, $units);
 
     try {
-        $folders = pg_order_folder_access_back_all(
+        $folders = pg_order_folder_access_back(
             pg_order_folder_access_return_lines(pg_order_folder_access_lines($order_id), $units),
             pg_order_rights_user_id($order));
         $membership = pg_order_membership_back($order_id, $units);

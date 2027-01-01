@@ -228,7 +228,7 @@ function box($id)
 {
 	$order = db_item("SELECT * FROM orders WHERE id = " . (int) $id);
 
-	return array(count(pg_order_folder_access_back_all(pg_order_folder_access_lines($id), pg_order_rights_user_id($order), $id)), pg_order_membership_back($id)['action'], pg_order_refund_gave($id));
+	return array(count(pg_order_folder_access_back(pg_order_folder_access_lines($id), pg_order_rights_user_id($order), $id)), pg_order_membership_back($id)['action'], pg_order_refund_gave($id));
 }
 
 $out = array();

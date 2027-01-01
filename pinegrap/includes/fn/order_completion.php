@@ -3539,7 +3539,7 @@ function pg_order_folder_access_by_day(array $lines)
  *               (for update), end (the end now); folders that keep theirs are
  *               left out
  */
-function pg_order_folder_access_back(array $lines, $user_id, $except_order_id = 0)
+function pg_order_folder_access_back_from(array $lines, $user_id, $except_order_id = 0)
 {
     $user_id = (int) $user_id;
     $rows = array();
@@ -3594,17 +3594,17 @@ function pg_order_folder_access_back(array $lines, $user_id, $except_order_id = 
  * @param array $lines           pg_order_folder_access_lines()
  * @param int   $user_id         pg_order_rights_user_id(), for the lines that
  *                               name no account
- * @param int   $except_order_id as pg_order_folder_access_back()
- * @return array as pg_order_folder_access_back(); a folder two accounts were
- *               given stands once
+ * @param int   $except_order_id as pg_order_folder_access_back_from()
+ * @return array as pg_order_folder_access_back_from(); a folder two accounts
+ *               were given stands once
  */
-function pg_order_folder_access_back_all(array $lines, $user_id, $except_order_id = 0)
+function pg_order_folder_access_back(array $lines, $user_id, $except_order_id = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
     $changes = array();
 
     foreach (pg_order_lines_by_account($lines, $user_id) as $account => $own) {
-        $changes += pg_order_folder_access_back($own, $account, $except_order_id);
+        $changes += pg_order_folder_access_back_from($own, $account, $except_order_id);
     }
 
     return $changes;
@@ -3612,7 +3612,7 @@ function pg_order_folder_access_back_all(array $lines, $user_id, $except_order_i
 
 /**
  * Takes back the folder access of an order's lines from whom it was given to
- * (pg_order_folder_access_back()).
+ * (pg_order_folder_access_back_from()).
  *
  * @param array $lines           pg_order_folder_access_lines()
  * @param int   $user_id         pg_order_rights_user_id(), for the lines that
@@ -3626,7 +3626,7 @@ function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_
     $count = 0;
 
     foreach (pg_order_lines_by_account($lines, $user_id) as $account => $own) {
-        foreach (pg_order_folder_access_back($own, $account, $except_order_id) as $folder => $change) {
+        foreach (pg_order_folder_access_back_from($own, $account, $except_order_id) as $folder => $change) {
             $where = "(aclfolder_user = '" . $account . "') AND (aclfolder_folder = '" . (int) $folder . "')";
 
             db(($change['action'] === 'delete')

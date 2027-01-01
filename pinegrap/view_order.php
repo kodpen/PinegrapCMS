@@ -2814,7 +2814,7 @@ if (!$_POST) {
         // The folders and the membership days its lines sold, by the plans the
         // cancel follows.
         $cancel_rights = pg_order_cancel_folder_effects(
-            pg_order_folder_access_back_all(pg_order_folder_access_lines($cancel_order_id), pg_order_rights_user_id($head_order), $cancel_order_id),
+            pg_order_folder_access_back(pg_order_folder_access_lines($cancel_order_id), pg_order_rights_user_id($head_order), $cancel_order_id),
             function ($folder) {
                 return h((string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $folder . "'"));
             },
