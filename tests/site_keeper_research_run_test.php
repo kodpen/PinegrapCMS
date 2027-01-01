@@ -274,7 +274,11 @@ function ws_keeper_research_check_page($sheet, $url) { return array_values(array
 function ws_keeper_research_check_next($sheet, $judged) { foreach (array_slice($sheet, 0, $GLOBALS['pages']) as $fact) { if (!isset($judged[$fact['url']])) { return $fact['url']; } } return null; }
 function ws_keeper_research_check_answer($facts, $response) { return ($response === 'nothing') ? null : $response; }
 function ws_keeper_research_check_kept($sheet, $judged) { $said = array_filter($judged); if (!$said) { return null; } $said = end($said); $dropped = $said['dropped'] ?? array(); unset($said['dropped']); return array('sheet' => array_values(array_intersect_key($sheet, array_flip($said))), 'dropped' => $dropped); }
-function ws_keeper_research_ways($job) { return array('turn' => function ($messages, $tools) { $GLOBALS['sent'][] = $messages[0]['content']; return array_shift($GLOBALS['checks']); }); }
+function ws_keeper_research_ways($job) { return array('room' => function () { return $GLOBALS['room']; }, 'turn' => function ($messages, $tools) { $GLOBALS['sent'][] = $messages[0]['content']; return array_shift($GLOBALS['checks']); }); }
+function ws_keeper_check_with($sheet, $shown) { return $sheet; }
+// Every page has $long parts; what its parts said is joined as the last one's.
+function ws_keeper_check_parts($facts) { return array_fill(0, $GLOBALS['long'], $facts); }
+function ws_keeper_check_joined($parts, $said) { return in_array(null, $said, true) || (count($said) < count($parts)) ? null : end($said); }
 // Each act of the pass is a function over its state.
 function ws_keeper_research_go(&$state, $ways) { $act = array_shift($GLOBALS['acts']); return $act($state); }
 foreach (array('site_keeper_research_run', 'site_keeper_research_record') as $file) { eval(preg_replace('/^<\?php|^\s*require_once\([^;]*;$/m', '', (string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'))); }
@@ -289,7 +293,7 @@ $search = function (&$state) { array_shift($state['calls']); $state['searches'][
 $end = function ($sheet, $ended = 'done', $why = '') { return function (&$state) use ($sheet, $ended, $why) { $state['sheet'] = $sheet; return array('ended' => $ended, 'why' => $why); }; };
 $ok = function ($response) { return array('problem' => '', 'response' => $response); };
 $acts = $checks = $out = array();
-$pages = 1;
+$pages = 1; $room = true; $long = 1;
 PHP
 		. "\n" . $script . "\necho json_encode(\$out);\n");
 }
@@ -350,12 +354,47 @@ PHP
 
 	pg_assert_same(array(
 		'one'          => array('step', 1, 1, array('https://a.example/1')),
-		'read nothing' => array('step', 2, 'https://a.example/2', 1),
+		'read nothing' => array('step', 2, 'https://a.example/2 0', 1),
 		'held'         => array('held', true),
 		'nor again'    => array('step', array(), null),
 		'last'         => array('step', 4, false, 3, 5),
 		'none'         => array('step', 'step', 'step', 'done', 'failed', false),
 		'not read to its end' => array('step', 'done', 'failed', 0),
+	), $ran);
+}
+
+function test_site_keeper_research_a_long_page_is_checked_part_by_part()
+{
+	$ran = site_keeper_research_run_steps(<<<'PHP'
+$begin = function ($answers, $parts = 3) use (&$long, &$room, &$pages, &$checks, &$saved, $fresh, $facts) { $fresh(); $room = true; $long = $parts; $pages = 1; $checks = $answers; $saved['state']['research'] = array('phase' => 'check', 'sheet' => $facts(4)) + $saved['state']['research']; };
+$all = array(0, 1, 2);
+$begin(array($ok($all), $ok('nothing'), $ok($all), $ok($all)));
+$out['first'] = array($step(), count($saved['state']['research']['part']['said']), $saved['state']['research']['judged'] ?? null);
+$out['second again'] = array($step(), $saved['state']['research']['again'], $step(), count($saved['state']['research']['part']['said']));
+$out['last'] = array($step(), isset($saved['state']['research']), count($config['research']['sheet']), count($sent), $ended);
+$begin(array($ok($all), $ok('nothing'), $ok('nothing'), $ok($all)));
+$out['one unanswered'] = array($step(), $step(), $step(), $step(), $ended[0], isset($config['research']), count($sent));
+$begin(array($ok($all))); $step(); $room = false;
+$out['no room for the rest'] = array($step(), $ended[0], isset($config['research']), count($sent));
+$begin(array($ok(array('to' => 'nw')))); $pages = 2;
+$out['an order ends the page'] = array($step(), array_keys($saved['state']['research']['judged']), isset($saved['state']['research']['part']));
+$begin(array($ok($all)), 1); $saved['state']['research']['part'] = array('url' => 'https://a.example/1', 'said' => array(null, null));
+$out['cut otherwise before'] = array($step(), isset($saved['state']['research']), $ended);
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'first'                  => array('step', 1, array()),
+		'second again'           => array('step', 'https://a.example/1 1', 'step', 2),
+		'last'                   => array('step', false, 3, 4, null),
+		'one unanswered'         => array('step', 'step', 'step', 'done', 'failed', false, 4),
+		'no room for the rest'   => array('done', 'failed', false, 1),
+		'an order ends the page' => array('step', array('https://a.example/1'), false),
+		'cut otherwise before'   => array('step', false, null),
 	), $ran);
 }
 

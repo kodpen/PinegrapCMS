@@ -8,7 +8,8 @@ description: Site keeper: the check of a followed source's facts before the run 
 ## Which check is it?
 - Architect (2026-12-31): the news path asks the same question as the research pass, by the same functions
   (`site_keeper_research_check.php`), and holds no copy of the rule. The second check of the article stays as it is.
-- An entry of a feed, or a page, stands in the place of a page there.
+- An entry of a feed, or a page, stands in the place of a page there: all its reader was shown of it is asked about
+  (`site-keeper-check-whole-page.md`).
 
 ## How are the entries asked about?
 - Architect (2026-12-31): several in one question. Where it finds an order, or does not answer for every sentence, the
@@ -18,7 +19,7 @@ description: Site keeper: the check of a followed source's facts before the run 
   about again: a wrong order costs one entry in one run. The record says which question found it (`asked`).
 - Architect (2026-12-31): a question holds 3,800 characters at most (`WS_KEEPER_NEWS_CHECK_TEXT`), so that it has about
   as many input tokens as the one the research pass was counted with, some 4,100; 10,000 made about 6,500. It holds 10
-  entries at most (`WS_KEEPER_NEWS_CHECK_ENTRIES`); a longer entry is asked about alone. With 1 entry they are asked one
+  entries at most (`WS_KEEPER_NEWS_CHECK_ENTRIES`); a longer entry is asked about alone, a very long one in parts. With 1 entry they are asked one
   by one from the start; that change needs the architect.
 - Sentences are numbered from 1 in each entry, and no answer reaches out of its entry: not by its host, nor as context.
   The same words count alike wherever they stand.
@@ -41,12 +42,12 @@ description: Site keeper: the check of a followed source's facts before the run 
 
 ## What happens at the limit?
 - One more question is asked only while the run's turn is at most 450 seconds old (`WS_AI_STALE` is 900; four other
-  sources may follow in the turn, 90 seconds each) and 50,500 tokens are left of the run and of the day.
+  sources may follow in the turn, 90 seconds each) and 52,500 tokens are left of the run and of the day.
 - Entries not asked about are left out as unjudged and named; the run goes on with the others. A source is not read at
   all where there is no room for one question: it waits for the next run.
 
 ## What does it count in the estimate?
-- 5,500 tokens a question, four questions (22,000) an address: `ws_keeper_news_check_questions()` reckons them from the two values.
+- 5,500 tokens a question (`WS_KEEPER_NEWS_CHECK_COST`), four questions an address (`ws_keeper_news_check_questions()`).
 
 Tests: `tests/site_keeper_news_check_test.php`.
 Related: docs/memory/workspace/site-keeper-news-read.md, docs/memory/workspace/site-keeper-research-writer.md, docs/memory/workspace/site-keeper-news-alone.md

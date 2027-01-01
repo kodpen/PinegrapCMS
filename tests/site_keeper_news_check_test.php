@@ -37,6 +37,18 @@ function site_keeper_news_check_entry($part, $sentences, $change = array())
 	return $change + array('title' => 'Entry ' . $part, 'time' => '', 'url' => 'https://paper.example/' . $part, 'facts' => $facts, 'part' => $part);
 }
 
+/** What the reader was shown of these entries: their sentences, each on a line. */
+function site_keeper_news_check_texts($items)
+{
+	$texts = array();
+
+	foreach ($items as $item) {
+		$texts[$item['part']] = implode("\n", array_column($item['facts'], 'quote'));
+	}
+
+	return $texts;
+}
+
 /** Entries with two sentences of their own each. */
 function site_keeper_news_check_entries($count)
 {
@@ -54,7 +66,7 @@ function site_keeper_news_check_entries($count)
 function site_keeper_news_check_ran($items, $to = array(), $rounds = 99, $own = 'https://paper.example/feed', $answers = null)
 {
 	$asked = array();
-	$checked = ws_keeper_news_checked($items, $own, function ($messages) use (&$asked, $to, $answers) {
+	$checked = ws_keeper_news_checked($items, site_keeper_news_check_texts($items), $own, function ($messages) use (&$asked, $to, $answers) {
 		$asked[] = count(site_keeper_check_asked($messages));
 
 		return ($answers ? $answers(count($asked)) : null) ?? site_keeper_check_says($messages, $to);
@@ -125,7 +137,7 @@ function test_site_keeper_news_check_keeps_the_stricter_answer()
 	// $first: the answer of the question of all; $then: of each entry's own.
 	$ran = function ($first, $then) use ($items) {
 		$asked = array();
-		$checked = ws_keeper_news_checked($items, '', function ($messages) use (&$asked, $first, $then) {
+		$checked = ws_keeper_news_checked($items, site_keeper_news_check_texts($items), '', function ($messages) use (&$asked, $first, $then) {
 			$asked[] = array_column(site_keeper_check_asked($messages), 'sentences');
 
 			return site_keeper_check_says($messages, (count($asked) === 1) ? $first : $then);
@@ -183,7 +195,8 @@ function test_site_keeper_news_check_keeps_the_stricter_answer()
 // A question is bounded by the entries and by the text it holds.
 function test_site_keeper_news_check_bounds_a_question()
 {
-	$sheet = ws_keeper_news_check_sheet(site_keeper_news_check_entries(10));
+	$whole = site_keeper_news_check_entries(10);
+	$sheet = ws_keeper_news_check_sheet($whole, site_keeper_news_check_texts($whole));
 	$sizes = function ($entries, $text) use ($sheet) {
 		return array_map('count', ws_keeper_news_check_groups($sheet, $entries, $text));
 	};
@@ -202,9 +215,7 @@ function test_site_keeper_news_check_bounds_a_question()
 	pg_assert_true(mb_strlen(ws_keeper_research_check_messages($long[1]['facts'])[1]['content']) > WS_KEEPER_NEWS_CHECK_TEXT);
 	pg_assert_same(array(1, 1, 1), site_keeper_news_check_ran($long)[1]);
 
-	$whole = site_keeper_news_check_entries(10);
-
-	foreach (ws_keeper_news_check_groups(ws_keeper_news_check_sheet($whole)) as $keys) {
+	foreach (ws_keeper_news_check_groups($sheet) as $keys) {
 		$asked = ws_keeper_research_check_asked(array_map(function ($key) use ($sheet) {
 			return ws_keeper_research_check_page($sheet, $key);
 		}, $keys));
@@ -285,7 +296,7 @@ function test_site_keeper_news_check_ends_where_the_room_does()
 
 	// The turn's age: 900 s less the four other sources and this call, 90 s each. The tokens: this question and a run.
 	pg_assert_same(array(true, false), array(ws_keeper_news_check_room(450, 60000), ws_keeper_news_check_room(451, 60000)));
-	pg_assert_same(array(true, false), array(ws_keeper_news_check_room(0, 50500), ws_keeper_news_check_room(0, 50499)));
+	pg_assert_same(array(true, false), array(ws_keeper_news_check_room(0, 52500), ws_keeper_news_check_room(0, 52499)));
 }
 
 function test_site_keeper_news_check_leaves_the_run_without_news()
