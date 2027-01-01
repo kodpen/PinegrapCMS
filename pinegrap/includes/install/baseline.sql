@@ -6447,7 +6447,8 @@ CREATE TABLE `subscription_events` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_subscription_event_remote` (`remote_event_id`),
-  KEY `idx_subscription` (`subscription_id`,`id`)
+  KEY `idx_subscription` (`subscription_id`,`id`),
+  KEY `idx_order` (`order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `subscriptions` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

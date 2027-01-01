@@ -455,6 +455,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_form_widget_fields();     // 11.0.467
 	upgrade_2026_11_0_return_paid_units();      // 11.0.468
 	upgrade_2026_11_0_campaign_profile_flows_more(); // 11.0.469
+	upgrade_2026_11_0_subscription_events_order(); // 11.0.470
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -4293,7 +4294,8 @@ function upgrade_2026_11_0_subscriptions() {
 		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uk_subscription_event_remote (remote_event_id),
-		KEY idx_subscription (subscription_id, id)
+		KEY idx_subscription (subscription_id, id),
+		KEY idx_order (order_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	// Widened from what is there, never narrowed, and each value only once:
@@ -17162,6 +17164,19 @@ function upgrade_2026_11_0_campaign_profile_flows_more() {
 		install_skipped('no e-mail campaign profile left that a flow can newly replace, skipped');
 
 	}
+
+}
+
+// 11.0.470 - subscription_events.idx_order: a renewal order is marked only there,
+// so which subscription an order renews is asked by the order, for each order
+// whose access is opened, whose receipt is written or whose review is asked.
+// The step that creates the table (11.0.128) brings the index; this one adds it
+// where that step had run without it. No row is changed.
+function upgrade_2026_11_0_subscription_events_order() {
+
+	install_add_index('subscription_events', 'idx_order', "INDEX idx_order (order_id)");
+
+	install_note('Subscriptions: which subscription an order renews is found at once, however many subscriptions the shop has. No record is changed.', 'work');
 
 }
 
