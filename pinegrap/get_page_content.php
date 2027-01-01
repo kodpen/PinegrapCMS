@@ -649,7 +649,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // became a widget through an element of its own. None in edit mode, to
     // keep the editor fast.
     $pg_share_may = false;
-    $pg_share_shown = false;
     if ((SOCIAL_NETWORKING == TRUE) && !$email && ($mode != 'edit')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_share_buttons.php');
         $pg_share_may = pg_page_share_may($page_type, $social_networking_position, pg_page_share_settings());
@@ -663,10 +662,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             array('page_id' => $page_id, 'page_name' => $page_name, 'page_type' => $page_type, 'page_folder' => $page_folder),
             !$email && pg_sw_item_missing());
     }
+    // The share buttons' element of a converted page: whether they show
+    // is known here, they are printed with the System regions below.
+    $pg_share_shown = $pg_share_may && pg_page_share_placed($content) && pg_page_share_shown($page_folder);
     if (strpos($content, '<!--pg-pf:') !== false || strpos($content, '{pg-r') !== false || strpos($content, 'data-pg-year') !== false) {
-        // The share buttons' element of a converted page: whether they show
-        // is known here, they are printed with the System regions below.
-        $pg_share_shown = $pg_share_may && pg_page_share_placed($content) && pg_page_share_shown($page_folder);
         $content = pg_page_facts_apply($content, $email, array('__page_feed' => $pg_own_feed, '__page_share' => $pg_share_shown ? '1' : ''));
     }
     // Where content is shown to returning visitors, a page drawn for a visit
