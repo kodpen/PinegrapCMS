@@ -198,6 +198,38 @@ function pg_gift_card_recipient_posted($liveform, $prefix, $post, $today)
 }
 
 /**
+ * A gift card's typed Delivery Date, read as the express order reads it: a
+ * date that is no date or lies before today is refused. Today, like a blank
+ * box, means at once and is stored blank. Pure.
+ *
+ * @param string $typed Y-m-d, or the site's day and month order
+ * @param string $today Y-m-d
+ * @return array the date to store (Y-m-d or ''), why it is refused ('' when
+ *               it is not), what the date box shows of a refused one
+ */
+function pg_gift_card_delivery_date_check($typed, $today)
+{
+    $typed = trim((string) $typed);
+
+    // The column's empty date, as an unset box may send it back.
+    if (($typed === '') || ($typed === '0000-00-00')) {
+        return array('', '', '');
+    }
+
+    if (!validate_date($typed)) {
+        return array('', lang('Delivery Date must contain a valid date.'), $typed);
+    }
+
+    $date = (string) prepare_form_data_for_input($typed, 'date');
+
+    if ($date < $today) {
+        return array('', lang('Delivery Date may not contain a date in the past.'), $date);
+    }
+
+    return array(($date === $today) ? '' : $date, '', '');
+}
+
+/**
  * The error the order preview shows when a gift card has no recipient.
  *
  * @return string

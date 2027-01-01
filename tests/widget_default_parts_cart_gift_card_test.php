@@ -79,8 +79,9 @@ function _pcgc_tree($more = array())
 
 // $tree given its parts as the widget door does, its controls wired as the
 // cart wires them, drawn and finished as the cart draws it.
-function _pcgc_render($tree)
+function _pcgc_render($tree, $items = null)
 {
+	$items = ($items === null) ? _pcgc_items() : $items;
 	$tree = json_decode(pg_sw_default_parts_apply(json_encode($tree), 'shopping_cart'), true);
 	_apply_shopping_cart_bindings($tree, array('cart_form_id' => 'pg-cart-form-w9'));
 	$scope = pg_sw_finish_open(array('sid' => 9, 'kind' => 'shopping_cart', 'email' => false));
@@ -89,9 +90,9 @@ function _pcgc_render($tree)
 		$loop = '';
 		foreach ($split['loop_children'] as $child) $loop .= _render_tree_node($child, 0, 0);
 		$static = trim(_render_tree_node($split['static_tree'], 0, 0));
-		pg_sw_list_publish('cart', pg_sw_list_cart_rows(_pcgc_items()));
+		pg_sw_list_publish('cart', pg_sw_list_cart_rows($items));
 		$out = '';
-		foreach (_pcgc_items() as $item) {
+		foreach ($items as $item) {
 			$out .= pg_sw_sweep_tokens(pg_sw_fill_longest(trim($loop), array('__item_id' => (string)$item['item_id'], '__item_name' => h($item['name']))));
 		}
 		$html = pg_sw_sweep_tokens(pg_sw_fill_longest(str_replace('<!--pg-loop-slot-->', $out, $static), array('__ship_to_key' => '0')));
@@ -195,6 +196,33 @@ function test_widget_parts_cart_gift_card_controls_are_the_systems()
 	$new = _pcgc_render($tree);
 	pg_assert_same(2, preg_match_all('/<input[^>]*type="email"[^>]*required/', $new), 'one required e-mail box per card');
 	pg_assert_same(2, substr_count($new, 'data-pg-gc-field="recipient_email_address"'));
+}
+
+// The last save refused the second card's delivery date: its box is marked and
+// the reason stands right after it, in the part and in a saved design whose
+// control stands on its own.
+function test_widget_parts_cart_gift_card_refused_date_beside_its_box()
+{
+	$items = _pcgc_items();
+	$items[0]['gift_cards'][1]['delivery_date'] = '2026-01-02';
+	$items[0]['gift_cards'][1]['delivery_error'] = 'Not in the <past>.';
+	$own = _pcgc_tree(array(_pcgc_node('loop_area', array('source' => 'cart.item_gift_cards'), array(
+		_pcgc_node('semantic', array('tag' => 'input', 'cssClass' => 'mine', '_bindings' => array('value' => 'gift_card_delivery_date'))),
+	))));
+	$placed = _pcgc_tree(array(_pcgc_node('loop_area', array('source' => 'cart.item_gift_cards'), array(
+		_pcgc_node('semantic', array('tag' => 'b', '_bindings' => array('text' => '__gift_card_delivery_error'))),
+		_pcgc_node('semantic', array('tag' => 'input', '_bindings' => array('value' => 'gift_card_delivery_date'))),
+	))));
+
+	foreach (array('the part' => array(_pcgc_tree(), 'form-control'), 'a control of its own' => array($own, 'mine')) as $case => $c) {
+		$html = _pcgc_render($c[0], $items);
+		pg_assert_same(1, substr_count($html, 'is-invalid'), $case . ': one box is marked');
+		pg_assert_same(1, preg_match('/<input\b(?=[^>]*class="' . $c[1] . ' is-invalid")(?=[^>]*name="order_item_21_quantity_number_2_gift_card_delivery_date")(?=[^>]*value="2026-01-02")[^>]*>\s*<div\b[^>]*class="invalid-feedback d-block"[^>]*>\s*Not in the &lt;past&gt;\.\s*<\/div>/', $html), $case . ': the refused date in its box, then the reason');
+		pg_assert_same(1, substr_count($html, 'invalid-feedback'), $case . ': the other card says nothing');
+	}
+
+	$html = _pcgc_render($placed, $items);
+	pg_assert_same(1, substr_count($html, 'Not in the'), 'a design that places the message gets no second one');
 }
 
 function test_widget_parts_cart_gift_card_placed_beats_pushed()

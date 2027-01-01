@@ -311,19 +311,22 @@ if (($cart_update || $cart_sent) && $oid > 0) {
         foreach ($by_qty as $qn => $cols) {
             if (!pg_gift_card_recipient_unit_kept($qn, (int)$owns['quantity'])) continue;
 
-            // INPUT[type=date] posts "YYYY-MM-DD"; the column is a DATE.
-            // A date of today or earlier means "send immediately", stored
-            // as blank — same rule the legacy cart applies.
-            $delivery = isset($cols['delivery_date']) ? $cols['delivery_date'] : '';
-            if ($delivery !== '') {
-                $ts = strtotime($delivery);
-                $delivery = ($ts === false) ? '' : date('Y-m-d', $ts);
-                if ($delivery !== '' && $delivery <= date('Y-m-d')) $delivery = '';
+            // A refused delivery date stays in its box and the unit keeps
+            // the date it had; its other fields are saved.
+            if (isset($cols['delivery_date'])) {
+                list($_pg_gc_date, $_pg_gc_refusal, $_pg_gc_typed) = pg_gift_card_delivery_date_check($cols['delivery_date'], date('Y-m-d'));
+                $cols['delivery_date'] = $_pg_gc_date;
+                if ($_pg_gc_refusal !== '') {
+                    $_pg_gc_name = 'order_item_' . (int)$iid . '_quantity_number_' . (int)$qn . '_gift_card_delivery_date';
+                    $lf->assign_field_value($_pg_gc_name, $_pg_gc_typed);
+                    $lf->mark_error($_pg_gc_name, $_pg_gc_refusal);
+                    unset($cols['delivery_date']);
+                }
             }
 
             // One row per (item, qty) however many times the visitor presses
             // Update.
-            pg_order_item_gift_cards_write($oid, $iid, array((int)$qn => (isset($cols['delivery_date']) ? array('delivery_date' => $delivery) : array()) + $cols), false)
+            pg_order_item_gift_cards_write($oid, $iid, array((int)$qn => $cols), false)
                 or output_error('Query failed.');
             $_pg_gc_saved++;
         }

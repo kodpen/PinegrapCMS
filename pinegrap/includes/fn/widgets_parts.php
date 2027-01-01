@@ -725,6 +725,27 @@ function pg_sw_cart_gift_card_control(&$node, $form_id)
     if ($spec[4] > 0) $kept[] = array('name' => 'maxlength', 'value' => (string)$spec[4]);
     $node['props']['_attrs'] = $kept;
     $node['props']['id']     = $name;
+    if ($spec[0] === 'delivery_date') {
+        $node['props']['cssClass'] = trim((isset($node['props']['cssClass']) ? (string)$node['props']['cssClass'] : '') . ' ^^__gift_card_delivery_invalid^^');
+    }
+}
+
+// Puts why the last save refused a card's delivery date right after the
+// control among $node's children, in every layout: shown while there is a
+// message, and left out where the design places it itself beside the control.
+function pg_sw_cart_gift_card_date_error(&$node)
+{
+    if (empty($node['children']) || !is_array($node['children'])) return;
+    $at = null;
+    foreach (array_values($node['children']) as $i => $c) {
+        $b = (is_array($c) && isset($c['props']['_bindings']) && is_array($c['props']['_bindings'])) ? $c['props']['_bindings'] : array();
+        if (isset($b['text']) && $b['text'] === '__gift_card_delivery_error') return;
+        if (isset($b['value']) && $b['value'] === 'gift_card_delivery_date') $at = $i;
+    }
+    if ($at === null) return;
+    $node['children'] = array_values($node['children']);
+    array_splice($node['children'], $at + 1, 0, array(pg_sw_part_el('div', 'invalid-feedback d-block', 'Message',
+        pg_sw_part_value('__gift_card_delivery_error', 'Message', 'not_empty'))));
 }
 
 // Gives each label among $node's children that names no control the id of

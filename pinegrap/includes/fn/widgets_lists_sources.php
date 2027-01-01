@@ -656,6 +656,8 @@ function pg_sw_list_cart_sources()
                 array('__gift_card_from_name', lang('From Name')),
                 array('__gift_card_message', lang('Message')),
                 array('__gift_card_delivery_date', lang('Delivery Date')),
+                array('__gift_card_delivery_invalid', lang('Error class of the delivery date')),
+                array('__gift_card_delivery_error', lang('Message of the last save')),
             ),
         ),
         // The payment schedule of a cart line whose product lets the

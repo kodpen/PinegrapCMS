@@ -258,7 +258,7 @@ function pg_sw_list_cart_schedule_rows($items, $rules)
 // array(item id => rows)). $items: the cart widget's items, a gift card
 // line with 'gift_cards' (number, count, prefix, and the values its
 // controls show: recipient_email_address, from_name, message,
-// delivery_date). Raw values: the pass escapes them once.
+// delivery_date; delivery_error, why the last save refused the date). Raw values: the pass escapes them once.
 function pg_sw_list_cart_gift_card_rows($items)
 {
     $out = array();
@@ -276,6 +276,8 @@ function pg_sw_list_cart_gift_card_rows($items)
                 '__gift_card_from_name'     => $g('from_name'),
                 '__gift_card_message'       => $g('message'),
                 '__gift_card_delivery_date' => $g('delivery_date'),
+                '__gift_card_delivery_invalid' => ($g('delivery_error') !== '') ? 'is-invalid' : '',
+                '__gift_card_delivery_error' => $g('delivery_error'),
             );
         }
     }
