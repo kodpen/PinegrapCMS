@@ -374,3 +374,17 @@ function test_workspace_change_return_label_two_processes_make_one_label()
 		pg_assert_same(1, count(array_filter(array_merge($ran[0]['did'] ?? array(), $ran[1]['did'] ?? array(), $after['did'] ?? array()))), $what . ': the service was asked once');
 	}
 }
+
+function test_workspace_change_return_open_says_when_only_kept_parts_are_left()
+{
+	$ran = workspace_change_return_open_test_run('
+$delivery = array(4 => array("ship_to_id" => 4, "lines" => array(array("id" => 11, "name" => "Set", "returnable" => 0, "kept_parts" => array(76 => array("product_id" => 76, "name" => "Mug", "open" => 1))))));
+return ws_return_open_delivery($delivery, array(11 => 1));');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(null, $ran['out']['delivery']);
+	pg_assert_true(strpos($ran['out']['why'], 'parts kept of a returned set') !== false, 'not an empty list of what can be returned: ' . $ran['out']['why']);
+}

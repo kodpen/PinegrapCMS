@@ -10,7 +10,7 @@ module: returns_kept
 - Rounded once to the currency's smallest unit, then shared among the parts by largest remainder (`pg_return_kept_amounts()`), so the parts add up. All units kept takes off all of it.
 
 ## Who writes `kept_amount`?
-- `pg_return_stock_parts_write()` alone, with the kept units, in the same transaction; a figure put right writes it anew, but once the money went back never above what that refund left out (`pg_return_kept_after_refund()`, #23891). It is the one figure the refund and the return invoice read: neither works it out again.
+- `pg_return_stock_parts_write()`, with the kept units; a figure put right writes it anew, but once the money went back never above what that refund left out (`pg_return_kept_after_refund()`, #23891). The cancel or restore of the return's exchange order too ([[order-returns-december-hunt]]). The refund and the return invoice read this figure alone.
 - Rows written before this existed hold 0 until the kept figure is saved again.
 
 ## Who reads it?

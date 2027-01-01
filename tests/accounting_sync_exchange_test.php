@@ -274,3 +274,12 @@ function test_books_exchange_log_label()
 	$item = pg_accounting_sync_log_item(array('id' => 1, 'kind' => 'refund', 'local_table' => 'order_refunds', 'local_id' => 7, 'order_id' => 2, 'number' => '1002', 'status' => 'sent'));
 	pg_assert_same(lang('Refund'), $item['kind_label'], 'money given back keeps its name');
 }
+
+// The same call, for a cancellation and a restore, has the parts the buyer
+// kept of the return worked out anew, with no books connected or with them.
+function test_books_exchange_kept_parts_follow_the_exchange_order()
+{
+	$out = accounting_exchange_sent('xero', array_merge(accounting_exchange_shop(13500, 13500), array(array('changed', 2), array('changed', 2), array('kept_anew'))));
+
+	pg_assert_same(array(2, 2), end($out));
+}

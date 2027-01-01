@@ -518,3 +518,12 @@ function test_api_order_returns_pieces()
 		pg_assert_same(false, api_order_returns_lines(array(array('order_item_id' => 9009, 'quantity' => 1, 'pieces' => $wrong)))['ok'], json_encode($wrong));
 	}
 }
+
+function test_api_order_returns_rehearsal_names_each_line_once()
+{
+	$items = api_order_returns_asked(array('lines' => array(11 => 2, 12 => 0), 'pieces' => array(11 => array(1, 2)), 'exchange' => array(11 => 31), 'parts' => array(12 => array(76 => 1))));
+
+	pg_assert_same(array(11, 12), array_column($items, 'order_item_id'), 'the line of a kept part too');
+	pg_assert_same(array('order_item_id' => 11, 'quantity' => 2, 'pieces' => array(1, 2), 'exchange_product_id' => 31, 'parts' => array()), $items[0]);
+	pg_assert_same(array(array('product_id' => 76, 'quantity' => 1)), $items[1]['parts']);
+}
