@@ -674,22 +674,28 @@ function erp_storefront_documents($account_id, $limit = 50)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
     $orders = erp_overdue_orders($rows);
+    $returned = array();
+
+    foreach ($rows as $row) {
+        // Its returns are asked for only where they tell something: on a
+        // future-dated invoice, and on one that is closed with nothing settled.
+        $asked = !isset($open[(int) $row['id']]) && ((string) $row['doc_type'] === 'invoice')
+            && (((string) $row['issue_date'] > $today) || ((int) $row['paid_total'] <= 0));
+        $returned[(int) $row['id']] = $asked ? erp_invoice_returned_total((int) $row['id']) : 0;
+    }
+
     // At most what the reminders ask for: of an invoice of several orders the
     // unpaid ones alone, nothing (no entry) once its orders are paid.
-    $owed = array_column(erp_overdue_unpaid_documents(array_map(function ($row) {
-        return array('open' => (int) $row['grand_total']) + $row;
+    $owed = array_column(erp_overdue_unpaid_documents(array_map(function ($row) use ($open, $returned) {
+        $id = (int) $row['id'];
+
+        return array('open' => (int) ($open[$id]['open'] ?? max(0, (int) $row['grand_total'] - (int) $row['paid_total'] - $returned[$id]))) + $row;
     }, $rows), $orders), 'open', 'id');
     $exchange = erp_exchange_orders_asked($orders);
 
     foreach ($rows as $index => $row) {
-        $aged = isset($open[(int) $row['id']]) ? $open[(int) $row['id']] : null;
-        // Its returns are asked for only where they tell something: on a
-        // future-dated invoice, and on one that is closed with nothing settled.
-        $asked = ($aged === null) && ((string) $row['doc_type'] === 'invoice')
-            && (((string) $row['issue_date'] > $today) || ((int) $row['paid_total'] <= 0));
-        $returned = $asked ? erp_invoice_returned_total((int) $row['id']) : 0;
-
-        $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned, !isset($owed[$row['id']]),
+        $aged = $open[(int) $row['id']] ?? null;
+        $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned[(int) $row['id']], !isset($owed[$row['id']]),
             $exchange[(int) $row['order_id']] ?? $owed[$row['id']] ?? null) + $row;
     }
 

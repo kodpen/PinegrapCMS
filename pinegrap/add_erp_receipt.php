@@ -168,7 +168,8 @@ if ($preset_refusal !== '') {
 
         if ($preset_invoice !== null) {
             $liveform->assign_field_value('account_id', (string) (int) $preset_invoice['account_id']);
-            $liveform->assign_field_value('amount', erp_money_input($preset_open, $preset_currency));
+            // One order's own payment on an invoice of several comes with its amount.
+            $liveform->assign_field_value('amount', erp_money_input(($preset_amount > 0) ? min($preset_amount, $preset_open) : $preset_open, $preset_currency));
             $liveform->assign_field_value('description', lang(array(
                 'string' => 'Invoice {var:1}',
                 'vars' => $preset_invoice['full_number'],

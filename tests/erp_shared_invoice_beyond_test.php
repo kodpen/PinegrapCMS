@@ -135,7 +135,8 @@ function test_erp_shared_invoice_beyond_the_invoice_mail_asks_for_the_unpaid_ord
 	pg_assert_same(array(53000, false), $due(array(2)), 'one of them paid');
 	pg_assert_same(array(0, true), $due(array(1, 2, 3)), 'all of them: the mail says paid');
 	pg_assert_same(array(47000, false), $due(array(), array('paid_total' => 30000)), 'a part receipt alone');
-	pg_assert_same(array(13000, false), $due(array(2), array('paid_total' => 64000)), 'never more than is open');
+	pg_assert_same(array(23000, false), $due(array(2), array('paid_total' => 30000)), 'a part receipt beside the paid one');
+	pg_assert_same(array(0, true), $due(array(2), array('paid_total' => 53000)), 'the others paid: nothing is left to ask for');
 }
 
 // Invoice 5 with order 2 paid through a service, invoice 6 with none paid and
@@ -154,10 +155,12 @@ require $pg_dir . "/../tests/helpers/sqlite.php";
 $pdo = pg_test_sqlite(array("LEAST" => "min", "GREATEST" => "max"));
 function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_value($sql) { $row = $GLOBALS["pdo"]->query($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : ""; }
-function pg_schema_has($table, $column = "") { return !in_array($column, array("return_paid", "gift_card_short", "follows_kind", "type"), true); }
+function pg_schema_has($table, $column = "") { return !in_array($column, array("return_paid", "gift_card_short", "follows_kind", "type", "opening_txn_id"), true); }
 $pdo->exec("CREATE TABLE orders (id INTEGER, status TEXT, paid_at INTEGER, total INTEGER, erp_invoice_id INTEGER)");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER DEFAULT 3, direction TEXT DEFAULT \'sales\', doc_type TEXT DEFAULT \'invoice\', status TEXT DEFAULT \'issued\', currency TEXT DEFAULT \'USD\', exchange_rate REAL DEFAULT 1, issue_date TEXT DEFAULT \'2026-12-01\', grand_total INTEGER, paid_total INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER, line_no INTEGER, line_total INTEGER, discount_amount INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_amount INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE erp_settlements (id INTEGER, invoice_id INTEGER, account_txn_id INTEGER, doc_date TEXT, amount INTEGER, amount_base INTEGER, created_at INTEGER)");
+$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT)");
 $pdo->exec("INSERT INTO erp_invoices (id, order_id, grand_total) VALUES (5, 0, 77000), (6, 0, 9000), (7, 14, 53000)");
 foreach (array(array(1, 5, 0, 12000), array(2, 5, 1000, 24000), array(3, 5, 0, 41000), array(11, 6, 0, 4000), array(12, 6, 0, 5000), array(14, 7, 0, 53000)) as $o) {
 	$pdo->exec("INSERT INTO orders VALUES ($o[0], \'complete\', $o[2], $o[3], $o[1])");

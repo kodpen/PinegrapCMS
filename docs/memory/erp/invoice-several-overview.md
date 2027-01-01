@@ -17,7 +17,7 @@ description: One invoice for several orders, start file: what it is, the decisio
 ## Which file holds what?
 - Kept and read, the writer and its refusals, an order paid apart: `invoice-several-orders.md`.
 - Orders without an Invoice, the review window, the source test: `invoice-several-orders-door.md`.
-- Payment Received, receipts, reminders, the aging: `-money.md`. Returns and cancel: `-returns.md`.
+- Payment Received, receipts, reminders, the aging: `-money.md`; which receipt is a payment service's: `-service-money.md`. Returns and cancel: `-returns.md`.
 - Edit Invoice, the invoices list, print and mail: `-screens.md`. Delivery notes: `-waybills.md`.
 - E-documents: `-edoc.md`, and the minor units given up: `remainder-edoc-lowered.md`.
 - API, outbound, accounting sync, privacy, counter sale: `-outside.md`. A line's order: `-lines.md`.
