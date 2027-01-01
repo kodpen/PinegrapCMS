@@ -17,7 +17,7 @@ module: assistant_panel
 - What the card's press leaves: `ws_change_apply()` closes it as stale or failed, or lets it wait (the Recycle Bin). Only the dry run asks the record before; until #24000 the apply did too, and a stale change waited on for good.
 
 ## What does a refusal say?
-- `ws_assist_decide_refused()`, for both doors: whoever does not read the change's values (`ws_change_values_read()`), or an application without the scope that does, reads "It could not be applied."; the code stays (409 stale, 422). Sentences of the change's state or of a missing right stay as they are.
+- `ws_assist_decide_refused()`, for both doors: whoever does not read the change's values (`ws_change_values_read()`), or an application without the scope that does, reads "It could not be applied."; the code stays (409 stale, 422). Sentences of the change's state stay as they are; a right missing to the person the job runs for is said of that person ("The person the flow runs for may not change this record."), still 403.
 
 ## What do can_apply and can_dismiss say?
 - `ws_api_changes_present()` asks `ws_assist_decide_entries()`, as the job's card does.

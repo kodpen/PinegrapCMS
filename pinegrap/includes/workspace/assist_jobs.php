@@ -965,10 +965,26 @@ function ws_assist_proposed_count($job_id, $status = '')
 }
 
 /**
+ * Whether a line of a job's log is what its approvals are counted from
+ * (ws_assist_approvals_of()): a yes, a no, or what starts the approvals of a
+ * change again. Their number is bounded by the job's changes and the people
+ * its box names. Pure.
+ *
+ * @param array $line
+ * @return bool
+ */
+function ws_assist_log_decides($line)
+{
+    return in_array((string) ($line['kind'] ?? ''), array('approved', 'declined'), true)
+        || (((string) ($line['kind'] ?? '') === 'not_applied') && !empty($line['values']['waits']));
+}
+
+/**
  * A job's log with one line more. Past WS_ASSIST_LOG_LINES lines or
  * WS_ASSIST_LOG_BYTES the oldest record_read, looked and skipped lines of finished
  * items fold into one line with their count; the oldest line goes when
- * nothing folds. Pure.
+ * nothing folds. The approvals and refusals are neither counted nor taken
+ * away (ws_assist_log_decides()). Pure.
  *
  * @param array  $log    the lines so far
  * @param string $kind
@@ -986,7 +1002,13 @@ function ws_assist_log_add($log, $kind, $values, $tokens, $item, $now, $open = a
     $log[] = array('t' => (int) $now, 'kind' => (string) $kind, 'values' => (array) $values, 'tokens' => (int) $tokens, 'item' => (int) $item)
         + (((int) $advisor > 0) ? array('advisor' => (int) $advisor) : array());
 
-    while ((count($log) > WS_ASSIST_LOG_LINES) || (strlen((string) json_encode($log, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR)) > WS_ASSIST_LOG_BYTES)) {
+    $work = function ($log) {
+        return array_filter($log, function ($line) {
+            return !ws_assist_log_decides($line);
+        });
+    };
+
+    while ((count($left = $work($log)) > WS_ASSIST_LOG_LINES) || (strlen((string) json_encode(array_values($left), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR)) > WS_ASSIST_LOG_BYTES)) {
         $folded = null;
         $fold = null;
 
@@ -999,7 +1021,7 @@ function ws_assist_log_add($log, $kind, $values, $tokens, $item, $now, $open = a
         }
 
         if ($fold === null) {
-            array_shift($log);
+            array_splice($log, (int) key($left), 1);
             continue;
         }
 
@@ -1580,7 +1602,8 @@ function ws_assist_log($job_id, $kind, $values = array(), $item = 0)
     }
 
     // Past its limits the log folds: the rare case read and written whole.
-    $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"));
+    $text = (string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'");
+    $lines = ws_assist_log_lines($text);
     $last = array_pop($lines);
     $open = array_map('intval', (array) db_values("SELECT id FROM ws_assist_items WHERE job_id = '" . (int) $job_id . "' AND status IN ('queued', 'running')"));
     $spent = array();
@@ -1594,7 +1617,13 @@ function ws_assist_log($job_id, $kind, $values = array(), $item = 0)
     $lines = ws_assist_record_item_tokens($lines, $spent);
     $lines = ws_assist_log_add($lines, $last['kind'], $last['values'], $last['tokens'], $last['item'], $last['t'], $open, (int) ($last['advisor'] ?? 0));
 
-    db_q("UPDATE ws_assist_jobs SET log = ? WHERE id = ?", array(implode('', array_map('ws_assist_log_line', $lines)), (int) $job_id));
+    $folded = implode('', array_map('ws_assist_log_line', $lines));
+
+    // Only over the text it was made from: a line another request added
+    // meanwhile stays, and the next line folds the log.
+    if ($folded !== $text) {
+        db_q("UPDATE ws_assist_jobs SET log = ? WHERE id = ? AND log = ?", array($folded, (int) $job_id, $text));
+    }
 }
 
 /**
