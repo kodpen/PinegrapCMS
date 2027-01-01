@@ -157,9 +157,12 @@ function pg_event_flow_mails_of($graph, $event, $there = array(), $surely = fals
  * @param  string $event
  * @param  bool   $surely only a flow that mails at every run, for a caller
  *                        that sends its own mail where no flow does
+ * @param  callable|null $of takes a flow's graph and returns the graph to
+ *                        ask, null to leave the flow out; for a caller that
+ *                        asks about one record of the event, such as a form
  * @return bool
  */
-function pg_event_flow_mails($event, $surely = false)
+function pg_event_flow_mails($event, $surely = false, $of = null)
 {
     if (!function_exists('pg_flows_enabled') || !pg_flows_enabled()) {
         return false;
@@ -175,6 +178,7 @@ function pg_event_flow_mails($event, $surely = false)
 
     foreach (is_array($rows) ? $rows : array() as $row) {
         $graph = json_decode((string) $row['graph'], true);
+        $graph = ($of !== null) ? $of($graph) : $graph;
 
         if (pg_event_flow_mails_of($graph, $event, array(), $surely)) {
             return true;

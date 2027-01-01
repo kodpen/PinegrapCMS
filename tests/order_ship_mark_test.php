@@ -224,6 +224,45 @@ function test_event_flow_mails_asks_who_owns_the_flow()
 	pg_assert_contains('COALESCE(p.excluded, 0) = 0', $sql, 'an owner taken out of the team');
 }
 
+// A caller that asks about one record of the event leaves out the flows that
+// are not its own; with flows switched off none counts.
+function test_event_flow_mails_asks_of_one_record()
+{
+	$got = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
+		$on = true;
+		function pg_flows_enabled() { return $GLOBALS["on"]; }
+		function pg_schema_has($table, $column = "") { return true; }
+		function pg_user_enabled_sql($alias) { return ""; }
+		function e($text) { return addslashes($text); }
+		function db_items($sql) { return $GLOBALS["rows"]; }
+		function db_values($sql) { return array(); }
+		require $pg_dir . "/includes/fn/order_ship_mark.php";
+		$flow = function ($page_id) {
+			return array("graph" => json_encode(array("nodes" => array(
+				array("id" => "start", "kind" => "event", "config" => array("event" => "form.submitted", "page_id" => $page_id)),
+				array("id" => "mail", "kind" => "email", "config" => array("recipient" => "record_person"))),
+				"edges" => array(array("from" => "start", "to" => "mail")))));
+		};
+		$of = function ($graph) {
+			if ($graph["nodes"][0]["config"]["page_id"] !== 6) { return null; }
+			$graph["nodes"][0]["config"]["page_id"] = 0;
+			return $graph;
+		};
+		$out = array();
+		foreach (array(array($flow(7)), array($flow(7), $flow(6))) as $rows) {
+			$out[] = array(pg_event_flow_mails("form.submitted"), pg_event_flow_mails("form.submitted", false, $of), pg_event_flow_mails("form.submitted", true, $of));
+		}
+		$on = false;
+		$out[] = pg_event_flow_mails("form.submitted", false, $of);
+		echo json_encode($out);');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(true, false, false), array(true, true, true), false), $got);
+}
+
 // The line promises the e-mail only when it is sent, warns with "Set it up"
 // when none is set up, and says nothing for a flow or a marketplace order.
 function test_order_ship_mark_mail_line()
