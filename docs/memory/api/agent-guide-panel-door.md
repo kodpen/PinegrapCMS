@@ -5,7 +5,7 @@ module: output
 ---
 
 ## What answers in the software folder?
-- `agent_guide.php` (plan ai-guide AG6): the guide as `text/markdown` for a signed-in panel session. No `topic`: the topic list plus one line saying where a topic is read; `?topic=<id>` a topic; `&section=` one section. A bad name or a section without topic: 400; a topic not listed: 404, plain text.
+- `agent_guide.php` (plan ai-guide AG6): the guide as `text/markdown` for a signed-in panel session. No `topic`: the topic list plus one line saying where a topic is read; `?topic=<id>` a topic; `&section=` one section. A bad name or a section without topic: 400; a topic not listed: 404, plain text naming what can be read (`agent-guide-not-found.md`).
 - No session: `validate_user()` sends the browser to the sign-in page, as any panel screen.
 - `<software>/llms.txt` has no file: the web server hands it to `router.php`, which defines `PG_AGENT_GUIDE_LIST` and requires `agent_guide.php`; it always answers the list. The site root's `/llms.txt` (Site Settings, SEO, AI Crawlers) is another file and is not touched.
 

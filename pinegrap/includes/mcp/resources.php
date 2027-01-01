@@ -110,15 +110,16 @@ function pg_mcp_resource_kinds() {
 }
 
 // What a template variable takes: an id is a positive whole number written
-// without leading zeros, a type a lowercase word, a topic a lowercase word or
-// a sub-topic (designer/hero). A value must be written out exactly so:
+// without leading zeros, a type a lowercase word. A guide topic takes any text
+// without a space, a query or a fragment: one the guide does not have goes on
+// to its route, whose refusal names the topics. A value is read as written:
 // nothing is percent-decoded, so %35 is not 5 and %2F is no slash, and one
 // uri always names one record.
 function pg_mcp_resource_variable_pattern($name) {
 
 	if ($name === 'topic') {
 
-		return '[a-z][a-z_]{0,31}(?:/[a-z][a-z-]{0,31})?';
+		return '[^\x00-\x20\x7f?\#]+';
 
 	}
 
@@ -317,18 +318,28 @@ function pg_mcp_resource_templates_list($routes) {
 // The error for a uri that names nothing the caller may read: -32602
 // (invalid params) in the current generation, -32002 in the earlier ones,
 // which clients of both still accept. $error is the API's error object when
-// the route refused the read: what the tool would have shown, no more.
+// the route refused the read: what the tool would have shown, no more. Its
+// sentence is in the message too when it lists the guide's topics or sections,
+// as many clients show a model the message alone.
 function pg_mcp_resource_not_found($uri, $modern, $error = null) {
 
 	$data = array('uri' => mb_substr((string)$uri, 0, 512));
+
+	$message = 'Resource not found';
 
 	if (is_array($error)) {
 
 		$data['error'] = $error;
 
+		if ((isset($error['topics']) || isset($error['sections'])) && isset($error['message'])) {
+
+			$message .= ': ' . $error['message'];
+
+		}
+
 	}
 
-	return array('code' => $modern ? -32602 : -32002, 'message' => 'Resource not found', 'data' => $data);
+	return array('code' => $modern ? -32602 : -32002, 'message' => $message, 'data' => $data);
 
 }
 

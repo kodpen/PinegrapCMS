@@ -275,9 +275,7 @@ function pg_link_request_answer_out()
 
     pg_ignore_user_abort(true);
 
-    if (function_exists('fastcgi_finish_request')) {
-        fastcgi_finish_request();
-
+    if (pg_finish_request()) {
         return;
     }
 

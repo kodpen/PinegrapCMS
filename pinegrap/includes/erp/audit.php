@@ -201,7 +201,7 @@ function erp_audit_event($event, $payload)
     } elseif (($type === 'account') || ($type === 'stock_count')) {
         $label = (string) ($payload['title'] ?? '');
     } elseif ($type === 'edoc') {
-        $label = trim((string) ($payload['supplier_title'] ?? '') . ' · ' . (string) ($payload['gib_number'] ?? ''), ' ·');
+        $label = pg_trim_letters((string) ($payload['supplier_title'] ?? '') . ' · ' . (string) ($payload['gib_number'] ?? ''), ' ·');
         $amount = (int) ($payload['total'] ?? 0);
     } elseif ($type === 'quote_template') {
         $label = (string) ($payload['name'] ?? '');

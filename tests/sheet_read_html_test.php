@@ -243,3 +243,13 @@ function test_sheet_read_html_names()
 	unlink($path);
 	rmdir($dir);
 }
+
+// A cell's blanks fold into one; byte 0x85, the second half of "х", "Å" and
+// "ą", is no blank.
+function test_sheet_read_html_cell_keeps_whole_letters()
+{
+	list($rows, $error) = sheet_read_html_test_read("<html><head><meta charset=\"utf-8\"></head><body><table><tr><td>хлеб \t и  мех</td><td>Ångström mają</td></tr></table></body></html>");
+
+	pg_assert_same('', $error);
+	pg_assert_same(array(1 => array('s:хлеб и мех', 's:Ångström mają')), $rows);
+}

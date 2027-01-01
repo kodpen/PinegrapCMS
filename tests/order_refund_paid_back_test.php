@@ -91,6 +91,7 @@ function test_order_refund_paid_back_measure()
 	pg_assert_same(3995, pg_credit_refund_sent_part(7990, 3995, 0, 7990, $apart(3995)), 'once it is');
 	pg_assert_same(2835, 5000 - pg_credit_refund_sent_part(2165, 4330, 0, 5000, $apart(order_refund_paid_back_test_walk('person 2165, refund 4330')[0])), '93.30 less 21.65 by hand and a return of 43.30 through the service');
 	pg_assert_same(0, pg_credit_refund_sent_part(3995, 3995, 0, 7990, $apart(0)), 'the record of that refund');
+	pg_assert_same(2835, 5000 - pg_credit_refund_sent_part(2165, 4330, 4330, 5000, $apart(order_refund_paid_back_test_walk('person 2165')[0])), '93.30 less 43.30 as store credit and 21.65 by hand, whichever came first: a payment by hand records no credit');
 	pg_assert_same(0, pg_credit_refund_sent_part(3995, 0, 0, 11985, $apart(0, 3995)), 'the till\'s payment for a refund that came back: the buyer has nothing');
 	pg_assert_same(2000, pg_credit_refund_sent_part(3995, 3995, 0, 2000, $apart(3995)), 'never above what is owed');
 }

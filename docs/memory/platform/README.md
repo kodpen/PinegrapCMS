@@ -48,7 +48,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `office-formula-*`: 7 files.
 - `office-pptx-*`: 9 files.
 - `office-sheet-*`: 30 files; start at `office-sheets.md`.
-- `page-cache-*`: 27 files; start at `page-cache-overview.md`.
+- `page-cache-*`: 28 files; start at `page-cache-overview.md`.
 - `problem-report-*`: 11 files; start at `problem-report.md`.
 - `scheduled-job-*`: 6 files.
 - `share-card-*`: 6 files; start at `share-card.md`.

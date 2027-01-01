@@ -445,6 +445,7 @@ function api_storefront_order_days($order) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
 	$back_orders = pg_pack_back_order_addresses(array_column($order['shipments'], 'id'));
+	$waits = pg_sw_order_addresses_wait(array_column($order['shipments'], 'id'));
 
 	foreach ($order['shipments'] as $shipment) {
 
@@ -462,7 +463,7 @@ function api_storefront_order_days($order) {
 
 		$shown = pg_sw_order_recipient_days(
 			array('arrival_date' => (string)$shipment['requested_arrival'], 'delivery_date' => (string)$shipment['delivery_date']),
-			array('back_order' => isset($back_orders[$shipment['id']]), 'parcels' => $parcels, 'lines' => $own, 'shipped_quantity' => array_sum(array_column($own, 'shipped_quantity')),
+			($waits[$shipment['id']] ?? array()) + array('back_order' => isset($back_orders[$shipment['id']]), 'ship_date' => (string)($shipment['ship_date'] ?? ''), 'parcels' => $parcels, 'lines' => $own, 'shipped_quantity' => array_sum(array_column($own, 'shipped_quantity')),
 				'told' => (($shipment['delivered_at'] ?? null) === null) ? 0 : (int)strtotime($shipment['delivered_at'])));
 
 		$days[$shipment['id']] = array(

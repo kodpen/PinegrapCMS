@@ -629,7 +629,7 @@ function ws_conversation_timeline_tables($body)
         return array();
     }
 
-    $lines = preg_split('/\R/', $body);
+    $lines = preg_split('/\r\n|\r|\n/', $body);
     $fenced = ws_code_fence_lines($lines);
     $count = count($lines);
     $pattern = '/^\s*\|.*\|\s*$/';

@@ -106,6 +106,7 @@
 - beekeeper-year-hunt.md: Bug hunt of a beekeeper's year (2026-12-28, #23157): jars by weight, pre-order, market stall, standing order, two tax rates, gift card, year's end; the one fault fixed, what read clean, what was left
 - bicycle-shop-hunt.md: Bug hunt of one week in a bicycle shop that sells, rents by the hour and repairs (2026-12-28, #22973): where the three meet, three faults fixed, what read clean, what was left
 - billing-asked-other-orders-hunt.md: Bug hunt of the other orders of an Order Preview that asks the billing details (2026-12-31, #24001): 3-D Secure, PayTR, tickets, pre-orders, invoice, cart reminder, API; fixed, clean, left
+- board-game-first-print-hunt.md: "Bug hunt (2027-01-01) of a game printed only if enough people order it ahead: many orders of one product over five months, both endings, year's end between money and parcel; fixed, clean, left"
 - boat-trips-hunt.md: Bug hunt of a small firm that sells boat trips (2026-12-28), first ticket to the day the wind stops the boat: review requests, cart reminders, the customer's cancel fixed; what is left [decision: decisions-made-product-432.md]
 - book-launch-hunt.md: Bug hunt of a writer who brings out a book (#19349): advance orders in pick waves, the automatic label and the Google and OpenAI feeds; what read clean and what was left
 - booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers [decision: decisions-made-schema-105.md]
@@ -603,6 +604,7 @@
 - iyzico-one-name.md: People read "iyzico" everywhere (gateway list, Site Log, receipts, order screens); "Iyzipay" and "Pay With Iyzico" stay only as stored values, keys, classes and API values
 - iyzipay-sdk-php71-patch.md: includes/iyzipay-php (iyzico SDK 2.0.59, asks for PHP 7.4) patched for 7.1: typed properties dropped, \stdClass in the refund mapper; why, what is left, what an SDK update re-applies
 - iyzipay-sdk-php85-patch.md: includes/iyzipay-php 2.0.59 kept quiet on PHP 8.4/8.5: nullable parameters marked, curl_close() guarded; why no update, what an update re-applies (#9485)
+- january-first-left-untried-hunt.md: Bug hunt (2027-01-01) of the roads the hunts of 1 January 2027 named as not tried or only read: large card sums, days after 2038, cash on delivery, broken letters, the closed page of other designs
 - january-sale-hunt.md: Bug hunt of a shop's January sale (2026-12-24, #20279): prices lowered, a 30% offer at midnight, a second market, what stacks, a return in February, the day after, the figures [decision: decisions-made-product-347.md]
 - jeweller-year-hunt.md: Bug hunt of a goldsmith with a shop and a web shop (rings by metal and size, engravings, gold price rise, two tax rates, a plain ring sent back): what was fixed, what read clean, what was left
 - kargonomi-driver-hunt.md: Bug hunt of the Kargonomi label driver (2026-12-05, #13670): four faults fixed, what was read clean, what was left
@@ -828,6 +830,7 @@
 - order-documents-address.md: How the site's order documents (Order Summary widget, its e-mail, the recipients list, the legal documents) print the district and the country, and the starter's payment and arrival date labels
 - order-documents-given-by-staff.md: Contract, pre-information and KVKK consent accepted by staff in a "Log in as User" session (#20751): order_documents.source and consent_log say panel, no IP; who the staff was [decision: here]
 - order-emails-hunt.md: The bug hunt of the e-mails an order sends its customer (2026-12-02, PR #12964): eight faults fixed, the e-mails rendered on a sandbox at 600 and 390 px, what read clean, what was left
+- order-estimate-too-early.md: Which estimated ship and delivery day a buyer is not told: one before the day a put-off pre-order can leave, or before the day the address was sent; where it is asked, what keeps the stored dates
 - order-event-names-day.md: Where the customer reads which event, day and hour an order's line reserved: the design templates' order page and receipt e-mail, one helper for both, the classic papers (#19348)
 - order-exchange-hunt.md: Bug hunt of exchange orders and orders sent again (2026-12-28): a return's worth given twice, exchanges that never finished, money owed again after a cancel; what read clean, what was left [decision: decisions-made-product-416.md]
 - order-exchange-made.md: What an exchange order's lines cost (pg_return_exchange_order_price()): what was paid for the returned piece plus or less the variants' difference, its discount and its tax, to the cent
@@ -948,6 +951,7 @@
 - order-returns-carrier-names.md: How a return's carrier is read (key, name, alias, any letter case) and finds its latest return code: pg_return_carrier() and pg_return_carrier_with_code(), used by the Workspace change card
 - order-returns-classic-view.md: Returns in the classic My Account order view: listed for the owner whatever the switch, form and moves while it is on, the answer via liveform order_receipt, Bootstrap 3 markup [decision: decisions-made-product-367.md]
 - order-returns-closed-taken-up.md: A closed return whose parcel never came: Mark the Goods Received when it arrives late, Nothing Was Sent when the customer never sent it, which pieces are free after each, and the timeline
+- order-returns-credit-ceiling.md: A return's refund as store credit gives at most what is left on the order once the ERP card paid some back by hand, on View Return and an assistant's card; no warning about a record [decision: here]
 - order-returns-customer.md: Customer side of returns in My Account's order view: the switch, __returns / __return_form and flags, order_return.php, messages, mail, bell, the block for older layouts, the hourly limit [decision: decisions-made-schema-110.md]
 - order-returns-december-hunt.md: Bug hunt of whole returns after December 2026's changes (kept period, kept parts, counter sales), from the request to the money and the stock: fixed, clean, left
 - order-returns-events.md: The order.return.* webhooks (requested, approved, received, refunded): payload, where each is announced and why refunded is not from the move, what is not announced, the Workspace trigger

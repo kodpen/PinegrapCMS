@@ -898,7 +898,20 @@ if ($refund_plan !== null) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
     $by_driver = ($refund_plan['driver'] !== '') && ($refund_plan['service_left'] > 0);
     $service_warning = pg_return_service_warning($refund_plan, $refund_plan['service_left'] < min($refund_plan['rest'], $refund_plan['remaining']));
-    $by_credit = pg_credit_refund_possible(pg_return_customer_id($return['order_id']));
+    // So may it leave nothing for store credit, which is said where it gives
+    // less than the goods come to.
+    $has_account = pg_credit_refund_possible(pg_return_customer_id($return['order_id']));
+    $credit_most = pg_return_credit_most($refund_plan);
+    $credit_held = $has_account && !$refund_plan['second'] && ($refund_plan['credit_by_hand'] > 0);
+    $by_credit = $has_account && (!$credit_held || ($credit_most > 0));
+    $credit_text = ($credit_held && ($credit_most < $refund_plan['rest'])) ? pg_return_credit_most_text($refund_plan) : '';
+
+    if (($credit_text !== '') && ($service_warning === '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_erp_paid_back.php');
+        $credit_text = pg_order_erp_paid_back_text((int) $refund_plan['credit_by_hand'], pg_return_money_text((int) $refund_plan['credit_by_hand'], $refund_plan['order'])) . ' ' . $credit_text;
+    }
+
+    $paid_back_warning = trim($service_warning . ' ' . $credit_text);
     // Nothing to give back through the payment service: every part was kept,
     // or its money went back from the order screen; recording 0 closes the refund.
     $method = $field_value('refund_method', ($by_driver && ((int) $refund_plan['estimate'] > (int) $refund_plan['went'])) ? 'driver' : 'manual');
@@ -937,8 +950,9 @@ if ($refund_plan !== null) {
                         </div>' : '
                         <input type="hidden" name="refund_method" value="manual">';
 
-    // Said only where there is payment money to give back another way.
-    if (!$by_driver && ($service_warning === '') && !$refund_plan['payment_waiting'] && (($refund_plan['part'] === null) || ($refund_plan['credit_remaining'] > 0))) {
+    // Said only where there is payment money to give back another way: none
+    // is left where the warning above says it went back by hand already.
+    if (!$by_driver && ($service_warning === '') && (!$credit_held || ($refund_plan['credit_left'] > 0)) && !$refund_plan['payment_waiting'] && (($refund_plan['part'] === null) || ($refund_plan['credit_remaining'] > 0))) {
         $output_methods .= '
                         <p class="small fg-secondary">' . h(!empty($state['counter'])
                             ? lang('This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.')
@@ -1010,9 +1024,9 @@ if ($refund_plan !== null) {
                     <div class="row small mb-5">
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong>' . $output_kept . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Refunded on this order so far')) . ':</span> ' . $money($refund_plan['refunded']) . '</div>
-                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['service_left']) . '</div>
-                    </div>' . $output_second . ((($service_warning !== '') && !$second) ? '
-                    <div class="alert theme-warning mb-5" role="status">' . h($service_warning) . '</div>' : '') . (((int) $refund_plan['went'] > 0) && !$second ? '
+                        <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan[$has_account ? 'credit_left' : 'service_left']) . '</div>
+                    </div>' . $output_second . ((($paid_back_warning !== '') && !$second) ? '
+                    <div class="alert theme-warning mb-5" role="status">' . h($paid_back_warning) . '</div>' : '') . (((int) $refund_plan['went'] > 0) && !$second ? '
                     <div class="alert theme-warning mb-5" role="status">' . h(lang(array('string' => 'The order screen already gave back {var:1} for these products, so it is left out of the amount below. Record the refund with 0 when nothing more is owed.', 'vars' => array(pg_return_money_text((int) $refund_plan['went'], $refund_plan['order']))))) . '</div>' : '') . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
                     <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text($refund_plan))
                         . (($receipt_url !== '') ? ' <a href="' . h($receipt_url) . '">' . h(lang('Record a Receipt')) . '</a>' : '') . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '

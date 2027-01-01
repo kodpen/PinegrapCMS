@@ -111,6 +111,7 @@ if (!empty($case['pages'])) {
 	function pg_return_refund_figures($return_id, $order, $quantities) { return array("estimate" => 55648, "lines" => array(), "step" => 1, "source" => null, "map" => null, "erp" => false); }
 	function pg_payment_provider_without_keys($order) { return ""; }
 	function pg_order_credited_unpaid($order) { return 0; }
+	function pg_order_refund_left($order, $left) { return array("left" => $left, "paid_back" => 0); }
 	';
 
 	eval($code);

@@ -32,6 +32,7 @@ if (!defined('PG_INIT_LOADED')) {
 require_once(__DIR__ . '/helpers/language_map.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_content_recipes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');

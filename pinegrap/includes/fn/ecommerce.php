@@ -2213,8 +2213,8 @@ function pg_erp_auto_invoice($order_id, $trigger, $after_response = false)
  * pg_erp_auto_invoice() at the end of the request, for every order it was
  * asked about, from one shutdown function.
  *
- * The session is let go and the page answered first (where the server has
- * fastcgi_finish_request()), so the page the visitor opens next - the
+ * The session is let go and the page answered first (where the server
+ * can, pg_finish_request()), so the page the visitor opens next - the
  * receipt - waits neither for the invoice nor for its PDF. The queue is
  * emptied as it is taken: an order asked about while it runs gets a shutdown
  * function of its own.
@@ -2242,9 +2242,7 @@ function pg_erp_auto_invoice_defer($order_id, $trigger)
                 session_write_close();
             }
 
-            if (function_exists('fastcgi_finish_request')) {
-                fastcgi_finish_request();
-            }
+            pg_finish_request();
 
             // A host can disable it, and PHP 8 then has no such function.
             if (function_exists('ignore_user_abort')) {

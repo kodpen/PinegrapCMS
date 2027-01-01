@@ -124,3 +124,15 @@ function test_backup_cloud_error_reads_each_service()
 	pg_assert_contains('503', pg_backup_cloud_error(array('status' => 503, 'body' => '<html>busy</html>')), 'a page is not quoted');
 	pg_assert_same('timed out', pg_backup_cloud_error(array('status' => 0, 'error' => 'timed out')), 'no answer');
 }
+
+// A long answer of the service is cut between letters: a split one emptied
+// the whole sentence on the screen (h()).
+function test_backup_cloud_error_is_cut_between_letters()
+{
+	for ($i = 0; $i < 3; $i++) {
+		$error = pg_backup_cloud_error(array('status' => 400, 'body' => json_encode(array('error' => array('message' => str_repeat('a', $i) . str_repeat('ş日', 200))))));
+
+		pg_assert_true(h($error) !== '', 'the sentence is there');
+		pg_assert_same('日' === mb_substr($error, -4, 1) || 'ş' === mb_substr($error, -4, 1), true, $error);
+	}
+}

@@ -521,7 +521,10 @@ function pg_currency_rate($code, $date, $base = null)
         return array('rate' => 1.0, 'rate_date' => (string) $date, 'source' => 'base');
     }
 
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date)) {
+    // A day that is not in the calendar has no rate: MySQL 8 ends a query that
+    // compares a DATE column with one.
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string) $date, $parts)
+        || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
         return false;
     }
 
