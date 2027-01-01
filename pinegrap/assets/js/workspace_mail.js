@@ -1279,9 +1279,9 @@
 
         keys.forEach(function (key) {
             if (key === 'whatsapp') {
-                foot.appendChild(whatsappButton(message, view, h));
+                foot.appendChild(longWords(whatsappButton(message, view, h)));
             } else if (key === 'sms') {
-                foot.appendChild(smsButton(message, view, h));
+                foot.appendChild(longWords(smsButton(message, view, h)));
             } else if (key === 'reply') {
                 var reply = replyButton(h, 'pg-button pg-button-quiet pg-button-sm', message.mail_reply_off, function (event) {
                     event.stopPropagation();
@@ -1301,9 +1301,14 @@
                 foot.appendChild(reply);
             } else if (key === 'open') {
                 shortWords(link, h.t('mail_open_short'));
+                link.querySelector('.bi').classList.remove('me-1');
                 foot.appendChild(link);
             } else if (key === 'resend') {
-                foot.appendChild(resend(message, view, h));
+                var again = longWords(resend(message, view, h));
+
+                // The foot parts its buttons itself.
+                again.classList.remove('ms-2');
+                foot.appendChild(again);
             } else if (key === 'state') {
                 // The pill shows status and holder, so the quiet line's
                 // copy of them goes.
@@ -1352,7 +1357,8 @@
     }
 
     // A foot button shows its short word ("Open it", "Reply"); its full
-    // label stays its name and tooltip.
+    // label stays its name and tooltip. The word stands in an element of
+    // its own, so a narrow card shows the icon alone (backend.src.css).
     function shortWords(button, words) {
         var label = button ? button.lastChild : null;
 
@@ -1360,9 +1366,24 @@
             return;
         }
 
+        var word = document.createElement('span');
+
         button.setAttribute('aria-label', label.nodeValue);
         button.title = label.nodeValue;
-        label.nodeValue = words;
+        word.className = 'ws-card-word';
+        word.textContent = words;
+        button.replaceChild(word, label);
+    }
+
+    // A foot button with no short word: its label goes first when the card
+    // gets narrow.
+    function longWords(button) {
+        var label = button.lastChild;
+
+        shortWords(button, label.nodeValue);
+        button.lastChild.classList.add('ws-card-word-long');
+
+        return button;
     }
 
     // The card foot's "⋯".
@@ -1448,7 +1469,7 @@
         var pill = h.menuButton(h.el('button', 'pg-pill pg-tone-blue ws-card-push'));
 
         pill.type = 'button';
-        pill.appendChild(document.createTextNode(said.text));
+        pill.appendChild(h.el('span', 'ws-card-word', said.text));
         pill.appendChild(h.icon('bi-chevron-down', ''));
         pill.title = said.aria;
         pill.setAttribute('aria-label', said.aria);

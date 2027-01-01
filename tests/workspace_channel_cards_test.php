@@ -137,3 +137,20 @@ function test_workspace_channel_cards_shared_stylesheet_rules()
 	}
 	pg_assert_false(strpos($css, '.ws-mail-foot-select') !== false, 'the e-mail card\'s select boxes are gone');
 }
+
+// A phone's card: no button of the e-mail foot is drawn over the next one.
+function test_workspace_channel_cards_mail_foot_on_a_narrow_card()
+{
+	$css = workspace_channel_cards_test_source('assets/css/backend.src.css');
+	$js = workspace_channel_cards_test_source('assets/js/workspace_mail.js');
+
+	pg_assert_contains("container: wsmailfoot / inline-size;", $css, 'measured by its own width, not the window\'s');
+	pg_assert_true((bool) preg_match('/\n\.ws-mail-foot > \.pg-button \{\s*flex: none;/', $css), 'a button never gets narrower than what it shows');
+	pg_assert_true((bool) preg_match('/@container wsmailfoot \(max-width: 33rem\) \{\s*\.ws-mail-foot > \.pg-button > \.ws-card-word-long \{\s*display: none;/', $css), 'the long words go first');
+	pg_assert_true((bool) preg_match('/@container wsmailfoot \(max-width: 25rem\) \{\s*\.ws-mail-foot > \.pg-button > \.ws-card-word \{\s*display: none;/', $css), 'then every word');
+
+	pg_assert_contains("button.setAttribute('aria-label', label.nodeValue);\n        button.title = label.nodeValue;\n        word.className = 'ws-card-word';", $js, 'the icon alone keeps the full name');
+	foreach (array('resend', 'whatsappButton', 'smsButton') as $button) {
+		pg_assert_contains('longWords(' . $button . '(message, view, h))', $js, $button . ' gives up its words');
+	}
+}

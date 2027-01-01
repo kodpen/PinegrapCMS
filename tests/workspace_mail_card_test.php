@@ -393,6 +393,31 @@ function test_workspace_mail_card_open_link_and_answered()
 	pg_assert_same('', ws_mail_card_answered_html(array('last_in_at' => 5, 'last_out_at' => 5), 'A'), 'the same moment is no answer');
 }
 
+function test_workspace_mail_card_answered_follows_what_left()
+{
+	$failed = array('user_id' => 7, 'send_state' => 'failed', 'created_at' => 2000, 'sent_at' => 0);
+	$sent = array('user_id' => 7, 'send_state' => 'sent', 'created_at' => 1500, 'sent_at' => 1501);
+
+	pg_assert_same(false, ws_mail_card_answer_left(array($failed), 0), 'a new mail that could not leave answered nobody');
+	pg_assert_same(false, ws_mail_card_answer_left(array($failed, $failed), 1000), 'nor two of them');
+	pg_assert_same(true, ws_mail_card_answer_left(array($failed, $sent), 1000), 'an older answer that went out keeps the mark');
+	pg_assert_same(true, ws_mail_card_answer_left(array($sent, array('created_at' => 1200) + $failed), 1000), 'so does one sent after the failed mail');
+	pg_assert_same(false, ws_mail_card_answer_left(array($failed, $sent), 1800), 'an answer from before the customer\'s newest mail is none to it');
+	pg_assert_same(true, ws_mail_card_answer_left(array(array('send_state' => 'queued', 'sent_at' => 0) + $sent), 1000), 'one on its way counts');
+	pg_assert_same(true, ws_mail_card_answer_left(array($failed, array('user_id' => 0, 'send_state' => 'external') + $sent), 1000), 'so does one written in the mailbox itself');
+	pg_assert_same(false, ws_mail_card_answer_left(array($failed, array('user_id' => 0) + $sent), 1000), 'the automatic answer does not');
+	pg_assert_same(true, ws_mail_card_answer_left(array(), 0), 'no row known takes nothing away');
+
+	$item = workspace_mail_card_test_item(array('conversation' => array('id' => 3, 'message_id' => 100, 'last_in_at' => 0, 'last_out_at' => 2000)));
+	$row = array('id' => 100, 'file_id' => 0, 'body' => 'Hi');
+	pg_assert_contains('ws-mail-card-answered', ws_mail_card_html($row, $item + array('answer_left' => true)), 'sent: marked');
+	pg_assert_true(strpos(ws_mail_card_html($row, $item + array('answer_left' => false)), 'ws-mail-card-answered') === false, 'not sent: no mark');
+
+	$map = pg_test_function_source('ws_mail_items_map');
+	pg_assert_contains("\$items[\$id]['answer_left'] = ", $map, 'the page of messages tells each card');
+	pg_assert_contains('ws_mail_card_answer_left($mails, ', $map, 'from the mails that went out');
+}
+
 // A box kept in no channel has none to look in.
 function test_workspace_mail_ingest_message_names_where_the_mail_is()
 {
