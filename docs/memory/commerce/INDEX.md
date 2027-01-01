@@ -1317,6 +1317,7 @@
 - referral-settings-card.md: Referral programme settings card (RF2): Settings › Ecommerce › Referral programme, its six config_text rows, what the save refuses, the referrer's reward mail and its texts
 - referral-sources-hunt.md: Bug hunt of referral sources on the panel and at checkout (2026-12-18): the double-escaped code on the billing and express order pages, drawn and designed, what read clean, what was left
 - refund-amounts-base-currency.md: Refund and cancel amounts on the dashboard 'To refund' lane, the order screen and returns: never in orders.currency_code; a market order's rows in its charged currency, the lane's sum in base
+- refund-by-lines-no-erp-hunt.md: Bug hunt of a refund by its lines on a shop without the ERP module (2027-01-01): a payment service's stand-in, the till, the Site API and an assistant's card; what was fixed, read clean, left
 - refund-came-back.md: A refund the payment service accepted and that failed there later (refund.failed, PAYMENT.REFUND.FAILED): what is taken back, "Send It Again", and what the reports show in between
 - refund-credit-after-till.md: A cancelled order's refund as store credit leaves out the payment money a till paid back already ("Refund of the money" on the order card): how the part is found, what is written, who shows it
 - refund-money-off-other-invoice.md: "A confirmed refund takes its money off the other ERP invoice it paid: what is lowered, a closed period, the note on the invoice and the account, the order's step, the API field (#19909)" [decision: here]
@@ -1591,7 +1592,8 @@
 - tax-oss-report.md: The One-Stop Shop Report (Commerce, oss_report.php): order_items.tax_country (11.0.287), lines shown apart, discount, euro at the period's last day, CSV [decision: decisions-made-schema-55.md]
 - tax-rate-changed-hunt.md: Bug hunt of a shop whose tax rate goes from 18 to 20 mid-month (PR #18554, 2026-12-23): marketplaces told of the new tax, the counter sale asks before a moved total; what read clean, what was left
 - tax-report-exchanges.md: How the Tax Report takes back the tax of goods exchanged for others: as a return of the first order, line by line, on the day the exchange order was made; a cancelled exchange counts nothing
-- tax-report-orders.md: The Tax Report (Commerce, tax_report.php): tax charged and given back over the orders by country, tax name and rate, for GST and QST returns; which orders, which day a refund stands on, CSV, speed
+- tax-report-orders.md: The Tax Report (Commerce, tax_report.php): tax charged and given back over the orders by country, tax name and rate, for GST and QST returns; which orders, which day a refund stands on, CSV, speed [decision: here]
+- tax-report-refunds.md: Which refunds the Tax Report takes off and on which day: a refund by lines or by money, a refund of 0 on an unpaid order, a payment voided or marked refunded, why a return invoice is not read [decision: here]
 - tax-row-placed-order.md: "When a placed order's receipt, order page, e-mail, print and the panel's View Order draw the tax row (the order held tax, or the shop charges tax), and where an ERP invoice keeps the same (#23234)"
 - tax-zone-commission-reward-boxes.md: Rate, commission and whole-number boxes read as their columns store them: tax zone rate, commission, reward points and goal, Site Settings whole numbers (pg_parse_whole_number())
 - tax-zones-hunt.md: Bug hunt of the tax zone screens, the EU rates, the One-Stop Shop Report, the cart's tax estimate and a product's tax class and rate (2026-12-11): four faults fixed, what read clean

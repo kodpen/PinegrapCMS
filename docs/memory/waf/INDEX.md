@@ -79,7 +79,7 @@
 - waf-no-counters-before-db.md: Why a pre-DB request counter ("siege mode") was tried and removed; the design flaws to read before reintroducing one.
 - waf-offence-fold-and-staff-address.md: A rate refusal registers one offence per subject and minute (the burst flag of waf_register_offence()), a staff sign-in's address is never auto-banned (would-ban), Release and Allow forget offences
 - waf-outgoing-user-agent.md: Every outgoing cURL call must set CURLOPT_USERAGENT via pinegrap_user_agent(); an empty UA made one Pinegrap install block another as bot-empty.
-- waf-path-exemption-and-robots.md: An excluded path skips the inspections, never the IP lists; waf_is_excluded() matches the resolved script path only; robots.txt, .well-known/ and health.php skip the bot policy. [decision: here]
+- waf-path-exemption-and-robots.md: Firewall "Excluded paths": what an entry is matched against (the running script; a page address from the site's root), what it skips; robots.txt, .well-known/, health.php skip the bot policy. [decision: here]
 - waf-queue-status-bucket.md: The walk-in queue's status read (queue.php?n=&t=&read=1) skips the sensitive allowance and open-request cap; own bucket of 240/min per address, excess gets a 429, no offence
 - waf-save-own-address-guard.md: Firewall and HTTPS save refuses a block entry covering the operator's address now or under the Trusted Proxies being saved (#17014)
 - waf-scan-spares-staff.md: Whom the firewall's content scan and global limit spare - staff (waf_user_is_staff()), not every signed-in person; what the question costs and who is not staff for it. [decision: decisions-made-waf.md]
