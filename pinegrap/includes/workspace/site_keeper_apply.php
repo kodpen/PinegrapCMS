@@ -607,6 +607,7 @@ function ws_keeper_why_said($why)
         'made'       => lang('Another run of the Site keeper has just made the same record.'),
         'repeated'   => lang('This duty did the same before.'),
         'own_words'  => lang('It repeats a source word for word, outside quotation marks, so it waits for a person.'),
+        'own_words_quoted' => lang('It quotes too much of one source word for word, so it waits for a person.'),
         'own_words_unread' => lang('The site could not compare its words with its sources, so it waits for a person.'),
     );
 
@@ -699,7 +700,7 @@ function ws_keeper_apply($job, $actor, $change, $item)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_words.php');
-    $runs = ($why === 'own_words') ? (array) ws_keeper_own_words_found($job, $change) : array();
+    $runs = in_array($why, array('own_words', 'own_words_quoted'), true) ? (array) ws_keeper_own_words_found($job, $change) : array();
     $error = ws_keeper_why_said($why) . ws_keeper_why_whose($job, $why) . ws_keeper_own_words_named($runs);
 
     if ($why === '') {
@@ -739,7 +740,7 @@ function ws_keeper_apply($job, $actor, $change, $item)
 
     if ($error !== '') {
         ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'],
-            'record_id' => (int) $change['record_id'], 'error' => mb_substr($error, 0, 255)) + (($why === '') ? array() : array('why' => 'keeper_' . $why)) + ($runs ? array('own_words' => $runs[0]['words']) : array()), $item);
+            'record_id' => (int) $change['record_id'], 'error' => mb_substr($error, 0, 255)) + (($why === '') ? array() : array('why' => 'keeper_' . $why)) + ($runs ? array('own_words' => $runs[0]['words'], 'quoted' => ws_keeper_own_words_counted($runs)['quoted']) : array()), $item);
     }
 
     ws_keeper_own_words_told($job, $change, $why, $item);

@@ -167,7 +167,7 @@ function test_site_keeper_own_words_what_the_writer_was_shown()
 	$sources = ws_keeper_own_words_sources(array(array('read_facts' => array(
 		array('fact' => 'The reader\'s words.', 'quote' => 'the fare rises', 'sentence' => "Today the fare rises.\nAgain the fare rises.", 'before' => 'Not shown.'),
 		array('fact' => 'x', 'quote' => 'whole', 'sentence' => '')), 'source_pictures' => array('s1' => array('url' => 'u', 'alt' => 'A ferry at the pier'), 's2' => array('url' => 'v'))), null));
-	pg_assert_same(array('the fare rises whole', "Today the fare rises. Again the fare rises. whole", 'A ferry at the pier'), $sources);
+	pg_assert_same(array('' => array('the fare rises whole', 'Today the fare rises. Again the fare rises. whole', 'A ferry at the pier')), $sources);
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php');
 	$list = ws_source_pictures_add(array(), array(array('url' => 'u', 'alt' => 'A ferry'), array('url' => 'v', 'alt' => str_repeat('a ferry ', 10))), 'p')['list'];
@@ -189,6 +189,28 @@ function test_site_keeper_own_words_quotes_of_one_address_are_joined()
 	$whole = site_keeper_own_words_test_words(1, 30);
 	pg_assert_same(30, $longest(array($fact(1, 14, 'a', $whole), $fact(10, 24, 'a', $whole)), 1, 30), 'quotes that overlap hide no run of their sentence');
 	pg_assert_same(40, $longest(array($fact(1, 14, 'a', $whole), $fact(31, 40)), 1, 40), 'a sentence and the quote after it');
+}
+
+// Of one source 300 characters may be quoted in an article, all its quotations together. Each of these words has seven with its space.
+function test_site_keeper_own_words_what_is_quoted_beyond_the_limit_counts()
+{
+	$words = 'site_keeper_own_words_test_words';
+	$source = array('a' => array($words(10, 99), $words(20, 60)), 'b' => array($words(10, 99, 'pier')));
+	$runs = function ($text, $before = array()) use ($source) { return array_map(function ($run) { return array($run['words'], $run['quoted']); }, ws_keeper_own_words_runs((array) $text, $source, $before)); };
+	pg_assert_same(array(), $runs('It said “' . $words(10, 52) . '”.'), '300');
+	pg_assert_same(array(array(43, 301)), $runs('It said “' . $words(10, 52) . '.”'), '301');
+	pg_assert_same(array(array(50, 349)), $runs('It said “' . $words(10, 59) . '”.'), 'one that passes the limit is measured whole');
+	pg_assert_same(array(array(20, 418)), $runs('It said “' . $words(10, 49) . '”, and then “' . $words(60, 79) . '”.'), 'the first fills the room');
+	pg_assert_same(array(array(60, 418)), $runs('<blockquote>' . $words(10, 54) . '</blockquote><p>“' . $words(55, 69) . '”</p>'), 'neighbours beyond it make one run, and no mark parts them');
+	pg_assert_same(array(array(40, 544)), $runs(implode(' ', array_map(function ($n) use ($words) { return '“' . $words($n, $n + 4) . '”'; }, range(10, 85, 5)))), 'cut into short ones');
+	pg_assert_same(array(), $runs('“' . $words(10, 49) . '” and “' . $words(10, 49, 'pier') . '”'), 'two sources have each their room');
+	pg_assert_same(array(), $runs('“' . $words(10, 99, 'crane') . '” and “' . $words(10, 49) . '”'), 'words of nowhere take none of it');
+	pg_assert_same(array(array(20, 0)), $runs('“' . $words(10, 49) . '” Then ' . $words(60, 79)), 'plain words beside a short quotation');
+	pg_assert_same(array(array(20, 418)), $runs(array('“' . $words(10, 49) . '”', '“' . $words(60, 79) . '”')), 'over the fields');
+	$long = '“' . $words(10, 59) . '”';
+	pg_assert_same(array(), $runs($long . ' More.', array($long)), 'it stood there before');
+	pg_assert_same(array(array(20, 488)), $runs('“' . $words(70, 89) . '” ' . $long, array($long)), 'what stood there takes the room first');
+	pg_assert_same(array(array(24, 335)), array_slice($runs('“' . $words(10, 33) . ' crane ' . $words(35, 58) . '”'), 0, 1), 'a changed word hides no quotation');
 }
 
 function test_site_keeper_own_words_a_title_is_the_same()
@@ -245,7 +267,7 @@ function site_keeper_own_words_test_run($script)
 		$w = array("config" => array(), "steps" => 4, "left" => 100000, "stored" => null, "row" => array("status" => "pending", "error" => ""), "log" => array());
 		function ws_assist_job($id) { return array("id" => $id, "config" => json_encode($GLOBALS["w"]["config"])); }
 		function ws_assist_config_change($id, $change) { $GLOBALS["w"]["config"] = $change($GLOBALS["w"]["config"]); return empty($GLOBALS["w"]["stuck"]); }
-		function ws_assist_log($id, $kind, $values) { $GLOBALS["w"]["log"][] = array($kind, $values["why"], $values["words"] ?? ($values["own_words"] ?? null)) + (isset($values["title"]) ? array(3 => $values["title"]) : array()); }
+		function ws_assist_log($id, $kind, $values) { $GLOBALS["w"]["log"][] = array($kind, $values["why"], $values["words"] ?? ($values["own_words"] ?? null)) + (isset($values["title"]) ? array(3 => $values["title"]) : array()) + (empty($values["quoted"]) ? array() : array(4 => $values["quoted"])); }
 		function db_item($sql) { return (strpos($sql, "ws_ai_requests") !== false) ? array("ai_steps" => $GLOBALS["w"]["steps"], "tokens_in" => 30000, "tokens_out" => 10000) : $GLOBALS["w"]["row"]; }
 		function db_items($sql) { return array_map(function ($text) { return array("data" => $text); }, (array) $GLOBALS["w"]["stored"]); }
 		function db_q($sql, $values) { $GLOBALS["w"]["row"]["error"] = $values[0]; }
@@ -282,6 +304,7 @@ function test_site_keeper_own_words_the_writer_is_sent_back_once()
 		$titled = array("read_titles" => array("The Port Opens"));
 		$w["config"] = $titled; $w["log"] = array(); $out["title"] = $call("the port opens."); $out["title again"] = $call("the port opens."); $out["title log"] = $w["log"];
 		$w["config"] = $facts + $titled; $w["log"] = array(); $out["both"] = ws_keeper_own_words_refused(array("id" => 1), array(), "propose_change", array("type" => "record_new", "fields" => array("name" => "The port opens", "body" => $words(1, 20) . ". Then " . $words(25, 40)))); $out["both log"] = $w["log"]; $out["both again"] = $call($words(1, 30));
+		$w["config"] = $facts; $w["log"] = array(); $out["long"] = $call("It said “" . $words(1, 40) . " " . $words(1, 20) . "”"); $out["long log"] = $w["log"];
 		$w["config"] = $facts; $call($words(1, 30)); $w["stored"] = array("other"); $call($words(1, 30), "form", 9);
 		$out["a task"] = $call($words(1, 30), "task");
 		$out["marks"] = $w["config"]["own_words_back"];');
@@ -303,6 +326,10 @@ function test_site_keeper_own_words_the_writer_is_sent_back_once()
 	pg_assert_contains('"' . site_keeper_own_words_test_words(1, 20) . '"', $out['both'], 'all is said at once');
 	pg_assert_contains('"' . site_keeper_own_words_test_words(25, 40) . '"', $out['both'], 'the second passage too');
 	pg_assert_same(array(array('refused', 'own_words', 20, 1)), $out['both log']);
+	pg_assert_contains('At most 300 characters of one source', $out['long']);
+	pg_assert_contains('Keep a short quotation', $out['long']);
+	pg_assert_false(strpos($out['long'], 'outside quotation marks'));
+	pg_assert_same(array(array('refused', 'own_words', 40, 0, 401)), array_map('array_values', $out['long log']));
 	pg_assert_same(true, $out['a record']);
 	pg_assert_same(array('new', 'form:9'), $out['marks']);
 }
@@ -325,10 +352,11 @@ function test_site_keeper_own_words_what_waits_for_a_person()
 		$w["stored"] = array("A title.", "old"); $out["published with new words"] = $why($both("old", $words(1, 30)));
 		$w["stored"] = array("A title.", $words(1, 30)); $out["mended and published"] = $why($both($words(1, 30), "Its own."));
 		$out["an update"] = $why($change($words(1, 30), "form", "update", "old")); $out["old words"] = $why($change($words(1, 30) . " more", "form", "update", $words(1, 30)));
+		$w["stored"] = array("“" . $words(1, 40) . " " . $words(1, 20) . "”"); $out["a long quotation"] = $why($publish); $w["stored"][] = $words(1, 20) . "."; $out["and plain words"] = $why($publish);
 		$out["a comment"] = $why($change($words(1, 30), "comment", "update"));');
 
 	pg_assert_same(($out === null) ? null : array('no source' => '', 'published' => 'own_words', 'draft' => '', 'own' => '', 'nothing to read' => 'own_words_unread', 'broken' => 'own_words_unread', 'an earlier run wrote it' => 'own_words',
-		'a writer that is gone' => 'own_words_unread', 'too many facts' => 'own_words_unread', 'published with new words' => 'own_words', 'mended and published' => '', 'an update' => 'own_words', 'old words' => '', 'a comment' => ''), $out);
+		'a writer that is gone' => 'own_words_unread', 'too many facts' => 'own_words_unread', 'published with new words' => 'own_words', 'mended and published' => '', 'an update' => 'own_words', 'old words' => '', 'a long quotation' => 'own_words_quoted', 'and plain words' => 'own_words', 'a comment' => ''), $out);
 }
 
 function test_site_keeper_own_words_a_draft_says_so_on_its_card()

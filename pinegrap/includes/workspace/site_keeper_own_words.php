@@ -4,7 +4,8 @@
  *
  * Workspace - are the words of the Site keeper's article its own? The longest
  * run of the same words in a row between the article outside quotation marks
- * and its sources is counted here, by the site and without a model. A run of
+ * and its sources is counted here, by the site and without a model. What it
+ * quotes of one source beyond WS_KEEPER_OWN_WORDS_QUOTED counts too. A run of
  * WS_KEEPER_OWN_WORDS or more sends the article back to its writer once; one
  * that still has such a run waits for a person.
  *
@@ -23,6 +24,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 /** So many words of a source in a row are not the writer's own. */
 define('WS_KEEPER_OWN_WORDS', 15);
 
+/** So many characters of one source may stand in an article's quotations, all of them together. */
+define('WS_KEEPER_OWN_WORDS_QUOTED', 300);
+
+/** So many words in a row of a quotation stand in a source before they count as its words; a shorter quotation has to stand there whole. */
+define('WS_KEEPER_OWN_WORDS_PIECE', 5);
+
 /** What a word weighs, and a letter of a language written without spaces: 25 of Chinese or Japanese, 50 of Thai and its kin stand for 15 words. */
 define('WS_KEEPER_OWN_WORDS_WEIGHT', array('word' => 10, 'han' => 6, 'thai' => 3));
 
@@ -36,7 +43,7 @@ define('WS_KEEPER_OWN_WORDS_INLINE', array('a', 'abbr', 'b', 'big', 'cite', 'cod
  */
 function ws_keeper_own_words_rule()
 {
-    return ' Never take ' . WS_KEEPER_OWN_WORDS . ' words or more in a row from a source: say it in your own words, or put the source\'s words in quotation marks and name the source beside them.';
+    return ' Never take ' . WS_KEEPER_OWN_WORDS . ' words or more in a row from a source: say it in your own words, or put the source\'s words in quotation marks and name the source beside them. Quote at most ' . WS_KEEPER_OWN_WORDS_QUOTED . ' characters of one source in the whole article.';
 }
 
 /**
@@ -115,18 +122,18 @@ function ws_keeper_own_words_fold($word)
 }
 
 /**
- * The words of a text in their order, with a gap ('' and no weight) where a
- * quotation stood. Paragraphs and tags make no gap: a run goes over them.
+ * The words of a text in their order, those of a quotation with its number.
+ * Paragraphs and tags part nothing: a run goes over them.
  *
  * A quotation is a closed <blockquote> or <q>, or stands between two marks of
  * one kind in one paragraph: “ ”, „ “, « », » «, ‘ ’, ‚ ‘, " ", ' ', ” ”, 「 」. A
- * mark that is not closed there takes nothing out. Whether the quotation
+ * mark that is not closed there makes none. Whether the quotation
  * names its source is not asked. Pure.
  *
  * @param string $text
- * @param bool   $quotes whether quotations are left out; a source is taken whole
+ * @param bool   $quotes whether quotations are looked for; a source has none
  * @param bool   $read   ws_keeper_reading()
- * @return array[] key (as it is compared), weight, said (as it stands)
+ * @return array[] key (as it is compared), weight, said (as it stands); in a quotation quote (its number) and size (the characters up to the next word)
  */
 function ws_keeper_own_words_of($text, $quotes, &$read)
 {
@@ -138,7 +145,7 @@ function ws_keeper_own_words_of($text, $quotes, &$read)
     $shut = array('”', '»', '›', '」', '』');
     $words = array();
     $inside = 0;
-    $gap = array('key' => '', 'weight' => 0, 'said' => '');
+    $quote = 0;
 
     foreach (ws_keeper_own_words_paragraphs($text, $read) as $paragraph) {
         $signs = ws_keeper_reading('all', '/[\p{L}\p{N}\p{M}]++(?:(?:(?<=\p{N})[.,](?=\p{N})|[\'’ʼ`´](?=\p{L}))[\p{L}\p{N}\p{M}]++)*+|[\x02\x03“”„«»‘’‚‹›「」『』"\']/u', $paragraph, $read, PREG_OFFSET_CAPTURE);
@@ -165,18 +172,26 @@ function ws_keeper_own_words_of($text, $quotes, &$read)
             list($said, $at) = $sign[0];
 
             if (!$of[$n]) {
-                if (!$quotes || (($inside === 0) && ($n > $until))) {
-                    foreach (ws_keeper_own_words_split($said, $read) as $word) {
-                        $words[] = $word;
-                    }
+                $quoted = $quotes && (($inside > 0) || ($n <= $until));
+                $size = 0;
+
+                if ($quoted) {
+                    $next = $signs[$n + 1][0][1] ?? strlen($paragraph);
+                    $piece = substr($paragraph, $at, $next - $at);
+                    $size = mb_strlen(trim($piece), 'UTF-8') + ((rtrim($piece) !== $piece) ? 1 : 0);
+                }
+
+                foreach (ws_keeper_own_words_split($said, $read) as $word) {
+                    $words[] = $word + ($quoted ? array('quote' => $quote, 'size' => $size) : array());
+                    $size = 0;
                 }
 
                 continue;
             }
 
             if (($said === "\x02") || ($said === "\x03")) {
+                $quote += (($said === "\x02") && ($inside === 0)) ? 1 : 0;
                 $inside = max(0, $inside + (($said === "\x02") ? 1 : -1));
-                $words[] = $gap;
                 continue;
             }
 
@@ -202,9 +217,7 @@ function ws_keeper_own_words_of($text, $quotes, &$read)
                 $until = (($found > 0) && (($until <= $n) || ($found < $until))) ? $found : $until;
             }
 
-            if ($until > $n) {
-                $words[] = $gap;
-            }
+            $quote += ($until > $n) ? 1 : 0;
         }
     }
 
@@ -273,27 +286,101 @@ function ws_keeper_own_words_windows($words)
 }
 
 /**
+ * The quotations of a text. Pure.
+ *
+ * @param array[] $words ws_keeper_own_words_of()
+ * @return array[] number => keys, sizes
+ */
+function ws_keeper_own_words_quotations($words)
+{
+    $out = array();
+
+    foreach ($words as $word) {
+        if (isset($word['quote'])) {
+            $out[$word['quote']]['keys'][] = $word['key'];
+            $out[$word['quote']]['sizes'][] = $word['size'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * How many characters of each quotation stand in each source. Somebody's words
+ * that no source holds are not counted. Pure.
+ *
+ * @param array[]   $quotations ws_keeper_own_words_quotations()
+ * @param array[][] $sources    of each source its texts, as ws_keeper_own_words_of() gives them
+ * @return array[] source => number of the quotation => characters
+ */
+function ws_keeper_own_words_quoted($quotations, $sources)
+{
+    $lengths = array();
+
+    foreach ($quotations as $quotation) {
+        $lengths[min(WS_KEEPER_OWN_WORDS_PIECE, count($quotation['keys']))] = true;
+    }
+
+    $stands = array();
+
+    foreach ($sources as $source => $texts) {
+        foreach ($texts as $words) {
+            $keys = array_column($words, 'key');
+
+            foreach ($lengths as $length => $on) {
+                for ($at = count($keys) - $length; $at >= 0; $at--) {
+                    $stands[$length][implode("\n", array_slice($keys, $at, $length))][$source] = true;
+                }
+            }
+        }
+    }
+
+    $out = array();
+
+    foreach ($quotations as $number => $quotation) {
+        $length = min(WS_KEEPER_OWN_WORDS_PIECE, count($quotation['keys']));
+        // Up to where a source's words are counted already.
+        $until = array();
+
+        for ($at = 0; $at <= count($quotation['keys']) - $length; $at++) {
+            foreach ($stands[$length][implode("\n", array_slice($quotation['keys'], $at, $length))] ?? array() as $source => $on) {
+                $from = max($at, $until[$source] ?? 0);
+                $until[$source] = $at + $length;
+                $out[$source][$number] = ($out[$source][$number] ?? 0) + array_sum(array_slice($quotation['sizes'], $from, $until[$source] - $from));
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The runs of WS_KEEPER_OWN_WORDS words or more that an article has in common
- * with its sources, outside its quotations, the longest first. What stood
- * there before counts for nothing. Pure.
+ * with its sources, the longest first. Of each source its quotations are left
+ * out, in reading order, up to WS_KEEPER_OWN_WORDS_QUOTED characters together;
+ * from the one that passes them on they count like any other words. What stood
+ * there before counts for nothing, but its quotations take of that room. Pure.
  *
  * @param string[] $texts   the article's, one after the other: a run goes over them
- * @param string[] $sources each by itself
+ * @param array    $sources each by itself: a text, or a list of them
  * @param string[] $before  what stood there before this was written
  * @param bool     $read    set to false where a text could not be read to its end
- * @return array[] words (how many), text (as it stands in the article)
+ * @return array[] words (how many), text (as it stands in the article), quoted (0, or of a run with quoted words how many characters the article quotes of that source)
  */
 function ws_keeper_own_words_runs($texts, $sources, $before = array(), &$read = true)
 {
-    $of = function ($texts, $quotes) use (&$read) {
-        return ws_keeper_own_words_of(implode("\n\n", $texts), $quotes, $read);
-    };
     $known = array();
+    $lists = array();
 
-    foreach (array_unique($sources) as $source) {
-        // A source is read as plain text: it was told so.
-        foreach (ws_keeper_own_words_windows($of(array(str_replace('<', ' ', $source)), false)) as $window) {
-            $known[$window[0]] = true;
+    foreach ($sources as $source => $of) {
+        foreach (array_unique((array) $of) as $text) {
+            // A source is read as plain text: it was told so.
+            $list = ws_keeper_own_words_of(str_replace('<', ' ', $text), false, $read);
+            $lists[$source][] = $list;
+
+            foreach (ws_keeper_own_words_windows($list) as $window) {
+                $known[$source][$window[0]] = true;
+            }
         }
     }
 
@@ -301,11 +388,90 @@ function ws_keeper_own_words_runs($texts, $sources, $before = array(), &$read = 
         return array();
     }
 
-    foreach ($before ? ws_keeper_own_words_windows($of($before, true)) : array() as $window) {
-        unset($known[$window[0]]);
+    $words = ws_keeper_own_words_of(implode("\n\n", $texts), true, $read);
+    $had = $before ? ws_keeper_own_words_of(implode("\n\n", $before), true, $read) : array();
+    $old = array_column(ws_keeper_own_words_windows(ws_keeper_own_words_parted($had, array())), 0, 0);
+    $quotations = ws_keeper_own_words_quotations($words);
+    $stood = array();
+
+    foreach (ws_keeper_own_words_quotations($had) as $quotation) {
+        $stood[implode("\n", $quotation['keys'])] = true;
     }
 
-    $words = $of($texts, true);
+    $stood = array_filter($quotations, function ($quotation) use ($stood) {
+        return isset($stood[implode("\n", $quotation['keys'])]);
+    });
+    $rest = array();
+    $runs = array();
+
+    foreach ($quotations ? ws_keeper_own_words_quoted($quotations, array_intersect_key($lists, $known)) : array() as $source => $sizes) {
+        $sum = array_sum(array_intersect_key($sizes, $stood));
+        $over = array();
+
+        foreach (array_diff_key($sizes, $stood) as $number => $size) {
+            $sum += $size;
+            $over += ($sum > WS_KEEPER_OWN_WORDS_QUOTED) ? array($number => true) : array();
+        }
+
+        if ($over) {
+            $runs = array_merge($runs, ws_keeper_own_words_common(ws_keeper_own_words_parted($words, $over), array_diff_key($known[$source], $old), $sum));
+            unset($known[$source]);
+        }
+    }
+
+    foreach ($known as $windows) {
+        $rest += $windows;
+    }
+
+    $runs = array_merge($runs, ws_keeper_own_words_common(ws_keeper_own_words_parted($words, array()), array_diff_key($rest, $old), 0));
+    usort($runs, function ($one, $other) {
+        return ($other['words'] - $one['words']) ?: ($other['quoted'] - $one['quoted']);
+    });
+
+    // Two sources may hold one passage.
+    return array_values(array_intersect_key($runs, array_unique(array_map(function ($run) {
+        return (($run['quoted'] > 0) ? '1' : '0') . $run['text'];
+    }, $runs))));
+}
+
+/**
+ * The words of a text with a gap ('' and no weight) in place of each quotation
+ * that is left out. Pure.
+ *
+ * @param array[] $words ws_keeper_own_words_of()
+ * @param array   $over  numbers of the quotations that count like other words => true
+ * @return array[]
+ */
+function ws_keeper_own_words_parted($words, $over)
+{
+    $out = array();
+    $last = 0;
+
+    foreach ($words as $word) {
+        $quote = $word['quote'] ?? 0;
+
+        if (($quote === 0) || isset($over[$quote])) {
+            $out[] = $word;
+        } elseif ($quote !== $last) {
+            $out[] = array('key' => '', 'weight' => 0, 'said' => '');
+        }
+
+        $last = $quote;
+    }
+
+    return $out;
+}
+
+/**
+ * The runs of a text that stand in a source. Pure.
+ *
+ * @param array[] $words  ws_keeper_own_words_parted()
+ * @param array   $known  the source's windows, as keys
+ * @param int     $quoted how many characters the text quotes of it
+ * @return array[] ws_keeper_own_words_runs()
+ */
+function ws_keeper_own_words_common($words, $known, $quoted)
+{
     $runs = array();
     $from = null;
     $last = $to = 0;
@@ -322,7 +488,7 @@ function ws_keeper_own_words_runs($texts, $sources, $before = array(), &$read = 
                 $text .= ((($n > 0) && ($word['weight'] + $run[$n - 1]['weight'] === 2 * WS_KEEPER_OWN_WORDS_WEIGHT['word'])) ? ' ' : '') . $word['said'];
             }
 
-            $runs[] = array('words' => $count, 'text' => $text);
+            $runs[] = array('words' => $count, 'text' => $text, 'quoted' => array_column($run, 'quote') ? (int) $quoted : 0);
             $from = null;
         }
 
@@ -333,11 +499,19 @@ function ws_keeper_own_words_runs($texts, $sources, $before = array(), &$read = 
         }
     }
 
-    usort($runs, function ($one, $other) {
-        return $other['words'] - $one['words'];
-    });
-
     return $runs;
+}
+
+/**
+ * What a job's log keeps of the runs: the words of the longest, and how many
+ * characters were quoted of one source where a run has quoted words. Pure.
+ *
+ * @param array[] $runs ws_keeper_own_words_runs()
+ * @return array words, quoted
+ */
+function ws_keeper_own_words_counted($runs)
+{
+    return array('words' => (int) ($runs[0]['words'] ?? 0), 'quoted' => $runs ? max(array_column($runs, 'quoted')) : 0);
 }
 
 /**
@@ -348,7 +522,7 @@ function ws_keeper_own_words_runs($texts, $sources, $before = array(), &$read = 
  * that overlap would hide a run. Pure.
  *
  * @param array[] $configs of the jobs that wrote it
- * @return string[]
+ * @return array[] address => its texts
  */
 function ws_keeper_own_words_sources($configs)
 {
@@ -369,15 +543,17 @@ function ws_keeper_own_words_sources($configs)
         }
 
         foreach ((array) ($config['source_pictures'] ?? array()) as $picture) {
-            $pictures[] = (string) ($picture['alt'] ?? '');
+            $pictures[(string) ($picture['page'] ?? '')][] = (string) ($picture['alt'] ?? '');
         }
     }
 
-    $joined = array_map(function ($texts) {
-        return trim(implode(' ', $texts));
-    }, array_merge(array_values($quotes), array_values($sentences)));
+    $out = array();
 
-    return array_values(array_unique(array_filter(array_merge($joined, $pictures), 'strlen')));
+    foreach ($quotes + $pictures as $url => $texts) {
+        $out[$url] = array_values(array_unique(array_filter(array_merge(array(trim(implode(' ', $quotes[$url] ?? array())), trim(implode(' ', $sentences[$url] ?? array()))), $pictures[$url] ?? array()), 'strlen')));
+    }
+
+    return array_filter($out);
 }
 
 /**
@@ -534,13 +710,28 @@ function ws_keeper_own_words_found($job, $change)
  *
  * @param array $job
  * @param array $change ws_ai_changes row
- * @return string '' | own_words | own_words_unread (they could not be measured)
+ * @return string '' | own_words | own_words_quoted (too much of a source is quoted, and that alone) | own_words_unread (they could not be measured)
  */
 function ws_keeper_own_words_why($job, $change)
 {
     $runs = ((string) $change['action'] === 'create') ? array() : ws_keeper_own_words_found($job, $change);
 
-    return ($runs === null) ? 'own_words_unread' : ($runs ? 'own_words' : '');
+    return ws_keeper_own_words_code($runs);
+}
+
+/**
+ * The reason runs give a change to wait. Pure.
+ *
+ * @param array[]|null $runs ws_keeper_own_words_found()
+ * @return string ws_keeper_own_words_why()
+ */
+function ws_keeper_own_words_code($runs)
+{
+    if (!$runs) {
+        return ($runs === null) ? 'own_words_unread' : '';
+    }
+
+    return in_array(0, array_column($runs, 'quoted'), true) ? 'own_words' : 'own_words_quoted';
 }
 
 /**
@@ -568,7 +759,7 @@ function ws_keeper_own_words_named($runs)
 function ws_keeper_own_words_told($job, $change, $why, $item)
 {
     // Asked again once the second check has answered; a publication has a reason of its own.
-    if (in_array($why, array('own_words', 'own_words_unread', 'second_waits'), true) || (ws_keeper_own_words_kind($change['record_type']) === '')) {
+    if (in_array($why, array('own_words', 'own_words_quoted', 'own_words_unread', 'second_waits'), true) || (ws_keeper_own_words_kind($change['record_type']) === '')) {
         return;
     }
 
@@ -589,7 +780,8 @@ function ws_keeper_own_words_told($job, $change, $why, $item)
         return;
     }
 
-    $code = ($runs === null) ? 'own_words_unread' : 'own_words';
+    $code = ws_keeper_own_words_code($runs);
+    $counted = ws_keeper_own_words_counted((array) $runs);
     $said = ws_keeper_why_said($code) . ws_keeper_own_words_named((array) $runs);
     $row = db_item("SELECT status, error FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
     $had = (string) ($row['error'] ?? '');
@@ -602,7 +794,7 @@ function ws_keeper_own_words_told($job, $change, $why, $item)
     db_q("UPDATE ws_ai_changes SET error = ? WHERE id = ? AND status = ?", array(mb_substr($said . (($had === '') ? '' : ' ' . $had), 0, 250), (int) $change['id'], (string) $row['status']));
     ws_message_touch((int) $change['message_id']);
     ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id'],
-        'error' => mb_substr($said, 0, 255), 'why' => ($row['status'] === 'applied') ? 'draft' : 'keeper_' . $code, 'own_words' => (int) ($runs[0]['words'] ?? 0)), $item);
+        'error' => mb_substr($said, 0, 255), 'why' => ($row['status'] === 'applied') ? 'draft' : 'keeper_' . $code, 'own_words' => $counted['words'], 'quoted' => $counted['quoted']), $item);
 }
 
 /**
@@ -700,19 +892,27 @@ function ws_keeper_own_words_refused($job, $state, $name, $args)
             continue;
         }
 
-        ws_assist_log((int) $job['id'], 'refused', array('why' => 'own_words', 'record_type' => (string) $change['type'], 'record_id' => $id, 'words' => (int) ($runs[0]['words'] ?? 0), 'title' => (int) $title));
+        ws_assist_log((int) $job['id'], 'refused', array('why' => 'own_words', 'record_type' => (string) $change['type'], 'record_id' => $id, 'title' => (int) $title) + ws_keeper_own_words_counted((array) $runs));
 
         // Every passage, a long one by its beginning and its end: there is no second time.
-        $said = implode("\n", array_map(function ($run) {
-            $text = str_replace('"', '', $run['text']);
+        $list = function ($quoted) use ($runs) {
+            return implode("\n", array_map(function ($run) {
+                $text = str_replace('"', '', $run['text']);
 
-            return '- "' . ((mb_strlen($text) > 400) ? mb_substr($text, 0, 200) . ' … ' . mb_substr($text, -150) : $text) . '"';
-        }, (array) $runs));
+                return '- "' . ((mb_strlen($text) > 400) ? mb_substr($text, 0, 200) . ' … ' . mb_substr($text, -150) : $text) . '"';
+            }, array_filter((array) $runs, function ($run) use ($quoted) {
+                return ($run['quoted'] > 0) === $quoted;
+            })));
+        };
+        $plain = $list(false);
+        $long = $list(true);
 
-        return 'Refused, nothing was proposed.' . ($runs ? " These words stand in a source just so, one after the other, outside quotation marks:\n" . $said
-                . "\nWrite each of these passages in your own words, or put the source's words in quotation marks and name the source beside them." : '')
-            . ($title ? ' The title is the same as the title of a source: write one of your own.' : '')
-            . ' Change nothing else, and propose it again whole. It is sent back for this once' . ($runs ? '; after that such an article waits for a person.' : '.');
+        return 'Refused, nothing was proposed.' . (($plain !== '') ? " These words stand in a source just so, one after the other, outside quotation marks:\n" . $plain
+                . "\nWrite each of these passages in your own words, or put the source's words in quotation marks and name the source beside them, at most " . WS_KEEPER_OWN_WORDS_QUOTED . ' characters of one source in the whole article.' : '')
+            . (($long !== '') ? "\nThe article quotes too much of one source. At most " . WS_KEEPER_OWN_WORDS_QUOTED . " characters of one source may stand in quotation marks, all its quotations together, and these passages are beyond that:\n" . $long
+                . "\nKeep a short quotation of that source if you need one, and say the rest in your own words." : '')
+            . ($title ? "\nThe title is the same as the title of a source: write one of your own." : '')
+            . "\nChange nothing else, and propose it again whole. It is sent back for this once" . ($runs ? '; after that such an article waits for a person.' : '.');
     }
 
     return '';

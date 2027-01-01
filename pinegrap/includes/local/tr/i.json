@@ -2138,6 +2138,7 @@
     "It only proposes: each change waits on its card in the channel until a person applies it. Who does the job and what it may read can be changed on the canvas.": "Yalnız önerir: her değişiklik, bir kişi uygulayana kadar kanaldaki kartında bekler. İşi kimin yaptığı ve neleri okuyabildiği tuvalde değiştirilebilir.",
     "It pays no invoice and stops no reminder until you give it back or set it against a document.": "Siz geri verene ya da bir belgeye sayana kadar hiçbir faturayı ödemez, hiçbir hatırlatmayı durdurmaz.",
     "It put more than was needed into an outside address.": "Dış bir adrese gerekenden fazlasını yazdı.",
+    "It quotes too much of one source word for word, so it waits for a person.": "Tek bir kaynaktan kelimesi kelimesine çok fazla alıntı yapıyor, bu yüzden bir kişiyi bekliyor.",
     "It ran for {var:1}. How long did you work?": "{var:1} çalıştı. Siz ne kadar çalıştınız?",
     "It ran much longer than your working day: its time will be kept as not billable until you correct it.": "İş gününüzden çok daha uzun çalıştı: süresi, siz düzeltene kadar faturalanmaz olarak kalacak.",
     "It reached the desk; no editor has opened it yet.": "Masaya ulaştı; henüz bir editör açmadı.",

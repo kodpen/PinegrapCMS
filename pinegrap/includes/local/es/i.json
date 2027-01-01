@@ -2135,6 +2135,7 @@
     "It only proposes: each change waits on its card in the channel until a person applies it. Who does the job and what it may read can be changed on the canvas.": "Solo propone: cada cambio espera en su tarjeta del canal hasta que una persona lo aplica. Quién hace el trabajo y qué puede leer se cambia en el lienzo.",
     "It pays no invoice and stops no reminder until you give it back or set it against a document.": "No paga ninguna factura ni detiene ningún recordatorio hasta que lo devuelva o lo aplique a un documento.",
     "It put more than was needed into an outside address.": "Puso en una dirección externa más de lo necesario.",
+    "It quotes too much of one source word for word, so it waits for a person.": "Cita demasiado de una misma fuente palabra por palabra, así que espera a una persona.",
     "It ran for {var:1}. How long did you work?": "Estuvo en marcha {var:1}. ¿Cuánto tiempo trabajó?",
     "It ran much longer than your working day: its time will be kept as not billable until you correct it.": "Estuvo en marcha mucho más que su jornada: su tiempo se guardará como no facturable hasta que lo corrija.",
     "It reached the desk; no editor has opened it yet.": "Llegó a la redacción; ningún editor la ha abierto todavía.",
