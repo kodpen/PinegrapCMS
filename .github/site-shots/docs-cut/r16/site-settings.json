@@ -3,47 +3,14 @@
 "meta": "",
 "ops": [
 {
-"op": "section-replace",
-"arg": [
-"mail-queue"
-],
-"id": "mail-queue",
-"title": "Mail queue",
-"html": "<section id=\"mail-queue\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Mail queue</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span></p><p>Password reset, order, form and comment e-mails are handed to a queue and sent in the background, so a slow or unreachable mail server never keeps a visitor's page waiting and an e-mail that cannot be sent is not lost. The queue is shown on the <strong>Sends</strong> tab of <a href=\"/campaigns\">Communication</a>, together with the SMS and WhatsApp messages and the campaigns. <strong>Mail queue</strong> under <strong>System tools › Jobs</strong> opens the same screen.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"mail-queue-how\">How the queue works</h3><ul><li><span>The queue is used while the general job (<code>job.php</code>, see <a href=\"/site-settings#general-cron-jobs\">Cron Jobs</a>) or <code>mail_job.php</code> has run in the last 15 minutes. Each run sends the e-mails that are due.</span></li><li>If neither has run in that time, for example on a site without scheduled tasks, these e-mails are sent at once instead. On a site whose job runs less often than every 15 minutes, only bulk e-mail waits in the queue.</li><li><span>An e-mail the mail server does not accept is tried again later, up to six attempts in all, waiting 1 minute, 5 minutes, 30 minutes, 2 hours and 6 hours between them (about eight and a half hours in all). After the last one it is marked <strong>Failed</strong> and the Site Log records that it was given up.</span></li><li>Sent e-mails stay on the screen for a week and failed ones for a month; then they are removed.</li></ul><h3 class=\"text-xl mt-9 mb-3\" id=\"mail-queue-screen\">The Sends tab</h3><p>Every message the site has queued or sent is one row, with its recipient, its channel, what it was sent for (an order, a form, the account, a flow, a campaign), its state and its date. Narrow the list by channel, source, state and period, or search it. The details of a failed message show what the mail server answered. A campaign's row opens to its recipients. <strong>Calendar</strong> shows what is still to be sent, by day and hour.</p><p>Above the list, the tiles count what is <strong>Queued</strong>, <strong>Sending</strong>, <strong>Sent in the last 24 hours</strong>, <strong>Failed</strong> and <strong>Outcome unknown</strong>. The line under them says how the queue stands: <strong>Queue active</strong>, <strong>Queue inactive</strong> (e-mail is sent at once) or <strong>Queue for bulk e-mail only</strong>, and when it last ran.</p><ul><li><span><strong>Run now</strong> sends what is due without waiting for the job, and tells how many messages were sent and how many were not.</span></li><li><span><strong>Retry</strong>, on a queued or failed message, puts it back in the queue with its attempts counted from zero. For a text whose outcome is unknown you are asked first, because it may have arrived.</span></li><li><span><strong>Delete</strong> removes the message after you confirm; it is not sent.</span></li></ul></section>"
+"op": "text",
+"old": "The group's <strong>Update these texts</strong> button sends only these texts to the language's translation engine.",
+"new": "With the group chosen, <strong>Translate pending</strong> sends only these texts to the language's translation engine."
 },
 {
 "op": "text",
-"old": "Open it from <strong>Jobs › Repair Software</strong> in the Site Settings sidebar.",
-"new": "Open it from <strong>System tools › Jobs › Repair Software</strong>."
-},
-{
-"op": "text",
-"old": "Open it from <strong>Infrastructure › Backup Manager</strong> in the Site Settings sidebar, or search for <code>backups</code>.",
-"new": "Open it from <strong>System tools › Infrastructure › Backup Manager</strong>, or search for <code>backups</code>."
-},
-{
-"op": "text",
-"old": "It opens from <strong>Monitoring › Site Log</strong> in the Site Settings sidebar and from the Dashboard's right-click menu.",
-"new": "It opens from <strong>System tools › Monitoring › Site Log</strong> and from the Dashboard's right-click menu."
-},
-{
-"op": "text",
-"old": "To restore a backup, run the installer and choose the backup on the server; see <a href=\"/installation\">Installation</a>.",
-"new": "A backup is put back on the installation screen: <a href=\"/site-settings#backups-restore\">Restoring a backup</a>."
-},
-{
-"op": "text",
-"old": "A database backup is restored from the installation screen: choose <strong>A backup on the server</strong>, pick the backup and start the installation.",
-"new": "A backup is restored on the installation screen. <strong>Open the installation screen</strong> in the Backup Manager takes you there: press <strong>Restore a backup instead</strong>, pick the backup under <strong>Backups on this server</strong> and start. The site stays as it is until you confirm."
-},
-{
-"op": "section-replace",
-"arg": [
-"cloudflare"
-],
-"id": "cloudflare",
-"title": "Cloudflare Tools",
-"html": "<section id=\"cloudflare\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Cloudflare Tools</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span></p><p>If your site runs behind Cloudflare, this screen shows its traffic, clears its cache, switches its protection and manages the DNS records without leaving the panel.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"cloudflare-connect\">Connecting Cloudflare</h3><ol><li><span>On Cloudflare, open <strong>My Profile › API Tokens</strong> and create a token for your domain. Pinegrap needs these permissions: Zone › Zone › Read, Zone › Cache Purge › Purge, Zone › Zone Settings › Edit, Zone › Cache Rules › Edit, Zone › Analytics › Read and Zone › DNS › Edit.</span></li><li><span>In Pinegrap, open <strong>Connections › Cloudflare</strong>, paste the token and press <strong>Check the token</strong>.</span></li><li><span>Your domain is already chosen under <strong>Zone</strong> if the token can read it. Press <strong>Save</strong>.</span></li></ol><p>The token is stored encrypted and is not shown again. From then on <strong>Cloudflare Tools</strong> stands under <strong>System tools › Infrastructure</strong>. The lines <code>CLOUDFLARE_API_TOKEN</code>, <code>CLOUDFLARE_ZONE_ID</code> and <code>CLOUDFLARE_ACCOUNT_ID</code> in <code>data/config.php</code> are no longer read.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"cloudflare-analytics\">Traffic</h3><p>Choose <strong>24 Hours</strong>, <strong>7 Days</strong> or <strong>30 Days</strong> to see <strong>Requests</strong>, <strong>Unique Visitors</strong>, <strong>Bandwidth</strong>, <strong>Percent Cached</strong> and <strong>Cached Data</strong>.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"cloudflare-settings\">Cache</h3><ul><li><span><strong>Clear Cloudflare's cache</strong> empties the cache for the whole domain.</span></li><li><span><strong>Clear it together with Pinegrap's cache</strong> does the same each time <strong>Purge Cache</strong> runs in the panel or an upgrade finishes. It is on until you switch it off.</span></li><li><span><strong>Cloudflare development mode</strong>: Cloudflare serves nothing from its cache for three hours. Handy while you work on the site's look.</span></li></ul><h3 class=\"text-xl mt-9 mb-3\" id=\"cloudflare-webp\">WebP pictures behind Cloudflare</h3><p>Pinegrap can send a browser the smaller WebP copy of a JPEG or PNG at the picture's own address. Cloudflare's cache has to know that one address has two answers, otherwise a visitor could get the copy made for someone else. On the <strong>Images</strong> card:</p><ol><li><span>Switch on <strong>Send WebP at the picture's own address</strong>.</span></li><li><span>Click <strong>Write the cache rule</strong>. It works on every Cloudflare plan; the API token needs the permission Zone › Cache Rules › Edit. <strong>Add the rule by hand</strong> shows the same rule for you to type in Cloudflare.</span></li><li><span>Wait a minute and click <strong>Check through Cloudflare</strong>.</span></li></ol><p>The check fetches a picture four times, as a browser that reads WebP and as one that doesn't. Until it answers <strong>Confirmed</strong>, pictures go out marked private, so Cloudflare keeps no copy of them.</p><h3 class=\"text-xl mt-9 mb-3\" id=\"cloudflare-protection\">Protection</h3><ul><li><span><strong>Under Attack Mode</strong> shows every visitor a check page before they reach the site. Keep it for the hours of an attack.</span></li><li><span><strong>Always Use HTTPS</strong> sends http addresses on to https at Cloudflare.</span></li></ul><h3 class=\"text-xl mt-9 mb-3\" id=\"cloudflare-dns\">DNS Records</h3><p>The zone's records with <strong>Type</strong>, <strong>Name</strong>, <strong>Content</strong>, <strong>TTL</strong> and <strong>Proxied</strong>, and a search. <strong>Add Record</strong> opens <strong>Add DNS Record</strong>; the actions of a row edit or delete it (after confirmation). Record types: A, AAAA, CAA, CNAME, MX, NS, SRV and TXT. TTL can be <strong>Auto</strong>, <strong>1 min</strong>, <strong>5 min</strong>, <strong>1 hour</strong> or <strong>1 day</strong>. Depending on the type, the form also asks for <strong>Priority</strong>, <strong>Service</strong>, <strong>Protocol</strong>, <strong>Weight</strong>, <strong>Port</strong>, <strong>Target</strong>, <strong>Flags</strong>, <strong>Tag</strong> or <strong>Value</strong>. Fold the card and the records are not read from Cloudflare at all.</p></section>"
+"old": "The category has two cards: <strong>Site Languages</strong> (see <a href=\"/multilingual#languages\">Languages</a>) and <strong>Translation Engines</strong> (see <a href=\"/multilingual#engines\">Translation engines</a>). Both are described",
+"new": "The category has three rows: <strong>Site languages</strong> (see <a href=\"/multilingual#languages\">Languages</a>), <strong>Automatic language redirect</strong> (see <a href=\"/multilingual#multilingual-redirect\">Visitors in other languages</a>) and <strong>Translation engines</strong> (see <a href=\"/multilingual#engines\">Translation engines</a>). All are described"
 }
 ]
 }

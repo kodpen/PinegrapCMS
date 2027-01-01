@@ -4,13 +4,13 @@
 "ops": [
 {
 "op": "text",
-"old": "(choosing one opens the live chat with them;",
-"new": "(choosing one opens your direct messages with them;"
+"old": "<strong>Send a direct message</strong> (opens the panel's <a href=\"/chat\">live chat</a> with that person),",
+"new": "<strong>Send a direct message</strong> (see <a href=\"/chat#chat-window-conversations\">Direct messages</a>),"
 },
 {
 "op": "text",
-"old": "<strong>Send a direct message</strong> (opens the panel's <a href=\"/chat\">live chat</a> with that person),",
-"new": "<strong>Send a direct message</strong> (see <a href=\"/chat#chat-window-conversations\">direct messages</a>),"
+"old": "to write to the people on it through the live chat.",
+"new": "to write to the people on it in a direct message."
 }
 ]
 }

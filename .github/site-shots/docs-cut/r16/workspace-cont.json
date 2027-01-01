@@ -4,7 +4,7 @@
 "ops": [
 {
 "op": "text",
-"old": "Team members can also write to each other and to staff in the panel's <a href=\"/chat\">live chat</a> (<strong>Send a direct message</strong> in a person's menu); there are no separate direct-message channels.",
+"old": "Team members can also write to each other in the panel's <a href=\"/chat\">live chat</a> (<strong>Send a direct message</strong> in a person's menu). Those conversations are listed under <strong>Chats</strong> in the Workspace menu.",
 "new": "Team members can also write to each other in private: <strong>Send a direct message</strong> in a person's menu, or <strong>+</strong> beside <strong>Chats</strong> in the Workspace list. See <a href=\"/chat#chat-window-conversations\">Direct messages</a>."
 }
 ]

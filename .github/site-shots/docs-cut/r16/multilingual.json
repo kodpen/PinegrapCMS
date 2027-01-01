@@ -1,0 +1,161 @@
+{
+"slug": "multilingual",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "There you update, correct, review, export and import translations",
+"new": "There you send, correct, review, export and import translations"
+},
+{
+"op": "text",
+"old": "For Google Cloud Translation, enter your key on the <strong>Translation Engines</strong> card.",
+"new": "Google Cloud Translation needs a key of your own, entered once under <strong>Connections</strong>."
+},
+{
+"op": "text",
+"old": "Click <strong>Open the Translations screen</strong> and then <strong>Update translations</strong>. The pages are read and their texts are sent to the engine.",
+"new": "Click <strong>Open the Translations screen</strong> and then <strong>Translate pending</strong>. The pages are read and their texts are sent to the engine."
+},
+{
+"op": "text",
+"old": "Product and product group names and descriptions, product attributes and their options.",
+"new": "Names and descriptions of products, product groups and offers, product attributes and their options, shipping methods, bookable services, calendar events, photo gallery albums and mailing lists."
+},
+{
+"op": "part-replace",
+"arg": [
+"languages-targets"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"languages-targets\">Target languages</h3><p>Each language the pages are translated into has a row of its own, with its code, its name, its address prefix and the engine that translates it. The <strong>Served</strong> switch stands on the row: a served language is reachable under its prefix (for example <code>/en/about</code>). Turn it off to take the language off the site for a while; its translations are kept, and you can go on working on them.</p><p><strong>Edit</strong> opens the rest:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Translate on save</strong></span></td><td data-cell=\"Description\"><span>When a page, form, product, product group or offer is saved, its new and changed texts go to this language's engine on their own. Works with Pinegrap AI, Claude and Google Cloud Translation; with the browser engines and <strong>By hand</strong>, texts are translated on the Translations screen.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Name shown to visitors</strong></span></td><td data-cell=\"Description\"><span>The name of the language in the language switcher. A new language starts with its own name for itself, such as <em>Deutsch</em> or <em>Français</em>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Address prefix</strong></span></td><td data-cell=\"Description\"><span>The directory the language is served under, after your site's address: <code>en</code> serves <code>/en/about-us</code>. Two to eight lower-case letters, optionally followed by a hyphen and a region (<code>pt-br</code>). It starts out as the language code; each language needs a prefix of its own.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Translation engine</strong></span></td><td data-cell=\"Description\"><span>What translates the language's texts. See <a href=\"/multilingual#engines\">Translation Engines</a>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Fallback engine</strong></span></td><td data-cell=\"Description\"><span>An optional second engine. When an update ends, it takes the texts the first engine could not translate. A browser engine takes them only when you press <strong>Try again</strong> on the <a href=\"/multilingual#translations-update\">Translations screen</a>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Search engines index</strong></span></td><td data-cell=\"Description\"><span>Which of the language's pages search engines may index: <strong>Reviewed texts only</strong>, <strong>Machine translations too</strong> or <strong>Not indexed (visitors only)</strong>. See <a href=\"/multilingual#seo-index-policy\">Index policy</a>.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Number and date format</strong></span></td><td data-cell=\"Description\"><span>How numbers, prices and dates are written on the language's pages, for example <code>1.234,56</code> and <code>j.n.Y</code>.</span></td></tr></tbody></table></div><p><strong>Currency sign</strong>, above the rows, decides on which side of an amount the sign stands. <strong>By language</strong> writes 1.234,56 € on a German page, € 1.234,56 on a Dutch one and €1,234.56 on an English one. You can also fix it before or after the amount for every language.</p>",
+"ids": [
+"languages-targets"
+]
+},
+{
+"op": "text",
+"old": "Tick <strong>Remove</strong> on the language's row and save. The language is taken off the site",
+"new": "Open the language with <strong>Edit</strong>, press <strong>Remove language</strong> and save. The language is taken off the site"
+},
+{
+"op": "text",
+"old": "chosen on its row in <a href=\"/multilingual#languages-targets\">Site Languages</a> or in the toolbar of the <a href=\"/multilingual#translations\">Translations</a> screen. Whatever the engine, only texts that have no translation yet are sent: running an update twice sends nothing the second time.",
+"new": "chosen with <strong>Edit</strong> on its row in <a href=\"/multilingual#languages-targets\">Site Languages</a> or with <strong>Change</strong> on the <a href=\"/multilingual#translations\">Translations</a> screen. Whatever the engine, only texts that have no translation yet are sent: running an update twice sends nothing the second time."
+},
+{
+"op": "text",
+"old": "Your own Google Cloud API key.",
+"new": "Your own Google Cloud API key, entered under <strong>Connections</strong>."
+},
+{
+"op": "text",
+"old": "Nothing is sent. <strong>Update translations</strong> reads the pages and lists the texts that wait for a translation;",
+"new": "Nothing is sent. <strong>Scan for new texts</strong> reads the pages and lists the texts that wait for a translation;"
+},
+{
+"op": "text",
+"old": "An engine that cannot run on your site is marked <strong>(not ready)</strong> in the Translations screen's engine list, and while a language uses it, the screen shows the reason above the texts.",
+"new": "An engine that cannot run on your site is marked <strong>(not ready)</strong> in the list of engines, and while a language uses it, the Translations screen shows the reason above the texts."
+},
+{
+"op": "part-replace",
+"arg": [
+"engines-card"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"engines-card\">The Translation engines row</h3><p>The <strong>Translation engines</strong> row in <strong>Site Settings › Languages and Translation</strong> shows which engines are ready and, for the others, what is missing. It also holds what the engines share:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Google Cloud Translation</strong></span></td><td data-cell=\"Description\"><span><strong>Connect in Connections</strong> opens the page where your own key from the Google Cloud console is kept, with the Cloud Translation API enabled on the project. <strong>Save and try</strong> there translates one word, so you know at once whether the key works. It is stored encrypted and never shown again.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Show the \"powered by Google Translate\" attribution on pages with unreviewed Google output</strong></span></td><td data-cell=\"Description\">The Google Cloud terms ask for the attribution wherever unmodified Google output is published. A reviewed text no longer counts. Google also asks for its warranty disclaimer: put it on your own terms page, the software does not print it.</td></tr><tr><td data-cell=\"Field\"><span><strong>Style note for the AI engines</strong></span></td><td data-cell=\"Description\">Given to Pinegrap AI and Claude with every text: the tone, the form of address, the terms to keep. Google and the browser's translator do not read it. Up to 2,000 characters.</td></tr></tbody></table></div><p>For the browser engines the row lists the browser pages that show the state of the on-device language packs: <code>chrome://on-device-translation-internals</code> and <code>chrome://components</code> in Chrome, <code>edge://components</code> in Edge. Browsers do not open these pages from a link; copy the address into the address bar.</p><div class=\"alert theme-info my-6\" role=\"note\"><p class=\"mb-0\"><strong>Note:</strong> The AI engines read the style note and the <a href=\"/multilingual#glossary\">glossary</a>. Google and the browser's translator follow the glossary's terms to keep as written, but not its translations or the style note.</p></div>",
+"ids": [
+"engines-card"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"translations-toolbar"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"translations-toolbar\">The head of the screen</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Control</th><th scope=\"col\">What it does</th></tr></thead><tbody><tr><td data-cell=\"Control\">Language button</td><td data-cell=\"What it does\">Shows the language you are working on and the share of the site's texts it has a translation for. Click it to choose another target language. One that isn't served yet is offered too, so you can prepare it before visitors see it.</td></tr><tr><td data-cell=\"Control\"><span><strong>Texts</strong>, <strong>Activity</strong>, <strong>Glossary</strong></span></td><td data-cell=\"What it does\"><span>The three tabs: the texts themselves, the updates that ran (see <a href=\"/multilingual#translations-update\">Updating translations</a>), and the <a href=\"/multilingual#glossary\">glossary</a>.</span></td></tr><tr><td data-cell=\"Control\"><span><strong>Translate pending</strong></span></td><td data-cell=\"What it does\">Reads the pages and sends the texts that have no translation to the language's engine. The number on it counts them, for the page or group you have chosen. Not shown for a language translated by hand.</td></tr><tr><td data-cell=\"Control\"><span><strong>Scan for new texts</strong></span></td><td data-cell=\"What it does\">Only reads the pages and lists what is new. Nothing is sent and nothing is spent.</td></tr><tr><td data-cell=\"Control\">⋮ menu</td><td data-cell=\"What it does\"><span><strong>Export CSV</strong>, <strong>Export pending texts as CSV</strong>, <strong>Export to Excel</strong>, <strong>Import CSV</strong>, <strong>Clear translations</strong>, and <strong>Languages and Translation</strong>, which opens the settings.</span></td></tr></tbody></table></div><p>Under the head, the <strong>Automation</strong> line says which engine and which fallback the language uses and whether <strong>Translate on save</strong> is on. <strong>Change</strong> sets all three, and nothing changes before you press <strong>Save</strong>.</p><p>Six tiles filter the texts, each with its number: <strong>All</strong>, <strong>Pending</strong> (no translation yet), <strong>Machine</strong> (written by an engine, not reviewed), <strong>Reviewed</strong>, <strong>Suspicious</strong>, and <strong>Keeping pages out of search</strong>, the texts that stop a page from being indexed while the language is set to <strong>Reviewed texts only</strong>. <strong>Search in the texts</strong> finds texts by their source or their translation; the <code>/</code> key takes you there.</p>",
+"ids": [
+"translations-toolbar"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"translations-pages"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"translations-pages\">Pages and coverage</h3><p>The list on the left starts with <strong>All texts</strong>, then every page of a visual design, then <a href=\"/multilingual#translations-other\">Other texts</a>. Each shows how many of its texts are translated out of the total, or <strong>Not scanned</strong> while it has not been read yet. <strong>Find a page</strong> narrows the list as you type. On a phone the list opens from a button above the texts.</p><p>Click a page to see only its texts: the text of the page, its title and description, and the shared components and menus it uses. <strong>Open the page</strong> opens it in the language you are working on, in a new tab. While the language is indexed only with reviewed texts, an icon says whether the page is in search results, and <strong>Why?</strong> lists the texts that keep it out.</p>",
+"ids": [
+"translations-pages"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"translations-editing"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"translations-editing\">Side-by-side editing</h3><p>Each text is a row with the source text on the left and its translation on the right. A badge marks a page's title and description (<strong>SEO</strong>) and a text that contains inline markup such as a link or bold words (<strong>HTML</strong>). Next to the translation stand its state, <strong>Pending</strong>, <strong>Machine</strong> or <strong>Reviewed</strong>, the engine that wrote it, and <strong>Suspicious</strong> when something looks wrong: the translation is the same as the source, or its length is out of proportion.</p><ul><li><span>Type or correct the translation and click <strong>Save</strong>, or press <code>Ctrl</code> + <code>Enter</code>, which also takes you to the next row. A translation you save is stored as reviewed and shows on the pages at once.</span></li><li><span>The eye button marks a machine translation as reviewed (<strong>Mark as reviewed</strong>) or a reviewed one as not reviewed (<strong>Mark as not reviewed</strong>).</span></li><li><span><strong>Details</strong> shows where the text is used, its earlier wording, and <strong>Translate again</strong>.</span></li><li>Empty the box and save to take a translation away: the source text shows on the page again and the text waits for a translation.</li></ul><p>To work on many rows at once, tick them, or use <strong>Select all on this page</strong>. A bar at the foot offers <strong>Approve</strong>, <strong>Translate again</strong>, <strong>Keep as in the source and approve</strong> (for names and codes that read the same in every language) and <strong>Clear</strong>.</p><p>Inline tags and placeholders of the source text have to appear in the translation as well; a translation without them is not saved, and a message under the box says what is missing. When the wording of a text changes on its page, the text counts as a new one and waits for a translation; the translation of its previous wording is kept as context for the engines.</p>",
+"ids": [
+"translations-editing"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"translations-update"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"translations-update\">Updating translations</h3><p><strong>Translate pending</strong> reads the texts of the selection (one page, a group of other texts, or the whole site) and sends the ones without a translation to the language's engine. A text used on many pages is sent once. What happens next depends on the engine:</p><ul><li><span><strong>Google Cloud Translation</strong> and <strong>Pinegrap AI</strong> work on the server. A progress bar shows how far the update has come; on a large site the pages are read first and the texts are then translated in rounds. What is left when you close the screen is finished by the scheduled <strong>Translations</strong> job.</span></li><li><span>The <strong>browser engines</strong> translate in the screen itself, so keep it open until they have finished. The first run in a browser downloads the language model.</span></li><li><span><strong>Claude</strong> receives the job and the screen follows its progress. When the routine is paused, the screen says why.</span></li></ul><p><strong>Stop</strong> next to the progress bar ends a running update; the translations already written stay.</p><p>The <strong>Activity</strong> tab lists every update of the language: its state (<strong>Queued</strong>, <strong>Sent</strong>, <strong>Running</strong>, <strong>Done</strong>, <strong>Failed</strong> or <strong>Cancelled</strong>), what it covered, the engine, how many texts it did and how many failed, who started it and how long it took. Click one to see the failed texts with their reasons. <strong>Try again with the failed ones</strong> sends those once more, or hands them to the fallback engine. An update nobody has worked on for a day is closed as failed.</p>",
+"ids": [
+"translations-update"
+]
+},
+{
+"op": "text",
+"old": "so that the next <strong>Update translations</strong> sends those texts to the engine again.",
+"new": "so that the next <strong>Translate pending</strong> sends those texts to the engine again."
+},
+{
+"op": "text",
+"old": "The <strong>Site Languages</strong> card is in <strong>Site Settings › Languages and Translation</strong> (see <a href=\"/site-settings#languages\">Site Settings</a>). Its header has an <strong>Open the Translations screen</strong> button. Changes take effect when you save the settings.",
+"new": "<strong>Site languages</strong> is the first row of <strong>Site Settings › Languages and Translation</strong> (see <a href=\"/site-settings#languages\">Site Settings</a>), and <strong>Open the Translations screen</strong> stands at its end. Changes take effect when you save the settings."
+},
+{
+"op": "text",
+"old": "or with <strong>Open the Translations screen</strong> on the <a href=\"/multilingual#languages\">Site Languages</a> card.",
+"new": "or with <strong>Open the Translations screen</strong> in the <a href=\"/multilingual#languages\">Site languages</a> row."
+},
+{
+"op": "text",
+"old": "The <strong>Glossary</strong> card on the Translations screen tells the engines",
+"new": "The <strong>Glossary</strong> tab of the Translations screen tells the engines"
+},
+{
+"op": "text",
+"old": "The card lists the terms of the selected language and the ones kept in every language: a kept term carries the badge <strong>keep as written</strong>, a term for every language <strong>all languages</strong>, and a case-sensitive one <strong>Aa</strong>. The pencil button edits a term; the × button (<strong>Remove</strong>) takes it out of the glossary after a confirmation.",
+"new": "The table lists the terms of the selected language and the ones kept in every language, with the translation to use or <strong>Keep as written</strong>, the language it holds for and your note. A case-sensitive term is marked <strong>Aa</strong>. <strong>Search the glossary</strong> narrows the list; the two buttons at the end of a row edit the term or remove it after a confirmation."
+},
+{
+"op": "text",
+"old": "their machine translations and update again.",
+"new": "their machine translations and translate again."
+},
+{
+"op": "text",
+"old": "<strong>Site Settings › Languages and Translation › Automatic Language Redirect</strong>",
+"new": "<strong>Site Settings › Languages and Translation › Automatic language redirect</strong>"
+},
+{
+"op": "text",
+"old": "<strong>Every page of a visual design</strong>, and a <strong>Fallback language</strong>",
+"new": "<strong>Every page of a design</strong>, and a <strong>Fallback language</strong>"
+},
+{
+"op": "part-replace",
+"arg": [
+"translations-other"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"translations-other\">Other texts</h3><p>Below the pages, <strong>Other texts</strong> lists the texts that do not belong to a page, in groups that work like a page: select a group to see its texts, translate, approve, export or clear them.</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Group</th><th scope=\"col\">Texts</th></tr></thead><tbody><tr><td data-cell=\"Group\"><span><strong>Products, product groups and offers</strong></span></td><td data-cell=\"Texts\">Their names and descriptions, product attributes and their options. A product name is translated wherever it is shown: in a listing, a breadcrumb, a cart row or structured data.</td></tr><tr><td data-cell=\"Group\"><span><strong>Bookable services</strong>, <strong>Calendar Events</strong>, <strong>Shipping methods</strong>, <strong>Mailing Lists</strong></span></td><td data-cell=\"Texts\">The names and descriptions a visitor reads.</td></tr><tr><td data-cell=\"Group\"><span><strong>Automatic e-mails</strong></span></td><td data-cell=\"Texts\"><span>See <a href=\"/multilingual#translations-automatic-mails\">below</a>.</span></td></tr><tr><td data-cell=\"Group\"><span><strong>Forms</strong></span></td><td data-cell=\"Texts\"><span>The titles, field labels and options, confirmation and validation messages of custom forms, and the records of the forms whose list or detail widget includes them in the translation (see <a href=\"/multilingual#editor-records\">Form records</a>). If a search for the words of an article finds nothing, that switch is off; a note on the screen names the forms it concerns.</span></td></tr><tr><td data-cell=\"Group\"><span><strong>Photo Gallery</strong></span></td><td data-cell=\"Texts\">Album names and the texts of photos.</td></tr><tr><td data-cell=\"Group\"><span><strong>Images</strong></span></td><td data-cell=\"Texts\"><span>The words in pictures made with the Artifact Canvas. See <a href=\"/multilingual#translations-pictures\">Translated pictures</a>.</span></td></tr><tr><td data-cell=\"Group\"><span><strong>Cookie window</strong></span></td><td data-cell=\"Texts\"><span>The texts of the cookie notice: the notice, its settings and what each cookie is for. Listed only for a language that has no language file of its own; it lists every text of the notice even before a visitor has seen it, and until a text is translated, the English wording is shown. See <a href=\"/site-settings#cookie-consent\">Cookie consent</a>.</span></td></tr></tbody></table></div>",
+"ids": [
+"translations-other"
+]
+}
+]
+}
