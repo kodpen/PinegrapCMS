@@ -15261,6 +15261,7 @@
     "This server cannot call other addresses.": "Bu sunucu başka adreslere bağlanamıyor.",
     "This server cannot change documents (the PHP zip or xml extension is missing).": "Bu sunucu belgeleri değiştiremiyor (PHP zip ya da xml eklentisi yok).",
     "This server cannot change spreadsheets (the PHP zip or xml extension is missing).": "Bu sunucu tablo dosyalarını değiştiremiyor (PHP zip ya da xml eklentisi yok).",
+    "This server cannot check office files (the PHP zip or xml extension is missing), so it does not take them.": "Bu sunucu ofis dosyalarını denetleyemiyor (PHP'nin zip veya xml eklentisi eksik), bu yüzden onları kabul etmiyor.",
     "This server cannot copy pictures from another site into Files: the cURL extension of PHP is not installed.": "Bu sunucu başka bir sitedeki resimleri Dosyalar'a kopyalayamaz: PHP cURL eklentisi kurulu değil.",
     "This server cannot create zip archives (the zip extension is missing).": "Bu sunucu zip arşivi oluşturamıyor (zip eklentisi yok).",
     "This server cannot draw a canvas picture.": "Bu sunucu bir tuval resmi çizemiyor.",

@@ -172,7 +172,8 @@ function pg_file_serve_plan($local_exists, $copy, $presigned)
  * get_file.php sends from the disk (pg_http_content_disposition(): inline
  * for a type the browser shows, attachment otherwise, the name in quotes and
  * in filename*), except that a document type the browser would run (HTML,
- * SVG, XML) is always an attachment. Pure.
+ * SVG, XML) is always an attachment, as is an office file
+ * (pg_http_always_downloaded()). Pure.
  *
  * @param string $name
  * @param bool $inline
@@ -188,6 +189,10 @@ function pg_file_serve_disposition($name, $inline)
     // they download instead of running on the store's host. An <img> or CSS
     // reference ignores the disposition and keeps showing an SVG.
     if ($inline && preg_match('/\.(html?|xhtml|xht|svgz?|xml|xsl)$/i', $name)) {
+        $inline = false;
+    }
+
+    if (pg_http_always_downloaded(strtolower((string) pathinfo($name, PATHINFO_EXTENSION)))) {
         $inline = false;
     }
 

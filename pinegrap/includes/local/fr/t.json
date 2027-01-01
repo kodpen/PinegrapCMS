@@ -15261,6 +15261,7 @@
     "This server cannot call other addresses.": "Ce serveur ne peut pas appeler d’autres adresses.",
     "This server cannot change documents (the PHP zip or xml extension is missing).": "Ce serveur ne peut pas changer de documents (l’extension PHP zip ou xml manque).",
     "This server cannot change spreadsheets (the PHP zip or xml extension is missing).": "Ce serveur ne peut pas changer de feuilles de calcul (l’extension PHP zip ou xml manque).",
+    "This server cannot check office files (the PHP zip or xml extension is missing), so it does not take them.": "Ce serveur ne peut pas vérifier les fichiers Office (l’extension PHP zip ou xml est absente) et ne les accepte donc pas.",
     "This server cannot copy pictures from another site into Files: the cURL extension of PHP is not installed.": "Ce serveur ne peut pas copier d’images d’un autre site dans Fichiers : l’extension cURL de PHP n’est pas installée.",
     "This server cannot create zip archives (the zip extension is missing).": "Ce serveur ne peut pas créer d’archives zip (l’extension zip manque).",
     "This server cannot draw a canvas picture.": "Ce serveur ne peut pas dessiner d’image de canevas.",

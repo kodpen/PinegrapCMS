@@ -15,8 +15,8 @@
 //
 //   - it writes into one folder, the one the operator chose, and the request
 //     cannot name another;
-//   - it accepts images and PDFs and nothing else, and it looks inside the file
-//     rather than trusting the name it was given;
+//   - it accepts images, PDFs, office files without macros and plain text, and
+//     it looks inside the file rather than trusting the name it was given;
 //   - it lists only what the site already serves to anyone, so a private folder
 //     is not a directory an application can read;
 //   - deleting moves the file to the recycle bin. The file stays on disk and
@@ -39,10 +39,12 @@ require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 
 // What may be uploaded. SVG is not here on purpose: it is markup, it can carry
-// script, and the site serves it inline.
+// script, and the site serves it inline. Nor are the office types that carry
+// macros (docm, xlsm, pptm) and the old binary ones (doc, xls, ppt), whose
+// macros cannot be told from the outside.
 function api_files_allowed_types() {
 
-	return array('jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf');
+	return array('jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'docx', 'xlsx', 'pptx', 'txt', 'csv');
 
 }
 
@@ -365,7 +367,11 @@ function api_files_size_limit() {
 // double extension, the collision suffix. None of them look inside the file,
 // which is fine for an operator uploading from their own desktop and not fine
 // for an address on the internet.
-function api_files_content_matches($extension, $path) {
+//
+// $why is the sentence of a refusal that says more than a mismatch, else ''.
+function api_files_content_matches($extension, $path, &$why = '') {
+
+	$why = '';
 
 	$images = array(
 		'jpg'  => array(IMAGETYPE_JPEG),
@@ -426,14 +432,223 @@ function api_files_content_matches($extension, $path) {
 
 	}
 
+	if (in_array($extension, array('docx', 'xlsx', 'pptx'), true)) {
+
+		return (api_files_office_type($path, $why) === $extension);
+
+	}
+
+	if (in_array($extension, array('txt', 'csv'), true)) {
+
+		return api_files_is_text($path);
+
+	}
+
 	return false;
 
 }
 
-// The extension the bytes ask for, when a name came without one. The map covers
-// exactly the types api_files_allowed_types() accepts, so whatever is appended
-// here is later held to api_files_content_matches() like a typed extension.
-// Returns '' when the type is unknown, not accepted, or finfo is missing.
+// Which office file the bytes are: docx, xlsx or pptx, or '' for anything
+// else, for a package with a macro in it and for one that cannot be read.
+//
+// An office file is a ZIP: _rels/.rels names its main part and
+// [Content_Types].xml says what each part is. Only these two are unpacked,
+// each only when it declares no more than 1 MB, so what the other parts would
+// unpack to does not matter here. A file with a password is no ZIP and is
+// refused, as its parts cannot be seen.
+function api_files_office_type($path, &$why = '') {
+
+	$why = '';
+
+	$head = (string)@file_get_contents($path, false, null, 0, 4);
+
+	if ($head !== "PK\x03\x04") {
+
+		return '';
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
+	if (!pg_office_ready()) {
+
+		$why = lang('This server cannot check office files (the PHP zip or xml extension is missing), so it does not take them.');
+
+		return '';
+
+	}
+
+	$zip = new ZipArchive();
+
+	if ($zip->open($path) !== true) {
+
+		return '';
+
+	}
+
+	$names = array();
+
+	for ($index = 0; $index < $zip->numFiles; $index++) {
+
+		$names[] = (string)$zip->getNameIndex($index);
+
+	}
+
+	$parts = array();
+
+	foreach (array('[Content_Types].xml', '_rels/.rels') as $name) {
+
+		$stat = $zip->statName($name);
+
+		$parts[] = (($stat !== false) && ($stat['size'] <= 1048576)) ? pg_office_xml($zip, $name) : null;
+
+	}
+
+	$zip->close();
+
+	if (($parts[0] === null) || ($parts[1] === null)) {
+
+		return '';
+
+	}
+
+	$types = array('default' => array(), 'override' => array());
+
+	foreach ($parts[0]->getElementsByTagNameNS('*', '*') as $node) {
+
+		$type = strtolower(trim($node->getAttribute('ContentType')));
+
+		if ($node->localName === 'Default') {
+
+			$types['default'][strtolower($node->getAttribute('Extension'))] = $type;
+
+		} elseif ($node->localName === 'Override') {
+
+			$types['override'][strtolower(ltrim($node->getAttribute('PartName'), '/'))] = $type;
+
+		}
+
+	}
+
+	if (api_files_office_has_macro($names, array_merge(array_values($types['default']), array_values($types['override'])))) {
+
+		$why = lang('Office files with macros are not accepted.');
+
+		return '';
+
+	}
+
+	$main = '';
+
+	foreach ($parts[1]->getElementsByTagNameNS('*', 'Relationship') as $node) {
+
+		if (substr($node->getAttribute('Type'), -15) === '/officeDocument') {
+
+			$main = strtolower(ltrim(preg_replace('#^\./#', '', $node->getAttribute('Target')), '/'));
+
+			break;
+
+		}
+
+	}
+
+	if (($main === '') || !in_array($main, array_map('strtolower', $names), true)) {
+
+		return '';
+
+	}
+
+	$extension = strtolower((string)pathinfo($main, PATHINFO_EXTENSION));
+
+	$type = isset($types['override'][$main])
+		? $types['override'][$main]
+		: (isset($types['default'][$extension]) ? $types['default'][$extension] : '');
+
+	$kinds = array(
+		'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'   => 'docx',
+		'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml'         => 'xlsx',
+		'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml' => 'pptx'
+	);
+
+	return isset($kinds[$type]) ? $kinds[$type] : '';
+
+}
+
+// Whether a package's part names or content types (lower case) tell of a
+// macro: a VBA project, a macro-enabled main part or an Excel 4 macro sheet.
+// Pure.
+function api_files_office_has_macro($names, $types) {
+
+	foreach ($types as $type) {
+
+		if (preg_match('/macroenabled|vbaproject|vbadata|macrosheet/', $type)) {
+
+			return true;
+
+		}
+
+	}
+
+	foreach ($names as $name) {
+
+		if (preg_match('#(^|[/\\\\])(vbaproject[^/\\\\]*\.bin|vbadata\.xml|macrosheets[/\\\\].+)$#i', $name)) {
+
+			return true;
+
+		}
+
+	}
+
+	return false;
+
+}
+
+// Whether a file reads as text: no control byte but tab, line feed, form feed
+// and carriage return. UTF-8 and the older sets a spreadsheet saves a .csv in
+// (Windows-125x, ISO-8859, Shift JIS, GBK) have none; an archive, a picture or
+// a program does, and so does UTF-16, which is refused with them. A PDF can be
+// written without one, so its mark is asked too.
+//
+// What the text says is not judged: markup under .txt or .csv is sent as plain
+// text or as a download, never as a page.
+function api_files_is_text($path) {
+
+	$handle = @fopen($path, 'rb');
+
+	if (!$handle) {
+
+		return false;
+
+	}
+
+	$controls = implode('', array_map('chr', array_merge(range(0, 8), array(11), range(14, 31), array(127))));
+
+	$text = true;
+
+	$first = true;
+
+	while ($text && !feof($handle)) {
+
+		$piece = (string)fread($handle, 1048576);
+
+		$text = (strcspn($piece, $controls) === strlen($piece))
+			&& !($first && (strncmp($piece, '%PDF-', 5) === 0));
+
+		$first = false;
+
+	}
+
+	fclose($handle);
+
+	return $text;
+
+}
+
+// The extension the bytes ask for, when a name came without one. Whatever is
+// appended here is later held to api_files_content_matches() like a typed
+// extension. Returns '' when the type is unknown, not accepted, or finfo is
+// missing. finfo takes an office file for a plain archive in some versions, so
+// a ZIP is asked what it is; text is .txt, or .csv where finfo knows a table.
 function api_files_extension_from_bytes($bytes) {
 
 	if (!function_exists('finfo_open')) {
@@ -447,8 +662,27 @@ function api_files_extension_from_bytes($bytes) {
 		'image/png'       => 'png',
 		'image/gif'       => 'gif',
 		'image/webp'      => 'webp',
-		'application/pdf' => 'pdf'
+		'application/pdf' => 'pdf',
+		'text/plain'      => 'txt',
+		'text/csv'        => 'csv',
+		'application/csv' => 'csv'
 	);
+
+	if (strncmp($bytes, "PK\x03\x04", 4) === 0) {
+
+		$package = tempnam(sys_get_temp_dir(), 'pgapi');
+
+		$type = (($package !== false) && (@file_put_contents($package, $bytes) !== false))
+			? api_files_office_type($package)
+			: '';
+
+		if ($package !== false) {
+			@unlink($package);
+		}
+
+		return $type;
+
+	}
 
 	$finfo = @finfo_open(FILEINFO_MIME_TYPE);
 
@@ -707,11 +941,11 @@ function api_files_create($params) {
 
 	}
 
-	if (!api_files_content_matches($extension, $temporary)) {
+	if (!api_files_content_matches($extension, $temporary, $why)) {
 
 		@unlink($temporary);
 
-		api_fail_validation(lang('The contents of the file do not match the type its name claims.'), 'name');
+		api_fail_validation(($why !== '') ? $why : lang('The contents of the file do not match the type its name claims.'), 'name');
 
 	}
 
@@ -836,7 +1070,7 @@ function api_files_create($params) {
 
 	}
 
-	// A PDF has none, which is why this is allowed to find nothing. As
+	// A PDF or a document has none, which is why this is allowed to find nothing. As
 	// shown, EXIF orientation applied (pg_image_display_size()).
 	if ($width === null) {
 
