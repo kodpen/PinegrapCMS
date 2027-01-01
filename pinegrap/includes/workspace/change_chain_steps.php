@@ -706,12 +706,14 @@ function ws_change_chain_meta($row)
  * @param int   $message_id
  * @param array $rows       ws_change_chain_input()'s
  * @param array $made       as for ws_changes_store()
+ * @param bool  $within     the caller holds a transaction open, which a START
+ *                          TRANSACTION here would commit
  * @return int[] the rows' ids in order; empty when none was written
  */
-function ws_change_chain_store($request, $message_id, $rows, $made = array())
+function ws_change_chain_store($request, $message_id, $rows, $made = array(), $within = false)
 {
     $ids = array();
-    db("START TRANSACTION");
+    db($within ? "SAVEPOINT ws_change_chain" : "START TRANSACTION");
 
     foreach (array_values($rows) as $index => $row) {
         $row['snapshot'] = array('chain' => $row['chain']) + (array) $row['snapshot'];
@@ -719,7 +721,7 @@ function ws_change_chain_store($request, $message_id, $rows, $made = array())
         $kept = ($id > 0) && db_q("UPDATE ws_ai_changes SET chain_id = ?, chain_position = ? WHERE id = ?", array($ids[0] ?? $id, $index + 1, $id));
 
         if (!$kept) {
-            db("ROLLBACK");
+            db($within ? "ROLLBACK TO SAVEPOINT ws_change_chain" : "ROLLBACK");
 
             return array();
         }
@@ -731,7 +733,7 @@ function ws_change_chain_store($request, $message_id, $rows, $made = array())
         }
     }
 
-    db("COMMIT");
+    db($within ? "RELEASE SAVEPOINT ws_change_chain" : "COMMIT");
 
     return $ids;
 }

@@ -503,7 +503,8 @@ function ws_agent_waiting_turn($wait, $knock = true)
 }
 
 /**
- * Every agent's turn (ws_agent_waiting_turn()); one small read when nothing
+ * The wakes an ended process left behind (ws_answer_wake_finish()), then
+ * every agent's turn (ws_agent_waiting_turn()); two small reads when nothing
  * waits.
  *
  * @return string[] the agent values a request was made for
@@ -515,6 +516,11 @@ function ws_agent_waiting_hand_over()
     }
 
     $made = array();
+
+    foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE " . ws_answer_wakes_where(time()) . " ORDER BY id LIMIT 50") as $id) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_write.php');
+        $made = array_merge($made, ws_answer_wake_finish((int) $id));
+    }
 
     foreach ((array) db_values("SELECT DISTINCT agent FROM ws_ai_requests WHERE " . ws_agent_waiting_where() . " LIMIT 50") as $wait) {
         if (!empty(ws_agent_waiting_turn((string) $wait))) {

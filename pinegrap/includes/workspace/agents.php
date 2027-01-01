@@ -1418,3 +1418,16 @@ function ws_agent_waiting_where()
 {
     return "(agent LIKE 'await:%' OR agent LIKE 'mwait:%') AND status = 'queued'";
 }
+
+/**
+ * The answered requests whose agents were not all woken (answer_write.php):
+ * the condition of the same look and pass. A request lives a day, longer only
+ * while its agent writes where it is. Pure.
+ *
+ * @param int $now
+ * @return string SQL
+ */
+function ws_answer_wakes_where($now)
+{
+    return "status = 'answered' AND created_at > '" . ((int) $now - 259200) . "' AND agent LIKE 'agent:%' AND ai_state LIKE '%\"answer_wake\":%'";
+}

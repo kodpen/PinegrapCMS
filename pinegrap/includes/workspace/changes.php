@@ -5389,6 +5389,25 @@ function ws_change_create_check($type, $list)
  */
 function ws_changes_store($request, $message_id, $rows, $made = array())
 {
+    $ids = ws_changes_store_rows($request, $message_id, $rows, $made);
+    ws_changes_stored($request, $ids, $rows);
+
+    return $ids;
+}
+
+/**
+ * Writes the rows of ws_changes_store() alone. ws_changes_stored() follows
+ * once they stand: after the commit of a transaction they are part of.
+ *
+ * @param array $request
+ * @param int   $message_id
+ * @param array $rows
+ * @param array $made
+ * @param bool  $within the caller holds a transaction open
+ * @return int[]
+ */
+function ws_changes_store_rows($request, $message_id, $rows, $made, $within = false)
+{
     $ids = array();
     $chain = array_filter($rows, 'ws_change_row_of_chain');
     // A job's are the person's it runs for, whoever answered its question; a
@@ -5401,7 +5420,7 @@ function ws_changes_store($request, $message_id, $rows, $made = array())
         if (isset($chain[$index])) {
             if ($index === key($chain)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
-                $ids = array_merge($ids, ws_change_chain_store($asked, $message_id, array_values($chain), $made));
+                $ids = array_merge($ids, ws_change_chain_store($asked, $message_id, array_values($chain), $made, $within));
             }
 
             continue;
@@ -5420,6 +5439,21 @@ function ws_changes_store($request, $message_id, $rows, $made = array())
         $ids[] = $change_id;
     }
 
+    return $ids;
+}
+
+/**
+ * What follows stored proposals: the waiting cards they double are marked,
+ * and a memory record no card has to ask for is kept.
+ *
+ * @param array $request
+ * @param int[] $ids  ws_changes_store_rows()
+ * @param array $rows
+ */
+function ws_changes_stored($request, $ids, $rows)
+{
+    $request = function_exists('ws_assist_followup_owned') ? ws_assist_followup_owned($request) : $request;
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
     ws_change_twins_stored($request);
 
@@ -5428,8 +5462,6 @@ function ws_changes_store($request, $message_id, $rows, $made = array())
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
         ws_memory_records_stored($request, $ids);
     }
-
-    return $ids;
 }
 
 /**

@@ -750,11 +750,12 @@ function ws_agent_brake_line_due($by_app, $said)
  * @param array  $channel
  * @param int    $message_id
  * @param string $body as written
+ * @param string[] $skip agents that have a request for the message already
  * @return array claude, agent, ai (false), agents, models
  */
-function ws_agent_after_app_send($viewer, $channel, $message_id, $body)
+function ws_agent_after_app_send($viewer, $channel, $message_id, $body, $skip = array())
 {
-    $woken = ws_agent_after_send($viewer, $channel, $message_id, ws_tokens_normalise(trim((string) $body)));
+    $woken = ws_agent_after_send($viewer, $channel, $message_id, ws_tokens_normalise(trim((string) $body)), '', false, array('skip' => $skip));
 
     return array(
         'claude' => false,

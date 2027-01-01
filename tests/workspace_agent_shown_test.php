@@ -87,10 +87,10 @@ function test_workspace_agent_answer_route_keeps_eye()
 {
 	$reflection = new ReflectionFunction('ws_api_agent_request_answer');
 	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
-	$tick = strpos($source, "'✅', true");
+	$eye = strpos($source, "'👀', true");
 
-	pg_assert_true($tick !== false);
-	pg_assert_true(strpos(substr($source, 0, $tick), 'if ($reply_id > 0)') !== false, 'the tick only with a reply');
+	pg_assert_true(($eye !== false) && (strpos(substr($source, 0, $eye), 'if ($reply_id <= 0)') !== false), 'the eye stays without a reply');
+	pg_assert_true(strpos($source, "'✅', true") === false, 'the tick only with a reply, where its agents are woken (ws_answer_wake())');
 	pg_assert_contains('ws_agent_request_label((string) $row[\'status\'], $handle, (string) $row[\'error\'], $next_try, time(), ws_agent_request_replied($row))', (function () {
 		$r = new ReflectionFunction('ws_agent_request_state');
 

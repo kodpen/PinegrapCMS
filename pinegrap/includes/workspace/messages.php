@@ -1493,7 +1493,10 @@ function ws_message_parent_check($channel, $parent_id)
  *                        brake on typing neither stops nor counts it. Set by
  *                        that code alone, never from a request),
  *                        flow_id (the flow whose job writes it, where no box
- *                        of the flow is at work: ws_flow_writing())
+ *                        of the flow is at work: ws_flow_writing()),
+ *                        closes (the request this message answers, closed
+ *                        with it or not at all: ws_answer_write(); a refusal
+ *                        then carries its code)
  * @return array ok, error, message_id, apps_unread (the tags of the applications
  *               it mentions that may not read the channel, for the writer),
  *               apps_untold (the tags of those not told for another cause)
@@ -1549,7 +1552,7 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     $unattended = ws_message_unattended_tag($options, $app_id);
     $place = ($unattended !== '') ? $unattended : $place;
 
-    db("INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name,
+    $insert = "INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name,
             marked_by, marked_at, created_at" . ($app_mark ? ', marked_by_kind' : '') . (($via > 0) ? ', via_client_id' : '') . (($group > 0) ? ', file_group' : '') . (($place !== '') ? ', asked_place' : '') . ")
         VALUES (
             '" . (int) $channel['id'] . "',
@@ -1563,9 +1566,21 @@ function ws_message_send($viewer, $channel, $body, $options = array())
             '" . e(mb_substr((string) ($options['file_name'] ?? ''), 0, 255)) . "',
             '" . ($marked ? ($app_mark ? $app_id : (int) $viewer['id']) : 0) . "',
             '" . ($marked ? $now : 0) . "',
-            '" . $now . "'" . ($app_mark ? ", 'app'" : '') . (($via > 0) ? ", '" . $via . "'" : '') . (($group > 0) ? ", '" . $group . "'" : '') . (($place !== '') ? ", '" . e($place) . "'" : '') . ")");
+            '" . $now . "'" . ($app_mark ? ", 'app'" : '') . (($via > 0) ? ", '" . $via . "'" : '') . (($group > 0) ? ", '" . $group . "'" : '') . (($place !== '') ? ", '" . e($place) . "'" : '') . ")";
 
-    $message_id = (int) mysqli_insert_id(db::$con);
+    if (isset($options['closes'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_write.php');
+        $written = ws_answer_write($insert, $options['closes']);
+
+        if (!$written['ok']) {
+            return $written;
+        }
+
+        $message_id = $written['message_id'];
+    } else {
+        db($insert);
+        $message_id = (int) mysqli_insert_id(db::$con);
+    }
 
     if ($message_id <= 0) {
         return array('ok' => false, 'error' => lang('The message could not be saved.'), 'message_id' => 0);

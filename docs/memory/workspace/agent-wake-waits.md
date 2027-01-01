@@ -22,6 +22,8 @@ description: The agents' hourly brake (agent_wait.php, #19550): a person always 
 - A person's message meanwhile makes its own request at once and carries none of them: they are another writer's words and keep their turn.
 - Two runs at once: a conditional UPDATE takes the rows for one of them; a take that never finished is free again after 5 minutes.
 
+- The same turn first finishes the wakes of an answer whose process ended before them: [[agent-answer-with-close]].
+
 ## What if a message changes?
 - Edited: the words are read when the brief is; one whose edit box is open stays for a later turn. A tag taken out leaves the wait, as it leaves a request.
 - Deleted, its conversation cleared, the agent deleted or no longer allowed there, the channel archived: dropped with the reason (`ws_agent_wait_drop_reason()`). A paused agent's messages wait a day.
