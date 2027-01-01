@@ -44,13 +44,26 @@ function test_page_region_blocks_missing_and_extra_rows()
 	pg_assert_same(array(), $none['blocks']);
 }
 
-function test_page_region_blocks_php_warnings_numbered()
+function test_page_region_blocks_php_stays_text()
 {
-	$r = pg_di_page_region_blocks(array('<p>x</p>', '<?php echo 1; ?>'), 2, null, array('php' => true, 'hosted' => true));
-	pg_assert_same('custom_php', $r['blocks'][1]['children'][0]['props']['contentType'], 'PHP is a code node inside the block');
-	pg_assert_same(1, count($r['warnings']), 'only the region with PHP is warned about');
-	pg_assert_true(strpos($r['warnings'][0], '2') !== false, 'the warning names the region');
+	foreach (array(true, false) as $php) {
+		$r = pg_di_page_region_blocks(array('<p>x</p>', '<?php echo 1; ?><p>y</p>'), 2, null, array('php' => $php, 'hosted' => true));
+		$json = json_encode($r['blocks'], JSON_UNESCAPED_SLASHES);
+		pg_assert_false(strpos($json, 'custom_php') !== false, 'no Custom PHP element is made: ' . $json);
+		pg_assert_same('<!--?php echo 1; ?-->', $r['blocks'][1]['children'][0]['props']['html'], 'the comment a browser reads the tag as');
+		pg_assert_same('y', $r['blocks'][1]['children'][1]['props']['text'], 'what stands beside it is still elements');
+		pg_assert_same(array(), $r['warnings'], 'nothing changed for the page: no warning');
+	}
+}
 
-	$off = pg_di_page_region_blocks(array('<?php echo 1; ?>'), 1, null, array('php' => false, 'hosted' => true));
-	pg_assert_same(array(), $off['warnings'], 'PHP that does not run stays text, no warning');
+// The two functions that read the rows ask for no PHP.
+function test_region_rows_are_converted_as_content()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
+	foreach (array('pg_common_region_component', 'pg_page_region_blocks') as $name) {
+		$at = strpos($src, 'function ' . $name . '(');
+		pg_assert_true($at !== false, $name);
+		$end = strpos($src, "\n}", $at);
+		pg_assert_false(strpos(substr($src, $at, $end - $at), 'PHP_REGIONS') !== false, $name . ' does not ask whether PHP runs');
+	}
 }

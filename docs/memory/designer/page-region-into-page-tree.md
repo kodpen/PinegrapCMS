@@ -12,7 +12,7 @@ description: A page's own regions (pregion) moved into its designer tree: one _e
 - Rows are read as `get_page_content.php` fills `<pregion>` tags: the collection of the page's style, `ORDER BY pregion_order`, the Nth tag the Nth row. A node with no row gets an empty block; a row no node drew stays out.
 
 ## What becomes of PHP written in the content?
-- PHP written in a page region or a common region stays text when the region is converted, as on the classic page, whatever `PHP_REGIONS` says. No Custom PHP element is made of it; that is for designer regions only. A region converted before this keeps what it has.
+- PHP written in a page region or a common region stays text when the region is converted, as on the classic page, whatever `PHP_REGIONS` says. No Custom PHP element is made of it; that is for designer regions only.
 - `pg_di_content_region_text()` before the converter, `pg_di_content_region_inert()` on the tree after it, which the parser's decoded attribute values need (`core/php-regions-eval-and-content.md`).
 
 ## Why all nodes at once, and why refused inside a component?

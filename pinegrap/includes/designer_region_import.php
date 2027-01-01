@@ -442,20 +442,78 @@ function pg_designer_region_component($name, $user, &$warnings, $stack = array()
 }
 
 /**
+ * Common and page region content as the converter takes it: text, whatever
+ * is written in it. PHP and the page's <!--pg-...--> markers in it are only
+ * characters of the page, on the classic page and after the conversion. Each
+ * part keeps what the browser makes of it:
+ *   • a PHP tag standing in the markup becomes the comment the browser reads
+ *     it as: from <? to the first >.
+ *   • one inside a tag, a comment or a textarea becomes &lt;?, inside a
+ *     script \u003C?.
+ *   • a <!--pg- marker becomes <!-- pg-, a comment no pass looks for. The
+ *     comments block is a region (pg_di_lift_region_tags()) and stays.
+ *
+ * @param string $content  cregion_content or pregion_content
+ * @return string  the content with no PHP open tag and no live marker
+ */
+function pg_di_content_region_text($content)
+{
+    $content = preg_replace('/<!--pg-(?!comments-block-->)/i', '<!-- pg-', (string)$content);
+    if (strpos($content, '<?') === false) return $content;
+
+    $text = preg_replace_callback(
+        '~<!--.*?-->|<(script|style|textarea|noscript)\b[^>]*>.*?</\1\s*>|</?[a-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*+>|<\?[^>]*+(?:>|$)~is',
+        function ($m) {
+            if (strncmp($m[0], '<?', 2) === 0) {
+                return '<!--' . substr(rtrim($m[0], '>'), 1) . '-->';
+            }
+            if (isset($m[1]) && strtolower($m[1]) === 'script') return str_replace('<?', '\u003C?', $m[0]);
+            return pg_defuse_php_tags($m[0]);
+        },
+        $content
+    );
+    // What the pattern did not take (a tag never closed, a failed match).
+    return pg_defuse_php_tags($text === null ? $content : $text);
+}
+
+/**
+ * The same for the converted tree: the parser decodes an attribute written
+ * as &lt;? and writes it back undecoded into the text and the raw HTML of a
+ * node. Only those two are drawn as markup; the renderer escapes the rest.
+ */
+function pg_di_content_region_inert(&$node)
+{
+    if (isset($node['type']) && $node['type'] === 'content') {
+        foreach (array('text', 'html') as $key) {
+            if (isset($node['props'][$key]) && is_string($node['props'][$key])) {
+                $node['props'][$key] = pg_defuse_php_tags(str_ireplace('<!--pg-', '<!-- pg-', $node['props'][$key]));
+            }
+        }
+    }
+    if (!empty($node['children'])) {
+        foreach ($node['children'] as &$child) pg_di_content_region_inert($child);
+        unset($child);
+    }
+}
+
+/**
  * The tree of a shared component drawing a common region's content: the
  * content converted as a designer region's is, inside one block marked
  * `_editable`, so the managers and the users granted the region keep editing
- * all of it at content level. Code nodes in it stay as written
- * (pg_designer_merge_restricted_tree() never takes them from a content save).
+ * all of it at content level. PHP written in it is text, as on the classic
+ * page (pg_di_content_region_text()): it never becomes a code node.
  *
  * @param string   $content  cregion_content
  * @param callable $lookup   as pg_di_designer_region_tree()
- * @param array    $opts     as pg_di_designer_region_tree()
- * @return array  as pg_di_designer_region_tree()
+ * @param array    $opts     as pg_di_designer_region_tree(), 'php' not read
+ * @return array  as pg_di_designer_region_tree(), 'php' 'none' or 'text'
  */
 function pg_di_common_region_tree($content, $lookup, $opts = array())
 {
-    $res = pg_di_designer_region_tree($content, $lookup, $opts);
+    $opts['php'] = false;
+    $res = pg_di_designer_region_tree(pg_di_content_region_text($content), $lookup, $opts);
+    if (strpos((string)$content, '<?') !== false) $res['php'] = 'text';
+    pg_di_content_region_inert($res['tree']);
     $block = pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => '', '_editable' => 1), $res['tree']['children']);
     $res['tree'] = pg_di_root(array($block));
     return $res;
@@ -496,15 +554,8 @@ function pg_common_region_component($cregion_id, $user, &$warnings)
         return array('regionType' => (is_array($hit) && $hit['cregion_designer_type'] === 'yes') ? 'designer' : 'common');
     };
 
-    $res = pg_di_common_region_tree($row['cregion_content'], $lookup, array('php' => defined('PHP_REGIONS') && PHP_REGIONS));
-    $notes = $res['warnings'];
-    if ($res['php'] === 'whole') {
-        $notes[] = lang('Its PHP could not be cut into separate blocks, so the region is one PHP block that prints it as before.');
-    }
-    if (($res['php'] === 'blocks' || $res['php'] === 'whole') && pg_hosted()) {
-        $notes[] = lang('A hosted site runs no PHP written in the designer: its PHP blocks print nothing.');
-    }
-    foreach ($notes as $note) {
+    $res = pg_di_common_region_tree($row['cregion_content'], $lookup);
+    foreach ($res['warnings'] as $note) {
         $warnings[] = $row['cregion_name'] . ': ' . $note;
     }
 
@@ -545,14 +596,7 @@ function pg_di_page_region_blocks($contents, $count, $lookup, $opts = array())
     for ($i = 0; $i < (int)$count; $i++) {
         $res = pg_di_common_region_tree(isset($contents[$i]) ? $contents[$i] : '', $lookup, $opts);
         $out['blocks'][] = $res['tree']['children'][0];
-        $notes = $res['warnings'];
-        if ($res['php'] === 'whole') {
-            $notes[] = lang('Its PHP could not be cut into separate blocks, so the region is one PHP block that prints it as before.');
-        }
-        if (($res['php'] === 'blocks' || $res['php'] === 'whole') && !empty($opts['hosted'])) {
-            $notes[] = lang('A hosted site runs no PHP written in the designer: its PHP blocks print nothing.');
-        }
-        foreach ($notes as $note) {
+        foreach ($res['warnings'] as $note) {
             $out['warnings'][] = lang(array('string' => 'Page region {var:1}', 'vars' => array($i + 1))) . ': ' . $note;
         }
     }
@@ -582,6 +626,5 @@ function pg_page_region_blocks($page_id, $count)
         $hit = db_item("SELECT cregion_designer_type FROM cregion WHERE cregion_name = '" . e($inner) . "' LIMIT 1");
         return array('regionType' => (is_array($hit) && $hit['cregion_designer_type'] === 'yes') ? 'designer' : 'common');
     };
-    return pg_di_page_region_blocks($contents, $count, $lookup,
-        array('php' => defined('PHP_REGIONS') && PHP_REGIONS, 'hosted' => pg_hosted()));
+    return pg_di_page_region_blocks($contents, $count, $lookup);
 }
