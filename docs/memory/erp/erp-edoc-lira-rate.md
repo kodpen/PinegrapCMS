@@ -13,7 +13,7 @@ description: The lira rate on a Paraşüt or İşbaşı invoice of a shop whose 
 ## Of which day, and what when none is recorded?
 - Architect (2027-01-01): the day is the invoice's `exchange_rate_date`, else `issue_date`; the recorded rate is of that day or at most seven days before. Without one the document is refused before any request leaves, in a sentence that says the lira has to be among the shop's currencies.
 - The source is the site's feeds or a rate typed by hand on Store > Currencies (Edit Currency or the list's quick edit), the only screens where one is entered. Never the Central Bank: [[erp-money-and-currency]].
-- A typed rate is dated today, and typing the same figure again writes no row. So a lira rate kept with "Keep my rate" and unchanged for over seven days is refused until another figure is typed (read, not tried).
+- A typed rate is dated today, the same figure typed again too. A lira rate kept with "Keep my rate" and not saved again for over seven days is refused until the shop saves it as today's: [[currency-keep-my-rate]] (tried on a sandbox, 2027-01-01).
 
 ## What is written down?
 - One Site Log line for a sending with a rate: the document, the service, the rate, the day the lira's rate is of. `erp_edoc_log` keeps the body's first 500 characters only.

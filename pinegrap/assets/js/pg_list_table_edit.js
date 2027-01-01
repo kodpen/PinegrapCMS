@@ -650,6 +650,16 @@
             });
         }
 
+        // The stored value written once more: the browser fires no change for
+        // it, so leaving the field saves it here.
+        if (def.again) {
+            control.addEventListener('focusout', function () {
+                if (cell.pgQuick && cell.pgQuickTyped && !quickChanged(def.type, control.value, cell.getAttribute('data-pg-edit-value') || '')) {
+                    self.quickSave(cell);
+                }
+            });
+        }
+
         control.addEventListener('keydown', function (event) {
             self.fieldKey(cell, event);
         });
@@ -1046,7 +1056,8 @@
     };
 
     /**
-     * A field saved when it holds a new value. A save while the cell's last
+     * A field saved when it holds a new value, or one written again in a
+     * column where that says something (def.again: a rate that is today's). A save while the cell's last
      * one is still on its way waits for it.
      */
     D.quickSave = function (cell) {
@@ -1071,7 +1082,7 @@
         var stored = cell.getAttribute('data-pg-edit-value') || '';
         var value = quickValue(quick.def.type, quick.control.value);
 
-        if (!quickChanged(quick.def.type, quick.control.value, stored)) {
+        if (!quickChanged(quick.def.type, quick.control.value, stored) && !(quick.def.again && cell.pgQuickTyped)) {
             this.fieldNote(cell, '');
             return;
         }

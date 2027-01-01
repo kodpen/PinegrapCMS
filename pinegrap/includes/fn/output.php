@@ -1886,6 +1886,8 @@ function pg_list_sort_menu($url, $columns, $levels, $default, $query = array(), 
  *   'label'    the column's heading, for the input's name and the messages
  *   'max'      the longest text, or the highest number
  *   'min'      the lowest number (integer; 0 when not given)
+ *   'again'    the stored value written once more is sent too, for a screen
+ *              where that says something (a rate that is today's)
  *   'empty'    an integer or an amount may be left empty, which reads as ''
  *   'required' a text may not be left empty; a multiselect needs one choice
  *   'options'  value => label for 'select' and 'multiselect', in the order
@@ -1940,6 +1942,12 @@ function pg_list_edit_table($url, $columns)
             if (isset($column[$key])) {
                 $entry[$key] = (int) $column[$key];
             }
+        }
+
+        // The stored value written once more is sent too (a rate that is
+        // today's again); elsewhere it is no change.
+        if (!empty($column['again'])) {
+            $entry['again'] = true;
         }
 
         // The marks a box of a finer price is written out with

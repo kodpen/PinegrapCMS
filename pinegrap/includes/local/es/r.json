@@ -118,6 +118,7 @@
     "Rate of the account's tax zone (the store's when the account has no address); the product has no rate of its own.": "Tasa de la zona fiscal de la cuenta (la de la tienda cuando la cuenta no tiene dirección); el producto no tiene tasa propia.",
     "Rate of the buyer's tax zone (the store's when the account has no address); the product has no rate of its own.": "Tasa de la zona fiscal del comprador (la de la tienda cuando la cuenta no tiene dirección); el producto no tiene tasa propia.",
     "Rate of the order": "Tasa del pedido",
+    "Rate of {var:1}.": "Tipo de cambio del {var:1}.",
     "Rate over the last 7 days": "Tasa de los últimos 7 días",
     "Rate the exhibition": "Valore la exposición",
     "Rate this episode": "Valore este episodio",

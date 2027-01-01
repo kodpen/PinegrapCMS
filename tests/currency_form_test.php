@@ -199,7 +199,7 @@ function test_currency_form_says_the_next_update_replaces_the_rate()
 	pg_assert_contains("' . \$rate_help . ' ' . \$rate_kept_help . '", $source, 'under the rate box');
 }
 
-function pg_test_currency_form_drawn(array $fields, $locked_base = false, $keep_rate = true)
+function pg_test_currency_form_drawn(array $fields, $locked_base = false, $keep_rate = true, $rate_day = null)
 {
 	require_once PG_FUNCTIONS_DIR . '/liveform.class.php';
 
@@ -209,7 +209,7 @@ function pg_test_currency_form_drawn(array $fields, $locked_base = false, $keep_
 		$form->assign_field_value($name, $value);
 	}
 
-	$html = pg_currency_form_cards($form, $locked_base, $keep_rate);
+	$html = pg_currency_form_cards($form, $locked_base, $keep_rate, $rate_day);
 	$form->remove_form();
 
 	return $html;
@@ -232,4 +232,39 @@ function test_currency_form_keep_rate_switch()
 	$before = pg_test_currency_form_drawn($fields, false, false);
 	pg_assert_true(strpos($before, 'id="keep_rate"') === false, 'no switch before its column is there');
 	pg_assert_contains('<span id="exchange_rate_replaced">', $before);
+}
+
+// Edit Currency says of which day the stored rate is and offers to make it
+// today's; the create screen, the base and a site without the history do not.
+function test_currency_form_rate_today_switch()
+{
+	foreach (array('DATE_FORMAT' => 'day_month', 'TIME_FORMAT' => 'twenty_four_hours') as $name => $value) {
+		if (!defined($name)) {
+			define($name, $value);
+		}
+	}
+
+	$fields = array('name' => 'Lira', 'code' => 'TRY', 'exchange_rate' => '40', 'base' => '0', 'keep_rate' => '1');
+	$html = pg_test_currency_form_drawn($fields, false, true, '2026-12-01');
+
+	pg_assert_contains('id="rate_today"', $html);
+	pg_assert_contains(h(lang(array('string' => 'Rate of {var:1}.', 'vars' => array(prepare_form_data_for_output('2026-12-01', 'date', false))))), $html, 'the day the rate is of');
+	pg_assert_true(preg_match('/<input[^>]*id="rate_today"[^>]*checked/', $html) === 0, 'off when the page opens');
+
+	pg_assert_true(strpos(pg_test_currency_form_drawn($fields), 'id="rate_today"') === false, 'no history, no switch');
+	pg_assert_true(strpos(pg_test_currency_form_drawn(array('base' => '1') + $fields, true, true, '2026-12-01'), 'id="rate_today"') === false, 'the base is always 1');
+	pg_assert_contains('id="rate_today"', pg_test_currency_form_drawn($fields, false, true, ''), 'no day recorded yet: it can be made today\'s');
+}
+
+// An untouched rate is left out of the save, unless it is said to be today's.
+function test_currency_form_rate_today_is_written()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php';
+
+	$row = array('exchange_rate' => '40.00000000', 'base' => '0', 'keep_rate' => '1');
+	$opened = pg_form_opened_text($row, pg_currency_form_opened_kinds());
+	$values = array('name' => 'Lira', 'base' => 0, 'code' => 'TRY', 'symbol' => '', 'exchange_rate' => '40.00000000', 'keep_rate' => 1, 'rate_today' => 0);
+
+	pg_assert_true(in_array('exchange_rate', pg_currency_form_kept($opened, $values), true), 'another field saved');
+	pg_assert_false(in_array('exchange_rate', pg_currency_form_kept($opened, array('rate_today' => 1) + $values), true), 'said to be today\'s');
 }
