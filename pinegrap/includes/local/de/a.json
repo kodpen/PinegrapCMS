@@ -7385,6 +7385,8 @@
     "All notes": "Alle Notizen",
     "All occasions": "Alle Anlässe",
     "All of Orbit, in one hand.": "Das ganze Orbit, in einer Hand.",
+    "All of the payment goes back, but the order stays: gift cards or store credit still pay for what is left of it. To end the rest later, record a return or cancel the order.": "Die gesamte Zahlung geht zurück, aber die Bestellung bleibt bestehen: Geschenkkarten oder Shop-Guthaben bezahlen noch, was davon übrig ist. Um den Rest später abzuschließen, erfassen Sie eine Rücksendung oder stornieren Sie die Bestellung.",
+    "All of the payment was given back and the order stays: gift cards or store credit paid {var:1} that is not returned. To end the order, record a return or cancel it.": "Die gesamte Zahlung wurde zurückgegeben und die Bestellung bleibt bestehen: {var:1}, bezahlt mit Geschenkkarten oder Shop-Guthaben, sind nicht zurückgegeben. Um die Bestellung abzuschließen, erfassen Sie eine Rücksendung oder stornieren Sie sie.",
     "All of them": "Alle",
     "All of them approve": "Alle geben frei",
     "All of them are from the last {var:1} days; a shorter period makes the table smaller.": "Alle stammen aus den letzten {var:1} Tagen; ein kürzerer Zeitraum macht die Tabelle kleiner.",

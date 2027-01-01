@@ -155,10 +155,12 @@ function process_order_cancellation($order_id, $reason, $admin, $user, $void, $a
 	return array('status' => $already ? 'already' : 'success');
 }
 function pg_order_money_step($order_id) { return 1; }
+function pg_order_gift_card_owed($order_id) { return db::$card_owed; }
 function pg_order_refund_lines_part_refusal($source, $quantities) { return ''; }
 function pg_order_refund_erp_on() { return true; }
 function pg_order_refund_lines_load() {}
 function pg_order_refund_lines($order_id) { return pg_order_refund_source($order_id, array()); }
+function pg_order_refund_lines_read($order_id) { return array('charged' => db_items("SELECT id, quantity, 100 AS price FROM order_items WHERE order_id = " . (int) $order_id)); }
 function pg_refund_elsewhere($order_id, $cents) { return array('amount' => 0); }
 function pg_refund_elsewhere_asks($elsewhere, $said) { return false; }
 
@@ -187,9 +189,9 @@ function pg_payment_call($driver, $call, $with)
 // The order's own lines, a unit at its price; -1 is the shipping.
 function pg_order_refund_source($order_id, $user)
 {
-	$lines = db_items("SELECT id, product_id FROM order_items WHERE order_id = " . (int) $order_id . " ORDER BY id");
+	$lines = db_items("SELECT id, product_id, 1 AS remaining_qty, 100 AS line_total FROM order_items WHERE order_id = " . (int) $order_id . " ORDER BY id");
 
-	return array('source' => 'order', 'invoice_id' => 0, 'left_out' => array(), 'lines' => array_merge($lines, array(array('id' => -1, 'product_id' => 0))));
+	return array('source' => 'order', 'invoice_id' => 0, 'left_out' => array(), 'lines' => array_merge($lines, array(array('id' => -1, 'product_id' => 0, 'remaining_qty' => 1, 'line_total' => 0))));
 }
 
 function erp_order_refund_amount($source, $quantities)

@@ -182,6 +182,26 @@ $out[] = ws_order_refund_write($who, 7, array())["error"]; $GLOBALS["holds"]["ec
 	pg_assert_same('', $out[7], 'without the right nothing is said of the money');
 }
 
+// The plan says whether the order is cancelled, and the card names the lines
+// gift cards paid for, which go too: their money does not go back with it.
+function test_workspace_change_order_refund_beside_gift_cards()
+{
+	$ran = pg_test_order_refund_scene('$who = $me + $GLOBALS["holds"]; $GLOBALS["cards_owed"] = 5000;
+$out = array(ws_order_documents_warning($who, "refund", 7, array())); $GLOBALS["goods_left"] = true; $out[] = ws_order_documents_warning($who, "refund", 7, array());
+$GLOBALS["booking"] = array("asks" => true, "facts" => array()); propose(array($here, $refund)); $out[] = card(); $GLOBALS["goods_left"] = false; propose(array($here, $refund)); $out[] = card(); return $out;');
+
+	if ($ran === null) {
+		return;
+	}
+
+	$out = $ran['out'];
+	pg_assert_contains('The order is cancelled too, with the lines gift cards or store credit paid for.', $out[0]);
+	pg_assert_false(strpos($out[0], 'full amount') !== false, 'not all of it goes back');
+	pg_assert_false(strpos($out[1], 'cancelled') !== false, 'goods the cards pay for stay, and the order with them');
+	pg_assert_false(array_key_exists('cancel_booking', $out[2]));
+	pg_assert_same(true, $out[3]['cancel_booking'] ?? null);
+}
+
 // Two people, each with a card of their own, at the same moment.
 function test_workspace_change_order_refund_two_people_send_it_once()
 {

@@ -1937,6 +1937,7 @@
     "Only when a submitted form is updated": "Seulement quand un formulaire envoyé est mis à jour",
     "Only when the contact of the form has agreed to marketing e-mail.": "Seulement quand le contact du formulaire a accepté l’e-mail marketing.",
     "Only when the message cannot be queued; a message WhatsApp reports as failed later sends no e-mail.": "Seulement quand le message ne peut pas être mis en file ; un message que WhatsApp signale plus tard en échec n’envoie pas d’e-mail.",
+    "Only when the refund cancels the order.": "Seulement si le remboursement annule la commande.",
     "Only when the whole amount goes back, which cancels the order.": "Seulement si la totalité est rendue, ce qui annule la commande.",
     "Only when there is a value": "Seulement quand il y a une valeur",
     "Only when you ask for a company.": "Seulement si vous demandez pour une entreprise.",

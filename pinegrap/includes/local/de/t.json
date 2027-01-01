@@ -8295,6 +8295,7 @@
     "The order is billed to this account, not to the contact's own, so a different number may be right.": "Die Bestellung wird diesem Konto in Rechnung gestellt, nicht dem eigenen des Kontakts, daher kann eine andere Nummer richtig sein.",
     "The order is billed to {var:1}, and another active account has the same tax number: {var:2}. The two stay apart; nothing is merged by itself.": "Die Bestellung wird {var:1} berechnet, und ein anderes aktives Konto hat dieselbe Steuernummer: {var:2}. Die beiden bleiben getrennt; nichts wird von selbst zusammengeführt.",
     "The order is cancelled": "Die Bestellung ist storniert",
+    "The order is cancelled too, with the lines gift cards or store credit paid for. What they paid is then still to be returned.": "Die Bestellung wird ebenfalls storniert, auch die mit Geschenkkarten oder Shop-Guthaben bezahlten Positionen. Was damit bezahlt wurde, ist dann noch zurückzugeben.",
     "The order is cancelled, so its proofs are closed.": "Die Bestellung ist storniert, daher sind ihre Korrekturabzüge geschlossen.",
     "The order is cancelled.": "Die Bestellung ist storniert.",
     "The order is complete. You may only delete incomplete orders.": "Die Bestellung ist abgeschlossen. Sie können nur unvollständige Bestellungen löschen.",

@@ -289,9 +289,11 @@ function pg_order_refund_mail_send(array $order, $cents, array $lines = array(),
  * @param bool   $tell    the switch is on
  * @param string $message the sentence as typed
  * @param bool   $invalid the sentence was refused
+ * @param bool   $cards   gift cards or store credit paid a part, so all of
+ *                        the payment money does not always cancel the order
  * @return string HTML
  */
-function pg_order_refund_mail_fields($to, $refusal, $tell = true, $message = '', $invalid = false)
+function pg_order_refund_mail_fields($to, $refusal, $tell = true, $message = '', $invalid = false, $cards = false)
 {
     if ($refusal !== '') {
         return '<p class="form-text fg-secondary mt-3 mb-0" id="refund_mail_none"><i class="bi bi-envelope-slash me-1" aria-hidden="true"></i>' . h($refusal) . '</p>';
@@ -299,7 +301,9 @@ function pg_order_refund_mail_fields($to, $refusal, $tell = true, $message = '',
 
     $to = array(trim((string) $to));
     $line = pg_order_refund_cancel_mails()
-        ? lang(array('string' => 'Goes to {var:1}. A refund of all that is left cancels the order, and the cancellation e-mail goes instead.', 'vars' => $to))
+        ? ($cards
+            ? lang(array('string' => 'Goes to {var:1}. If the refund cancels the order, the cancellation e-mail goes instead.', 'vars' => $to))
+            : lang(array('string' => 'Goes to {var:1}. A refund of all that is left cancels the order, and the cancellation e-mail goes instead.', 'vars' => $to)))
         : lang(array('string' => 'Goes to {var:1}.', 'vars' => $to));
 
     return '<div class="pg-card-inner mt-3"><div class="pg-card-inner-row">

@@ -110,7 +110,8 @@ function ws_order_refund_left($order)
  * @param array $order  orders row
  * @param array $values
  * @return array ready, left, cents, code and error (pg_order_refund_plan()),
- *               by_lines, whole (the order is cancelled with it), service,
+ *               by_lines, whole (pg_order_refund_cancels()), cards (gift
+ *               cards or store credit paid a part that is not back), service,
  *               ask
  */
 function ws_order_refund_facts($viewer, $order, $values)
@@ -125,7 +126,8 @@ function ws_order_refund_facts($viewer, $order, $values)
         'code'     => $plan['ok'] ? '' : (string) $plan['code'],
         'error'    => (string) $plan['error'],
         'by_lines' => isset($ask['quantities']),
-        'whole'    => ($plan['cents'] > 0) && (((int) round((float) ($order['refunded_amount'] ?? 0)) + $plan['cents']) >= (int) $order['total']),
+        'whole'    => !empty($plan['cancels']),
+        'cards'    => pg_order_gift_card_owed((int) $order['id']) > 0,
         'service'  => ($plan['driver'] !== '') ? pg_payment_provider_label($plan['driver']) : '',
         'ask'      => $ask,
     );
@@ -149,7 +151,9 @@ function ws_order_refund_warning($viewer, $read, $values)
     $texts = array(lang(array('string' => '{var:1} is sent back through {var:2}, which took the payment.', 'vars' => array(ws_order_money_out($read['state']['order'], $read['facts']['cents']), $read['facts']['service']))));
 
     if ($read['facts']['whole']) {
-        $texts[] = lang('The full amount goes back, so the order is cancelled too.');
+        $texts[] = $read['facts']['cards']
+            ? lang('The order is cancelled too, with the lines gift cards or store credit paid for. What they paid is then still to be returned.')
+            : lang('The full amount goes back, so the order is cancelled too.');
         $texts[] = ws_order_booking_warning($viewer, $id, $values);
     } elseif (!$read['facts']['by_lines']) {
         $texts[] = pg_order_refund_amount_text($id);
