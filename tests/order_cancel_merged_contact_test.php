@@ -111,6 +111,80 @@ function test_order_cancel_merged_contact_a_merge_nobody_wrote_down_is_as_before
 	));
 }
 
+// The counter sale's own line says whom it gave its points and folder to; its
+// membership days went to the contact.
+function test_order_cancel_counter_sale_by_its_own_line()
+{
+	order_cancel_merged_contact_same(array(
+		'given_line'           => array('action' => 'rights_given', 'entity_type' => 'order', 'entity_id' => '6', 'label' => '106', 'after_json' => '{"rights_user_id":"0"}'),
+		'given_nobody'         => array(array(0, 'update', true), array(500, 100, 60), array(500, 100, 90)),
+		'given_nobody_refund'  => array(500, 100, 60),
+		'given_account'        => array(array(1, 'update', true), array(400, 70, 60), array(500, 100, 90)),
+		'given_account_refund' => array(400, 70, 60),
+	));
+}
+
+function test_order_cancel_counter_sale_account_changed_since()
+{
+	order_cancel_merged_contact_same(array(
+		'given_other'   => array(array(500, 100, 60), array(50, 20), array(500, 100, 90), array(150, 50)),
+		'given_deleted' => 0,
+	));
+}
+
+function test_order_cancel_counter_sale_line_opened_later()
+{
+	order_cancel_merged_contact_same(array(
+		'given_opened'        => array(500, 70, 60),
+		'given_opened_unsaid' => array(500, 70, 60),
+		'given_paid'          => array(60),
+	));
+}
+
+function test_order_cancel_counter_sale_holds_nothing_open_it_did_not_give()
+{
+	order_cancel_merged_contact_same(array(
+		'given_courses' => array(array('9'), array()),
+		'given_beside'  => array(400, 70, 90),
+	));
+}
+
+function test_order_cancel_counter_sale_merged_after_it()
+{
+	order_cancel_merged_contact_same(array(
+		'given_merged'         => array(array(500, 100, 90), array(500, 100, 90)),
+		'given_merged_account' => array(array(400, 70, 90), array(500, 100, 90)),
+	));
+}
+
+function test_order_rights_given_lines_of_the_trail()
+{
+	pg_assert_same(array('user_id' => null, 'lines' => array()), pg_order_rights_given_read(array()), 'no line');
+	pg_assert_same(array('user_id' => null, 'lines' => array(3 => 7)), pg_order_rights_given_read(array('{"rights_user_id":"7","rights_lines":"3"}')), 'the sale\'s own line is gone');
+	pg_assert_same(array('user_id' => 0, 'lines' => array(3 => 7, 4 => 7)), pg_order_rights_given_read(array('{"rights_user_id":"0"}', 'broken', '{"rights_user_id":"7","rights_lines":"3,4"}')));
+	pg_assert_same(array('user_id' => 5, 'lines' => array()), pg_order_rights_given_read(array('{"rights_user_id":"0"}', '{"rights_user_id":"7","rights_lines":"3"}', '{"rights_user_id":5}')), 'a later sale of the number');
+
+	$given = array('user_id' => 0, 'lines' => array(3 => 7));
+	pg_assert_same(7, pg_order_line_given_user_id(array('order_item_id' => '3', 'access_from' => '2027-01-05'), $given));
+	pg_assert_same(0, pg_order_line_given_user_id(array('order_item_id' => '4', 'access_from' => null), $given));
+	pg_assert_same(null, pg_order_line_given_user_id(array('order_item_id' => '5', 'access_from' => '2027-01-05'), $given), 'opened later, not written down');
+}
+
+function test_order_rights_given_sql_and_which_sales_write()
+{
+	pg_assert_same('', pg_order_rights_given_out_sql(array(4 => array('user_id' => null, 'lines' => array())), "'7'"));
+	pg_assert_same(" AND NOT ((orders.id IN (5, 8))) AND NOT ((orders.id IN (6)) AND ('7' NOT IN (7, 9)))", pg_order_rights_given_out_sql(array(
+		5 => array('user_id' => 0, 'lines' => array()),
+		6 => array('user_id' => 9, 'lines' => array(3 => 7)),
+		8 => array('user_id' => 0, 'lines' => array()),
+	), "'7'"));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
+	pg_assert_same(false, pg_local_order_gives_rights(array(array('grant_private_access' => '0', 'private_folder' => '20')), 0));
+	pg_assert_same(false, pg_local_order_gives_rights(array(array('grant_private_access' => '1', 'private_folder' => '0')), 0), 'a start page alone');
+	pg_assert_same(true, pg_local_order_gives_rights(array(array('grant_private_access' => '1', 'private_folder' => '20')), 0));
+	pg_assert_same(true, pg_local_order_gives_rights(array(), 5));
+}
+
 function test_order_cancel_merged_contact_whose_membership_stayed()
 {
 	pg_assert_same(false, pg_contact_merged_membership_stayed(array('merged_ids' => '2'), null), 'the line names no membership');

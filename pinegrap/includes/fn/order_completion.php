@@ -3311,17 +3311,19 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
  * holds: the line's quantity less what refunded returns gave back. Lines
  * saved for later are left out, and so are those sold on pre-order that have
  * not opened yet (pg_preorder_files_open()): they gave nothing so far. Goods
- * sent again gave nothing either, nor did a counter sale that came to its
- * customer with a contact merge (pg_order_came_with_merge()).
+ * sent again gave nothing either, nor did a counter sale to a contact that had
+ * no account then (pg_order_lines_given()).
  *
  * @param int $order_id
  * @return array rows: order_item_id, quantity (still held), grant_private_access,
  *               private_folder, private_days, send_to_page, profile_ended
- *               (its recurring profile ended and took the access back)
+ *               (its recurring profile ended and took the access back),
+ *               given_user_id (pg_order_lines_by_account() reads it)
  */
 function pg_order_folder_access_lines($order_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
     $order_id = (int) $order_id;
 
     $lines = db_items(
@@ -3349,11 +3351,7 @@ function pg_order_folder_access_lines($order_id)
         return array();
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
-    $merged = pg_order_came_with_merge($order_id);
-    $lines = pg_order_merged_lines_given($lines, !empty($merged['local']) ? $merged : null);
-
-    return pg_order_folder_access_held($lines, pg_credit_points_order_refunded($order_id)['returned']);
+    return pg_order_folder_access_held(pg_order_lines_given($order_id, $lines), pg_credit_points_order_refunded($order_id)['returned']);
 }
 
 /**
@@ -3475,22 +3473,26 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
                 AND (products.recurring_profile_disabled_revoke_private_access = '1'))" . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY orders.order_date ASC, order_items.id ASC");
     $returned = array();
-    $merged = array();
     $bought = array();
+
+    $orders = array();
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
 
     foreach (is_array($lines) ? pg_subscription_folder_access_running_lines($lines) : array() as $line) {
+        $orders[(int) $line['order_id']][] = $line;
+    }
+
+    // Of a counter sale only the lines that gave this account something.
+    foreach ($orders as $id => $own) {
+        $orders[$id] = pg_order_lines_by_account(pg_order_lines_given($id, $own), $user_id)[(int) $user_id] ?? array();
+    }
+
+    foreach (($orders === array()) ? array() : array_merge(...array_values($orders)) as $line) {
         $id = (int) $line['order_id'];
 
         if (!isset($returned[$id])) {
             $returned[$id] = pg_credit_points_order_refunded($id)['returned'];
-            $merged[$id] = pg_order_came_with_merge($id);
-        }
-
-        // Of a sale that came with a merge only what opened after it.
-        if (!empty($merged[$id]['local']) && !pg_order_merged_lines_given(array($line), $merged[$id])) {
-            continue;
         }
 
         $held = pg_order_folder_access_held(array($line), $returned[$id]);
@@ -3586,27 +3588,55 @@ function pg_order_folder_access_back(array $lines, $user_id, $except_order_id = 
 }
 
 /**
- * Takes back the folder access of an order's lines from its customer
+ * The same for the lines of a whole order, each from the account that was
+ * given it: what the order's boxes say before the press. Writes nothing.
+ *
+ * @param array $lines           pg_order_folder_access_lines()
+ * @param int   $user_id         pg_order_rights_user_id(), for the lines that
+ *                               name no account
+ * @param int   $except_order_id as pg_order_folder_access_back()
+ * @return array as pg_order_folder_access_back(); a folder two accounts were
+ *               given stands once
+ */
+function pg_order_folder_access_back_all(array $lines, $user_id, $except_order_id = 0)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+    $changes = array();
+
+    foreach (pg_order_lines_by_account($lines, $user_id) as $account => $own) {
+        $changes += pg_order_folder_access_back($own, $account, $except_order_id);
+    }
+
+    return $changes;
+}
+
+/**
+ * Takes back the folder access of an order's lines from whom it was given to
  * (pg_order_folder_access_back()).
  *
- * @param array $lines           as pg_order_folder_access_back()
- * @param int   $user_id
+ * @param array $lines           pg_order_folder_access_lines()
+ * @param int   $user_id         pg_order_rights_user_id(), for the lines that
+ *                               name no account
  * @param int   $except_order_id
  * @return int the access rows changed or removed
  */
 function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_id = 0)
 {
-    $changes = pg_order_folder_access_back($lines, $user_id, $except_order_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+    $count = 0;
 
-    foreach ($changes as $folder => $change) {
-        $where = "(aclfolder_user = '" . (int) $user_id . "') AND (aclfolder_folder = '" . (int) $folder . "')";
+    foreach (pg_order_lines_by_account($lines, $user_id) as $account => $own) {
+        foreach (pg_order_folder_access_back($own, $account, $except_order_id) as $folder => $change) {
+            $where = "(aclfolder_user = '" . $account . "') AND (aclfolder_folder = '" . (int) $folder . "')";
 
-        db(($change['action'] === 'delete')
-            ? "DELETE FROM aclfolder WHERE $where"
-            : "UPDATE aclfolder SET expiration_date = '" . e($change['expiration_date']) . "' WHERE $where");
+            db(($change['action'] === 'delete')
+                ? "DELETE FROM aclfolder WHERE $where"
+                : "UPDATE aclfolder SET expiration_date = '" . e($change['expiration_date']) . "' WHERE $where");
+            $count++;
+        }
     }
 
-    return count($changes);
+    return $count;
 }
 
 /**
@@ -3689,18 +3719,21 @@ function pg_order_folder_access_restored(array $order)
     $user_id = pg_order_rights_user_id($order);
     $granted = 0;
 
-    if ($user_id <= 0) {
-        return 0;
-    }
-
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
 
     foreach (pg_subscription_folder_access_running_lines(pg_order_folder_access_lines($order['id']), $order['id']) as $line) {
-        if (((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0) || !empty($line['profile_ended'])) {
+        $account = (int) ($line['given_user_id'] ?? $user_id);
+
+        // The account of that day may be deleted since.
+        if (($account !== $user_id) && ((int) db_value("SELECT user_id FROM user WHERE user_id = '" . $account . "'") !== $account)) {
             continue;
         }
 
-        pg_order_complete_line_folder_access(array('send_to_page' => 0) + $line, $user_id);
+        if (($account <= 0) || ((int) $line['quantity'] <= 0) || ((int) $line['private_folder'] <= 0) || !empty($line['profile_ended'])) {
+            continue;
+        }
+
+        pg_order_complete_line_folder_access(array('send_to_page' => 0) + $line, $account);
         $granted++;
     }
 
@@ -3748,16 +3781,15 @@ function pg_order_folder_access_return_lines(array $lines, array $quantities)
 function pg_order_folder_access_lines_refunded($order_id, array $quantities, $by_return = true)
 {
     $order = db_item("SELECT id, user_id, status, order_number FROM orders WHERE id = '" . (int) $order_id . "'");
-    $user_id = is_array($order) ? pg_order_rights_user_id($order) : 0;
 
-    if (($user_id <= 0) || in_array((string) $order['status'], array('incomplete', 'cancelled'), true)) {
+    if (!is_array($order) || in_array((string) $order['status'], array('incomplete', 'cancelled'), true)) {
         return 0;
     }
 
     $lines = pg_order_folder_access_return_lines(pg_order_folder_access_lines($order['id']), $quantities);
     // The refund is recorded already, so the order's own lines
     // tell what it keeps, beside the customer's other orders.
-    $changed = pg_order_folder_access_take_back($lines, $user_id);
+    $changed = pg_order_folder_access_take_back($lines, pg_order_rights_user_id($order));
 
     if ($changed > 0) {
         log_activity(pg_log_lang(array(
@@ -5669,7 +5701,7 @@ function pg_order_rights_orders_sql($user_id)
  * account of the contact holds, but no goods sent again, which gave nothing.
  * It dates a course and holds up the end of a folder access the account has;
  * it shows no order (pg_order_rights_orders_sql()). Nor a counter sale that
- * came with a contact merge (pg_order_merged_out_sql()).
+ * is known to have given the account nothing (pg_order_merged_out_sql()).
  *
  * @param int $user_id
  * @return string
@@ -5682,7 +5714,7 @@ function pg_order_given_orders_sql($user_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
 
-    return '(' . pg_order_account_orders_sql($user_id, $contact_id) . pg_order_gave_sql() . pg_order_merged_out_sql(array($contact_id)) . ')';
+    return '(' . pg_order_account_orders_sql($user_id, $contact_id) . pg_order_gave_sql() . pg_order_merged_out_sql(array($contact_id), "'" . (int) $user_id . "'") . ')';
 }
 
 /**

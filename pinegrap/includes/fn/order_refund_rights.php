@@ -436,8 +436,8 @@ function pg_order_refund_gave($order_id)
         return false;
     }
 
-    if (pg_order_rights_user_id($order) > 0) {
-        foreach (pg_order_folder_access_lines($order_id) as $line) {
+    foreach (pg_order_lines_by_account(pg_order_folder_access_lines($order_id), pg_order_rights_user_id($order)) as $lines) {
+        foreach ($lines as $line) {
             if (((int) $line['quantity'] > 0) && ((int) $line['private_folder'] > 0)) {
                 return true;
             }
@@ -574,7 +574,7 @@ function pg_order_refund_back_texts($order_id, $source, array $quantities, $reco
     pg_credit_points_units_asked($order_id, $units);
 
     try {
-        $folders = pg_order_folder_access_back(
+        $folders = pg_order_folder_access_back_all(
             pg_order_folder_access_return_lines(pg_order_folder_access_lines($order_id), $units),
             pg_order_rights_user_id($order));
         $membership = pg_order_membership_back($order_id, $units);

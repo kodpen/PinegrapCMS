@@ -106,7 +106,7 @@ function pg_order_item_preorder_ready() { return true; }
 // mysqli asks the stand-in; the modules are all here, so none is loaded again.
 $code = '';
 
-foreach (array('audit', 'contact_number_since', 'contacts', 'contact_merge_move', 'contact_merged_orders', 'contact_account', 'privacy_old_numbers', 'privacy_people', 'order_follow_counts', 'order_completion', 'store_credit_points', 'preorder', 'preorder_access', 'order_access_paid', 'order_membership_back', 'order_refund_rights', 'event_tickets', 'courses', 'courses_admin') as $module) {
+foreach (array('audit', 'contact_number_since', 'contacts', 'contact_merge_move', 'order_rights_given', 'contact_merged_orders', 'contact_account', 'privacy_old_numbers', 'privacy_people', 'order_follow_counts', 'order_completion', 'store_credit_points', 'preorder', 'preorder_access', 'order_access_paid', 'order_membership_back', 'order_refund_rights', 'event_tickets', 'courses', 'courses_admin') as $module) {
 	$path = PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 	$code .= is_file($path) ? preg_replace('/^<\?php/', '', str_replace("\r", '', (string) file_get_contents($path))) . "\n" : '';
 }
@@ -228,7 +228,7 @@ function box($id)
 {
 	$order = db_item("SELECT * FROM orders WHERE id = " . (int) $id);
 
-	return array(count(pg_order_folder_access_back(pg_order_folder_access_lines($id), pg_order_rights_user_id($order), $id)), pg_order_membership_back($id)['action'], pg_order_refund_gave($id));
+	return array(count(pg_order_folder_access_back_all(pg_order_folder_access_lines($id), pg_order_rights_user_id($order), $id)), pg_order_membership_back($id)['action'], pg_order_refund_gave($id));
 }
 
 $out = array();
@@ -322,11 +322,85 @@ foreach (array('three_own' => 60, 'three_other' => 200) as $name => $other) {
 // Whose sales date a course.
 shop();
 merge(30, array(2));
-$sources = pg_course_first_orders_sources('7', true, pg_order_merged_out_sql(array(30)));
+$sources = pg_course_first_orders_sources('7', true, pg_order_merged_out_sql(array(30), 'user.user_id'));
 $out['courses'] = array(
 	db_values('SELECT id FROM orders WHERE ' . pg_order_given_orders_sql(7)),
 	db_values('SELECT orders.id FROM orders ' . $sources[1]['join'] . ' WHERE ' . $sources[1]['where']),
 	db_values('SELECT id FROM orders WHERE ' . pg_order_rights_orders_sql(7)),
 );
+
+// A counter sale by what its own line of the trail says: to contact 30, whose
+// account 7 was linked to it after the sale, unless the story says else.
+function sale($given, array $set = array())
+{
+	shop(array('status' => 'incomplete'));
+	order(6, 30, $set + array('type' => 'local', 'user_id' => 1, 'at' => -10));
+	pg_order_rights_given_record(db_item('SELECT * FROM orders WHERE id = 6'), $given);
+}
+
+sale(0);
+$out['given_line'] = db_item("SELECT action, entity_type, entity_id, label, after_json FROM audit_log");
+$out['given_nobody'] = array(box(6), cancel(6), restore(6));
+sale(0);
+$out['given_nobody_refund'] = refund(6);
+sale(7);
+$out['given_account'] = array(box(6), cancel(6), restore(6));
+sale(7);
+$out['given_account_refund'] = refund(6);
+
+// The account of the sale is another one than the contact has now, 7.
+function other() { return array((int) db_value('SELECT user_reward_points FROM user WHERE user_id = 8'), days_left(db_value('SELECT expiration_date FROM aclfolder WHERE aclfolder_user = 8'))); }
+
+sale(8);
+db('INSERT INTO user VALUES (8, 31, 150)');
+db_q('INSERT INTO aclfolder VALUES (8, 20, 1, ?)', array(day(50)));
+$out['given_other'] = array(cancel(6), other(), restore(6), other());
+
+// That account is deleted before the restore.
+sale(8);
+db('INSERT INTO user VALUES (8, 31, 150)');
+db_q('INSERT INTO aclfolder VALUES (8, 20, 1, ?)', array(day(50)));
+cancel(6);
+db('DELETE FROM user WHERE user_id = 8');
+db('DELETE FROM aclfolder WHERE aclfolder_user = 8');
+restore(6);
+$out['given_deleted'] = (int) db_value('SELECT COUNT(*) FROM aclfolder WHERE aclfolder_user = 8');
+
+// The line waited and opened once the contact had its account: the points
+// were of the sale, the folder is of that day. Without that line, as before.
+foreach (array('given_opened' => true, 'given_opened_unsaid' => false) as $name => $said) {
+	sale(0, array('access_from' => day(-5)));
+
+	if ($said) {
+		pg_order_rights_given_record(db_item('SELECT * FROM orders WHERE id = 6'), 7, array(60));
+	}
+
+	$out[$name] = cancel(6);
+}
+
+// Opened by the payment itself.
+sale(0, array('access_from' => PG_ACCESS_WAITS_PAYMENT));
+$out['given_paid'] = pg_order_paid_access_folder_lines(array(
+	array('order_item_id' => '60', 'grant_private_access' => '1', 'preorder_waits' => '0'),
+	array('order_item_id' => '61', 'grant_private_access' => '1', 'preorder_waits' => '1'),
+	array('order_item_id' => '62', 'grant_private_access' => '0', 'preorder_waits' => '0')));
+
+// The sale gave nobody anything and holds nothing open for another order.
+sale(0, array('quantity' => 10));
+order(9, 0, array('type' => 'site', 'user_id' => 7, 'at' => -1));
+$sources = pg_course_first_orders_sources('7', true, pg_order_merged_out_sql(array(30), 'user.user_id'));
+$out['given_courses'] = array(
+	db_values('SELECT id FROM orders WHERE ' . pg_order_given_orders_sql(7)),
+	db_values('SELECT orders.id FROM orders ' . $sources[1]['join'] . ' WHERE ' . $sources[1]['where'] . " AND status = 'complete'"),
+);
+$out['given_beside'] = cancel(9);
+
+// A merge after the sale: whom the sale names comes first.
+foreach (array('given_merged' => 0, 'given_merged_account' => 7) as $name => $account) {
+	shop();
+	pg_order_rights_given_record(db_item('SELECT * FROM orders WHERE id = 5'), $account);
+	merge(30, array(2));
+	$out[$name] = array(cancel(5), restore(5));
+}
 
 echo '@@RESULT@@' . json_encode($out);

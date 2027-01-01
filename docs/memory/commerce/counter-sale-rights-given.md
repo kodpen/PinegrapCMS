@@ -1,7 +1,7 @@
 ---
 name: counter-sale-rights-given
 description: Which account a counter sale gave its points and folder access to, or nobody: the rights_given line in the audit trail, its one reader, and what a cancel, a refund and a restore do by it (#24068)
-module: contact_merged_orders
+module: order_rights_given
 ---
 
 ## Whose points and folder does a cancelled counter sale take back?

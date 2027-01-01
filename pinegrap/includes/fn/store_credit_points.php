@@ -882,8 +882,9 @@ function pg_credit_points_of_cancel(array $lines, array $counts, array $notes, $
 }
 
 /**
- * Whether an order is a counter sale that came to its customer with a contact
- * merge: it was made to a contact without an account and gave nobody points.
+ * Whether an order is a counter sale to a contact without an account, which
+ * gave nobody points: the sale's line of the trail says so
+ * (pg_order_rights_given()), or it came to its customer with a contact merge.
  *
  * @param int $order_id
  * @return bool
@@ -891,8 +892,9 @@ function pg_credit_points_of_cancel(array $lines, array $counts, array $notes, $
 function pg_credit_points_merged($order_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+    $given = pg_order_rights_given($order_id)['user_id'];
 
-    return !empty(pg_order_came_with_merge($order_id)['local']);
+    return ($given !== null) ? ($given === 0) : !empty(pg_order_came_with_merge($order_id)['local']);
 }
 
 /**
@@ -901,7 +903,7 @@ function pg_credit_points_merged($order_id)
  * (pg_credit_points_of_cancel()), and records on the order what it took
  * (pg_credit_points_record_note()). While that record is open nothing is
  * taken again. A cart (never completed) and a guest order gave none, nor did
- * a counter sale that came with a contact merge.
+ * a counter sale to a contact without an account.
  *
  * @param array $order  id, user_id, status (before the cancellation),
  *                      order_number
@@ -911,9 +913,11 @@ function pg_credit_points_order_cancelled(array $order)
 {
     $none = array('points' => 0, 'value' => 0, 'total' => 0, 'held' => 0);
 
-    // The account the points went to: a counter sale's buyer, not its
-    // operator (pg_order_rights_user_id()).
-    $user_id = ((ECOMMERCE_REWARD_PROGRAM == true) && ((string) ($order['status'] ?? '') !== 'incomplete')) ? pg_order_rights_user_id($order) : 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
+
+    // The account the points went to: a counter sale's buyer of that day, not
+    // its operator (pg_order_given_user_id()).
+    $user_id = ((ECOMMERCE_REWARD_PROGRAM == true) && ((string) ($order['status'] ?? '') !== 'incomplete')) ? pg_order_given_user_id($order) : 0;
 
     if (($user_id <= 0) || pg_credit_points_merged($order['id'])) {
         return $none;
