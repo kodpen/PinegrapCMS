@@ -863,6 +863,7 @@
     "Depending on the page's access control, these pages can be found using the built-in site search feature.": "Je nach Zugriffssteuerung der Seite können diese Seiten über die integrierte Website-Suche gefunden werden.",
     "Deploy the rule, wait a minute, then press Check through Cloudflare here.": "Stellen Sie die Regel bereit, warten Sie eine Minute und klicken Sie dann hier auf Über Cloudflare prüfen.",
     "Deposit": "Anzahlung",
+    "Deposit (of a booking)": "Anzahlung",
     "Deposit Card": "Anzahlungskarte",
     "Deposit awaiting refund": "Anzahlung wartet auf Erstattung",
     "Deposit from": "Anzahlung ab",
