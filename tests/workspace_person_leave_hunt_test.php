@@ -116,3 +116,24 @@ function test_person_leave_hunt_line_goes_with_what_the_person_did()
 
 	pg_assert_same(array(3), array_keys($out['lines'] ?? array()), 'a save that changes nothing leaves the line');
 }
+
+// Two changes before the line was read: "(was …)" names the days the reader
+// last knew, not those of a line that was replaced unseen.
+function test_person_leave_hunt_was_names_days_the_reader_knew()
+{
+	$out = person_leave_hunt_test_inbox('
+		$first = $state(1, "2027-01-11", "2027-01-15"); $second = $state(1, "2027-01-11", "2027-01-13"); $third = $state(1, "2027-01-12", "2027-01-14");
+		$tell(3, $first, $second); $tell(3, $second, $third);
+		$seen = $lines[1]; $tell(3, $third, $state(1, "2027-01-12", "2027-01-14", "Dentist"));
+		$title = $lines[1]; $tell(3, $state(1, "2027-01-12", "2027-01-14", "Dentist"), $first);
+		$lines = array(1 => $seen, 2 => $title, 3 => $lines[1]);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_false(isset($out['error']), $out['error'] ?? '');
+	pg_assert_same(array('2027-01-11', '2027-01-15'), $out['lines'][1][1]['was'] ?? null, 'moved twice');
+	pg_assert_same(array('2027-01-11', '2027-01-15'), $out['lines'][2][1]['was'] ?? null, 'and its title changed after that');
+	pg_assert_same(array(array('2027-01-11', '2027-01-15'), false), array($out['lines'][3][1]['days'], isset($out['lines'][3][1]['was'])), 'back to the days the reader knew');
+}
