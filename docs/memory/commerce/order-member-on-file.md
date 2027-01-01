@@ -10,7 +10,7 @@ module: order_member_on_file
 
 ## When does the notice stand?
 - The order is complete or exported and still holds membership days (`pg_order_membership_sold()`): not after a cancel or when every unit came back.
-- Another contact has the billing address (`pg_email_address_sql()`), the billing name (`pg_person_name_same()`: capitals, accents, spaces, the order of the names and a second name are no difference) and a member number of its own. A contact with the same member number is renewed together and is not named.
+- Another contact has the billing address, for a counter sale, which keeps none, the address of the customer's own contact (`pg_order_member_on_file_address()`, #24166) (`pg_email_address_sql()`), the billing name (`pg_person_name_same()`: capitals, accents, spaces, the order of the names and a second name are no difference) and a member number of its own. A contact with the same member number is renewed together and is not named.
 - It goes when the contacts are merged, when the order's contact has no member number any more, and when both have the same one.
 - Only contacts the viewer may open count (`pg_can_open_contact()`); without the right to contacts nothing is said.
 

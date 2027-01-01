@@ -1159,14 +1159,21 @@ function pg_privacy_request_people_kept($request_id)
 }
 
 /**
- * Whether the ticks sent are the ones whose records were shown.
+ * Whether the ticks sent are the ones whose records were shown. An erasure
+ * under way goes on with the ticks it began with: its screen draws none that
+ * could be compared.
  *
  * @param int   $request_id
  * @param array $choice      pg_privacy_people_input()
+ * @param bool  $begun       whether the request's erasure is under way
  * @return bool
  */
-function pg_privacy_request_people_same($request_id, array $choice)
+function pg_privacy_request_people_same($request_id, array $choice, $begun = false)
 {
+    if ($begun) {
+        return true;
+    }
+
     $plain = function (array $one) {
         $people = array_map('strval', is_array($one['people'] ?? null) ? $one['people'] : array());
         sort($people);
