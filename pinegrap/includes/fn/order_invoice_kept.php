@@ -44,14 +44,18 @@ function pg_order_invoice_kept($order_id, array $user)
         return null;
     }
 
-    $invoice = db_item("SELECT erp_invoices.full_number, erp_invoices.order_id
+    $invoice = db_item("SELECT erp_invoices.full_number
         FROM orders
         INNER JOIN erp_invoices ON erp_invoices.id = orders.erp_invoice_id
         WHERE (orders.id = '" . (int) $order_id . "') AND (erp_invoices.status NOT IN ('draft', 'cancelled'))");
 
-    return (is_array($invoice) && ((string) $invoice['full_number'] !== ''))
-        ? array('number' => (string) $invoice['full_number'], 'shared' => ((int) $invoice['order_id'] === 0))
-        : null;
+    if (!is_array($invoice) || ((string) $invoice['full_number'] === '')) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_orders.php');
+
+    return array('number' => (string) $invoice['full_number'], 'shared' => (erp_order_shared_invoice($order_id) !== null));
 }
 
 /**
