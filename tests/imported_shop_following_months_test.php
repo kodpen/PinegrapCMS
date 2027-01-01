@@ -180,3 +180,19 @@ function test_imported_shop_check_says_how_prices_are_read()
     pg_assert_same('', pg_import_price_tax_sentence(false, true), 'no tax');
 }
 
+// ---- A comment's writer asks for erasure ----
+
+function test_imported_shop_erasure_names_the_comments_without_an_address()
+{
+    $tables = array(
+        'comments'     => array(array('id' => 1, 'name' => 'Vera', 'created_user_id' => 0, 'remote_actor' => ''), array('id' => 2, 'name' => 'Written here', 'created_user_id' => 0, 'remote_actor' => '')),
+        'import_items' => array(array('id' => 1, 'import_id' => 5, 'kind' => 'comment', 'item_id' => 1, 'source_key' => 'old:comment:9')),
+    );
+    $nameless = privacy_copied_texts_test_run(array('scope' => array('plain_emails' => array('vera@old.example'), 'emails' => array('vera@old.example')), 'tables' => $tables));
+
+    pg_assert_same(1, $nameless['left1']['imported_comments']['rows'] ?? 0, 'with no name on file the imported comments are to be looked at');
+    pg_assert_contains('view_comments.php', $nameless['html1'], 'with a link to the list');
+
+    $named = privacy_copied_texts_test_run(array('scope' => array(), 'titles' => array('Vera Visitor'), 'tables' => $tables));
+    pg_assert_false(isset($named['left1']['imported_comments']), 'a name is looked for by itself');
+}
