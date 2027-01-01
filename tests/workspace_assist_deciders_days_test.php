@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
@@ -105,4 +106,82 @@ echo json_encode(array($yes(11), $yes(13)));');
 		pg_assert_same(array(true, '', true), $ran[0] ?? $ran, 'it waits for Cem and Dana');
 		pg_assert_same(array(false, 'Somebody has already decided about this proposal.', false), $ran[1], 'closed meanwhile');
 	}
+}
+
+// What only the person the flow runs for lacks is said of that person, not of
+// who approves; where they approve themselves it is said to them.
+function test_workspace_assist_deciders_days_refusal_names_who_it_is_about()
+{
+	$ran = workspace_assist_deciders_days_test_run(array('ws_assist_decide_refused'), '
+function ws_change_reader_scopes() { return null; }
+function ws_change_values_read($viewer, $change) { return true; }
+$said = function ($viewer, $error) { return ws_assist_decide_refused(array("id" => $viewer), $GLOBALS["job"], array(), array("ok" => false, "error" => $error))["error"]; };
+echo json_encode(array($said(6, "You cannot post in that channel."), $said(6, "You may not change a record of this kind."), $said(6, "Your account can read the ERP but not change anything in it."),
+	$said(5, "You cannot post in that channel."), $said(6, "Somebody has already decided about this proposal."), $said(6, "The record is gone.")));');
+
+	if ($ran !== null) {
+		pg_assert_same(array('The person the flow runs for cannot write in the channel.', 'The person the flow runs for may not change this record.', 'The person the flow runs for may not change this record.',
+			'You cannot post in that channel.', 'Somebody has already decided about this proposal.', 'The record is gone.'), $ran);
+	}
+
+	// The API keeps its answer for a missing right.
+	$refused = pg_test_function_source('ws_api_change_refused');
+	pg_assert_contains("lang('The person the flow runs for cannot write in the channel.')", $refused);
+	pg_assert_contains("lang('The person the flow runs for may not change this record.')", $refused);
+}
+
+// A proposal nobody can have written while the person the flow runs for is
+// gone, or may not write it, offers no Approve and says why; it can still be
+// set aside.
+function test_workspace_assist_deciders_days_card_says_who_stands_in_the_way()
+{
+	$ran = workspace_assist_deciders_days_test_run(array('ws_assist_decide_routed', 'ws_assist_approvals_of', 'ws_assist_approvals_need', 'ws_assist_approvals_label', 'ws_assist_decide_entries', 'ws_assist_decide_actor_refusal'), '
+function db_items($sql) { return array(array("id" => 11, "chain_id" => 0, "record_type" => "contact", "record_id" => 1), array("id" => 12, "chain_id" => 0, "record_type" => "contact", "record_id" => 2)); }
+function ws_assist_decider_may($viewer, $job, $settings, $change, $decision) { return $viewer["id"] !== 8; }
+function ws_change_types() { return array("contact" => array("right" => "")); }
+function ws_change_allowed($viewer, $type, $id) { return ($viewer["id"] !== 5) || ($id !== $GLOBALS["shut"]); }
+$shut = 0;
+$look = function ($reader = 6) { $out = array(); foreach (ws_assist_decide_entries(array("id" => $reader), $GLOBALS["job"], array(11 => array(), 12 => array("record_gone" => true))) as $entry) { $out[] = array($entry["can_apply"], $entry["can_dismiss"], $entry["held"]); } return $out; };
+$out = array("fine" => $look());
+$gone = array(5); $out["gone"] = $look(); $out["gone, a reader"] = $look(8); $gone = array();
+$left = array(5); $out["left the channel"] = $look(); $left = array();
+$shut = 1; $out["no right"] = $look();
+echo json_encode($out);');
+
+	if ($ran !== null) {
+		pg_assert_same(array(array(true, true, ''), array(false, true, '')), $ran['fine'] ?? $ran, 'a record that is gone says so itself');
+		pg_assert_same(array(false, true, 'The person the flow runs for is gone.'), $ran['gone'][0]);
+		pg_assert_same(array(false, false, 'The person the flow runs for is gone.'), $ran['gone, a reader'][0]);
+		pg_assert_same(array(false, true, 'The person the flow runs for cannot write in the channel.'), $ran['left the channel'][0]);
+		pg_assert_same(array(false, true, 'The person the flow runs for may not change this record.'), $ran['no right'][0]);
+	}
+
+	$change = array('id' => 7, 'status' => 'pending', 'error' => '');
+	$row = ws_assist_card_change_row('waiting', 'Page', 'page', $change, array('can_apply' => false, 'can_dismiss' => true, 'held' => 'The person the flow runs for is gone.'), false);
+	pg_assert_same(array('diff', 'dismiss'), $row['buttons']);
+	pg_assert_same('The person the flow runs for is gone.', $row['line']);
+}
+
+// Such a row, and one whose record is gone, waits for no other person.
+function test_workspace_assist_deciders_days_foot_counts_who_else_is_waited_for()
+{
+	$job = array('id' => 1, 'status' => 'waiting', 'outcome' => '', 'mode' => 'one', 'config' => '{}', 'log' => '', 'created_at' => 1000, 'started_at' => 1000, 'finished_at' => 0, 'decide_until' => 0);
+	$others = function ($second, $decides = true) use ($job) {
+		$changes = array();
+		$entries = array();
+
+		foreach (array(101 => array('can_apply' => $decides), 102 => $second) as $id => $entry) {
+			$changes[] = array('id' => $id, 'record_type' => 'page', 'record_id' => $id, 'status' => 'pending', 'error' => '');
+			$entries[$id] = $entry + array('id' => $id, 'type_label' => 'Page', 'status' => 'pending', 'can_apply' => false, 'can_dismiss' => $decides, 'blocked' => 'The record is gone.');
+		}
+
+		$reader = array('told' => true, 'sees' => array('page' => true), 'may_stop' => true, 'run_url' => '', 'actor' => 'Ada', 'stopped_by' => '', 'waits_for' => 'Bo, Cem');
+
+		return ws_assist_card_data($job, array(), $changes, $entries, $reader, 2000)['foot']['others'];
+	};
+
+	pg_assert_same('1 of them wait for another person.', $others(array()), 'approved already');
+	pg_assert_same('', $others(array('record_gone' => true)));
+	pg_assert_same('', $others(array('held' => 'The person the flow runs for is gone.')));
+	pg_assert_same('Waiting for Bo, Cem to decide.', $others(array('record_gone' => true), false), 'who decides nothing');
 }

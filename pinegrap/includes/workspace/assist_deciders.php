@@ -683,8 +683,9 @@ function ws_assist_decide_close($job)
 
 /**
  * The card's entries of a job's changes for a reader, as the box decides:
- * the buttons only for a decider (Approve not twice), and the approvals a
- * row still waits for.
+ * the buttons only for a decider (Approve not twice, nor where the person the
+ * job runs for cannot have it written: held says why), and the approvals a row
+ * still waits for.
  *
  * @param array $viewer
  * @param array $job
@@ -710,13 +711,18 @@ function ws_assist_decide_entries($viewer, $job, $entries)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+    $actor = $rows ? ws_ai_viewer((int) $job['actor_id']) : null;
+
     foreach ($entries as $id => $entry) {
         if (!isset($rows[(int) $id])) {
             continue;
         }
 
+        // A record that is gone says so on its row.
+        $entry['held'] = empty($entry['record_gone']) ? ws_assist_decide_actor_refusal($actor, $job, $rows[(int) $id]) : '';
         $approvals = ws_assist_approvals_of($lines, (int) $id);
-        $entry['can_apply'] = empty($entry['record_gone']) && ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'apply') && !in_array((int) $viewer['id'], $approvals, true);
+        $entry['can_apply'] = empty($entry['record_gone']) && ($entry['held'] === '') && ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'apply') && !in_array((int) $viewer['id'], $approvals, true);
         $entry['can_dismiss'] = ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'dismiss');
         $entry['no_right'] = false;
         $entry['approvals'] = ws_assist_approvals_label(count($approvals), $need, array_map('ws_person_name', $approvals), $settings['partial'] === 'none');

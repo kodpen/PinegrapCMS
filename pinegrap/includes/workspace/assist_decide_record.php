@@ -32,6 +32,20 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_assist_decide_refused($viewer, $job, $change, $result)
 {
+    // The change is checked and written as the person the job runs for: a
+    // right missing there is not the approver's.
+    if (empty($result['ok']) && ((int) $viewer['id'] !== (int) $job['actor_id'])) {
+        $theirs = array(
+            lang('You cannot post in that channel.') => lang('The person the flow runs for cannot write in the channel.'),
+            lang('You may not change a record of this kind.') => lang('The person the flow runs for may not change this record.'),
+            lang('Your account can read the ERP but not change anything in it.') => lang('The person the flow runs for may not change this record.'),
+        );
+
+        if (isset($theirs[(string) $result['error']])) {
+            return array('error' => $theirs[(string) $result['error']]) + $result;
+        }
+    }
+
     if (!empty($result['ok']) || !empty($result['tick']) || in_array((string) $result['error'], array(
         lang('Somebody has already decided about this proposal.'),
         lang('You may not change a record of this kind.'),
@@ -92,6 +106,39 @@ function ws_assist_decide_laid($viewer, $change)
     ws_assist_deciding(false);
 
     return ws_assist_decide_refused($viewer, $job, $change, $laid);
+}
+
+/**
+ * Why no approval can have a change of a job written now, whoever gives it:
+ * the person the job runs for is gone, no longer writes in the channel or may
+ * not change the record. '' where nothing of that stands in the way.
+ *
+ * @param array|null $actor  ws_ai_viewer() of the person the job runs for
+ * @param array      $job
+ * @param array      $change ws_ai_changes row, pending
+ * @return string
+ */
+function ws_assist_decide_actor_refusal($actor, $job, $change)
+{
+    // The Site keeper's own rights are asked as it writes.
+    if (ws_keeper_job_is($job)) {
+        return '';
+    }
+
+    if (!$actor) {
+        return lang('The person the flow runs for is gone.');
+    }
+
+    $channel = ws_channel((int) $job['channel_id']);
+
+    if (!$channel || !ws_can_post_channel($actor, $channel)) {
+        return lang('The person the flow runs for cannot write in the channel.');
+    }
+
+    $type = (string) $change['record_type'];
+
+    return (isset(ws_change_types()[$type]) && !ws_change_allowed($actor, $type, (int) $change['record_id']))
+        ? lang('The person the flow runs for may not change this record.') : '';
 }
 
 /**
