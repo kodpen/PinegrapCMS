@@ -3874,7 +3874,7 @@
     "{var:1}%": "{var:1} %",
     "{var:1}% a month": "{var:1} % par mois",
     "{var:1}% full": "rempli à {var:1} %",
-    "{var:1}% left": "{var:1} % restants",
+    "{var:1}% left": "{var:1}\\u00A0% restants",
     "{var:1}% matched. Read {var:2}.": "Correspondance à {var:1} %. Lu {var:2}.",
     "{var:1}% of leads became customers": "{var:1} % des prospects sont devenus clients",
     "{var:1}% of left carts": "{var:1} % des paniers abandonnés",

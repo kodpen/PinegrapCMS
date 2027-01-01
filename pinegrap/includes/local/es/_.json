@@ -3874,7 +3874,7 @@
     "{var:1}%": "{var:1}%",
     "{var:1}% a month": "{var:1}% al mes",
     "{var:1}% full": "{var:1}% ocupado",
-    "{var:1}% left": "Queda el {var:1} %",
+    "{var:1}% left": "Queda el {var:1}%",
     "{var:1}% matched. Read {var:2}.": "{var:1}% de coincidencia. Leído el {var:2}.",
     "{var:1}% of leads became customers": "El {var:1}% de los clientes potenciales se convirtió en cliente",
     "{var:1}% of left carts": "{var:1}% de los carritos abandonados",
