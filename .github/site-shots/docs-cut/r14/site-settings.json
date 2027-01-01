@@ -1,0 +1,21 @@
+{
+"slug": "site-settings",
+"meta": "m",
+"ops": [
+{
+"op": "text",
+"old": ", with the return period and who pays the way back.",
+"new": ", with the return period and who pays the way back. What you send in exchange for a return is delivered free; <strong>Charge the delivery of an exchange order</strong> makes it cost what the checkout charges."
+},
+{
+"op": "row-after",
+"text": "Show product images in tables",
+"html": "<table><tbody><tr><td data-cell=\"Field\"><span><strong>Low in stock at</strong></span></td><td data-cell=\"Description\"><span>The number of pieces at which a product counts as low. A product with a minimum of its own in the ERP goes by that in the panel; \"Last 3 left\" in the shop goes by this number alone. Empty means no product is low by itself. When <code>config.php</code> sets the number, the box only shows it.</span></td></tr><tr><td data-cell=\"Field\"><span><strong>Free products can be ordered on their own</strong></span></td><td data-cell=\"Description\">Lets a product whose own price is 0, such as a sample, be shipped without a paid product beside it. The delivery is still charged. Something an offer gives free still needs a paid product.</td></tr></tbody></table>"
+},
+{
+"op": "row-after",
+"text": "Content security policy",
+"html": "<table><tbody><tr><td data-cell=\"Field\"><span><strong>Public System Info page</strong></span></td><td data-cell=\"Description\"><span>Lets anybody open the System Info page with the server, its software versions and PHP's settings. Keep it off: those details help an attacker, and the <a href=\"/security\">Security Scan</a> reports it as critical while it is on. Off, only a signed-in Administrator opens it.</span></td></tr></tbody></table>"
+}
+]
+}
