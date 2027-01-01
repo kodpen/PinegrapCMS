@@ -3840,6 +3840,8 @@
     "Not applied: {var:1}": "Uygulanamadı: {var:1}",
     "Not approved": "Onaylanmadı",
     "Not asked for": "İstenmiyor",
+    "Not asked for, because one text fetches {var:1} pictures at most.": "İstenmedi, çünkü bir metin için en fazla {var:1} resim alınır.",
+    "Not asked for, because {var:1} pictures of this text failed before.": "İstenmedi, çünkü bu metnin {var:1} resmi daha önce alınamadı.",
     "Not asked yet": "Henüz sorulmadı",
     "Not assigned": "Atanmamış",
     "Not at all": "Tekrarlanmaz",

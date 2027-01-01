@@ -90,7 +90,7 @@ function test_import_report_cap()
 	$report = pg_import_report_add(array(), 'made', $item, '');
 	pg_assert_same(array(), $report['lines'], 'made not listed');
 
-	$noted = pg_import_report_add(array(), 'made', $item, 'Kept at the old address: x');
+	$noted = pg_import_report_add(array(), 'made', $item, 'Pictures that stay: 1');
 	pg_assert_same('made', $noted['lines'][0]['result'], 'made with a note listed');
 
 	$report = pg_import_report_add($report, 'failed', $item, 'No title');

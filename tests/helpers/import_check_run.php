@@ -56,7 +56,7 @@ foreach (array(
     'files (id INTEGER PRIMARY KEY, name)',
     'user (user_id INTEGER PRIMARY KEY, user_role INTEGER, user_contact INTEGER)',
     'style (style_id INTEGER PRIMARY KEY, style_layout)',
-    'page (page_id INTEGER PRIMARY KEY, page_name, comments INTEGER)',
+    'page (page_id INTEGER PRIMARY KEY, page_name, comments INTEGER, page_tree_json)',
     'shared_components (id INTEGER PRIMARY KEY, system_region_config)',
 ) as $table) {
     $pdo->exec('CREATE TABLE ' . $table);
@@ -144,6 +144,8 @@ function pg_comment_record_state($page_id, $form_page_id, $form_id) { return 'pa
 function pg_record_revisions_forget($form_id) {}
 function generate_form_reference_code() { return 'R'; }
 function check_if_pretty_urls_are_enabled($page_id) { return false; }
+function convert_bytes_to_string($bytes, $decimals = 0) { return $bytes . ' B'; }
+function pg_format_number($amount, $decimals = 2) { return number_format((float) $amount, (int) $decimals, '.', ','); }
 function pg_import_column_lengths($rows) { return array(); }
 
 // The reader: the kept file is a JSON list of items.
@@ -174,16 +176,45 @@ pg_test_load('fn/importers.php', array(
     "return is_file(\$file) ? \$file : '';" => 'return ' . var_export(__FILE__, true) . ';',
     "if (is_file(\$file)) {\n        require_once(\$file);" => "if (is_file(\$file) && !function_exists('pg_import_write_' . \$kind)) {\n        require_once(\$file);",
 ));
-// No address is asked: the addresses that would be are listed.
+// No address is asked: the addresses that would be are listed. One of
+// good.test is brought in, and takes its time.
 $asked = array();
-pg_test_load('import/media.php', array('function pg_import_media_download(' => 'function pg_test_whole_download('));
+pg_test_load('import/media.php', array(
+    'function pg_import_media_download(' => 'function pg_test_whole_download(',
+    'function pg_import_media_get(' => 'function pg_test_whole_get(',
+    "require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');" => '',
+));
 function pg_import_media_download($import, $url, $options)
 {
     global $asked;
     $asked[] = $url;
 
+    if (strpos($url, 'https://good.test/') === 0) {
+        usleep(50000);
+        $name = basename($url);
+        db("INSERT INTO files (name) VALUES ('" . $name . "')");
+
+        return array('ok' => true, 'id' => insert_id(), 'name' => $name, 'reason' => '', 'again' => false);
+    }
+
     return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => 'asked', 'again' => false);
 }
+// The other site's answer to the whole download: a picture of 5 MB, cut at
+// the cap it is asked with. PHP itself takes uploads of 2 MB.
+function pg_import_media_get($url, $temp, $max)
+{
+    $size = 5 * 1048576;
+    file_put_contents($temp, "\x89PNG\r\n\x1A\n" . str_repeat("\0", min($size, $max)));
+
+    return array('ok' => $size <= $max, 'status' => 200, 'received' => min($size, $max), 'capped' => $size > $max, 'content_type' => 'image/png');
+}
+function pg_upload_limits() { return array('file_max' => 2 * 1048576); }
+function pg_explorer_disk_has_room($bytes) { return $GLOBALS['room']; }
+function pg_photo_location_memory($size) {}
+function pg_ini_bytes($value) { return $GLOBALS['memory']; }
+function pg_file_store_upload($path, $name, $size, $options) { return array('ok' => true, 'file' => array('id' => 1, 'name' => $name)); }
+$GLOBALS['room'] = true;
+$GLOBALS['memory'] = 0;
 pg_test_load('import/write_record.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/import/item_page.php');
 pg_test_load('import/write_comment.php');
@@ -358,6 +389,56 @@ try {
     $out['files_out']['asked'] = $asked;
     $out['files_out']['body'] = (string) db_value("SELECT data FROM form_data WHERE form_field_id = 12 ORDER BY form_id DESC LIMIT 1");
     $out['files_out']['notes'] = (string) (pg_import_get($number)['report']['lines'][0]['reason'] ?? '');
+
+    // ---- A post with more pictures than one step brings in ----
+    $pictures = function ($addresses) {
+        return implode('', array_map(function ($address) { return '<img src="' . $address . '">'; }, $addresses));
+    };
+    $run_steps = function ($addresses) use (&$number, &$asked, $post, $pictures) {
+        $id = ++$number;
+        $asked = array();
+        db("INSERT INTO imports VALUES ($id, 'wordpress', 'x.xml', 'uploaded', '', '', '', '', 1, 1, 0, 0)");
+        file_put_contents(pg_import_source_path($id, 'x.xml'), json_encode(array($post($id, array('body' => $pictures($addresses))), $post($id . 'b'))));
+        register_shutdown_function(function () use ($id) {
+            @unlink(pg_import_source_path($id, 'x.xml'));
+            @unlink(pg_import_cursor_path($id));
+            @unlink(pg_import_mark_path($id));
+        });
+        pg_import_start($id, array('form' => 5, 'title' => 1, 'body' => 12));
+        $steps = 0;
+        $records = (int) db_value("SELECT COUNT(*) FROM forms");
+
+        do {
+            $run = pg_import_run($id, 1);
+            $steps++;
+        } while (($run['status'] === 'running') && ($steps < 20));
+
+        return array(
+            'status' => $run['status'], 'steps' => $steps, 'position' => $run['position'], 'asked' => $asked,
+            'records' => (int) db_value("SELECT COUNT(*) FROM forms") - $records,
+            'body' => (string) db_value("SELECT data FROM form_data WHERE form_field_id = 12 ORDER BY form_id DESC LIMIT 1"),
+            'lines' => array_column(pg_import_get($id)['report']['lines'], 'reason'),
+        );
+    };
+    $good = array_map(function ($i) { return 'https://good.test/p' . $i . '.jpg'; }, range(1, 30));
+    $out['many'] = $run_steps($good);
+    $out['some_dead'] = $run_steps(array_merge(array('https://dead.test/1.jpg'), array_map(function ($i) { return 'https://good.test/q' . $i . '.jpg'; }, range(1, 30)), array('https://dead.test/2.jpg')));
+    $out['all_dead'] = $run_steps(array_map(function ($i) { return 'https://dead.test/' . $i . '.jpg'; }, range(1, 30)));
+    $asked = array();
+    $product = pg_import_media_localize(array('id' => 1, 'mapping' => array()), array(1), $pictures(array_map(function ($i) { return 'https://dead.test/' . $i . '.jpg'; }, range(1, 30))));
+    $out['product'] = array('asked' => count($asked), 'left' => count($product['notes']), 'last' => end($product['notes']));
+
+    // ---- A picture larger than PHP takes as an upload ----
+    $import = array('id' => $number, 'user_id' => 1, 'mapping' => array('file_folder' => 1));
+    db("CREATE TABLE folder (folder_id INTEGER, folder_parent INTEGER)");
+    $pdo->exec("ALTER TABLE files ADD COLUMN user");
+    $download = function () use ($import) { return pg_test_whole_download($import, 'https://old.test/large.png', array()); };
+    $out['large'] = $download();
+    $room = false;
+    $out['large_no_room'] = $download();
+    $room = true;
+    $memory = 1048576;
+    $out['large_no_memory'] = $download();
 } catch (\Throwable $error) {
     $out = array('error' => $error->getMessage() . ' ' . basename($error->getFile()) . ':' . $error->getLine());
 }

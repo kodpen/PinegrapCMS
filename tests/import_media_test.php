@@ -192,3 +192,26 @@ function test_import_page_unwrite_answer()
 	pg_assert_same(array('kept' => 'contact'), pg_import_page_unwrite_answer(array('status' => 'error', 'message' => 'Has submissions'), 'contact'), 'refused');
 	pg_assert_same(true, pg_import_page_unwrite_answer(null, 'gone'), 'no answer');
 }
+
+// The report's line of a record: how many, why, and which, never cut inside
+// an address.
+function test_import_media_notes_line()
+{
+	pg_assert_same('', pg_import_media_notes_line(array()), 'nothing stayed');
+
+	$line = pg_import_media_notes_line(array('https://old.example/a.jpg' => 'Gone.', 'https://old.example/b.jpg' => 'Too large.', 'https://old.example/c.jpg' => 'Gone.'));
+	pg_assert_contains(': 3.', $line, 'how many');
+	pg_assert_contains("\nGone.\nhttps://old.example/a.jpg\nhttps://old.example/c.jpg\nToo large.\nhttps://old.example/b.jpg", $line, 'each reason once');
+
+	$notes = array();
+
+	for ($i = 100; $i < 140; $i++) {
+		$notes['https://old.example/wp-content/uploads/2024/05/a-long-name-of-a-picture-' . $i . '.jpg'] = 'Gone.';
+	}
+
+	$line = pg_import_media_notes_line($notes);
+	pg_assert_true(mb_strlen($line) <= PG_IMPORT_REASON_LENGTH, 'the report holds it whole');
+	pg_assert_contains(': 40.', $line, 'all are counted');
+	pg_assert_same(1, preg_match('/\.jpg\n[^ ]+ (\d+) [^ ]+\.$/u', $line, $rest), 'the rest as a number');
+	pg_assert_same(40, substr_count($line, 'https://') + (int) $rest[1], 'none is lost');
+}
