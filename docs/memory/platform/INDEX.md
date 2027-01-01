@@ -234,6 +234,7 @@
 - gd-image-destroy.md: Freeing a GD image: pg_image_destroy() calls imagedestroy() only below PHP 8.0, since it does nothing from 8.0 on and PHP 8.5 deprecates it (#1669)
 - gd-webp-read.md: Reading WebP with GD: bundled GD ends the request on an animated or cut-short WebP before PHP 8.2 and decodes the first frame on 8.6; pg_image_webp_gd_readable(), pg_image_from_string()
 - general-job-failed-query.md: A failed query in one part of the general job (job.php) is thrown, so the parts behind it run; what is given back (transaction, locks), and why a lost database connection still ends the run (#20994)
+- general-job-interval.md: How often the general job (job.php) really comes: measured from its last ten runs, said on the Scheduled jobs card; no step of it may wait for a fixed minute of the clock
 - general-job-parts.md: The general job (job.php) runs in guarded parts; a stop names part and error on System Status, log and alert; a stopped general job weighs in the System Status figure
 - get-file-attachment-cache.md: get_file.php sends a submitted-form or comment attachment Cache-Control private in any folder (#7667); a list view whose item view page is gone grants nothing through it (#7668)
 - get-file-byte-ranges.md: Range/206 in get_file.php and the external API from one copy (includes/http_range.php): what is answered 206, 416 or 200, If-Range by Last-Modified, which send paths take no range

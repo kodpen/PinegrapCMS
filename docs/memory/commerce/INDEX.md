@@ -1621,6 +1621,7 @@
 - summer-camp-hunt.md: Bug hunt of a summer camp (2026-12-25): one-week turns as events, two children in one order, a waiting list, reminders, a late bus, erasure of a parent; fixed, read clean, left [decision: decisions-made-schema-110.md]
 - supplier-feed-character-set.md: Which character set a supplier feed is read in: mark, the form's choice, UTF-8, the Content-Type (ISO-8859-1 is not believed), the guess; made UTF-8 once per pull
 - supplier-feed-cost-api.md: Supplier feeds (SF6, #11121, F11 and F14): the feed's buy price as an order line's cost, the stock plan's supplier from the feed's ERP account, and the three API routes [decision: decisions-made-schema-48.md]
+- supplier-feed-draft-pictures.md: Pictures of a supplier feed's drafts: how large one may be (64 MB, not PHP's upload limit), what is asked of disk and memory, where a refused one is told, whether a later pull fetches it
 - supplier-feed-drafts-hunt.md: The bug hunt in supplier feed drafts (2026-12-06, #13875): match again before drafting, a set made in part, a failed draft after a cut, a trailing separator; what is left
 - supplier-feed-drafts.md: Supplier feed drafts (SF4, F8): records no product matched become switched-off products with pictures, description, brand and group; one model code is one variant set; the spool files; Drafts go into
 - supplier-feed-price-card.md: Supplier feed screens (SF3b): price rule and rules by category or brand, test pull prices and Floor pill, Held prices, Pull now, Pull history, the product's "Price from the feed" [decision: here]
