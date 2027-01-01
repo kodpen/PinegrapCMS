@@ -882,7 +882,8 @@ function pg_eo_item_layout_values($item, $event = array())
  * @param array $items  the widget's items (pg_cart_row_flags())
  * @param array $totals cents: 'discount', 'tax', 'shipping', 'gift_card',
  *                      'total'; 'offer_code' (whether its box is shown),
- *                      'currency_code' (the visitor's)
+ *                      'currency_code' (the visitor's), 'tax_number'
+ *                      (pg_vat_tax_boxes_offered())
  * @return array flag => bool
  */
 function pg_eo_layout_flags($items, $totals)
@@ -900,6 +901,7 @@ function pg_eo_layout_flags($items, $totals)
         'has_subtotal_line'         => ($cents('discount') + $cents('tax') + $cents('shipping') + $cents('gift_card')) > 0,
         // A line paid again later needs a method at a total of 0 too.
         'has_payment'               => $cents('total') > 0 || $paid_again,
+        'asks_tax_number'           => !empty($totals['tax_number']),
     ) + $cart;
     return $_eo_vis_ctx;
 }

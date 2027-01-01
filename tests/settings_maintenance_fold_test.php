@@ -115,12 +115,12 @@ function test_settings_maintenance_fold_cron()
 	pg_assert_true(strpos($stopped['line'], 'Stopped: the general job last ran ') === 0, 'stopped');
 	pg_assert_true($stopped['attention'], 'a stopped job asks for attention');
 
-	$six = pg_maintenance_fold_cron($now - 30, $now, 600, true, 6);
+	$six = pg_maintenance_fold_cron($now - 30, $now, 600, true, 6, 'H:i', 'j/n', 60);
 	pg_assert_same('Runs every minute · 6 jobs with it', $six['line'], 'six jobs with it');
 	pg_assert_false($six['attention'], 'no attention while it runs');
 
-	pg_assert_same('Runs every minute · 1 job with it', pg_maintenance_fold_cron($now - 30, $now, 600, true, 1)['line'], 'one job');
-	pg_assert_same('Runs every minute · no job with it', pg_maintenance_fold_cron($now - 30, $now, 600, false, 6)['line'], 'the master off: none runs with it');
+	pg_assert_same('Runs every minute · 1 job with it', pg_maintenance_fold_cron($now - 30, $now, 600, true, 1, 'H:i', 'j/n', 60)['line'], 'one job');
+	pg_assert_same('Runs every minute · no job with it', pg_maintenance_fold_cron($now - 30, $now, 600, false, 6, 'H:i', 'j/n', 60)['line'], 'the master off: none runs with it');
 }
 
 // A row's times follow the site's date order and clock (Site Settings ›

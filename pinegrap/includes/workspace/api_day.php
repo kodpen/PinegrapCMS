@@ -701,8 +701,11 @@ function ws_api_search($params)
     // asked, as it reads everywhere else.
     $claude = ws_api_is_claude();
     $out = array();
+    $cut = false;
 
     foreach ($found['groups'] as $group) {
+        $cut = $cut || !empty($group['more']);
+
         foreach ($group['items'] as $item) {
             if ($claude && !empty($item['channel_id']) && !ws_claude_channel_allowed(ws_channel($item['channel_id']))) {
                 continue;
@@ -721,7 +724,7 @@ function ws_api_search($params)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
-    api_ok_list(ws_contact_values_api_hits($viewer, $out), count($out));
+    api_ok_list(ws_contact_values_api_hits($viewer, $out), count($out), null, null, array(), $cut);
 }
 
 /* ---------------------------------------------------------------------------

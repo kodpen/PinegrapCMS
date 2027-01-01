@@ -47,8 +47,8 @@ function ws_assistant_tool_api_routes()
             'handler'     => 'ws_api_records_search',
             'returns'     => array('list' => 'WorkspaceRecordHit'),
             'summary'     => 'Search records of every kind at once',
-            'description' => 'Finds the site\'s records by a word, a name or a number: orders, products, customers (contact), tasks, pages, files, bookings, notes, table rows, comments and more. Only kinds whose own read permission the caller holds are looked in. type names one kind; all, the default, looks in the main ones and needs two characters. With a type and no q: tasks, orders, products, contacts, events and plan items by the filters, other kinds the newest. details holds what the record says now.',
-            'details'     => 'Kinds beside those the search box finds (GET /workspace/search): note, table_row, comment, campaign, return, subscription, menu_item, short_link, folder, calendar, contact_group, gift_card, commission, product_attribute, the store\'s settings, ads and regions; user finds people of the team. A kind the caller may not read answers 403 insufficient_scope, an unknown one 422 with the kinds it may read. The words are tried as sent, then one by one and by their stems. A field of details that names a record of another kind is left out without the permission that reads that kind. What stands in a channel closed to the assistants is left out.',
+            'description' => 'Finds the site\'s records by a word, a name or a number: orders, products, customers (contact), tasks, pages, files, bookings, notes, table rows, comments and more. Only kinds whose own read permission the caller holds are looked in. type names one kind; all, the default, looks in the main ones and needs two characters. With a type and no q: tasks, orders, products, contacts, events and plan items by the filters, other kinds the newest. details holds what the record says now. has_more true: there may be more, narrow it.',
+            'details'     => 'page.has_more true: the search stopped at its most and there may be more; it has no next page, so narrow it by type, words or filters. Kinds beside those the search box finds (GET /workspace/search): note, table_row, comment, campaign, return, subscription, menu_item, short_link, folder, calendar, contact_group, gift_card, commission, product_attribute, the store\'s settings, ads and regions; user finds people of the team. A kind the caller may not read answers 403 insufficient_scope, an unknown one 422 with the kinds it may read. The words are tried as sent, then one by one and by their stems. A field of details that names a record of another kind is left out without the permission that reads that kind. What stands in a channel closed to the assistants is left out.',
             'params'      => array(
                 array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'A word, a name or a number.'),
                 array('name' => 'type', 'in' => 'query', 'type' => 'string', 'max_length' => 40, 'default' => 'all', 'description' => 'One kind (order, product, contact, task, page, note…) or all.'),
@@ -72,7 +72,7 @@ function ws_assistant_tool_api_routes()
             'handler'     => 'ws_api_screens_find',
             'returns'     => array('list' => array('label' => 'string', 'address' => 'string')),
             'summary'     => 'Find a panel screen by words',
-            'description' => 'Finds a screen of the panel or the Workspace by its name or what it is for, in any language (orders, notes, page speed), and gives its address, to name it as a link in an answer. Only screens the owner of the application may open are found: name none that is not here. At most 8, the best match first.',
+            'description' => 'Finds a screen of the panel or the Workspace by its name or what it is for, in any language (orders, notes, page speed), and gives its address, to name it as a link in an answer. Only screens the owner of the application may open are found: name none that is not here. At most 8, the best match first; has_more true when others match.',
             'params'      => array(
                 array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The screen\'s name or what it is for.'),
             ),
@@ -86,7 +86,7 @@ function ws_assistant_tool_api_routes()
             'handler'     => 'ws_api_post_homes_list',
             'returns'     => array('list' => 'WorkspacePostHome'),
             'summary'     => 'Find where the site keeps its posts',
-            'description' => 'The places a new post can be written in: the blog, a collection whose records a page shows, a form with a record page, or a folder of article pages made with one design (kind page). Each with its fields, how many live posts it holds and whether it has a status and a date. Forms need forms:read, article pages pages:read; what neither opens is not named. With more than one home, ask the person which one before you write. None: the site keeps no posts; say so and make none.',
+            'description' => 'The places a new post can be written in: the blog, a collection whose records a page shows, a form with a record page, or a folder of article pages made with one design (kind page). Each with its fields, how many live posts it holds and whether it has a status and a date. Forms need forms:read, article pages pages:read; what neither opens is not named. At most 12, has_more true when there are others. With more than one home, ask the person which one before you write. None: the site keeps no posts; say so and make none.',
             'details'     => 'Read earlier posts of a form\'s home with GET /forms/{id}/submissions and write the new one in their shape.',
             'params'      => array(),
         ),
@@ -382,7 +382,8 @@ function ws_api_records_search($params)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
-    api_ok_list(ws_contact_values_api_rows($viewer, $out), WS_API_RECORDS_MAX);
+    // The search says in more that it stopped at its most.
+    api_ok_list(ws_contact_values_api_rows($viewer, $out), WS_API_RECORDS_MAX, null, null, array(), isset($found['more']));
 }
 
 /* ---------------------------------------------------------------------------
@@ -397,7 +398,7 @@ function ws_api_screens_find($params)
         api_fail_validation($found['error'], 'q');
     }
 
-    api_ok_list($found['screens'], WS_TALK_FIND_SCREENS);
+    api_ok_list($found['screens'], WS_TALK_FIND_SCREENS, null, null, array(), !empty($found['more']));
 }
 
 /* ---------------------------------------------------------------------------
@@ -411,9 +412,10 @@ function ws_api_screens_find($params)
  *
  * @param array $viewer
  * @param bool  $write
+ * @param int   $max
  * @return array homes, caller
  */
-function ws_api_post_homes($viewer, $write)
+function ws_api_post_homes($viewer, $write, $max = WS_AI_POSTS_HOMES_MAX)
 {
     $scopes = $write ? array('forms:write', 'pages:write') : array('forms:read', 'pages:read');
 
@@ -421,21 +423,21 @@ function ws_api_post_homes($viewer, $write)
         api_fail_scope($scopes[0]);
     }
 
-    return ws_ai_posts_all_homes($viewer, $write);
+    return ws_ai_posts_all_homes($viewer, $write, $max);
 }
 
 function ws_api_post_homes_list($params)
 {
     $viewer = ws_api_viewer();
     $all = ws_api_as_tool_caller($viewer, function () use ($viewer) {
-        return ws_api_post_homes($viewer, false);
+        return ws_api_post_homes($viewer, false, WS_AI_POSTS_HOMES_MAX + 1);
     });
 
     $keys = array_flip(array_keys(ws_api_post_home_schema()));
 
     api_ok_list(array_map(function ($home) use ($keys) {
         return array_intersect_key($home, $keys);
-    }, $all['homes']), WS_AI_POSTS_HOMES_MAX);
+    }, array_slice($all['homes'], 0, WS_AI_POSTS_HOMES_MAX)), WS_AI_POSTS_HOMES_MAX, null, null, array(), count($all['homes']) > WS_AI_POSTS_HOMES_MAX);
 }
 
 function ws_api_post_drafts_create($params)

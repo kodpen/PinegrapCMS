@@ -686,7 +686,7 @@ function pg_order_page_list_amount_term($term, array $separators, $symbol)
  * @param string $received   pg_counter_sale_received_sql(), '' while the
  *                           payment of counter sales is not recorded. Asked
  *                           first: a counter sale's pill stands over any other
- * @param string $cards      pg_order_gift_card_redeemed_sql(): an order of
+ * @param string $cards      pg_order_gift_card_came_sql(): an order of
  *                           total 0 they gave anything of was paid by them
  * @param string $cancelled_received pg_counter_sale_cancel_received_sql(), ''
  *                           while the payment of counter sales is not recorded
@@ -752,7 +752,7 @@ function pg_order_page_list_pill_search(array $filter)
     $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, pg_order_refund_state_sql(), $short, $quick('awaiting_payment'),
         pg_cod_event_on() ? pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account')) : '',
         ($filter['paid_known'] && pg_order_erp_received_ready()) ? pg_order_part_payment_unmarked_sql(pg_schema_has('erp_invoices', 'parent_invoice_id'), pg_order_cancel_received_ready()) : '',
-        pg_counter_sale_payment_recorded() ? pg_counter_sale_received_sql(pg_order_cancel_received_ready()) : '', pg_order_gift_card_redeemed_sql(),
+        pg_counter_sale_payment_recorded() ? pg_counter_sale_received_sql(pg_order_cancel_received_ready()) : '', pg_order_gift_card_came_sql('orders.id', pg_schema_has('order_refunds', 'refund_type')),
         pg_counter_sale_payment_recorded() ? pg_counter_sale_cancel_received_sql(pg_order_cancel_received_ready()) : '',
         pg_schema_has('orders', 'follows_kind') ? "orders.follows_kind = 'exchange'" : '',
         (pg_counter_sale_payment_recorded() && pg_schema_has('erp_invoices', 'parent_invoice_id')) ? pg_order_erp_returned_amount_sql() : '');

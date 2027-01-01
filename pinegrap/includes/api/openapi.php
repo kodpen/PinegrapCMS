@@ -1458,7 +1458,8 @@ function api_openapi_components()
     }
 
     // The envelope every listing arrives in. Its shape is the paging contract:
-    // follow page.next_cursor until it is null.
+    // follow page.next_cursor until it is null. has_more true beside a null
+    // next_cursor: the list was cut and goes on another way, or not at all.
     $schemas['Paging'] = api_openapi_type_spec(array(
         'limit'       => 'integer',
         'has_more'    => 'boolean',

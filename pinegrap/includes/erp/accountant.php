@@ -855,17 +855,21 @@ function erp_accountant_collect($from, $to, $options = array())
             $stock_closed += $worth['closed'];
             $worth = erp_stock_worth_whole($worth, erp_home_unit());
 
-            // Not the shop's goods: on a sheet of their own, in no value.
+            // Not the shop's goods: on a sheet of their own, in no value. The
+            // units of the shop's own stay on this one.
             if (!empty($product['supplier_held'])) {
                 $supplier_rows[] = array(erp_stock_product_label($product), (string) $product['product_sku'],
-                    $tracked ? (int) $product['inventory_quantity'] : '', erp_accountant_cost($product, 'avg_cost'));
-                continue;
+                    $tracked ? max(0, (int) $product['inventory_quantity'] - (int) $product['own_quantity']) : '', erp_accountant_cost($product, 'avg_cost'));
+
+                if (($worth['units'] + $worth['closed_units']) === 0) {
+                    continue;
+                }
             }
 
             $stock_rows[] = array(
                 (trim((string) $product['product_name']) !== '') ? (string) $product['product_name'] : (string) $product['product_sku'],
                 (string) $product['product_sku'],
-                $tracked ? (int) $product['inventory_quantity'] : '',
+                $tracked ? (int) $product['own_quantity'] : '',
                 erp_accountant_cost($product, 'avg_cost'),
                 erp_accountant_cost($product, 'last_cost'),
                 ((string) $product['last_cost_date'] > '0000-00-00') ? (string) $product['last_cost_date'] : '',

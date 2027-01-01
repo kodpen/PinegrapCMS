@@ -23,7 +23,7 @@ description: The move run's page_parts step (LE2, #11159): region nodes in moved
 - Yes. Components come back from their converters. A widget is looked up first (`pg_ltd_widget_row()`): same settings, the style's widget name (or with " [n]"), made since the run started. So the frame and the pages share one widget per region and style, and a step run again makes no second row.
 
 ## What does the dry run count?
-- `pg_ltd_plan_facts()` reads the targets the pages will hold (`facts['parts']`): the split frame's page content and the trees pages keep. A tag written in a page region's content is text there and makes no widget (`page-region-into-page-tree.md`). It leaves out regions the frame already makes widgets of.
+- `pg_ltd_plan_facts()` reads the targets the pages will hold (`facts['parts']`): the split frame's page content, and the trees pages keep; a region tag in page region content is text and is not counted (`legacy-content-tags-text.md`). It leaves out regions the frame already makes widgets of.
 - Three lines on the style: common regions placed, designer regions made components, regions made widgets, each with its count and names; `writes` counts one row each.
 
 ## Tests?

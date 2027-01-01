@@ -60,6 +60,15 @@ if (!defined('PG_PROFILE_FLOW_SWITCH_ROW')) {
 }
 
 /**
+ * The config_text row with the time of the last look at the followers, and
+ * how often one is made, in seconds (pg_profile_flow_followers_look()).
+ */
+if (!defined('PG_PROFILE_FLOW_FOLLOWERS_ROW')) {
+    define('PG_PROFILE_FLOW_FOLLOWERS_ROW', 'campaign_followers_look');
+    define('PG_PROFILE_FLOW_FOLLOWERS_LOOK', 600);
+}
+
+/**
  * How much the converter knows, raised by the update that teaches it more
  * profile actions: 2 since the seven automatic e-mails of pg_event_mail_starts()
  * and the fields the e-mail box builds from the record. A conversion done
@@ -589,6 +598,33 @@ function pg_profile_flow_followers_done($profiles, $heads, $waiting)
     }
 
     return $done;
+}
+
+/**
+ * pg_profile_flow_followers_drain() every ten minutes at most, for the
+ * general job. The time of the last look decides, never the clock's minute: a
+ * host may start the job on minutes none of which divides by ten. Of two
+ * ticks at the same moment one looks.
+ *
+ * @param int $now
+ * @return bool whether it looked
+ */
+function pg_profile_flow_followers_look($now)
+{
+    $last = pg_config_text(PG_PROFILE_FLOW_FOLLOWERS_ROW);
+
+    // A time ahead of the clock, which was set back since, holds nothing up.
+    if (((int) $last <= (int) $now) && ((int) $last > (int) $now - PG_PROFILE_FLOW_FOLLOWERS_LOOK)) {
+        return false;
+    }
+
+    if (!pg_config_text_claim(PG_PROFILE_FLOW_FOLLOWERS_ROW, $last, (string) (int) $now)) {
+        return false;
+    }
+
+    pg_profile_flow_followers_drain();
+
+    return true;
 }
 
 /**

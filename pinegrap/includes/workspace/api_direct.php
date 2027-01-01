@@ -44,8 +44,8 @@ function ws_direct_api_routes()
             'mcp'         => false,
             'returns'     => array('list' => 'WorkspaceDirect'),
             'summary'     => 'List your direct messages',
-            'description' => 'The person\'s direct messages that hold a line, newest line first, at most 200: channel_id, the other person, unread (lines the other person wrote after the person\'s read mark), read_only (the talk is archived or the other person left the team) and last_message, the newest line as plain text; a line deleted for everyone, or by the person for themselves (Delete for me), comes with deleted true and neither text nor file_name. Read the lines with GET /workspace/channels/{channel_id}/messages. Only the person\'s own team devices session (POST /auth/login) reads direct messages; an application key or an OAuth connection is refused with 403 forbidden. An empty list while direct messages are off (the chat is switched off).',
-            'params'      => array(),
+            'description' => 'The person\'s direct messages that hold a line, newest line first, 200 a page: channel_id, the other person, unread (lines the other person wrote after the person\'s read mark), read_only (the talk is archived or the other person left the team) and last_message, the newest line as plain text; a line deleted for everyone, or by the person for themselves (Delete for me), comes with deleted true and neither text nor file_name. Read the lines with GET /workspace/channels/{channel_id}/messages. Only the person\'s own team devices session (POST /auth/login) reads direct messages; an application key or an OAuth connection is refused with 403 forbidden. An empty list while direct messages are off (the chat is switched off).',
+            'params'      => array(array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.')),
         ),
         array(
             'id'          => 'workspace.directs.open',
@@ -226,11 +226,13 @@ function ws_api_direct_lines($viewer, $entries)
  * them.
  *
  * @param array $viewer
+ * @param string $after ws_directs_for()'s, as $last is
+ * @param array|null $last
  * @return array[] WorkspaceDirect
  */
-function ws_api_directs_rows($viewer)
+function ws_api_directs_rows($viewer, $after = '', &$last = null)
 {
-    $entries = ws_directs_for($viewer);
+    $entries = ws_directs_for($viewer, $after, $last);
     $lines = ws_api_direct_lines($viewer, $entries);
     $out = array();
 
@@ -245,7 +247,11 @@ function ws_api_directs_list($params)
 {
     ws_api_direct_person_only();
 
-    api_ok_list(ws_api_directs_rows(ws_api_viewer()), WS_DIRECTS_MAX);
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+
+    $rows = ws_api_directs_rows(ws_api_viewer(), api_list_after_sql($params, true, 'c.id', 'c.last_message_at'), $last);
+
+    api_ok_list($rows, WS_DIRECTS_MAX, $last ? api_list_cursor_encode($last['last_message_at'], $last['id'], true) : null);
 }
 
 /**
@@ -323,7 +329,9 @@ function ws_api_directs_people($params)
 {
     ws_api_direct_person_only();
 
-    api_ok_list(array_map('ws_api_direct_person', ws_direct_people(ws_api_viewer())), 1000);
+    $people = ws_direct_people(ws_api_viewer(), $cut);
+
+    api_ok_list(array_map('ws_api_direct_person', $people), 1000, null, null, array(), $cut);
 }
 
 // The checks ws_direct_open() makes are made first, so a dry run meets the

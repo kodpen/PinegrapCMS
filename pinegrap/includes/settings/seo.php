@@ -280,11 +280,20 @@ $seo_parts['ai'] = '
 // where their columns do.
 $seo_site_icon = ($output_site_icon_picker !== '') ? pg_site_icon_name() : '';
 
+// Without a typed rate the site reads shipping from the methods
+// (pg_merchant_shipping_from_methods()); asked here whatever the switch above.
+$merchant_from_methods = false;
+
+if (($output_structured_data_dependent !== '') && ($merchant_shipping_rate < 0) && ECOMMERCE_SHIPPING) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_markup.php');
+    $merchant_from_methods = (bool) pg_shipping_markup_methods();
+}
+
 $seo_lines = array(
     'seo'        => pg_seo_fold_search($title, $meta_description, $additional_robots_content, $indexnow_connected, !empty($seo_home_noindex)),
     'site-icon'  => pg_seo_fold_site_icon($seo_site_icon, $output_app_icon_picker !== '', $app_icon, pg_seo_fold_site_icon_fault($seo_site_icon)),
     'social'     => pg_seo_fold_social(isset($share_card_on) ? (bool) $share_card_on : null, $og_default_image, !empty($share_card_drawn)),
-    'structured' => pg_seo_fold_structured($strutured_data == 1, ($output_structured_data_dependent !== '') ? pg_seo_fold_merchant_told(pg_merchant_country((string) $merchant_country, (string) $organization_country), $merchant_shipping_rate, $merchant_return_days) : ''),
+    'structured' => pg_seo_fold_structured($strutured_data == 1, ($output_structured_data_dependent !== '') ? pg_seo_fold_merchant_told(pg_merchant_country((string) $merchant_country, (string) $organization_country), $merchant_shipping_rate, $merchant_return_days, $merchant_from_methods) : ''),
     'ai'         => pg_seo_fold_ai($ai_crawlers, $output_waf_ai_block !== ''),
 );
 

@@ -214,6 +214,8 @@ function ws_api_task_work_test_approval_sql($function, $call)
 	require_once(__DIR__ . '/helpers/php_run.php');
 
 	$result = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_API_ENTRY', true);
 $asked = array();
 function ws_approvals_ready() { return true; }
 function ws_approvals_live_join_sql() { return ' LIVE'; }

@@ -28,8 +28,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_cost.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
 
 /**
- * What narrows the list: 'supplier' for the products whose count is a
- * supplier's, '' for every costed product.
+ * What narrows the list: 'supplier' for the products that have units at a
+ * supplier, '' for every costed product.
  *
  * @param mixed $show
  * @return string
@@ -62,8 +62,8 @@ function pg_erp_stock_list_tables($bundles)
  * units for sale are what the closed ones leave of it.
  *
  * @param string $average pg_stock_cost_sql('avg_cost', 'c')
- * @param string $held   the condition that the count is a supplier's
- *                       (pg_stock_supplier_held_where())
+ * @param string $own    SQL of the units for sale that are the shop's own
+ *                       (pg_stock_own_units_sql())
  * @param string $closed SQL of the units at locations closed to sale, '0'
  *                       on a site without such units
  * @param int    $unit   the base currency's smallest unit (erp_home_unit())
@@ -71,23 +71,22 @@ function pg_erp_stock_list_tables($bundles)
  *               hundredth, as they are added up), total and closed (as a row
  *               shows them), sale
  */
-function pg_erp_stock_list_worth_sql($average, $held, $closed, $unit)
+function pg_erp_stock_list_worth_sql($average, $own, $closed, $unit)
 {
     $unit = max(1, (int) $unit);
-    $counted = '(p.inventory = 1 AND NOT ' . $held . ')';
-    $worth = function ($units) use ($counted, $average) {
+    $worth = function ($units) use ($average) {
         // The count is unsigned: signed, a cost below zero is no error.
-        return '(CASE WHEN ' . $counted . ' THEN ROUND(' . $average . ' * CAST(' . $units . ' AS SIGNED)) ELSE 0 END)';
+        return '(CASE WHEN p.inventory = 1 THEN ROUND(' . $average . ' * CAST(' . $units . ' AS SIGNED)) ELSE 0 END)';
     };
     $whole = function ($amount) use ($unit) {
         return ($unit === 1) ? $amount : '(ROUND(' . $amount . ' / ' . $unit . '.0) * ' . $unit . ')';
     };
     $shut = ($closed === '0') ? '0' : $worth($closed);
-    $exact = $worth(($closed === '0') ? 'p.inventory_quantity' : '(p.inventory_quantity + ' . $closed . ')');
+    $exact = $worth(($closed === '0') ? $own : '(' . $own . ' + ' . $closed . ')');
     $total = $whole($exact);
 
     return array(
-        'closed_units' => ($closed === '0') ? '0' : '(CASE WHEN ' . $counted . ' THEN ' . $closed . ' ELSE 0 END)',
+        'closed_units' => ($closed === '0') ? '0' : '(CASE WHEN p.inventory = 1 THEN ' . $closed . ' ELSE 0 END)',
         'total_exact' => $exact,
         'closed_exact' => $shut,
         'total' => $total,
@@ -104,13 +103,14 @@ function pg_erp_stock_list_worth_sql($average, $held, $closed, $unit)
  * @param array  $tables      pg_erp_stock_list_tables()
  * @param string $average     pg_stock_cost_sql('avg_cost', 'c')
  * @param string $held        pg_stock_supplier_held_where()
+ * @param string $own         pg_stock_own_units_sql()
  * @param string $closed_from pg_stock_closed_from_sql()
  * @return string
  */
-function pg_erp_stock_list_figures_sql(array $tables, $average, $held, $closed_from)
+function pg_erp_stock_list_figures_sql(array $tables, $average, $held, $own, $closed_from)
 {
     $closed = ($closed_from === '') ? '0' : 'COALESCE(shut.units, 0)';
-    $worth = pg_erp_stock_list_worth_sql($average, $held, $closed, 1);
+    $worth = pg_erp_stock_list_worth_sql($average, $own, $closed, 1);
 
     return 'SELECT COUNT(*) AS products,
             SUM(CASE WHEN ' . $held . ' THEN 1 ELSE 0 END) AS supplier,
@@ -125,7 +125,7 @@ function pg_erp_stock_list_figures_sql(array $tables, $average, $held, $closed_f
 
 /**
  * The figures over the list, of every costed product whatever it shows: how
- * many there are, how many of them a supplier counts, the units at locations
+ * many there are, how many of them have units at a supplier, the units at locations
  * closed to sale, and what the stock is worth. Each product's value to
  * the hundredth is added up and the sums made whole, never the rows' own
  * whole amounts.
@@ -139,6 +139,7 @@ function pg_erp_stock_list_figures()
         pg_erp_stock_list_tables(pg_bundles_ready()),
         pg_stock_cost_sql('avg_cost', 'c'),
         pg_stock_supplier_held_where('c.product_id'),
+        pg_stock_own_units_sql('c.product_id', 'p.inventory_quantity'),
         pg_erp_stock_list_closed_from()
     ));
     return array(
@@ -311,13 +312,17 @@ function pg_erp_stock_list_rows(array $products, $has_closed, $unit)
         $tracked = ((int) $row['inventory'] === 1);
         $worth = erp_stock_worth_whole(erp_stock_worth($row), $unit);
         $value = $worth['total'];
+        $own = (int) ($row['own_quantity'] ?? 0);
+        $at_supplier = ($own > 0)
+            ? lang(array('string' => 'At the supplier: {var:1}', 'vars' => erp_quantity_text(max(0, (int) $row['inventory_quantity'] - $own))))
+            : lang('At the supplier');
 
         $list_rows[] = array(
             'id' => (int) $row['product_id'],
             'cells' => erp_list_export_stock(array(
                 'product' => pg_list_cell('<a href="erp_stock.php?product_id=' . (int) $row['product_id'] . '#erp_stock_moves" data-pg-open>' . h($name) . '</a>'
                     . ((trim((string) $row['product_sku']) !== '') ? '<div class="pg-text-meta font-monospace">' . h($row['product_sku']) . '</div>' : ''), 'align-middle text-wrap text-break', array('data-pg-sort-value' => $name)),
-                'stock' => pg_list_cell($tracked ? h(erp_quantity_text($row['inventory_quantity'])) . (!empty($row['supplier_held']) ? '<div class="pg-text-meta">' . h(lang('At the supplier')) . '</div>' : '') : '<span class="fg-secondary">' . lang('Stock not tracked') . '</span>', 'align-middle', array('data-pg-sort-value' => (string) ($tracked ? (int) $row['inventory_quantity'] : -1))),
+                'stock' => pg_list_cell($tracked ? h(erp_quantity_text($row['inventory_quantity'])) . (!empty($row['supplier_held']) ? '<div class="pg-text-meta">' . h($at_supplier) . '</div>' : '') : '<span class="fg-secondary">' . lang('Stock not tracked') . '</span>', 'align-middle', array('data-pg-sort-value' => (string) ($tracked ? (int) $row['inventory_quantity'] : -1))),
                 'avg_cost' => pg_list_cell(h(erp_stock_cost_text($row, 'avg_cost')), 'align-middle', array('data-pg-sort-value' => (string) erp_stock_cost_millionths($row, 'avg_cost'))),
                 'last_cost' => pg_list_cell((((int) $row['last_cost'] === 0) && ((string) $row['last_cost_date'] <= '0000-00-00')) ? '<span class="fg-secondary">—</span>' : h(erp_stock_cost_text($row, 'last_cost'))
                     . (((string) $row['last_cost_date'] > '0000-00-00') ? '<div class="pg-text-meta">' . h(prepare_form_data_for_output((string) $row['last_cost_date'], 'date')) . '</div>' : ''), 'align-middle', array('data-pg-sort-value' => (string) erp_stock_cost_millionths($row, 'last_cost'))),
@@ -335,21 +340,14 @@ function pg_erp_stock_list_rows(array $products, $has_closed, $unit)
 
 /**
  * The records of a batch as erp_stock_costed_products() gives them: with
- * their closed units and whether a supplier counts them.
+ * their closed units and the ones a supplier holds.
  *
  * @param array $records
  * @return array
  */
 function pg_erp_stock_list_records(array $records)
 {
-    $records = pg_stock_closed_attach($records);
-    $held = pg_stock_supplier_held(array_column($records, 'product_id'));
-
-    foreach ($records as $index => $row) {
-        $records[$index]['supplier_held'] = isset($held[(int) $row['product_id']]);
-    }
-
-    return $records;
+    return pg_stock_supplier_attach(pg_stock_closed_attach($records));
 }
 
 /**
@@ -379,7 +377,7 @@ function pg_erp_stock_list_source($user, $params)
     $tables = pg_erp_stock_list_tables(pg_bundles_ready());
     // Asked product by product: only a sort or a search by it reads it.
     $costs = pg_erp_stock_list_costs_sql();
-    $worth = pg_erp_stock_list_worth_sql($costs['avg_cost'], $held, !$has_closed ? '0'
+    $worth = pg_erp_stock_list_worth_sql($costs['avg_cost'], pg_stock_own_units_sql('c.product_id', 'p.inventory_quantity'), !$has_closed ? '0'
         : pg_stock_closed_units_sql(pg_erp_stock_list_closed_from(), 'c.product_id'), $unit);
     $columns = pg_erp_stock_list_columns($worth, $costs, $has_closed);
     $state = pg_list_state('erp_stock', pg_list_table_sort_columns(pg_list_table_columns($columns)), pg_erp_stock_list_default_sort());

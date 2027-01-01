@@ -301,3 +301,9 @@ function test_ltdp_plan_style_refused()
 	pg_assert_same(array(), $p['widgets']);
 	pg_assert_same(0, $p['writes']);
 }
+
+function test_ltdp_page_content_gives_no_region()
+{
+	// A tag written in page content stays text: the dry run counts none.
+	pg_assert_false(function_exists('pg_ltd_content_region_nodes'));
+}

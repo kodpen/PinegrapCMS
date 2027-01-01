@@ -289,5 +289,5 @@ function test_store_credit_points_record_is_wired_to_cancel_and_restore()
 
 	pg_assert_true(strpos($cancelled, 'pg_credit_points_record_open(') < strpos($cancelled, 'pg_credit_points_take_back('), 'an open record is looked for before anything is taken');
 	pg_assert_contains('pg_credit_points_order_restored($cancelled_order);', pg_test_function_source('pg_order_restore_cancelled_locked'), 'the restore gives the points back');
-	pg_assert_contains("refund_type <> 'points'", pg_test_function_source('pg_order_has_return'), 'the record is no refund of the order');
+	pg_assert_contains("refund_type NOT IN ('points'", pg_test_function_source('pg_order_has_return'), 'the record is no refund of the order');
 }

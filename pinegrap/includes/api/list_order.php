@@ -197,6 +197,37 @@ function api_list_order_sql($column, $id_column, $descending) {
 
 }
 
+// The condition a page after the call's cursor adds to a query, with its AND;
+// '' on the first page.
+function api_list_after_sql($params, $descending, $id_column, $column = '') {
+
+	$cursor = api_list_cursor($params, $descending);
+
+	return ($cursor === null) ? '' : ' AND ' . api_list_keyset_sql($column, $id_column, $cursor, $descending);
+
+}
+
+// The next page's cursor of rows read one past $limit, null when none is left;
+// the row past the page is taken off $rows. $id and $value name the fields
+// api_list_after_sql()'s columns were read into.
+function api_list_page_next(&$rows, $limit, $descending, $id = 'id', $value = '') {
+
+	$rows = is_array($rows) ? array_values($rows) : array();
+
+	if (count($rows) <= $limit) {
+
+		return null;
+
+	}
+
+	$rows = array_slice($rows, 0, $limit);
+
+	$last = $rows[$limit - 1];
+
+	return api_list_cursor_encode(($value === '') ? 0 : $last[$value], $last[$id], $descending);
+
+}
+
 // The same rule as api_list_keyset_sql(), on values: whether a row with
 // $value and $id comes after the cursor in the walk.
 function api_list_after($value, $id, $cursor, $descending) {

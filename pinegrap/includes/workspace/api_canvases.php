@@ -143,7 +143,8 @@ function ws_canvases_api_routes()
             'dry_run'     => true,
             'returns'     => ws_api_canvas_one_returns(),
             'summary'     => 'Put an older version of a canvas\'s part back',
-            'description' => 'Puts version n of the drawing or the page back as the newest one, as "Put back this version" on the canvas card does: a new version (source restore), so every version stays. Whoever may write in the channel may (403 forbidden otherwise); a version the part has not got answers 404, the version shown now 409 conflict, a drawing\'s version whose picture no browser drew yet 409 conflict. The answer is the canvas as GET /workspace/canvases/{id} gives it.',
+            'description' => 'Puts version n of the drawing or the page back as the newest one, as "Put back this version" on the canvas card does; every version stays. Who may, 403 forbidden otherwise and at every later try: a drawing alone in a person\'s message only that person, also through an application they signed in to, or an agent of the channel with its own key, as an edit the person may undo; any other canvas whoever may write in the channel. 404 for a version the part has not got, 409 conflict for the one shown now or one no browser drew yet.',
+            'details'     => 'The new version has the source restore, or agent where an agent puts a drawing back in a person\'s message: the message then reads "Edited by @handle" with Undo, and its author is notified. The answer is the canvas as GET /workspace/canvases/{id} gives it.',
             'params'      => array(
                 $id,
                 array('name' => 'n', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The version of the part, as versions in GET /workspace/canvases/{id} numbers it.'),
@@ -841,6 +842,24 @@ function ws_api_canvas_refused($result)
     api_fail($answer['status'], $answer['code'], (string) $result['error']);
 }
 
+/**
+ * Who puts a version back, as ws_canvas_part_restore() takes it: null for
+ * the person a device session or an OAuth connection works for, also where
+ * the connection's application is an agent of the channel; for an
+ * application with its own key its agent here, an empty array for none.
+ *
+ * @param array $channel
+ * @return array|null id, kind, handle
+ */
+function ws_api_canvas_restorer($channel)
+{
+    if (api_current_device() !== null) {
+        return null;
+    }
+
+    return ws_api_is_claude() ? ws_api_canvas_agent($channel) : (ws_api_reaching_agent($channel) ?: array());
+}
+
 function ws_api_canvases_version_restore($params)
 {
     $viewer = ws_api_viewer();
@@ -849,8 +868,10 @@ function ws_api_canvases_version_restore($params)
     $part = (string) $params['part'];
     $version = (int) $params['n'];
 
+    $by = ws_api_canvas_restorer($found['channel']);
+
     // The panel's own writer, asked first for its checks alone.
-    $checked = ws_canvas_part_restore($viewer, $message, $part, $version, true);
+    $checked = ws_canvas_part_restore($viewer, $message, $part, $version, true, $by);
 
     if (!$checked['ok']) {
         ws_api_canvas_refused($checked);
@@ -858,7 +879,7 @@ function ws_api_canvases_version_restore($params)
 
     api_dry_run_stop('restored', 'workspace_canvas_version', array('canvas_id' => (int) $message['id'], 'part' => $part, 'version' => $version));
 
-    $result = ws_canvas_part_restore($viewer, $message, $part, $version);
+    $result = ws_canvas_part_restore($viewer, $message, $part, $version, false, $by);
 
     if (!$result['ok']) {
         ws_api_canvas_refused($result);

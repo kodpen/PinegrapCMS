@@ -127,12 +127,13 @@ function api_design_proposals_reader_call($handler, $params)
 }
 
 // The ids one caller finds in the list, with what each tells of the words.
-function api_design_proposals_reader_list()
+function api_design_proposals_reader_list($cursor = '', $more = false)
 {
-	$answer = api_design_proposals_reader_call('api_design_proposals_list', array('id' => 4, 'status' => 'all'));
+	$answer = api_design_proposals_reader_call('api_design_proposals_list', array('id' => 4, 'status' => 'all', 'cursor' => $cursor));
 	pg_assert_same(array('reads_api_ok_list'), array_keys((array) $answer), 'a list');
 	pg_assert_same(50, $answer['reads_api_ok_list'][1], 'the limit it names');
-	pg_assert_same(2, count($answer['reads_api_ok_list']), 'no total and no further page');
+	$GLOBALS['reads']['next'] = $answer['reads_api_ok_list'][2];
+	pg_assert_same($more, $GLOBALS['reads']['next'] !== null, 'whether a further page is named');
 
 	return array_column($answer['reads_api_ok_list'][0], 'summary', 'id');
 }
@@ -224,7 +225,8 @@ function test_api_design_proposals_reader_list_limit()
 		$GLOBALS['reads']['proposals'][$id] = array('id' => $id) + (($id <= 60) ? $open : $closed);
 	}
 
-	pg_assert_same(range(60, 11), array_keys(api_design_proposals_reader_list()), 'behind 640 others');
+	pg_assert_same(range(60, 11), array_keys(api_design_proposals_reader_list('', true)), 'behind 640 others');
+	pg_assert_same(range(10, 1), array_keys(api_design_proposals_reader_list($GLOBALS['reads']['next'])), 'the rest, by the cursor');
 
 	foreach (range(1, 57) as $id) {
 		unset($GLOBALS['reads']['proposals'][$id]);

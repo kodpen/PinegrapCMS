@@ -67,6 +67,7 @@ function _api_binned_page_load()
 		function pg_seo_schema_ready() { return false; }
 		function update_tag_cloud_keywords_for_page() {}
 		function function_exists($name) { return false; }
+		function api_folder_effective_access($id) { return ((int) $id === 4) ? "private" : "public"; }
 	';
 
 	eval('namespace PgTestBinnedPage; ' . $stand_ins . substr($source, (int) strpos($source, 'function api_page_sitemap_types(')));

@@ -1372,12 +1372,13 @@ function pg_mcp_compact_meta_tools($areas) {
 		array(
 			'name'        => 'tools_find',
 			'title'       => 'Find tools',
-			'description' => 'Find the site\'s tools by words, an area or both: answers at most ' . $limits['find'] . ' tool names, best match first, with the first sentence of each, and more true when there are others; missing names tools this connection has no permission for, and where the person ticks it. Then read the ones you need with tools_describe.',
+			'description' => 'Find the site\'s tools by words, an area or both: answers at most ' . $limits['find'] . ' tool names, best match first, with the first sentence of each, total for how many match, and more true with next_cursor when there are others: call again with the same words and area and that cursor; missing names tools this connection has no permission for, and where the person ticks it. Then read the ones you need with tools_describe.',
 			'inputSchema' => array(
 				'type'       => 'object',
 				'properties' => array(
 					'words' => array('type' => 'string', 'maxLength' => 200, 'description' => 'Words looked for in a tool\'s name and description, such as "product price" or "page content".'),
-					'area'  => array('type' => 'string', 'enum' => array_values($areas), 'description' => 'Only the tools of this area.')
+					'area'  => array('type' => 'string', 'enum' => array_values($areas), 'description' => 'Only the tools of this area.'),
+					'cursor' => array('type' => 'string', 'maxLength' => 200, 'description' => 'next_cursor of the previous answer, for the tools after it.')
 				)
 			),
 			'annotations' => array('title' => 'Find tools') + $read
@@ -1463,10 +1464,14 @@ function pg_mcp_find_words($words) {
 // areas when it is ''), ranked by how many of the words their name, summary
 // or description holds (the name counting most), then by name. With no words
 // every tool of the area is a match, by name. Answers array('tools' =>
-// list of name and description, 'more' => bool), and 'missing' when a tool of
+// list of name and description, 'total' => how many match, 'more' => bool,
+// 'next_cursor' => the cursor of the tools after these, null on the last
+// page), from the $offset-th match on, and on the first page 'missing' when a tool of
 // $missing, one the caller lacks a permission for, matches at least as many of
 // the words as the best tool it holds.
-function pg_mcp_compact_find($routes, $words, $area, $missing = array()) {
+function pg_mcp_compact_find($routes, $words, $area, $missing = array(), $offset = 0) {
+
+	$search = pg_mcp_find_mark($words, $area);
 
 	$words = pg_mcp_find_words($words);
 
@@ -1476,7 +1481,7 @@ function pg_mcp_compact_find($routes, $words, $area, $missing = array()) {
 
 	$tools = array();
 
-	foreach (array_slice($ranked, 0, $limits['find']) as $row) {
+	foreach (array_slice($ranked, $offset, $limits['find']) as $row) {
 
 		$tool = pg_mcp_tool_from_route($row[3]);
 
@@ -1484,7 +1489,22 @@ function pg_mcp_compact_find($routes, $words, $area, $missing = array()) {
 
 	}
 
-	$answer = array('tools' => $tools, 'more' => count($ranked) > $limits['find']);
+	$end = $offset + $limits['find'];
+
+	$more = (count($ranked) > $end);
+
+	$answer = array(
+		'tools'       => $tools,
+		'total'       => count($ranked),
+		'more'        => $more,
+		'next_cursor' => $more ? api_cursor_encode($end, $search) : null
+	);
+
+	if ($offset > 0) {
+
+		return $answer;
+
+	}
 
 	$best = empty($ranked) ? 0 : $ranked[0][0];
 
@@ -1507,6 +1527,14 @@ function pg_mcp_compact_find($routes, $words, $area, $missing = array()) {
 	}
 
 	return $answer;
+
+}
+
+// What a tools_find cursor belongs to: a number made of the words looked for
+// and the area.
+function pg_mcp_find_mark($words, $area) {
+
+	return crc32(implode(' ', pg_mcp_find_words($words)) . '|' . $area) & 0x7fffffff;
 
 }
 
@@ -1691,7 +1719,23 @@ function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null, $miss
 
 		}
 
-		return array('answer' => pg_mcp_compact_find($routes, $words, $area, $missing));
+		$offset = 0;
+
+		if (isset($arguments['cursor']) && ($arguments['cursor'] !== '')) {
+
+			$cursor = is_string($arguments['cursor']) ? api_cursor_decode($arguments['cursor']) : null;
+
+			if (($cursor === null) || ($cursor['v'] < 0) || ($cursor['i'] !== pg_mcp_find_mark($words, $area))) {
+
+				return $refuse(400, 'invalid_cursor', 'The cursor is not one of this search. Send the same words and area, or start again without it.', 'cursor');
+
+			}
+
+			$offset = $cursor['v'];
+
+		}
+
+		return array('answer' => pg_mcp_compact_find($routes, $words, $area, $missing, $offset));
 
 	}
 

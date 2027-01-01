@@ -5,7 +5,7 @@ module: campaign_profile_switch
 ---
 
 ## What did the hunt read?
-- `includes/fn/campaign_profile_switch.php`, its callers in `job.php` (tick, followers every tenth minute), `ws_events_start()` / `ws_events_switch_starts()`, `ws_scheduled_event_switch()`, the bell in `includes/notifications.php`, `tests/campaign_profile_switch_test.php`.
+- `includes/fn/campaign_profile_switch.php`, its callers in `job.php` (tick, followers every ten minutes), `ws_events_start()` / `ws_events_switch_starts()`, `ws_scheduled_event_switch()`, the bell in `includes/notifications.php`, `tests/campaign_profile_switch_test.php`.
 
 ## What was fixed? (#16313)
 - A tick cut (time limit, fatal, a Throwable the job catches) between `ws_flow_save()` and `ws_flow_publish()` left a never-published draft carrying `profile_id`. It counted as switched, so the next tick turned the head off with no live flow: neither the profile nor a flow mailed again, and the screens hid the chain.

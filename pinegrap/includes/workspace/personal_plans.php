@@ -212,10 +212,13 @@ function ws_personal_plans_reach_sql($user_id, $own)
  * @param bool $own   the reader's own plans alone (the API's list, the
  *                    calendar writer): read so, the row cap is not filled
  *                    by plans others opened to them
+ * @param bool $cut by reference: there are more than were returned
  * @return array[]
  */
-function ws_personal_plans_between($user_id, $from_ts, $to_ts, $times = true, $own = false)
+function ws_personal_plans_between($user_id, $from_ts, $to_ts, $times = true, $own = false, &$cut = false)
 {
+    $cut = false;
+
     if (!ws_personal_plans_ready() || ((int) $user_id <= 0)) {
         return array();
     }
@@ -232,7 +235,12 @@ function ws_personal_plans_between($user_id, $from_ts, $to_ts, $times = true, $o
         WHERE " . ws_personal_plans_reach_sql($user_id, $own) . "
         AND starts_at < '" . (int) $to_ts . "' AND (ends_at > '" . (int) $from_ts . "'" . $repeating . ")
         ORDER BY starts_at, id
-        LIMIT 1000") as $plan) {
+        LIMIT 1001") as $index => $plan) {
+        if ($index >= 1000) {
+            $cut = true;
+            break;
+        }
+
         if (ws_personal_plan_can_see($user_id, $plan, $team)) {
             $plans[] = $plan;
         }

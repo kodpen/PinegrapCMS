@@ -168,8 +168,8 @@ function test_both_product_builders_leave_out_the_offer_of_an_open_amount()
 	$start = strpos($page, "if (!pg_catalog_product_open_amount(\$item)) {\n");
 	pg_assert_true($start !== false, 'the classic page asks');
 	$end = strpos($page, "\n                            }\n", $start);
-	pg_assert_same(2, substr_count($page, "\$jsonld['offers']"), 'the offer and its merchant facts');
-	pg_assert_same(2, substr_count(substr($page, $start, $end - $start), "\$jsonld['offers']"), 'both inside the condition');
+	pg_assert_same(3, substr_count($page, "\$jsonld['offers']"), 'the offer, handed to its merchant facts, which are added to it');
+	pg_assert_same(3, substr_count(substr($page, $start, $end - $start), "\$jsonld['offers']"), 'all inside the condition');
 
 	// The condition reads the type from the page's own item.
 	$item = pg_test_function_source('get_catalog_item_from_url');

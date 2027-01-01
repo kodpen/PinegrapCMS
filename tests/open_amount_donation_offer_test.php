@@ -47,5 +47,5 @@ function test_open_amount_donation_has_no_offer_in_the_product_block()
 	$end = strpos($src, "\n    }\n", $start);
 	$inside = substr($src, $start, $end - $start);
 	pg_assert_same(substr_count($src, "\$data['offers']"), substr_count($inside, "\$data['offers']"), 'no offer key is written outside it');
-	pg_assert_same(2, substr_count($inside, "\$data['offers']"), 'the offer and its merchant facts');
+	pg_assert_same(3, substr_count($inside, "\$data['offers']"), 'the offer, handed to its merchant facts, which are added to it');
 }

@@ -677,7 +677,7 @@ function pg_ltd_plan_facts($s, $converted)
         // the run; read as region nodes here, they change no target. Of a
         // split frame only the shared parts are worked: a region in the
         // page content stays a region node in each page's tree.
-        $frame = pg_classic_style_frame($code, pg_classic_style_region_lookup());
+        $frame = pg_classic_style_frame($code, pg_classic_style_region_lookup(), pg_classic_style_search_page());
         $split = pg_classic_style_frame_split($frame['frame']);
         $shared = $frame['frame'];
         if ($split !== null) {
@@ -1510,11 +1510,13 @@ function pg_ltd_plan_type_kinds($plan)
  * Pure: no query.
  *
  * @param array $tree
- * @param array $node  the shared_ref of the page type's widget
+ * @param array $node  the shared_ref of the page type's widget, in its box
+ *                     (pg_page_type_box()) where the type has one
  * @param int   &$count  1 when it was replaced
+ * @param array $after  nodes put right behind it
  * @return array
  */
-function pg_ltd_type_splice($tree, $node, &$count)
+function pg_ltd_type_splice($tree, $node, &$count, $after = array())
 {
     if (!is_array($tree) || $count > 0 || (string)($tree['type'] ?? '') === 'shared_ref') return $tree;
     if (!isset($tree['children']) || !is_array($tree['children'])) return $tree;
@@ -1524,12 +1526,57 @@ function pg_ltd_type_splice($tree, $node, &$count)
             && (string)($child['props']['regionType'] ?? '') === 'system'
             && (string)($child['props']['regionName'] ?? '') === '') {
             if (!empty($child['_id'])) $node['_id'] = $child['_id'];
-            $tree['children'][$i] = $node;
+            array_splice($tree['children'], $i, 1, array_merge(array($node), $after));
             $count = 1;
             break;
         }
-        $tree['children'][$i] = pg_ltd_type_splice($child, $node, $count);
+        $tree['children'][$i] = pg_ltd_type_splice($child, $node, $count, $after);
     }
     return $tree;
+}
+
+/**
+ * The tree with the fixed comments block right after the page's own System
+ * region (pg_ltd_tree_has_own_system()), the first one only: what then takes
+ * the region's place (pg_ltd_type_splice()) is followed by the comments, as
+ * the classic region printed them at its end.
+ *
+ * Pure: no query.
+ *
+ * @param array $tree
+ * @param bool  &$done  true once it was put in
+ * @return array
+ */
+function pg_ltd_type_comments($tree, &$done)
+{
+    if ($done || !is_array($tree) || (string)($tree['type'] ?? '') === 'shared_ref' || !is_array($tree['children'] ?? null)) return $tree;
+    foreach ($tree['children'] as $i => $child) {
+        if (is_array($child) && (string)($child['type'] ?? '') === 'region' && pg_ltd_tree_has_own_system($child)) {
+            array_splice($tree['children'], $i + 1, 0, array(pg_di_mk('region', array('regionType' => 'comments_block', 'regionName' => ''))));
+            $done = true;
+            return $tree;
+        }
+        $tree['children'][$i] = pg_ltd_type_comments($child, $done);
+        if ($done) return $tree;
+    }
+    return $tree;
+}
+
+/**
+ * Whether a converted page needs the fixed comments block after its widget:
+ * its comments are on, and neither the page nor a component it places shows
+ * them. The classic System region printed them at its end; the widget in
+ * its place does not.
+ *
+ * Pure: no query.
+ *
+ * @param bool  $on     the page's comments setting
+ * @param array $shown  pg_comments_page_census_facts() of the page with its
+ *                      widget
+ * @return bool
+ */
+function pg_ltd_type_needs_comments($on, $shown)
+{
+    return $on && empty($shown['widgets']) && empty($shown['blocks']);
 }
 

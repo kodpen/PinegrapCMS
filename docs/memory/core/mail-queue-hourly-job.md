@@ -10,7 +10,7 @@ module: mail_queue
 - A five-minute cron that missed one run (a gap of 600 s) still queues.
 
 ## Where are the runs kept?
-- `cron_runs` holds one time a job. `pg_cron_ran()` moves the time before it to the marker rows `<job>_before1` … `_before3`, for `job` and `mail_job` only (`pg_cron_kept_runs()`). No column was added.
+- `cron_runs` holds one time a job. `pg_cron_ran()` moves the time before it to the marker rows `<job>_before1` … `_before3`, for `job` and `mail_job` only (`pg_cron_kept_runs()`); `job` keeps nine, for its card's interval (`platform/general-job-interval.md`). No column was added.
 
 ## What was wrong?
 - Issue #23020: only "did a job run in the last 15 minutes" was asked. With a job once an hour, an order placed ten minutes after it had its e-mails wait fifty minutes.

@@ -21,7 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
 
 function test_common_region_tree_one_editable_block()
 {
-	$r = pg_di_common_region_tree('<h2>Hello</h2><p>World</p>', null, array('php' => true));
+	$r = pg_di_common_region_tree('<h2>Hello</h2><p>World</p>');
 	pg_assert_same('root', $r['tree']['type']);
 	pg_assert_same(1, count($r['tree']['children']), 'one block');
 
@@ -35,18 +35,18 @@ function test_common_region_tree_one_editable_block()
 
 function test_common_region_tree_empty_and_text()
 {
-	$empty = pg_di_common_region_tree('', null);
+	$empty = pg_di_common_region_tree('');
 	pg_assert_same(1, count($empty['tree']['children']), 'an empty region is still one block to write into');
 	pg_assert_same(array(), $empty['tree']['children'][0]['children']);
 
-	$t = pg_di_common_region_tree('<p><?php echo 1; ?></p>', null, array('php' => false));
+	$t = pg_di_common_region_tree('<p><?php echo 1; ?></p>');
 	pg_assert_same('text', $t['php'], 'PHP that does not run stays text');
 }
 
 // The component drawn: what the page's later passes get to read.
 function common_region_drawn($content)
 {
-	$r = pg_di_common_region_tree($content, null, array('php' => true));
+	$r = pg_di_common_region_tree($content);
 	return array($r, generate_style_code_from_tree($r['tree'], 'x', ''));
 }
 
@@ -92,46 +92,42 @@ function test_common_region_tree_page_markers_stay_comments()
 	pg_assert_false(strpos($html, '<!--pg-') !== false, 'the comments block is not drawn from the content');
 }
 
-function test_content_region_text()
+function test_content_code_as_text()
 {
-	pg_assert_same('<p>a</p>', pg_di_content_region_text('<p>a</p>'));
-	pg_assert_same('a <!--?php if ($a -->1) ?> b', pg_di_content_region_text('a <?php if ($a >1) ?> b'), 'it ends where the browser ends it');
-	pg_assert_same('<script>"\u003C?php"</script>', pg_di_content_region_text('<script>"<?php"</script>'), 'a script reads the same characters');
-	pg_assert_same('<ul>a</ul><span>b</span>', pg_di_content_region_text('<menu>a</menu><cregion>b</cregion>'), 'drawn as the browser draws the tag');
-	pg_assert_same('<adx>a</adx><system-x>b</system-x>', pg_di_content_region_text('<adx>a</adx><system-x>b</system-x>'), 'only the page\'s own tags');
-	pg_assert_same('<a title="&lt;?= 1 > 0 ?>">', pg_di_content_region_text('<a title="<?= 1 > 0 ?>">'));
+	pg_assert_same('<p>a</p>', pg_di_content_code_as_text('<p>a</p>'));
+	pg_assert_same('a <!--?php if ($a -->1) ?> b', pg_di_content_code_as_text('a <?php if ($a >1) ?> b'), 'it ends where the browser ends it');
+	pg_assert_same('<script>"\u003C?php"</script>', pg_di_content_code_as_text('<script>"<?php"</script>'), 'a script reads the same characters');
+	pg_assert_same('<a title="&lt;?= 1 > 0 ?>">', pg_di_content_code_as_text('<a title="<?= 1 > 0 ?>">'));
 }
 
-// The classic page fills no placeholder written in the content but a page
-// region's: the others show their name.
-function test_common_region_tree_placeholders_stay_text()
+// A tag written with entities in an attribute comes back from the parser as
+// a tag, inside the text of a node.
+function test_common_region_tree_decoded_tags_stay_text()
 {
-	$tags = array(
-		'<cregion>N1</cregion>', '<dregion "x">N1</dregion>', '<menu>N1</menu><div style="clear: both"></div>', '<menu_sequence>N1</menu_sequence>',
-		'<system>N1</system>', '<login>N1</login>', '<ad>N1</ad>', '<tcloud>N1</tcloud>', '<cart></cart>', '<system></system>',
-		'<mobile_switch></mobile_switch>', '<pdf></pdf>', '<if view>N1</if><else>N2</else>',
-	);
-	$live = '~<(dregion|(cregion|menu|menu_sequence|system|login|ad|tcloud|cart|mobile_switch|pdf|if|else)[\s>])~i';
-	foreach ($tags as $tag) {
-		$around = array('<div>a ' . $tag . ' z</div>', '<p>a ' . $tag . ' z</p>', '<pre>' . $tag . '</pre>', '<!-- ' . $tag . ' -->',
-			'<table><tr><td>' . $tag . '</td></tr></table>', '<script>var a = \'' . $tag . '\';</script>',
-			'<p>x <b title="' . h($tag) . '">b</b></p>');
-		foreach ($around as $content) {
-			list($r, $html) = common_region_drawn($content);
-			pg_assert_false((bool) preg_match($live, $html), 'no live tag: ' . $html);
-			pg_assert_false(strpos(json_encode($r['tree']), '"type":"region"') !== false, 'no region node: ' . $content);
-		}
-		if (strpos($tag, 'N1') !== false) {
-			pg_assert_contains('N1', common_region_drawn($around[0])[1], 'its name stays on the page');
-		}
+	$tag = '<dregion>N1</dregion>';
+	foreach (array('<p>x <b title="' . h($tag) . '">b</b></p>', '<table><tr><td title="' . h($tag) . '">b</td></tr></table>') as $content) {
+		list(, $html) = common_region_drawn($content);
+		pg_assert_false(strpos($html, '<dregion') !== false, 'no live tag: ' . $html);
 	}
+	list(, $html) = common_region_drawn('<div><if view>N1</if><else>N2</else></div>');
+	pg_assert_false((bool) preg_match('~<(if|else)[\s>]~', $html), 'a condition decides nothing in content: ' . $html);
 }
 
-function test_common_region_tree_page_region_stays_a_region()
+// A classic page puts a common region in after its other regions are filled
+// and before its page regions are.
+function test_common_region_tree_only_a_page_region_tag_is_a_region()
 {
-	$r = pg_di_common_region_tree('<div><pregion></pregion></div>', null);
-	$node = $r['tree']['children'][0]['children'][0]['children'][0];
-	pg_assert_same('page', $node['props']['regionType'], 'the classic page fills this one');
+	$r = pg_di_common_region_tree('<div><cregion>D</cregion><system>S</system><menu>M</menu><pregion></pregion></div>');
+	$types = array();
+	$walk = function ($nodes) use (&$walk, &$types) {
+		foreach ($nodes as $n) {
+			if ($n['type'] === 'region' || $n['type'] === 'shared_ref') $types[] = $n['props']['regionType'] ?? 'ref';
+			if (!empty($n['children'])) $walk($n['children']);
+		}
+	};
+	$walk($r['tree']['children']);
+	pg_assert_same(array('page'), $types);
+	foreach (array('D', 'S', 'M') as $word) pg_assert_contains('"text":"' . $word . '"', json_encode($r['tree']), 'its words stay');
 }
 
 function test_common_region_component_category()

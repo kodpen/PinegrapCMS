@@ -1015,8 +1015,26 @@ function pg_ltd_page_regions_into_tree($page, $tree)
  */
 function pg_ltd_save_page($style_id, $page, $user)
 {
+    $page = pg_ltd_page_keep_comments($page);
     $check = pg_designer_save_page($style_id, $page, $user, true);
     return $check['ok'] ? pg_designer_save_page($style_id, $page, $user, false) : $check;
+}
+
+/**
+ * The page as the run saves it: without the comment settings the save leaves
+ * as stored when they are not sent. The editor has one field for the e-mail
+ * to the record's sender and the one to the followers; a classic page sets
+ * them apart, so sending that field would start e-mails nobody asked for.
+ *
+ * Pure: no query.
+ *
+ * @param array $page  a pg_designer_load_pages() row
+ * @return array
+ */
+function pg_ltd_page_keep_comments($page)
+{
+    $written = array('pg_comments' => 1, 'pg_comments_label' => 1, 'pg_comments_allow_new' => 1, 'pg_comments_rating' => 1);
+    return array_diff_key($page, array_diff_key(pg_comment_editor_keys(), $written));
 }
 
 /**
@@ -1260,7 +1278,9 @@ function pg_ltd_run_page_parts($state, $row, $user, $set_at)
  * with the page's layout settings put in (pg_layout_widget_tree_apply()),
  * its settings the page type's (pg_layout_widget_seed()). A kind with no
  * kept starter leaves its page as it is, listed; so does a page somebody
- * holds. One widget a page, found again by a resumed step.
+ * holds. One widget a page, found again by a resumed step. A page whose
+ * comments are on keeps them: the fixed comments block follows the widget
+ * (pg_ltd_type_needs_comments()).
  *
  * @param int   $set_at    the set the style moves with, -1 alone
  * @param array $starters  kind => tree (pg_ltd_starters_read())
@@ -1282,6 +1302,7 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
     if (!$pages) return $state;
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
+    pg_widget_load('comments');
     // Drawn by the design's layout type override (a set's written first).
     $names = array_map(function ($page) { return (string)$page['page_name']; }, $pages);
     foreach (pg_ltd_type_targets($names, pg_layout_style_override($design_id)) as $page_id => $read) {
@@ -1312,9 +1333,20 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
             $state = pg_ltd_state_line($state, 'failed', lang(array('string' => 'The widget for "{var:1}" could not be saved.', 'vars' => array($page['page_name']))));
             continue;
         }
+        $census = pg_comments_tree_census($trees[$page_id]);
+        $census['refs'][(int)$w['id']] = 1;
+        if (pg_ltd_type_needs_comments(
+            (string)db_value("SELECT comments FROM page WHERE page_id = '" . (int)$page_id . "'") === '1',
+            pg_comments_page_census_facts($census, pg_comments_component_census(array_keys($census['refs']))))) {
+            $done = false;
+            $trees[$page_id] = pg_ltd_type_comments($trees[$page_id], $done);
+        }
         $count = 0;
         $ref = pg_di_mk('shared_ref', array('sharedId' => (int)$w['id'], 'sharedName' => (string)$w['name']));
-        $new_tree = pg_ltd_type_splice($trees[$page_id], $ref, $count);
+        // With the RSS icon the classic page prints after its System region.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_feed_icon.php');
+        $type = (string)($facts['type'] ?? '');
+        $new_tree = pg_ltd_type_splice($trees[$page_id], pg_page_type_box($type, $ref), $count, pg_page_feed_icon_nodes($type));
         if ($count === 0) continue;
         $page['tree_json'] = pg_designer_tree_encode($new_tree);
         $saved = pg_ltd_save_page($design_id, $page, $user);
@@ -1635,7 +1667,7 @@ function pg_ltd_set_design_assets($style_ids)
         $id = (int)$id;
         $row = db_item("SELECT style_id, style_name, style_type, style_layout, style_code FROM style WHERE style_id = '$id' LIMIT 1");
         if (pg_classic_style_refusal($row) !== '') continue;
-        $frame = pg_classic_style_frame((string)$row['style_code'], pg_classic_style_region_lookup());
+        $frame = pg_classic_style_frame((string)$row['style_code'], pg_classic_style_region_lookup(), pg_classic_style_search_page());
         $files = pg_classic_style_frame_assets($frame);
         $pages = array_map('intval', db_values("SELECT page_id FROM page WHERE page_style = '$id'" . pg_designer_not_binned_sql('page_folder')));
         foreach (pg_classic_style_folder_pages($id) as $p) $pages[] = (int)$p['page_id'];

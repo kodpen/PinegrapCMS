@@ -1466,8 +1466,7 @@ function _pg_lc_express_order_map($none)
         '$referral_source' => $flag('has_referral_sources'),
         '$update_contact' => $flag('can_update_contact'),
         '$tax_exempt' => $flag('tax_exempt_allowed'),
-        // The starter site's tax boxes: the widget keeps the designer's own.
-        'pg_vat_tax_boxes_offered()' => $keep,
+        'pg_vat_tax_boxes_offered()' => $flag('asks_tax_number'),
         // The page's own billing form: the widget has none.
         '$custom_billing_form' => array('becomes' => 'widget', 'drop_when' => array('billing_form' => 'billing_form')),
         '$applied_gift_cards' => $flag('has_gift_card'),
@@ -1533,7 +1532,7 @@ function _pg_lc_billing_map($none)
             '$po_number' => $flag('has_po_number'),
             '$referral_source' => $flag('has_referral_sources'),
             '$tax_exempt' => $flag('has_tax_exempt'),
-            'pg_vat_tax_boxes_offered()' => array('becomes' => 'keep'),
+            'pg_vat_tax_boxes_offered()' => $flag('asks_tax_number'),
             '$custom_billing_form' => array('becomes' => 'section', 'section' => 'custom_billing_form', 'flag' => array('has_custom_form'),
                 'inner' => '<h2>^^__custom_form_title^^</h2>%s'),
         ),
@@ -2400,6 +2399,21 @@ function _pg_lc_find_loop($node)
 }
 
 /**
+ * A profile layout's text without its sign-in and devices part, when that
+ * part is the last thing it prints, right after its form: there the widget
+ * prints it too (pg_layout_widget_seed()'s security_section). Printed
+ * anywhere else it stays and is reported, since its place would change.
+ * Pure.
+ *
+ * @param string $code
+ * @return string
+ */
+function pg_layout_profile_security_cut($code)
+{
+    return (string)preg_replace('~(</form>\s*)<\?=\s*\$account_security(?:\s*\?\?\s*(?:\'\'|""))?\s*;?\s*\?>\s*$~i', '$1', $code);
+}
+
+/**
  * A page's own layout file as the design elements of its page type's
  * widget (pg_layout_widget_kinds()): the custom form converter made
  * general. Parts by pg_di_php_parts(), markup by the HTML converter, so the
@@ -2425,6 +2439,7 @@ function pg_layout_convert($type, $code, $ctx = array())
 {
     $out = array('ok' => false, 'tree' => pg_di_root(array()), 'cfg' => array(), 'dropped' => array());
     $map = pg_layout_piece_map($type);
+    if ((string)$type === 'my account profile') $code = pg_layout_profile_security_cut((string)$code);
     $parts = ($map === null) ? null : pg_di_php_parts((string)$code);
     if ($parts === null) return $out;
     foreach ((array)($map['named'] ?? array()) as $name => $over) {

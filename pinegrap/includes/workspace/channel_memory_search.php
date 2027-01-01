@@ -248,10 +248,10 @@ function ws_memory_filter_where($channel_id, $options, $now, $shared = 'm.user_i
 
 /**
  * A memory's index narrowed by tag and project: the records the list routes
- * answer without a search, pinned first and then the newest, 500 at most.
+ * answer without a search, pinned first and then the newest, 500 unless limit says otherwise.
  *
  * @param int   $channel_id 0 for the general memory
- * @param array $options    expired, tag, project, user_id (ws_memory_filter_where())
+ * @param array $options    expired, tag, project, user_id (ws_memory_filter_where()), limit, offset
  * @return array[] ws_channel_memory rows
  */
 function ws_memory_index_rows($channel_id, $options = array())
@@ -263,7 +263,7 @@ function ws_memory_index_rows($channel_id, $options = array())
 
     $filter = ws_memory_filter_where($channel_id, $options, time(), ws_memory_shared_sql('m.'));
 
-    return ws_memory_search_query('SELECT m.* FROM ws_channel_memory m WHERE ' . $filter['sql'] . ' ORDER BY m.pinned DESC, m.updated_at DESC, m.id DESC LIMIT 500', $filter['params']);
+    return ws_memory_search_query('SELECT m.* FROM ws_channel_memory m WHERE ' . $filter['sql'] . ' ORDER BY m.pinned DESC, m.updated_at DESC, m.id DESC LIMIT ' . (int) ($options['offset'] ?? 0) . ', ' . (int) ($options['limit'] ?? 500), $filter['params']);
 }
 
 /**

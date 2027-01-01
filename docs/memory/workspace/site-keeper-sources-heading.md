@@ -19,6 +19,7 @@ description: Site keeper: which heading over the sources of an article the site 
 - The words for one source were not known. An article over one source was refused as if it named none, and passed only with the English "Sources" under a text in another language (10 of 10 runs, 2027-01-01): two turns of writing lost in each run, and a wrong heading for visitors.
 
 ## Who reads the sources part?
-- `ws_keeper_change_unread()`, `ws_keeper_change_sources()` for the twins (`site-keeper-twins.md`) and, through it, the last question about news (`site-keeper-news-alone.md`): a text with a heading for one source is asked about the entries it names, as with one for several; before, such an article was refused and never came that far. What the second check is handed does not depend on it; a test holds that.
+- `ws_keeper_change_unread()`, `ws_keeper_change_sources()` for the twins (`site-keeper-twins.md`) and, through it, the last question about news (`site-keeper-news-alone.md`): a text with a heading for one source is asked about the entries it names, as with one for several; before, such an article was refused and never came that far. What the second check is handed of the article does not depend on it; a test holds that.
+- `ws_keeper_sources_end()`, for the addresses an article on the site had before (`site-keeper-second-sources.md`): there the first line that begins with either heading opens the part.
 
 Tests: `tests/site_keeper_sources_heading_test.php`.

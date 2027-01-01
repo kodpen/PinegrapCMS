@@ -922,7 +922,7 @@ function pg_di_svg_node($raw, $ctx)
 function pg_di_inline_tags()
 {
     static $t = array('b' => 1, 'strong' => 1, 'i' => 1, 'em' => 1, 'u' => 1, 's' => 1, 'small' => 1,
-                      'span' => 1, 'sup' => 1, 'sub' => 1, 'code' => 1, 'mark' => 1, 'abbr' => 1,
+                      'span' => 1, 'bdi' => 1, 'sup' => 1, 'sub' => 1, 'code' => 1, 'mark' => 1, 'abbr' => 1,
                       'br' => 1, 'wbr' => 1, 'a' => 1, 'time' => 1, 'kbd' => 1, 'q' => 1, 'cite' => 1,
                       'pg-svg' => 1);
     return $t;

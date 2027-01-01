@@ -517,6 +517,11 @@ function _pg_acct_page_url($page_ref, $legacy_type)
 // classic styles has one): it comes before another design's designed page.
 // The legacy screen draws one page of the type for the whole site, so it
 // answers only when that is the page; else the page's own address does.
+// A classic page converted to its widget keeps its page type, and stays the
+// site's page of that type: the visitor goes where the classic page would
+// have had them, at the page's own address, and a converted login page does
+// not count as a designed sign-in page while the site has a page of
+// $legacy_type. With none it stands in, before the legacy screen's form.
 // On a page drawn in another language the sign-in page is that
 // language's (_pg_sw_page_base()).
 function pg_sw_sign_in_url($send_to, $fallback, $legacy_type = 'login', $designed_first = false, $page_id = 0)
@@ -525,13 +530,21 @@ function pg_sw_sign_in_url($send_to, $fallback, $legacy_type = 'login', $designe
     if (!$designed_first && pg_page_type_live_row($legacy_type) !== null) return $fallback;
     $style_id = ((int)$page_id > 0) ? (int)db_value("SELECT page_style FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1") : 0;
     $found_style = 0;
-    $name = _pg_sw_open_widget_page_name('login_form', $style_id, $found_style);
-    if ($style_id > 0 && $found_style !== $style_id) {
-        $own = _pg_sw_open_classic_page($legacy_type, $style_id);
+    $name = _pg_sw_open_widget_page_name('login_form', $style_id, $found_style, 'login');
+    $own = ($style_id > 0 && $found_style !== $style_id) ? _pg_sw_open_classic_page($legacy_type, $style_id) : null;
+    if ($own !== null || $name === '') {
+        $drawn = pg_page_type_live_row($legacy_type);
+        $drawn_id = ($drawn === null) ? 0 : (int)$drawn['page_id'];
+        if ($own === null && $drawn_id > 0) {
+            // The page the legacy screen draws, in whatever design it is.
+            $own = _pg_sw_open_classic_page($legacy_type);
+            if ($own === null || (int)$own['page_id'] !== $drawn_id) return $fallback;
+        }
         if ($own !== null) {
-            $drawn = pg_page_type_live_row($legacy_type);
-            if ($drawn !== null && (int)$drawn['page_id'] === (int)$own['page_id']) return $fallback;
+            if ($drawn_id === (int)$own['page_id'] && !_pg_sw_page_is_converted($own['page_id'], $legacy_type)) return $fallback;
             $name = (string)$own['page_name'];
+        } else {
+            $name = _pg_sw_open_widget_page_name('login_form', $style_id);
         }
     }
     if ($name === '') return $fallback;
@@ -555,13 +568,14 @@ function _pg_sw_page_base()
 // does not count: sending a signed-out visitor there to sign in would send
 // them round in a circle. $style_ids (one id or a list) names the designs
 // whose pages come first, in that order; $found_style is the design of the
-// page named, 0 for none.
-function _pg_sw_open_widget_page_name($type, $style_ids = 0, &$found_style = 0)
+// page named, 0 for none. Pages of the page type $not_type are left out.
+function _pg_sw_open_widget_page_name($type, $style_ids = 0, &$found_style = 0, $not_type = '')
 {
     $open = array();
     foreach (pg_sw_widget_pages($type) as $p) {
-        $row = db_item("SELECT page_folder, page_style FROM page WHERE page_id = '" . (int)$p['page_id'] . "' LIMIT 1");
+        $row = db_item("SELECT page_folder, page_style, page_type FROM page WHERE page_id = '" . (int)$p['page_id'] . "' LIMIT 1");
         if (!is_array($row) || (string)$row['page_folder'] === '' || !pg_preview_as_page_view_access($p['page_id'], $row['page_folder'])) continue;
+        if ($not_type !== '' && (string)$row['page_type'] === $not_type) continue;
         $open[] = array('page_name' => (string)$p['page_name'], 'page_folder' => (int)$row['page_folder'], 'page_style' => (int)$row['page_style']);
     }
     $page = pg_sw_first_viewable_page($open, function () { return true; }, (array)$style_ids);
@@ -569,21 +583,34 @@ function _pg_sw_open_widget_page_name($type, $style_ids = 0, &$found_style = 0)
     return ($page === null) ? '' : (string)$page['page_name'];
 }
 
-// The first classic page of $page_type in the design $style_id that the
-// visitor may open (page_id, page_name, page_folder), or null: not one in the
-// Drafts folder or the Recycle Bin, nor, as above, one that itself asks for a
-// sign-in.
-function _pg_sw_open_classic_page($page_type, $style_id)
+// The first page of the page type $page_type, classic or converted to its
+// widget, in the design $style_id (0: in any) that the visitor may open
+// (page_id, page_name, page_folder), or null: not one in the Drafts folder or
+// the Recycle Bin, nor, as above, one that itself asks for a sign-in.
+function _pg_sw_open_classic_page($page_type, $style_id = 0)
 {
     $off = array_map('intval', pg_page_off_site_folder_ids());
     $rows = db_items("SELECT page_id, page_name, page_folder FROM page
-                      WHERE page_type = '" . e($page_type) . "' AND page_style = '" . (int)$style_id . "'"
+                      WHERE page_type = '" . e($page_type) . "'"
+                      . (((int)$style_id > 0) ? " AND page_style = '" . (int)$style_id . "'" : '')
                       . ($off ? " AND page_folder NOT IN (" . implode(',', $off) . ")" : '') . "
                       ORDER BY page_id");
     foreach ((is_array($rows) ? $rows : array()) as $row) {
         if (pg_preview_as_view_access($row['page_folder'])) return $row;
     }
     return null;
+}
+
+// Whether the page of the page type $page_type carries the widget that
+// stands in for that type: a classic page converted to design elements.
+function _pg_sw_page_is_converted($page_id, $page_type)
+{
+    $map = pg_sw_page_type_widgets();
+    if (!isset($map[$page_type])) return false;
+    foreach (pg_sw_widget_pages($map[$page_type]) as $page) {
+        if ((int)$page['page_id'] === (int)$page_id) return true;
+    }
+    return false;
 }
 
 // ============================================================================

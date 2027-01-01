@@ -147,13 +147,43 @@ function erp_account_zone_rate_source($country, $state_given, $state_code, $stat
 }
 
 /**
+ * The address whose tax zone a sale to an account is taxed in, the way the
+ * checkout taxes a buyer by where the goods go (erp_account_zone_rate_source()).
+ * The store's own stands in when the account has no country, or is in the
+ * store's country with no state where the zones are drawn by state only.
+ *
+ * @param int $account_id
+ * @return array|null [country code, state code], null for a buyer no zone can be told for
+ */
+function erp_account_tax_place($account_id)
+{
+    $account = ((int) $account_id > 0) ? erp_account((int) $account_id) : null;
+    $country = is_array($account) ? strtoupper(trim((string) $account['country_code'])) : '';
+    $source = 'store';
+    $state = '';
+
+    if ($country !== '') {
+        $state_given = trim((string) ($account['state'] ?? ''));
+        $state = erp_zone_state($state_given, $country);
+        $source = erp_account_zone_rate_source($country, $state_given, $state, erp_country_has_state_zones($country), erp_default_country_code());
+    }
+
+    if ($source === 'store') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_shop_rate.php');
+
+        // As pg_shop_zone_rate() reads it.
+        $country = pg_erp_store_country();
+        $state = pg_shop_state();
+    }
+
+    return (($source === 'none') || ($country === '')) ? null : array($country, $state);
+}
+
+/**
  * The tax rate a product without one of its own is sold at to an account:
- * the tax zone of the buyer's address, the way the checkout taxes a buyer by
- * where the goods go (erp_account_zone_rate_source()). The store's rate
- * (erp_default_tax_rate()) stands in when the account has no country, or is
- * in the store's country with no state where the zones are drawn by state
- * only. A buyer in no zone at all - abroad, or in a state that no zone names
- * where no zone covers the whole country - is charged none.
+ * that of the tax zone of erp_account_tax_place(). A buyer in no zone at all -
+ * abroad, or in a state that no zone names where no zone covers the whole
+ * country - is charged none.
  *
  * @param int $account_id
  * @return float
@@ -164,32 +194,12 @@ function erp_account_zone_rate($account_id)
 
     $account_id = (int) $account_id;
 
-    if (isset($cache[$account_id])) {
-        return $cache[$account_id];
+    if (!isset($cache[$account_id])) {
+        $place = erp_account_tax_place($account_id);
+        $cache[$account_id] = ($place === null) ? 0.0 : (float) get_tax_rate_for_address($place[0], $place[1]);
     }
 
-    $account = ($account_id > 0) ? erp_account($account_id) : null;
-    $country = is_array($account) ? strtoupper(trim((string) $account['country_code'])) : '';
-
-    if (($country === '') || !function_exists('get_tax_rate_for_address')) {
-        return $cache[$account_id] = erp_default_tax_rate();
-    }
-
-    $state_given = trim((string) ($account['state'] ?? ''));
-    $state = erp_zone_state($state_given, $country);
-    $source = erp_account_zone_rate_source($country, $state_given, $state, erp_country_has_state_zones($country), erp_default_country_code());
-
-    if ($source === 'store') {
-        return $cache[$account_id] = erp_default_tax_rate();
-    }
-
-    if ($source === 'none') {
-        return $cache[$account_id] = 0.0;
-    }
-
-    $rate = get_tax_rate_for_address($country, $state);
-
-    return $cache[$account_id] = ($rate === false) ? 0.0 : (float) $rate;
+    return $cache[$account_id];
 }
 
 /**

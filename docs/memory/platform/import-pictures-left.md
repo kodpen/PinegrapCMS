@@ -8,7 +8,7 @@ module: importers
 - 64 MB (`PG_IMPORT_MEDIA_MAX`), for pictures and attachments, also of a product and of a product picture given as an address. PHP's `upload_max_filesize` and `post_max_size` do not count, lower or higher: the server fetches the file itself. Architect (2027-01-01): PHP's upload limit does not bind the import.
 - Before #24305 it was PHP's limit: with the default of 2 MB most photographs stayed at the old address.
 - A site has no upload size setting of its own in MB. "Shrink Pictures On Upload Above" (`image-upload-cap.md`) still works on every fetched picture.
-- The supplier feeds still hold to PHP's limit (`pg_supplier_feed_picture_fetch()`).
+- The supplier feeds take the same limit and the same checks (`commerce/supplier-feed-drafts.md`).
 
 ## What keeps a large picture from ending the run?
 - Disk: `pg_explorer_disk_has_room()` is asked before each fetch. Memory: `pg_import_media_memory()` raises `memory_limit` for a picture that is read whole, and refuses it where that is not allowed. Too many pixels to shrink: stored as it came, as an upload is.

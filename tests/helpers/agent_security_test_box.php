@@ -119,6 +119,7 @@ function pg_config_text_claim($name, $expected, $value)
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }
 function api_ok($data) { throw new box_end(200, $data); }
 function api_ok_list($rows, $limit) { throw new box_end(200, $rows); }
+function api_cursor_encode($value, $id) { return $value . '-' . $id; }
 function api_fail($status, $code, $message = '', $field = null) { throw new box_end($status, $code); }
 function api_fail_not_found($what = '') { throw new box_end(404, 'not_found'); }
 function api_fail_validation($message, $field) { throw new box_end(422, $field); }
@@ -167,7 +168,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 // The files as they are, without their own requires and on this clock; a
 // function stood in for above keeps the stand-in.
 foreach (array(
-	'workspace/agent_queue.php', 'workspace/agent_shown.php', 'workspace/model_test.php', 'workspace/model_test_store.php', 'workspace/model_test_jobs.php',
+	'api/list_order.php', 'workspace/agent_queue.php', 'workspace/agent_shown.php', 'workspace/model_test.php', 'workspace/model_test_store.php', 'workspace/model_test_jobs.php',
 	'workspace/agent_security_test.php', 'workspace/agent_security_test_run.php', 'workspace/model_test_card.php', 'workspace/agent_security_test_card.php', 'workspace/api_agent_asked.php', 'workspace/agents_settings.php', 'workspace/api_agent_requests.php', 'api/resources/agent_request_records.php'
 ) as $file) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $file);

@@ -267,10 +267,13 @@ function ws_block_source($viewer, $row)
  * @param array  $viewer
  * @param string $query
  * @param int    $limit
+ * @param bool $cut by reference: there may be more than were returned
  * @return array[] id, kind, title, where, author, time
  */
-function ws_blocks_search($viewer, $query, $limit = 20)
+function ws_blocks_search($viewer, $query, $limit = 20, &$cut = false)
 {
+    $cut = false;
+
     if (!ws_blocks_ready()) {
         return array();
     }
@@ -281,8 +284,16 @@ function ws_blocks_search($viewer, $query, $limit = 20)
 
     // A few times the number wanted, as some are in places the person does
     // not read; each is checked as it would be opened.
-    foreach ((array) db_items("SELECT * FROM ws_blocks" . $where . " ORDER BY updated_at DESC, id DESC LIMIT " . (max(1, (int) $limit) * 5)) as $row) {
-        $source = ws_block_source($viewer, $row);
+    $read = max(1, (int) $limit) * 5;
+
+    foreach ((array) db_items("SELECT * FROM ws_blocks" . $where . " ORDER BY updated_at DESC, id DESC LIMIT " . ($read + 1)) as $index => $row) {
+        $source = ($index < $read) ? ws_block_source($viewer, $row) : null;
+
+        // Another one the person reads, or rows past the ones looked at.
+        if (($index >= $read) || (($source !== null) && (count($out) >= $limit))) {
+            $cut = true;
+            break;
+        }
 
         if ($source === null) {
             continue;
@@ -296,10 +307,6 @@ function ws_blocks_search($viewer, $query, $limit = 20)
             'author' => $source['author'],
             'time'   => $source['time'],
         );
-
-        if (count($out) >= $limit) {
-            break;
-        }
     }
 
     return $out;

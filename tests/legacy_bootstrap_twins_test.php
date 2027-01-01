@@ -22,7 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
 // A common region's HTML as the bulk move makes it a shared part's tree.
 function lbs_twins_tree($html)
 {
-	$r = pg_di_common_region_tree($html, function () { return array('regionType' => 'common'); }, array('php' => false));
+	$r = pg_di_common_region_tree($html);
 	return $r['tree'];
 }
 

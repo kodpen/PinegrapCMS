@@ -375,6 +375,11 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Refused: a person turned down its proposal on this subject'), 'detail' => array());
             }
 
+            // A source address an article keeps (site_keeper_second_sources.php).
+            if ((string) ($values['why'] ?? '') === 'source_gone') {
+                return array('text' => lang('Sent back: it took away a source that stands in the article'), 'detail' => array_filter(array((string) ($values['what'] ?? '')), 'strlen'));
+            }
+
             // Its source's own words (site_keeper_own_words.php).
             if ((string) ($values['why'] ?? '') === 'own_words') {
                 // Its title alone was the source's.

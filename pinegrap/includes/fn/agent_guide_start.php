@@ -68,7 +68,8 @@ function pg_agent_guide_start_sections() {
 			'heading' => 'Every call',
 			'lines'   => array(
 				'Money is in minor units: hundredths, also in yen. 1999 is 19.99, and 500000 is 5000 yen. To a person write the amount with its currency, never minor units.',
-				'Lists are paged: pass page.next_cursor back as cursor while page.has_more is true.',
+				'Lists are paged: pass page.next_cursor back as cursor until it is null.',
+				'page.has_more true with next_cursor null: the list was cut and has no next page. Go on the way the tool describes (since_id, before_id, next_since_id) or narrow the filters, and never repeat the same call.',
 				'A refusal is an error object with a stable code, a message and the field it is about.'
 			)
 		),

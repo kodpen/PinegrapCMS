@@ -453,8 +453,24 @@ function test_order_under_payment_every_door_asks()
 		pg_assert_true(($ask !== false) && ($ask < strpos($code, $door[3])), $door[0] . ' ' . $door[1]);
 	}
 
-	pg_assert_contains('pg_order_under_payment_visit($order, $_GET);', $read('init.php'));
+	pg_assert_contains('pg_order_under_payment_visit($posted_order, $_GET);', $read('init.php'));
 	pg_assert_contains('pg_order_payment_started_here(', $read('includes/payments/driver.php'));
+}
+
+// A form sent while the service has the money completes the order there and
+// then, receipt and points and stock with it: init.php asks only once what a
+// receipt is printed with is defined. Before, the request ended in the middle
+// of the completion and the order stood complete without the rest.
+function test_order_under_payment_is_asked_once_prices_can_be_printed()
+{
+	$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/init.php');
+	$asked = strpos($code, 'pg_order_under_payment_visit(');
+
+	pg_assert_true($asked !== false);
+
+	foreach (array('VISITOR_CURRENCY_CODE_FOR_OUTPUT', 'VISITOR_CURRENCY_SYMBOL', 'VISITOR_CURRENCY_EXCHANGE_RATE', 'VISITOR_MARKET_ID', 'VISITOR_MARKET_ROUNDING') as $name) {
+		pg_assert_true(strrpos($code, "define('" . $name . "'") < $asked, $name);
+	}
 }
 
 // Each driver that can be asked what became of an earlier payment can be

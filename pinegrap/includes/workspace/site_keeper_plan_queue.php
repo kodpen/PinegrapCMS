@@ -230,20 +230,79 @@ function ws_keeper_question_answer($agent, $viewer, $row, $params)
 
     api_dry_run_stop('answered', 'workspace_agent_request', array('id' => (int) $row['id'], 'origin' => 'keeper_plan'));
 
-    // Of two answers, or one beside a newer question, the call that closes it writes.
-    if (!ws_keeper_question_close($row, 'answered', '')) {
+    $written = ws_keeper_question_write($row, $facts['viewer'], $plan, !$living, time());
+
+    if ($written === 'closed') {
         api_fail(409, 'closed', lang('This request is already closed.'));
     }
 
-    $now = time();
-    $done = $living ? array('ok' => true, 'error' => '') : ws_site_keeper_create($facts['viewer'], (string) $row['agent'], $now);
-    $done = $done['ok'] ? ws_keeper_propose($facts['viewer'], $plan, $now) : $done;
-
-    if (!$done['ok']) {
-        db_q("UPDATE ws_ai_requests SET error = ? WHERE id = ?", array(mb_substr($done['error'], 0, 250), (int) $row['id']));
+    if ($written !== '') {
+        api_fail(503, 'service_unavailable', lang('The Site keeper could not be saved. Try again.'));
     }
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])));
+}
+
+/**
+ * Closes a question and writes what its answer gives, the keeper where none
+ * lives yet and the proposal, in one transaction: a process that ends half
+ * way, or a query that fails, leaves the question open and nothing written.
+ * Of two answers, or one beside a newer question, the call that closes it
+ * writes. A proposal that is refused closes it with the reason. Nothing in
+ * here may reach outside the database or begin a transaction.
+ *
+ * @param array $row
+ * @param array $viewer the administrator who asked
+ * @param array $plan
+ * @param bool  $create no keeper lives yet
+ * @param int   $now
+ * @return string '' | closed | failed
+ */
+function ws_keeper_question_write($row, $viewer, $plan, $create, $now)
+{
+    $throws = pg_error_throws();
+    $refused = pg_db_refused();
+    // db() throws here; db_q() only answers false. Asked after every step, as
+    // a deadlock ends the transaction and the next write would stand alone.
+    $went = function () use ($refused) {
+        if (pg_db_refused() !== $refused) {
+            throw new RuntimeException('A query failed: ' . mysqli_error(db::$con));
+        }
+    };
+    pg_error_throws(true);
+
+    try {
+        db("START TRANSACTION");
+        $closed = ws_keeper_question_close($row, 'answered', '');
+        $went();
+
+        if (!$closed) {
+            db("ROLLBACK");
+
+            return 'closed';
+        }
+
+        $done = $create ? ws_site_keeper_create($viewer, (string) $row['agent'], $now) : array('ok' => true, 'error' => '');
+        $went();
+        $done = $done['ok'] ? ws_keeper_propose($viewer, $plan, $now, true) : $done;
+        $went();
+
+        if (!$done['ok']) {
+            db_q("UPDATE ws_ai_requests SET error = ? WHERE id = ?", array(mb_substr($done['error'], 0, 250), (int) $row['id']));
+            $went();
+        }
+
+        db("COMMIT");
+    } catch (\Throwable $error) {
+        @mysqli_query(db::$con, "ROLLBACK");
+        error_log('Pinegrap: the answer to Site keeper question ' . (int) $row['id'] . ' was not written: ' . $error->getMessage());
+
+        return 'failed';
+    } finally {
+        pg_error_throws($throws);
+    }
+
+    return '';
 }
 
 /**

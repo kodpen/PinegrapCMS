@@ -1786,8 +1786,9 @@ function pg_order_gift_card_short_label(array $order): string
 
 /**
  * The store records that the part an order's gift cards left unpaid was
- * paid: orders.gift_card_short goes to 0 (paid_at is not touched) and an
- * activity log line names the amount. An order with nothing else to pay then
+ * paid: orders.gift_card_short goes to 0 (paid_at is not touched), a record
+ * row keeps the amount (pg_order_gift_card_rest_note()) and an activity log
+ * line names it. An order with nothing else to pay then
  * runs what waited for it (pg_order_gift_card_short_paid_runs_steps(),
  * pg_order_paid_steps()). A no-op when the order waits for nothing of the
  * kind, or for goods that all came back (pg_order_short_waited()).
@@ -1816,6 +1817,12 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
 
     if (mysqli_affected_rows(db::$con) <= 0) {
         return 0;
+    }
+
+    // The column forgets the amount; an exchange's is in orders.total.
+    if (pg_order_short_reason($order) === 'gift_card') {
+        db_q("INSERT INTO order_refunds (order_id, amount_cents, refund_type, notes, created_at) VALUES (?, 0, 'gift_card_rest_paid', ?, NOW())",
+            array($order_id, pg_order_gift_card_rest_note($amount))) or output_error('Query failed.');
     }
 
     log_activity(pg_order_short_text($order, 'log', $amount));
@@ -16032,11 +16039,23 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // customer email and the webhook; only an order the payment step left
     // without one is flagged here. What a voided order itself reads:
     // pg_order_void_beside_cards() below.
-    $gift_card_refund_line = pg_order_gift_card_refund_line($order_log_number, (array) db_items(
-        "SELECT code, gift_card_id, amount, givex FROM applied_gift_cards WHERE order_id = '" . e($order_id) . "' ORDER BY id"),
-        pg_order_gift_card_owed($order_id), pg_order_card_rate_for((int) $order_id));
+    $gift_card_owed = pg_order_gift_card_owed($order_id);
+    $gift_cards_applied = (array) db_items("SELECT code, gift_card_id, amount, givex FROM applied_gift_cards WHERE order_id = '" . e($order_id) . "' ORDER BY id");
+    $gift_card_refund_line = pg_order_gift_card_refund_line($order_log_number, $gift_cards_applied,
+        $gift_card_owed, pg_order_card_rate_for((int) $order_id));
     if ($gift_card_refund_line !== '') {
         log_activity($gift_card_refund_line);
+    }
+    // What the customer paid in the cards' place is no card's.
+    $gift_card_rest = max(0, $gift_card_owed - array_sum(array_column($gift_cards_applied, 'amount')));
+    if ($gift_card_rest > 0) {
+        log_activity(pg_log_lang(array(
+            'string' => 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. The customer paid {var:2} for the part the gift cards did not cover. Give it back by hand or as store credit.',
+            'vars'   => array($order_log_number, pg_staff_lang(function () use ($order, $gift_card_rest) {
+                return pg_order_money($order, $gift_card_rest);
+            })))));
+    }
+    if (($gift_card_refund_line !== '') || ($gift_card_rest > 0)) {
         if ($refund_status_outcome === '') {
             $refund_status_outcome = 'manual_required';
         }
@@ -16056,7 +16075,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
     // The voided payment is back, what gift cards and store credit paid is
     // not: the order goes on waiting for that part.
-    if (($refund_status_outcome === 'refunded') && ($gift_card_refund_line !== '')) {
+    if (($refund_status_outcome === 'refunded') && ($gift_card_owed > 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_settled.php');
         pg_order_void_beside_cards($order_id, $payment_plan['remaining'], $refund_reference, $void_attempt);
     }
@@ -16131,8 +16150,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 // The money a cancelled order still owes its customer, in minor units:
 // 'payment' what its payment took and has not given back (total less
 // refunded_amount, never below 0), 'gift_card' the gift card part it still
-// owes (pg_order_gift_card_owed(): what the cards gave less what a return
-// gave back; orders.total has that part taken off already, and it does not go
+// owes (pg_order_gift_card_owed(): what the cards gave, and the customer paid
+// in their place, less what a return gave back; orders.total has that part taken off already, and it does not go
 // back to the cards by itself), 'total' both. The gift card part is read from
 // $order['gift_card_owed'] when the caller selected it
 // (pg_order_gift_card_owed_sql()), otherwise from the database by the row's
@@ -16185,7 +16204,7 @@ function pg_order_cancel_refund_owed_sql($has_paid_at, $has_refunded_amount)
 
     // LEAST() of NULL is NULL: with no receipt in the books the line above holds.
     if ($has_paid_at && $has_refunded_amount && pg_order_cancel_received_ready()) {
-        $payment = 'COALESCE(GREATEST(0, LEAST(' . pg_order_cancel_asked_sql() . ', ' . pg_order_cancel_received_sql() . ') - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED)), CASE WHEN ' . pg_order_cancel_nothing_left_sql() . ' = 1 THEN 0 ELSE ' . $payment . ' END)';
+        $payment = 'COALESCE(GREATEST(0, ' . pg_order_cancel_came_sql() . ' - CAST(COALESCE(orders.refunded_amount, 0) AS SIGNED)), CASE WHEN ' . pg_order_cancel_nothing_left_sql() . ' = 1 THEN 0 ELSE ' . $payment . ' END)';
     }
 
     // order_refunds arrived with refunded_amount (2026.1.14).
@@ -16207,12 +16226,49 @@ function pg_order_gift_card_redeemed_sql($order_id_sql = 'orders.id')
     return '(SELECT COALESCE(SUM(applied_gift_cards.amount), 0) FROM applied_gift_cards WHERE applied_gift_cards.order_id = ' . $order_id_sql . ')';
 }
 
+// The note of the record row that keeps what a customer paid afterwards for
+// the part the gift cards left short: an order_refunds row of type
+// 'gift_card_rest_paid' with no money of its own (amount_cents 0), for nothing
+// went back. Minor units of the order's currency. Never translated: it is read
+// back by pg_order_gift_card_rest_sql(). Pure.
+function pg_order_gift_card_rest_note($amount)
+{
+    return 'Gift card rest paid: ' . max(0, (int) $amount);
+}
+
+// What a customer paid afterwards for the part the gift cards left short, in
+// minor units: the sum of the order's record rows. No payment service took
+// it, and orders.total does not hold it.
+function pg_order_gift_card_rest_sql($order_id_sql = 'orders.id')
+{
+    return "(SELECT COALESCE(SUM(CAST(SUBSTR(order_refunds.notes, 22) AS SIGNED)), 0) FROM order_refunds WHERE order_refunds.order_id = " . $order_id_sql
+        . " AND order_refunds.refund_type = 'gift_card_rest_paid' AND order_refunds.notes LIKE 'Gift card rest paid: %')";
+}
+
+// The same of one order; 0 when the query fails.
+function pg_order_gift_card_rest($order_id)
+{
+    return (((int) $order_id > 0) && pg_schema_has('order_refunds', 'refund_type'))
+        ? max(0, (int) db_value('SELECT ' . pg_order_gift_card_rest_sql("'" . (int) $order_id . "'"))) : 0;
+}
+
+// The gift card part that came in of an order: what the cards gave and what
+// the customer paid in their place. pg_order_gift_card_owed_sql() is what of
+// it has not gone back, so a reader of both takes this one; what the cards
+// alone gave is pg_order_gift_card_redeemed_sql().
+function pg_order_gift_card_came_sql($order_id_sql = 'orders.id', $has_order_refunds = true)
+{
+    $redeemed = pg_order_gift_card_redeemed_sql($order_id_sql);
+
+    return $has_order_refunds ? '(' . $redeemed . ' + ' . pg_order_gift_card_rest_sql($order_id_sql) . ')' : $redeemed;
+}
+
 // The gift card part an order still owes back, as one SQL expression in minor
-// units: what the cards gave (pg_order_gift_card_redeemed_sql()) less the
-// amount_cents of the order's order_refunds rows of refund_type
+// units: what the cards gave and what the customer paid in their place
+// (pg_order_gift_card_came_sql()) less the amount_cents of the order's order_refunds rows of refund_type
 // 'return_gift_card' (what a return already gave back of that part), never
-// below 0. $has_order_refunds false leaves the second term out (a schema
-// before order_refunds). pg_order_gift_card_owed() reads it for one order,
+// below 0. $has_order_refunds false leaves the terms of order_refunds out (a
+// schema before it). pg_order_gift_card_owed() reads it for one order,
 // pg_order_gift_card_owed_amount() is the same sum in PHP.
 function pg_order_gift_card_owed_sql($order_id_sql = 'orders.id', $has_order_refunds = true)
 {
@@ -16224,11 +16280,11 @@ function pg_order_gift_card_owed_sql($order_id_sql = 'orders.id', $has_order_ref
 
     $returned = "(SELECT COALESCE(SUM(order_refunds.amount_cents), 0) FROM order_refunds WHERE order_refunds.order_id = " . $order_id_sql . " AND order_refunds.refund_type = 'return_gift_card')";
 
-    return 'GREATEST(0, CAST(' . $redeemed . ' AS SIGNED) - CAST(' . $returned . ' AS SIGNED))';
+    return 'GREATEST(0, CAST(' . pg_order_gift_card_came_sql($order_id_sql) . ' AS SIGNED) - CAST(' . $returned . ' AS SIGNED))';
 }
 
-// pg_order_gift_card_owed_sql() in PHP: what the cards gave less what a return
-// gave back of it, in minor units, never below 0.
+// pg_order_gift_card_owed_sql() in PHP: what came in of the part less what a
+// return gave back of it, in minor units, never below 0.
 function pg_order_gift_card_owed_amount($redeemed, $returned)
 {
     return max(0, (int) round((float) $redeemed) - (int) round((float) $returned));
@@ -16629,7 +16685,7 @@ function pg_order_gift_card_refund_line($order_number, $applied_gift_cards, $owe
 // with paid_at 0) and no gift card part, or a free order, owes nothing yet
 // had nothing go back: it is restored, as is one still owing any money.
 // $order is the orders row with gift_card_redeemed
-// (pg_order_gift_card_redeemed_sql()) and gift_card_owed
+// (pg_order_gift_card_came_sql()) and gift_card_owed
 // (pg_order_gift_card_owed_sql()); a missing key counts as 0.
 function pg_order_refunded_in_full(array $order)
 {
@@ -16668,7 +16724,7 @@ function pg_order_restore_refused($order_id)
     $has_order_refunds = pg_schema_has('order_refunds', 'refund_type');
     $row = db_item(
         "SELECT " . implode(', ', $columns) . ",
-            " . pg_order_gift_card_redeemed_sql("'" . $order_id . "'") . " AS gift_card_redeemed,
+            " . pg_order_gift_card_came_sql("'" . $order_id . "'", $has_order_refunds) . " AS gift_card_redeemed,
             " . pg_order_gift_card_owed_sql("'" . $order_id . "'", $has_order_refunds) . " AS gift_card_owed
          FROM orders
          WHERE id = '" . $order_id . "' AND status = 'cancelled'

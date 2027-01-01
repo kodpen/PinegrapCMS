@@ -1501,10 +1501,14 @@ function api_design_proposals_list($params) {
 
 	$ids = array();
 
-	$below = 0;
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+
+	$cursor = api_list_cursor($params, true);
+
+	$below = $cursor ? max(1, $cursor['i']) : 0;
 
 	// The 50 are counted among the ones the caller reads, so older rows are
-	// looked at until they are full.
+	// looked at until they are full and one more is found.
 	do {
 
 		$rows = api_rows("SELECT " . API_DESIGN_PROPOSAL_PLACE . " FROM design_proposals WHERE " . $where . (($below > 0) ? " AND id < '" . $below . "'" : '') . " ORDER BY id DESC LIMIT 200");
@@ -1517,7 +1521,7 @@ function api_design_proposals_list($params) {
 
 		$below = $rows ? (int)$rows[count($rows) - 1]['id'] : 0;
 
-	} while ((count($ids) < 50) && (count($rows) === 200));
+	} while ((count($ids) <= 50) && (count($rows) === 200));
 
 	foreach ($ids ? api_rows("SELECT * FROM design_proposals WHERE id IN (" . implode(',', array_slice($ids, 0, 50)) . ") ORDER BY id DESC") : array() as $row) {
 
@@ -1525,7 +1529,7 @@ function api_design_proposals_list($params) {
 
 	}
 
-	api_ok_list($out, 50);
+	api_ok_list($out, 50, (count($ids) > 50) ? api_list_cursor_encode(0, $ids[49], true) : null);
 
 }
 

@@ -17,6 +17,7 @@ description: The Site keeper's plan asked of an application agent over its queue
 - Its brief is the question a model assistant gets (`ws_keeper_ask_messages()`); its answer passes the same `ws_keeper_plan_check()` and cut, with the rights the administrator who asked holds at that moment, and is kept as a proposal. Nothing is allowed by it.
 - An answer that cannot be read is a 422 and leaves the question open, so the agent can correct it.
 - The newest question alone counts. A new one cancels the one that waits; after a day it lapses. An answer to either is 409 `closed` and writes nothing.
+- The answer and the close stand together: `site-keeper-agent-answer.md`.
 
 ## What does the person see?
 - The third step waits and looks every 15 seconds; the page can be left. "Back" opens the duties as they were asked. A question that failed or lapsed says why on the step "Duties".

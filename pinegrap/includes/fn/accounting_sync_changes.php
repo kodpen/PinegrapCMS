@@ -273,7 +273,7 @@ function pg_accounting_sync_queue_orders()
             pg_accounting_sync_pair($target, 'refund', PG_ACCOUNTING_SYNC_CANCELLED, $order_id));
     }
 
-    foreach ($orders ? (array) db_items("SELECT id, amount_cents FROM order_refunds WHERE order_id IN (" . implode(', ', array_keys($orders)) . ") AND refund_type <> 'points'") : array() as $refund) {
+    foreach ($orders ? (array) db_items("SELECT id, amount_cents FROM order_refunds WHERE order_id IN (" . implode(', ', array_keys($orders)) . ") AND refund_type NOT IN ('points', 'gift_card_rest_paid')") : array() as $refund) {
         $rows += pg_accounting_sync_refund_follows($target, 'order_refunds', (int) $refund['id'], (int) $refund['amount_cents'],
             pg_accounting_sync_pair($target, 'refund', 'order_refunds', (int) $refund['id']));
     }

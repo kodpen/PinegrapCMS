@@ -24,10 +24,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php')
 
 /**
  * Room for both questions of the second check about one article, where the run
- * has no figure of its own. In 119 runs the two cost 14,496 at the median,
- * under 17,047 in 95 of 100 and 21,512 at most.
+ * has no figure of its own. It stays above the most the two were seen to cost:
+ * 22,652, before an item listed the old sentences and the old source addresses
+ * of an article. Where they cost more, it is raised above that figure.
  */
-define('WS_KEEPER_CHECK_ROOM', 22000);
+define('WS_KEEPER_CHECK_ROOM', 24000);
 
 /**
  * Keeps what a writing step of a keeper's run cost, where none before cost more.

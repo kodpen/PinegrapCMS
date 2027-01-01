@@ -767,13 +767,13 @@ function ws_api_blocks_list($params)
     $viewer = ws_api_viewer();
     $out = array();
 
-    foreach (ws_blocks_search($viewer, (string) ($params['q'] ?? ''), 20) as $block) {
+    foreach (ws_blocks_search($viewer, (string) ($params['q'] ?? ''), 20, $cut) as $block) {
         if (ws_api_block_reachable($viewer, $block['id'])) {
             $out[] = $block;
         }
     }
 
-    api_ok_list($out, count($out));
+    api_ok_list($out, count($out), null, null, array(), $cut);
 }
 
 function ws_api_blocks_get($params)
@@ -1394,6 +1394,12 @@ function ws_api_message_written_schema()
     return ws_api_message_saved_schema() + array('everyone_notice' => 'string?');
 }
 
+// What POST /workspace/channels/{id}/polls answers.
+function ws_api_poll_written_schema()
+{
+    return ws_api_message_written_schema() + array('not_kept' => array(array('field' => 'string', 'reason' => 'string')));
+}
+
 /**
  * What a change of a message or a file's post answers: the message, and
  * the notice for the applications it mentions that were not told
@@ -1985,14 +1991,28 @@ function ws_api_messages_list($params)
         }
 
         $after = max((int) ($params['since_id'] ?? 0), ws_channel_floor($channel['id']));
-        $rows = ws_messages_touched($channel['id'], max(1, (int) $params['changed_since']), PHP_INT_MAX, $after, $limit, (int) $viewer['id']);
+        $read = function ($after, $limit) use ($viewer, $channel, $params) {
+            return ws_messages_touched($channel['id'], max(1, (int) $params['changed_since']), PHP_INT_MAX, $after, $limit, (int) $viewer['id']);
+        };
+        $rows = $read($after, $limit);
     } elseif (!empty($params['since_id'])) {
-        $rows = array_slice(ws_messages_since($channel['id'], (int) $params['since_id']), 0, $limit);
+        $read = function ($after, $limit) use ($channel) {
+            return ws_messages_since($channel['id'], $after, $limit);
+        };
+        // A group of files comes whole, so a page may hold more than limit:
+        // cut at it, a page could end before since_id and repeat for ever.
+        $rows = $read((int) $params['since_id'], $limit);
     } else {
+        $read = null;
         $rows = ws_messages_page($channel['id'], (int) ($params['before_id'] ?? 0), $limit);
     }
 
-    api_ok_list(ws_api_messages_present($viewer, $rows), $limit);
+    // since_id and before_id go on with the list, not a cursor: has_more says
+    // whether a message follows the full page on the side it was read towards.
+    $ids = array_map('intval', array_column($rows, 'id'));
+    $cut = (count($ids) >= $limit) && ($read ? (bool) $read(max($ids), 1) : ws_messages_has_older($channel['id'], min($ids)));
+
+    api_ok_list(ws_api_messages_present($viewer, $rows), $limit, null, null, array(), $cut);
 }
 
 /**
@@ -4554,6 +4574,32 @@ function ws_api_poll_create_rehearsal($channel_id, $checked, $data, $flag)
 }
 
 /**
+ * The settings a poll call sent that an agent question does not keep, each
+ * with why. Pure.
+ *
+ * @param array $data the request (anonymous, closes_at)
+ * @param int   $flag 1 when the poll is an agent question
+ * @return array[] field and reason; empty when every one was taken
+ */
+function ws_api_poll_not_kept($data, $flag)
+{
+    $kept = ws_agent_question_settings($data, (int) $flag === 1);
+    $reasons = array(
+        'anonymous' => lang('An agent question shows who answered, so it is not anonymous.'),
+        'closes_at' => lang('An agent question closes with its first answer, so it keeps no closing time.'),
+    );
+    $out = array();
+
+    foreach ($reasons as $field => $reason) {
+        if (!empty($data[$field]) && empty($kept[$field])) {
+            $out[] = array('field' => $field, 'reason' => $reason);
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The question's own picture a poll call sends (poll_picture.php), the way
  * workspace.files.create takes a file: a form part named file, or
  * content_base64 with name. null when the call sends none.
@@ -4689,7 +4735,9 @@ function ws_api_polls_create($params)
     $rehearsal['closes_at'] = api_time($rehearsal['closes_at']);
     $rehearsal['file'] = ($pictured !== null) ? array('name' => $pictured['name'], 'kind' => $pictured['kind'], 'size' => $pictured['size']) : null;
 
-    api_dry_run_stop('created', 'workspace_poll', $rehearsal);
+    $not_kept = array('not_kept' => ws_api_poll_not_kept($data, $flag));
+
+    api_dry_run_stop('created', 'workspace_poll', $rehearsal + $not_kept);
 
     $result = ws_poll_create($viewer, $channel, $data, $app_id, $writer['via_client_id']);
 
@@ -4698,7 +4746,7 @@ function ws_api_polls_create($params)
         api_fail_validation($result['error'], ($field !== '') ? $field : null);
     }
 
-    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201, ws_api_mention_notice($result) + ws_api_everyone_notice($channel, $app_id, $data['question'], $result));
+    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201, ws_api_mention_notice($result) + ws_api_everyone_notice($channel, $app_id, $data['question'], $result) + $not_kept);
 }
 
 /**
@@ -5565,6 +5613,8 @@ function ws_api_approvals_list($params)
     // What has run out is settled before it is read.
     ws_approvals_autoclose($channel['id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+
     $where = array("a.channel_id = '" . (int) $channel['id'] . "'", "m.deleted_at = 0");
 
     if ($state === 'open') {
@@ -5585,9 +5635,9 @@ function ws_api_approvals_list($params)
 
     $rows = db_items("SELECT a.* FROM ws_approvals a
         INNER JOIN ws_messages m ON m.id = a.message_id" . $live . "
-        WHERE " . implode(' AND ', $where) . "
-        ORDER BY a.id DESC LIMIT " . max(1, $limit));
-    $rows = is_array($rows) ? $rows : array();
+        WHERE " . implode(' AND ', $where) . api_list_after_sql($params, true, 'a.id') . "
+        ORDER BY a.id DESC LIMIT " . ($limit + 1));
+    $next = api_list_page_next($rows, $limit, true);
     // What Approve asks for, read once for the page.
     $asked = ws_approval_answers_asked(ws_api_approval_open_ids($rows));
     $out = array();
@@ -5596,7 +5646,7 @@ function ws_api_approvals_list($params)
         $out[] = ws_api_approval_present($viewer, $row, $asked);
     }
 
-    api_ok_list($out, $limit);
+    api_ok_list($out, $limit, $next);
 }
 
 function ws_api_approvals_create($params)
@@ -6075,8 +6125,6 @@ function ws_api_tasks_list($params)
 
     $filters = array_merge($filters, ws_api_tasks_list_narrow($viewer, $params));
 
-    // Paged only when asked: a caller that sends no cursor keeps the one
-    // page it always had.
     $cursor = (string) ($params['cursor'] ?? '');
 
     if (($cursor !== '') && ($cursor !== 'first')) {
@@ -6091,7 +6139,7 @@ function ws_api_tasks_list($params)
     $more = null;
     $out = ws_api_tasks_present($viewer, array_column(ws_tasks_list($viewer, $filters, $more), 'id'));
 
-    api_ok_list($out, $filters['limit'], (($cursor !== '') && ($more !== null)) ? ws_tasks_cursor_encode($more) : null);
+    api_ok_list($out, $filters['limit'], ($more !== null) ? ws_tasks_cursor_encode($more) : null);
 }
 
 /**
@@ -6742,15 +6790,23 @@ function ws_api_task_notes_list($params)
     $viewer = ws_api_viewer();
     $task = ws_api_task_or_404($viewer, $params['id']);
     $out = array();
+    $next = null;
 
     if (ws_task_work_ready()) {
-        // The newest 500, oldest first, as the drawer lists them (ws_task_notes()).
-        foreach (array_reverse((array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0 ORDER BY created_at DESC, id DESC LIMIT 500")) as $row) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+
+        // The newest 500, oldest first, as the drawer lists them
+        // (ws_task_notes()); a cursor reads the 500 before them.
+        $rows = db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0"
+            . api_list_after_sql($params, true, 'id', 'created_at') . " ORDER BY created_at DESC, id DESC LIMIT 501");
+        $next = api_list_page_next($rows, 500, true, 'id', 'created_at');
+
+        foreach (array_reverse($rows) as $row) {
             $out[] = ws_api_task_note_present($viewer, $row);
         }
     }
 
-    api_ok_list($out, 500);
+    api_ok_list($out, 500, $next);
 }
 
 function ws_api_task_notes_create($params)
@@ -9391,11 +9447,18 @@ function ws_api_task_time_list($params)
     list(, $task) = ws_api_task_time_task($params);
     $out = array();
 
-    foreach (api_rows_numbered((array) db_items("SELECT * FROM ws_task_time WHERE task_id = '" . (int) $task['id'] . "' ORDER BY worked_on DESC, id DESC LIMIT 500"), array('invoice_id')) as $row) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+
+    // worked_on is a day; + 0 reads it as the number a cursor holds (20270131).
+    $rows = db_items("SELECT *, worked_on + 0 AS listed_on FROM ws_task_time WHERE task_id = '" . (int) $task['id'] . "'"
+        . api_list_after_sql($params, true, 'id', '(worked_on + 0)') . " ORDER BY worked_on DESC, id DESC LIMIT 501");
+    $next = api_list_page_next($rows, 500, true, 'id', 'listed_on');
+
+    foreach (api_rows_numbered($rows, array('invoice_id')) as $row) {
         $out[] = ws_api_task_time_present($row);
     }
 
-    api_ok_list($out, 500);
+    api_ok_list($out, 500, $next);
 }
 
 function ws_api_task_time_create($params)

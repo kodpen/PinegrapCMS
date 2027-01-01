@@ -122,13 +122,13 @@ function test_stock_closed_report_every_reader_of_the_value()
 		$path = str_replace('\\', '/', $file->getPathname());
 
 		if ((substr($path, -4) === '.php') && !preg_match('#/(vendor|data|local)/#', $path)
-			&& preg_match('/(price|avg_cost)[\'\]"]* *\* *[^;\n]{0,24}inventory_quantity/', (string) file_get_contents($path))) {
+			&& preg_match('/(price|avg_cost)[\'\]"]* *\* *[^;\n]{0,24}(inventory_quantity|pg_stock_own_units_sql)/', (string) file_get_contents($path))) {
 			$found[] = basename($path);
 		}
 	}
 
 	pg_assert_same(array('widget_9.php'), $found, 'the dashboard aggregate, which adds pg_stock_closed_sum()');
-	pg_assert_contains('+ ($closed[(int) $product[\'id\']] ?? 0) + $pending', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/stock.php'), 'the average is taken over the closed units too');
+	pg_assert_contains('+ $closed + $pending', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/stock.php'), 'the average is taken over the closed units too');
 }
 
 function test_returns_goods_report_fold()

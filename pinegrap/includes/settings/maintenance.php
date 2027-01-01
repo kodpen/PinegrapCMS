@@ -90,6 +90,23 @@ foreach ($maintenance_cron_jobs as $maintenance_cron_name => $maintenance_cron_j
 
 $maintenance_cron_general = pg_maintenance_cron_command($output_os_family, PG_FUNCTIONS_DIR, $maintenance_cron_jobs['job']['script']);
 
+// The card open says the interval the row says closed.
+$maintenance_cron_ran_at = (int) ($maintenance_cron_runs['job'] ?? 0);
+$maintenance_cron_interval = pg_maintenance_cron_interval(pg_maintenance_cron_runs($maintenance_cron_runs), $maintenance_now);
+$maintenance_cron_face = pg_maintenance_fold_cron(
+    $maintenance_cron_ran_at,
+    $maintenance_now,
+    (int) $maintenance_cron_jobs['job']['stale_after'],
+    ($job_dispatch_enabled == 1),
+    pg_maintenance_fold_cron_count($job_dispatch_selection, $maintenance_cron_jobs, $maintenance_cron_inactive),
+    pg_time_format_code(),
+    get_date_format_code(),
+    $maintenance_cron_interval
+);
+
+// What the schedule line should be, then how often the job really comes.
+$maintenance_cron_pace = $maintenance_cron_face['attention'] ? '' : ' &middot; ' . h(pg_maintenance_cron_pace($maintenance_cron_interval, $maintenance_cron_ran_at, $maintenance_now, pg_time_format_code(), get_date_format_code()));
+
 $maintenance_parts['cron'] = array('html' => '
                         <div id="pgset-cron" class="pg-set-card">
                             <div class="card">
@@ -97,7 +114,7 @@ $maintenance_parts['cron'] = array('html' => '
                                 <div class="card-body">
                                     <h4 class="pg-group-label">' . lang('General job') . '</h4>
                                     <p class="d-flex align-items-center gap-2 mb-1"><code class="text-break" id="cron_job_general_command">' . h($maintenance_cron_general) . '</code><span class="pg-copy">' . pg_copy_button($maintenance_cron_general, lang('Copy the command'), 'cron_job_general_command') . '</span></p>
-                                    <p class="pg-text-meta mb-5">' . lang('Every minute') . ' &middot; <span lang="en">' . h($output_os_family) . '</span> &middot; ' . lang('Every site needs this task: it keeps the alerts and the health address working.') . '</p>
+                                    <p class="pg-text-meta mb-5">' . lang(array('string' => 'Recommended: {var:1}', 'vars' => lang('every minute'))) . $maintenance_cron_pace . ' &middot; <span lang="en">' . h($output_os_family) . '</span> &middot; ' . lang('Every site needs this task: it keeps the alerts and the health address working.') . '</p>
                                     <div class="row">' . pg_maintenance_settings_switch('job_dispatch_enabled', ($job_dispatch_enabled == 1), lang('Run the jobs with the general job'), lang('A job switched on below runs with the general job, one at a time, and needs no task of its own.')) . '
                                     </div>
                                     <h4 class="pg-group-label mt-5">' . lang('Jobs') . '</h4>
@@ -127,15 +144,7 @@ $maintenance_parts['cron'] = array('html' => '
                                 master.addEventListener("change", sync);
                                 sync();
                             })();
-                        </script>') + pg_maintenance_fold_cron(
-    (is_array($maintenance_cron_runs) && !empty($maintenance_cron_runs['job'])) ? (int) $maintenance_cron_runs['job'] : 0,
-    $maintenance_now,
-    (int) $maintenance_cron_jobs['job']['stale_after'],
-    ($job_dispatch_enabled == 1),
-    pg_maintenance_fold_cron_count($job_dispatch_selection, $maintenance_cron_jobs, $maintenance_cron_inactive),
-    pg_time_format_code(),
-    get_date_format_code()
-);
+                        </script>') + $maintenance_cron_face;
 
 foreach ($maintenance_cron_jobs as $maintenance_cron_name => $maintenance_cron_job) {
     if (!empty($maintenance_cron_job['dispatch'])) {

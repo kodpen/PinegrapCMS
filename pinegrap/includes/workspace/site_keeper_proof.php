@@ -1205,15 +1205,44 @@ function ws_keeper_sources_heads($text, &$read)
 {
     $several = ws_keeper_reading('all', '/(?:' . WS_KEEPER_SOURCES_HEADS . ')/iu', $text, $read, PREG_OFFSET_CAPTURE);
 
-    if ($several) {
-        return array_column($several, 0);
-    }
+    return $several ? array_column($several, 0) : ws_keeper_sources_heads_one($text, $read);
+}
 
+/**
+ * The headings for one source in a text, where they begin a line or a
+ * paragraph. Pure.
+ *
+ * @param string $text
+ * @param bool   $read set to false where a pattern gave up
+ * @return array[] as ws_keeper_sources_heads()
+ */
+function ws_keeper_sources_heads_one($text, &$read)
+{
     $block = '<\/?(?:p|br|div|li|ul|ol|h[1-6]|section|article|blockquote|table|tr|td|th)\b[^<>]*+>';
     $beside = '(?:[^\S\r\n]|&nbsp;|[*_#]|<\/?(?:strong|b|em|i|u|span)\b[^<>]*+>)*+';
 
     return array_column(ws_keeper_reading('all', '/(?:\A|[\r\n]|' . $block . ')' . $beside . '(' . WS_KEEPER_SOURCES_HEADS_ONE . ')' . $beside
         . '(?=[:：\r\n]|\z|' . $block . '|https?:\/\/|<a\s[^<>]*?href)/iu', $text, $read, PREG_OFFSET_CAPTURE), 1);
+}
+
+/**
+ * The part of a text its sources stand in: from the first line that begins
+ * with a heading for them, for one or for several, and ends there or goes on
+ * with a colon (after one for a single source an address too). Where there is
+ * none, ws_keeper_sources_part(). Pure.
+ *
+ * @param string $text
+ * @param bool   $read   set to false where a pattern gave up
+ * @param bool   $headed is set: is there such a line?
+ * @return string
+ */
+function ws_keeper_sources_end($text, &$read, &$headed = false)
+{
+    $several = ws_keeper_reading('match', '/(?:\A|[\r\n>])(?:[^\S\r\n]|&nbsp;)*+(' . WS_KEEPER_SOURCES_HEADS . ')(?:[^\S\r\n]|&nbsp;|<\/?(?:strong|b|em|i|u|span)\b[^>]*+>)*+(?:[:：<\r\n]|\z)/iu', $text, $read, PREG_OFFSET_CAPTURE);
+    $starts = array_merge($several ? array((int) $several[1][1]) : array(), array_column(ws_keeper_sources_heads_one($text, $read), 1));
+    $headed = (bool) $starts;
+
+    return $headed ? substr($text, min($starts)) : ws_keeper_sources_part($text, $read);
 }
 
 /**

@@ -250,3 +250,22 @@ function test_classic_style_editor_starts_without_dormant_head()
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_system_style.php');
 	pg_assert_true(strpos($src, "(string)\$row['style_type'] !== 'custom') ? \$row['style_head'] : ''") !== false, 'the head field starts empty');
 }
+
+// A page holding a region element without a name is refused, and with it the
+// page whose style asks for the site's own tag cloud (<tcloud></tcloud>).
+function test_classic_style_frame_nameless_regions()
+{
+	$read = function ($search_page) {
+		$f = pg_classic_style_frame('<html><body><div><tcloud></tcloud><menu></menu><ad></ad><login></login><cregion></cregion></div>'
+			. '<system></system><cart></cart><menu>main</menu><pregion></pregion></body></html>', null, $search_page);
+		$found = array();
+		$walk = function ($n) use (&$walk, &$found) {
+			if ($n['type'] === 'region') $found[] = $n['props']['regionType'] . ':' . $n['props']['regionName'];
+			foreach ((array)($n['children'] ?? array()) as $c) $walk($c);
+		};
+		$walk($f['frame']);
+		return $found;
+	};
+	pg_assert_same(array('tag_cloud:find', 'system:', 'cart:', 'menu:main', 'page:'), $read('find'), 'the cloud reads the search page, the rest draw nothing');
+	pg_assert_same(array('system:', 'cart:', 'menu:main', 'page:'), $read(''), 'no search page, no cloud');
+}

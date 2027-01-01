@@ -34,7 +34,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 22 files; start at `event-tickets.md`.
 - `express-order-*`: 22 files; start at `express-order-overview.md`.
-- `gift-card-*`: 19 files; start at `gift-card-overview.md`.
+- `gift-card-*`: 20 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
 - `my-account-*`: 6 files.
 - `order-cancel-*`: 22 files; start at `order-cancel-overview.md`.
@@ -67,7 +67,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `stock-locations-*`: 12 files; start at `stock-locations-overview.md`.
 - `store-credit-*`: 9 files.
 - `subscriptions-renewal-*`: 7 files; start at `subscriptions-renewal.md`.
-- `supplier-feed-*`: 15 files; start at `supplier-feed.md`.
+- `supplier-feed-*`: 16 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.
 - `variant-set-*`: 11 files; start at `variant-set-overview.md`.
 - `walk-in-*`: 19 files; start at `walk-in-overview.md`.

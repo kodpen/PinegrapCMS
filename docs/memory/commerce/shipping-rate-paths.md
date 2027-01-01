@@ -4,7 +4,7 @@ description: Where a recipient's shipping cost is worked out (five copies of one
 ---
 
 ## Which code works out a shipping cost?
-- One formula, five copies: `update_shipping_cost_for_ship_to()` (`shipping.php`, prices a stored recipient), `get_shipping_methods()` (express order and API list), `shipping_method.php` (classic Shipping Method submit), the two listings of `get_shipping_method.php` (classic screen). A change to the formula goes into every copy.
+- One formula, five copies: `update_shipping_cost_for_ship_to()` (`shipping.php`, prices a stored recipient), `get_shipping_methods()` (express order and API list), `shipping_method.php` (classic Shipping Method submit), the two listings of `get_shipping_method.php` (classic screen). A change to the formula goes into every copy, and into `pg_shipping_markup_cost()`, which tells the cost of one piece to search engines (`shipping-markup-from-methods.md`).
 - Formula: real-time rate + method base rate (`get_shipping_method_base_rate()`, bands by the recipient's subtotal of discounted line prices, a band starts at its subtotal) + zone base rate + per line (weight points and item rate of method and zone, extra shipping cost) for lines without free shipping, then the best "discount shipping" offer.
 - A pickup at a location (`stock_location_id` > 0) takes no zone rate and no product extra shipping cost: every copy passes the zone's base, weight and item rates and each line's extra shipping cost through `pg_stock_pickup_charged_rates()`, which gives 0 for a pickup; the zone still decides where it is offered (PR #16943, issue #16920).
 - Architect (2026-12-19, agent channel message 4426): a product's extra shipping cost is not charged on a pickup; it pays for carriage, and a pickup carries nothing.

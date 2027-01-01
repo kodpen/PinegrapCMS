@@ -166,6 +166,7 @@
 - api-line-answers-write.md: "POST /orders/{id}/answers (MCP orders_answers_update): corrects the product form answers of one piece of an order line; what GET /orders/{id} gives for it, answers_was, the refusal codes"
 - api-list-newest-device-lists.md: Which cursor-paged lists a team device reads take sort=newest (M8a), which are newest first already, and which cannot take it
 - api-list-newest-first.md: sort=newest on cursor-paged lists (the automation samples, and the team device lists in api-list-newest-device-lists.md): the walk, the marked cursor, list_order.php
+- api-list-says-more.md: A cut list of the API and MCP says has_more true (#24332): which lists got a cursor, which go on another way or have no next page; tools_find's cursor, a poll's not_kept, a page's access [decision: here]
 - api-makes-media.md: The 'makes_media' route mark (the voice message): no tool that makes a picture, video or sound with an AI model for an OAuth connection over MCP, refused by name with makes_media_closed [decision: here]
 - api-marketplace-repricing.md: GET /marketplaces/{account}/repricing and POST (PATCH) /marketplaces/{account}/repricing/{product}: each listing's price, floor, buybox rank and last change; setting its strategy and own price
 - api-mcp-client-streams.md: The MCP client reads an event-stream answer only until the event that answers its request (api_http_request() option complete); why curl's error 23 then counts as success; other callers unchanged

@@ -17,7 +17,7 @@ description: Campaigns, webhooks, repricing, purchase orders, submissions, addre
 
 ## What looks like a fault and is none?
 - An unknown query name (`?nope=1`, `?sort=` where the list has none) is ignored over REST by rule (`api-endpoint-rules.md`); a tool refuses it.
-- `page.has_more` is false on the lists without a cursor: channel messages (page with `since_id` / `before_id`), threads, approvals, agent requests.
+- `page.has_more` true with `next_cursor` null: a channel's messages go on with `since_id` / `before_id`; other such lists: `api-list-says-more.md`.
 - `since_id=0` on a channel's messages means not sent: it answers the newest page.
 - `POST /workspace/polls/{id}/vote` with no option takes the vote back.
 - A purchase order's e-mail and a mail reply rehearse 200 where the real call fails only because the mail server cannot be reached: a rehearsal opens no connection.

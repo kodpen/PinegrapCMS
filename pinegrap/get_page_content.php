@@ -667,8 +667,17 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // every shared component and widget is drawn, and the record's values
     // printed outside the widget filled in; a copyright line's year too
     // (page_facts.php).
+    // The page's own feed is looked up only where an element asks for it: the
+    // RSS icon a page keeps when its System region became a widget.
+    $pg_own_feed = '';
+    if (pg_page_fact_named($content, '__page_feed')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_feed_icon.php');
+        $pg_own_feed = pg_page_own_feed_address(
+            array('page_id' => $page_id, 'page_name' => $page_name, 'page_type' => $page_type, 'page_folder' => $page_folder),
+            !$email && pg_sw_item_missing());
+    }
     if (strpos($content, '<!--pg-pf:') !== false || strpos($content, '{pg-r') !== false || strpos($content, 'data-pg-year') !== false) {
-        $content = pg_page_facts_apply($content, $email);
+        $content = pg_page_facts_apply($content, $email, array('__page_feed' => $pg_own_feed));
     }
     // Where content is shown to returning visitors, a page drawn for a visit
     // tells the browser it was here, once analytics is allowed, so its next
@@ -2308,6 +2317,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // we can add data for each feed so we will have it later when we need to output link tags in the head.
     $rss_feeds = array();
 
+    // A page that keeps its RSS icon as elements announces that feed first, as
+    // its System region did.
+    if ($pg_own_feed !== '') {
+        $rss_feeds[] = array(
+            'sort' => 0,
+            'output_title' => h(HOSTNAME_SETTING) . ' - ' . pg_feed_channel_names($page_title, '', $page_name)['title'],
+            'output_url' => h($pg_own_feed)
+        );
+    }
+
     // ── System-widget catalog RSS + structured data (JSON-LD) ──────────────────
     // Legacy RSS <link> autodiscovery and schema.org JSON-LD are only produced by
     // the whole-page-type-driven pipeline further below (page_type 'catalog' /
@@ -2545,7 +2564,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     $has_comments_block = (strpos($content, '<!--pg-comments-block-->') !== false);
     $comments_block_html = '';
 
-    // If the style has a Comments Block but NO <system> region anywhere,
+    // If the style has a Comments Block but no <system> region of its own,
     // the comments rendering pipeline (which lives inside the foreach
     // below) never fires and the marker silently expands to nothing.
     // Inject a synthetic primary system region right before the marker so
@@ -2553,9 +2572,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // in marker comments so we can nuke its (unwanted) other output
     // after the loop completes — see the matching preg_replace below.
     $injected_synth_system = false;
-    if ($has_comments_block
-        && strpos($content, '<system>') === false
-        && strpos($content, '<system ') === false) {
+    if ($has_comments_block) {
+        pg_widget_load('comments');
+    }
+    if ($has_comments_block && pg_comments_block_needs_region($content, $page_type)) {
         $content = str_replace(
             '<!--pg-comments-block-->',
             '<!--pg-synth-system-start--><system></system><!--pg-synth-system-end--><!--pg-comments-block-->',
@@ -2793,56 +2813,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 && !pg_shop_off_page_feed($system_region_properties['page_type'])
                 && !($pg_catalog_gone && $primary_system_region)
             ) {
-                // Get RSS URL differently based on the page type.
+                // Get RSS URL: a catalog has none while it shows search results, a
+                // catalog detail page only at a product group's address and a form
+                // list only when its form has an RSS field.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_feed_icon.php');
+                $output_rss_url = h(pg_page_type_feed_address($system_region_properties, get_layout_type($system_region_properties['page_id'])));
+
                 switch ($system_region_properties['page_type']) {
-                    case 'form list view':
-                        // Get the the custom form page id for this form list view.
-                        $query =
-                            "SELECT custom_form_page_id
-                            FROM form_list_view_pages
-                            WHERE
-                                (page_id = ?)
-                                AND (collection = 'a')";
-                        $result = db_q($query, array((string) $system_region_properties['page_id'])) or output_error('Query failed.');
-                        $row = mysqli_fetch_assoc($result);
-                        $custom_form_page_id = $row['custom_form_page_id'];
-
-                        // determine if there are any RSS fields for the custom form
-                        $query = "SELECT COUNT(*) FROM form_fields WHERE (page_id = ?) AND (rss_field != '')";
-                        $result = db_q($query, array((string) $custom_form_page_id)) or output_error('Query failed.');
-                        $row = mysqli_fetch_row($result);
-                        
-                        // if there is at least one RSS field, then continue
-                        if ($row[0] > 0) {
-                            $output_rss_url = OUTPUT_PATH . h(encode_url_path($system_region_properties['page_name'])) . '?rss=true';
-                        }
-                        
-                        break;
-                        
-                    case 'calendar view':
-                    case 'order form':                    
-                        $output_rss_url = OUTPUT_PATH . h(encode_url_path($system_region_properties['page_name'])) . '?rss=true';
-                        break;
-                        
                     case 'catalog':
-                        // If the catalog is not searching, then output RSS button.
-                        // It is asked the way the catalog reads its term: a blank
-                        // or list query, the Clear button and an empty page query
-                        // beside ?query=x all show the product group.
-                        if (pg_catalog_search_term($system_region_properties['page_id'], get_layout_type($system_region_properties['page_id'])) == '') {
-                            // if an address name has been passed in the current URL, then prepare RSS button link with address name
-                            if (isset($_GET['page']) && (mb_strpos($_GET['page'], '/') !== FALSE)) {
-                                // get address name
-                                $address_name = mb_substr(mb_substr($_GET['page'], mb_strpos($_GET['page'], '/')), 1);
-                                
-                                $output_rss_url = OUTPUT_PATH . h(encode_url_path($system_region_properties['page_name'])) . '/' . h(encode_url_path($address_name)) . '?rss=true';
-                                
-                            // else an address name has not been passed in the current URL, so prepare RSS button with just the page name
-                            } else {
-                                $output_rss_url = OUTPUT_PATH . h(encode_url_path($system_region_properties['page_name'])) . '?rss=true';
-                            }
-                        }
-
                         // ── ItemList JSON-LD ────────────────────────────────
                         //
                         // The products the page lists, as get_catalog() lists
@@ -2902,15 +2880,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         break;
                         
                     case 'catalog detail':
-                        // If there is a forward slash in the page name then determine if we should prepare the RSS URL.
-                        if (isset($_GET['page']) && (mb_strpos($_GET['page'], '/') !== FALSE)) {
-                            $item = get_catalog_item_from_url();
-
-                            // if the item that is being viewed is a product group, then prepare RSS URL.
-                            if ($item['type'] == 'product group') {
-                                $output_rss_url = OUTPUT_PATH . h(encode_url_path($system_region_properties['page_name'])) . '/' . h(encode_url_path($item['address_name'])) . '?rss=true';
-                            }
-                        }
                         // ── Product / ItemList JSON-LD (rewritten 2026.4.4) ──
                         //
                         // The old block here concatenated JSON by hand and carried
@@ -2990,12 +2959,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 ) + pg_product_jsonld_stock($item, date('Y-m-d'));
 
                                 // Google's merchant listing facts (shipping, returns)
-                                // ride on the offer; site-wide values from Settings,
-                                // physical products only.
+                                // ride on the offer: the values of Settings, else the
+                                // shipping methods'; physical products only.
                                 if (pg_merchant_jsonld_configured()) {
                                     $merchant_shippable = (int) db_value("SELECT shippable FROM products WHERE id = '" . e($item['id']) . "'");
 
-                                    foreach (pg_product_merchant_jsonld_parts($merchant_shippable) as $merchant_key => $merchant_value) {
+                                    foreach (pg_product_merchant_jsonld_parts($merchant_shippable, $item['id'], $jsonld['offers']) as $merchant_key => $merchant_value) {
                                         $jsonld['offers'][$merchant_key] = $merchant_value;
                                     }
                                 }

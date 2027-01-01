@@ -26,6 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_queue.php'
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_screen.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function site_keeper_plan_queue_test_row($set = array())
 {
@@ -101,18 +102,126 @@ function test_site_keeper_plan_queue_a_replaced_question_writes_nothing()
 {
 	$answer = pg_test_function_source('ws_keeper_question_answer');
 	$facts = pg_test_function_source('ws_keeper_question_facts');
-	$at = array_map(function ($call) use ($answer) {
-		return strpos($answer, $call);
-	}, array('ws_keeper_question_facts(', 'ws_keeper_ask_parse(', 'ws_keeper_plan_cut_new(', 'api_dry_run_stop(', 'ws_keeper_question_close(', 'ws_site_keeper_create(', 'ws_keeper_propose('));
-	$sorted = $at;
-	sort($sorted);
+	$order = function ($text, $calls) {
+		$at = array_map(function ($call) use ($text) {
+			return strpos($text, $call);
+		}, $calls);
+		$sorted = $at;
+		sort($sorted);
 
-	pg_assert_false(in_array(false, $at, true));
-	pg_assert_same($sorted, $at);
+		pg_assert_false(in_array(false, $at, true));
+		pg_assert_same($sorted, $at);
+	};
+
+	$order($answer, array('ws_keeper_question_facts(', 'ws_keeper_ask_parse(', 'ws_keeper_plan_cut_new(', 'api_dry_run_stop(', 'ws_keeper_question_write('));
+	$order(pg_test_function_source('ws_keeper_question_write'), array('"START TRANSACTION"', 'ws_keeper_question_close(', 'ws_site_keeper_create(', 'ws_keeper_propose(', '"COMMIT"'));
 	pg_assert_contains("((int) \$last['id'] !== (int) \$row['id'])", $facts, 'the newest alone');
 	pg_assert_contains('ws_site_keeper_may($viewer)', $facts);
 	pg_assert_contains('ws_site_keeper_assistant_refusal(', $facts);
 	pg_assert_false(strpos($answer, 'ws_keeper_allow('), 'nothing is allowed by it');
+}
+
+/**
+ * Runs ws_keeper_question_write() and what it calls against a database that
+ * can undo, in a process of its own. W::$fails is a piece of the statement
+ * the database refuses, W::$deadlock has it end the transaction too.
+ */
+function site_keeper_plan_queue_test_write($script)
+{
+	$world = <<<'PHP'
+namespace Question;
+class db { public static $con = null; }
+class W { public static $pdo; public static $hit = 0; public static $fails = ''; public static $deadlock = false; public static $throws = false; public static $refused = 0; public static $open = 0; public static $begun = 0; }
+W::$pdo = pg_test_sqlite();
+W::$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, agent TEXT, status TEXT, error TEXT DEFAULT '', answered_at INTEGER DEFAULT 0, claimed_at INTEGER DEFAULT 0)");
+W::$pdo->exec("CREATE TABLE ws_site_keepers (id INTEGER PRIMARY KEY AUTOINCREMENT, living INTEGER NULL UNIQUE, state TEXT, assistant TEXT, permission TEXT NULL, share INTEGER NOT NULL DEFAULT 30, updated_by INTEGER, updated_at INTEGER)");
+function run($sql, $params = array()) {
+	if ((W::$fails !== '') && (strpos($sql, W::$fails) !== false)) { if (W::$deadlock && W::$open) { W::$pdo->exec('ROLLBACK'); W::$open = 0; } return false; }
+	if (strpos($sql, 'START TRANSACTION') === 0) { if (W::$open) { W::$pdo->exec('COMMIT'); } W::$pdo->exec('BEGIN'); W::$open = 1; W::$begun++; return true; }
+	if (($sql === 'COMMIT') || ($sql === 'ROLLBACK')) { if (W::$open) { W::$pdo->exec($sql); } W::$open = 0; return true; }
+	try { $done = W::$pdo->prepare(str_replace('IF(claimed_at = 0, ?, claimed_at)', 'CASE WHEN claimed_at = 0 THEN ? ELSE claimed_at END', $sql)); $done->execute($params); } catch (\PDOException $error) { return false; }
+	W::$hit = $done->rowCount();
+	return true;
+}
+function db($sql) { if (!run($sql)) { throw new \Exception('down'); } return true; }
+function db_q($sql, $params = array()) { if (!run($sql, array_values($params))) { W::$refused++; return false; } return true; }
+function pg_db_refused() { return W::$refused; }
+function pg_error_throws($set = null) { if ($set !== null) { W::$throws = $set; } return W::$throws; }
+function mysqli_affected_rows($con) { return W::$hit; }
+function mysqli_error($con) { return 'refused'; }
+function mysqli_query($con, $sql) { return run($sql); }
+function error_log($line) {}
+function lang($text) { return $text; }
+function rows($sql) { return W::$pdo->query($sql)->fetchAll(\PDO::FETCH_ASSOC); }
+function keeper() { $rows = rows('SELECT * FROM ws_site_keepers WHERE living = 1'); return $rows ? $rows[0] : null; }
+function ws_site_keeper_create($viewer, $assistant, $now) { return array('ok' => db_q("INSERT INTO ws_site_keepers (living, state, assistant) VALUES (1, 'set_up', ?)", array($assistant)), 'error' => 'no keeper'); }
+function ws_site_keeper_offered() { return true; }
+function ws_keeper_plan($plan) { return $plan; }
+function ws_keeper_plan_difference($old, $new) { return array(); }
+function ws_keeper_permission_open($viewer) { return array('keeper' => isset($GLOBALS['stale']) ? $GLOBALS['stale'] : keeper(), 'error' => ''); }
+function ws_keeper_permission($keeper) { $kept = json_decode((string) ($keeper['permission'] ?? ''), true); return $kept ?: array('rev' => 0, 'allowed' => null, 'proposed' => null); }
+function ws_keeper_permission_propose($keeper, $plan, $by, $now) { return array('allowed' => null, 'proposed' => array('mark' => 'm', 'plan' => $plan)); }
+function ws_site_keeper_wakes_drop($id, $keys, $by, $now) { db("UPDATE ws_site_keepers SET updated_at = updated_at WHERE id = -1"); }
+function fresh($keeper = false) {
+	W::$fails = ''; W::$deadlock = false; W::$begun = 0; unset($GLOBALS['stale']);
+	W::$pdo->exec('DELETE FROM ws_ai_requests'); W::$pdo->exec('DELETE FROM ws_site_keepers');
+	W::$pdo->exec("INSERT INTO ws_ai_requests (id, agent, status) VALUES (5, 'agent:4', 'running')");
+	if ($keeper) { ws_site_keeper_create(array(), 'agent:4', 1); }
+}
+function answer($create = true) { return ws_keeper_question_write(array('id' => 5, 'agent' => 'agent:4'), array('id' => 1), array('duties' => array('a')), $create, 2000); }
+function stands() {
+	$row = rows('SELECT status, error FROM ws_ai_requests')[0]; $keeper = keeper();
+	return array($row['status'], $row['error'], $keeper !== null, $keeper && (ws_keeper_permission($keeper)['proposed'] !== null));
+}
+PHP;
+	$out = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); define("PG_TEST_RUNNER", true); define("WS_KEEPER_PERMISSION_VERSION", 1);
+		require ' . var_export(__DIR__ . '/helpers/sqlite.php', true) . '; require ' . var_export(__DIR__ . '/helpers/function_text.php', true) . ';
+		eval(' . var_export($world, true) . ');
+		pg_test_functions_define(array("includes/workspace/site_keeper_plan_queue.php" => array("ws_keeper_question_write", "ws_keeper_question_close"),
+			"includes/workspace/site_keeper_permission.php" => array("ws_keeper_propose", "ws_keeper_permission_write")), "Question", function ($code) { return preg_replace("~require_once\([^;]*\);~", "", $code); });
+		eval(' . var_export('namespace Question; $out = array(); ' . $script . ' echo json_encode($out);', true) . ');');
+
+	pg_assert_false(is_array($out) && isset($out['error']), substr((string) json_encode($out['error'] ?? ''), 0, 900));
+
+	return $out;
+}
+
+function test_site_keeper_plan_queue_the_answer_and_the_close_stand_together()
+{
+	$out = site_keeper_plan_queue_test_write('
+		fresh(); $out["new"] = array(answer(), stands(), W::$begun, W::$throws); $out["twice"] = array(answer(), stands(), rows("SELECT COUNT(*) AS n FROM ws_site_keepers")[0]["n"]);
+		fresh(true); $out["living"] = array(answer(false), stands(), W::$begun);
+		foreach (array("keeper" => "INSERT INTO ws_site_keepers", "proposal" => "SET permission", "wakes" => "WHERE id = -1", "close" => "status = ?", "commit" => "COMMIT") as $name => $fails) {
+			foreach (array(false, true) as $deadlock) {
+				fresh(); W::$fails = $fails; W::$deadlock = $deadlock;
+				$first = array(answer(), stands(), W::$throws);
+				W::$fails = "";
+				$out["fails"][$name . ($deadlock ? " deadlock" : "")] = array($first, answer(), stands());
+			}
+		}');
+
+	if ($out === null) {
+		return;
+	}
+
+	$whole = array('answered', '', true, true);
+	pg_assert_same(array('', $whole, 1, false), $out['new'], 'one transaction, none begun inside it');
+	pg_assert_same(array('closed', $whole, 1), array($out['twice'][0], $out['twice'][1], (int) $out['twice'][2]), 'of two answers one is taken');
+	pg_assert_same(array('', $whole, 1), $out['living']);
+
+	foreach ($out['fails'] as $name => $case) {
+		pg_assert_same(array(array('failed', array('running', '', false, false), false), '', $whole), $case, $name . ': open and nothing written, then the same answer is taken');
+	}
+}
+
+// A keeper somebody changed in between: the question ends and says why.
+function test_site_keeper_plan_queue_a_refused_proposal_closes_with_its_reason()
+{
+	$out = site_keeper_plan_queue_test_write('fresh(true); $GLOBALS["stale"] = array("state" => "paused") + keeper(); $out = array(answer(false), stands());');
+
+	if ($out !== null) {
+		pg_assert_same(array('', array('answered', 'The Site keeper has changed in the meantime. Look again.', true, false)), $out);
+	}
 }
 
 /**

@@ -94,6 +94,7 @@ function ws_share_link_api_routes()
             'params'      => array(
                 $id,
                 array('name' => 'all', 'in' => 'query', 'type' => 'bool', 'description' => 'The ended and taken-back links too.'),
+                array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
             ),
         ),
 
@@ -312,11 +313,16 @@ function ws_api_share_links_list($params)
     $channel = ws_api_channel_or_404($viewer, $params['id']);
     $out = array();
 
-    foreach (ws_share_links_of_channel((int) $channel['id'], empty($params['all'])) as $link) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/list_order.php');
+    $most = WS_SHARE_LINK_MAX_OPEN * 2;
+    $links = ws_share_links_of_channel((int) $channel['id'], empty($params['all']), api_list_after_sql($params, true, 'id'), $most + 1);
+    $next = api_list_page_next($links, $most, true);
+
+    foreach ($links as $link) {
         $out[] = ws_api_share_link_read($link);
     }
 
-    api_ok_list($out, count($out));
+    api_ok_list($out, count($out), $next);
 }
 
 /**

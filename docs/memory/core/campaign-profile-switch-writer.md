@@ -29,4 +29,4 @@ module: campaign_profile_switch
 - `pg_profile_flow_switch_notice()` (`id="profile-flows"`) on E-mail Campaign Profiles and on the Automatic sends tab: under way while due or running; done: "Profiles turned into flows on <date>" opening to the flows made and the profiles left (architect, 2026-11-14). Readers and reasons: [[campaign-profile-screens-left]].
 
 ## When do the followers go off?
-- `pg_profile_flow_followers_drain()`, `job.php` every tenth minute while flows run: once its head is off and no profile above it has a ready or paused campaign (#16313).
+- `pg_profile_flow_followers_drain()`, `job.php` every ten minutes at most while flows run, on any schedule line (`pg_profile_flow_followers_look()`, `platform/general-job-interval.md`): once its head is off and no profile above it has a ready or paused campaign (#16313).

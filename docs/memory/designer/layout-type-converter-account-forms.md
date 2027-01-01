@@ -17,7 +17,7 @@ module: layout_convert
 
 ## Known differences
 - E-mail preferences: `replace` removes the `display: none` an older layout hides the lists with.
-- The profile template's `$account_security` block drops (reported): it is the account security widget's.
+- The profile template's `$account_security` block, right after the form, is the widget's own (`security_section`, [[converted-page-content-blocks]]); printed in another place it drops and is reported.
 
 ## Starting sites and tests?
 - 12 file pages, 6 types on both sites (ids 895, 981, 980, 979, 975, 978): all convert with nothing dropped. `tests/account_forms_layout_test.php`.

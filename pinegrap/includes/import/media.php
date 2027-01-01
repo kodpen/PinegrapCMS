@@ -686,6 +686,23 @@ function pg_import_media_memory($temp, $size)
  */
 function pg_import_media_download($import, $url, $options)
 {
+    // The person who started the import made it, also when the job stored it.
+    return pg_import_media_store($url, 'import_' . (int) $import['id'] . '_media.tmp', pg_import_media_folder($import), (int) $import['user_id'], $options);
+}
+
+/**
+ * Fetches one address and stores it: room, size, memory and the picture's
+ * kind asked on the way. Nothing stays of a refused one.
+ *
+ * @param string $url     normal
+ * @param string $temp    the temporary file's name below data/temp
+ * @param int    $folder
+ * @param int    $user_id whose file it becomes
+ * @param array  $options images_only, kinds, description (pg_import_media_fetch())
+ * @return array{ok:bool,id:int,name:string,reason:string,again:bool}
+ */
+function pg_import_media_store($url, $temp, $folder, $user_id, $options)
+{
     $fail = function ($reason, $again = false) {
         return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => $reason, 'again' => $again);
     };
@@ -699,7 +716,7 @@ function pg_import_media_download($import, $url, $options)
         return $fail(lang('There is not enough room on the server for this file.'), true);
     }
 
-    $temp = PG_FUNCTIONS_DIR . '/data/temp/import_' . (int) $import['id'] . '_media.tmp';
+    $temp = PG_FUNCTIONS_DIR . '/data/temp/' . $temp;
     $answer = pg_import_media_get($url, $temp, $max);
 
     if ($answer === null) {
@@ -725,7 +742,7 @@ function pg_import_media_download($import, $url, $options)
     }
 
     $stored = pg_file_store_upload($temp, $name, (int) $answer['received'], array(
-        'folder'         => pg_import_media_folder($import),
+        'folder'         => (int) $folder,
         'description'    => mb_substr(trim((string) ($options['description'] ?? '')), 0, 255),
         'image_settings' => function_exists('pg_image_settings') ? pg_image_settings() : array(),
         'file_max'       => $max,
@@ -737,8 +754,7 @@ function pg_import_media_download($import, $url, $options)
         return $fail((string) ($stored['message'] ?? lang('The file could not be stored.')));
     }
 
-    // The person who started the import made it, also when the job stored it.
-    db("UPDATE files SET user = '" . (int) $import['user_id'] . "' WHERE id = '" . (int) $stored['file']['id'] . "'");
+    db("UPDATE files SET user = '" . (int) $user_id . "' WHERE id = '" . (int) $stored['file']['id'] . "'");
 
     return array('ok' => true, 'id' => (int) $stored['file']['id'], 'name' => (string) $stored['file']['name'], 'reason' => '', 'again' => false);
 }

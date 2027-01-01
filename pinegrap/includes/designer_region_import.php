@@ -442,79 +442,107 @@ function pg_designer_region_component($name, $user, &$warnings, $stack = array()
 }
 
 /**
- * Common and page region content as the converter takes it: text, whatever
- * is written in it. PHP, the page's <!--pg-...--> markers and its region
- * tags are only characters of such content, on the classic page and after
- * the conversion. Each part keeps what the browser makes of it:
- *   • a PHP tag standing in the markup becomes the comment the browser reads
+ * Page or common region content with the region tags written in it made
+ * plain elements, so the page shows what the classic page shows. There the
+ * content is put in after the passes that fill the regions
+ * (get_page_content.php): a tag in it, an example such as
+ * <system>page-name</system>, stays an element the browser does not know and
+ * only its text is seen. In a page tree the same tag would be filled.
+ *   - A tag becomes a <bdi>, inline and without a look of its own as the unknown
+ *     element is (a theme may style every <span>); an empty one goes. <menu> is
+ *     a list to the browser and stays one; with an attribute no pass takes it.
+ *   - In an attribute or a text area it is escaped, in a script its closing
+ *     tag is; a comments block marker is a comment there and goes.
+ * The page region tag is the one the site still fills in a common region.
+ *
+ * Pure: no query.
+ *
+ * @param string $content
+ * @param bool   $page_regions  true for a common region: <pregion></pregion> stays
+ * @return string
+ */
+function pg_di_content_tags_as_text($content, $page_regions = false)
+{
+    $tags = '(?:pregion|system|cregion|dregion|menu_sequence|menu|login|ad|cart|tcloud|mobile_switch|pdf|if|else)';
+    $out = preg_replace_callback(
+        '~<\?.*?(?:\?>|\z)|<!--.*?-->|<(script|style|textarea|title)\b[^>]*>.*?</\1\s*>'
+        . '|<(' . $tags . ')\s*></\2\s*>|<(/?)(' . $tags . ')(?=[\s>])([^>]*)>|<[a-z][^\s>]*(?:"[^"]*"|\'[^\']*\'|[^"\'>]++)*+>~is',
+        function ($m) use ($tags, $page_regions) {
+            $all = $m[0];
+            if ($all === '<!--pg-comments-block-->') return '';
+            if (strncmp($all, '<?', 2) === 0) return $all;
+            if (!empty($m[4])) {
+                $tag = strtolower($m[4]);
+                if ($tag === 'menu') return ($m[3] === '' && trim($m[5]) === '') ? '<menu role="list">' : $all;
+                // What a dynamic region carries is no attribute (<dregion "x">).
+                return '<' . $m[3] . 'bdi' . (($m[3] === '' && $tag !== 'dregion') ? rtrim($m[5]) : '') . '>';
+            }
+            if (!empty($m[2])) {
+                if (strtolower($m[2]) === 'menu') return '<menu role="list"></menu>';
+                return ($page_regions && strtolower($m[2]) === 'pregion') ? '<pregion></pregion>' : '';
+            }
+            if (strncmp($all, '<!--', 4) === 0) return preg_replace('~<(?=/?' . $tags . '[\s>])~i', '', $all);
+            $raw = strtolower($m[1] ?? '');
+            if ($raw === 'style') return $all;
+            if ($raw === 'script') return preg_replace('~</(?=' . $tags . '\s*>)~i', '<\/', $all);
+            return preg_replace('~(?<!^)<(?=/?' . $tags . '[\s>])~i', '&lt;', $all);
+        },
+        (string)$content
+    );
+    return is_string($out) ? $out : (string)$content;
+}
+
+/**
+ * Page or common region content with PHP and the page's <!--pg-...-->
+ * markers in it made text, which is what they are on the classic page. Each
+ * part keeps what the browser makes of it:
+ *   - A PHP tag standing in the markup becomes the comment the browser reads
  *     it as: from <? to the first >.
- *   • a region tag becomes a span holding its name, <menu> the list it is
- *     drawn as. <pregion> is left alone: get_page_content.php fills it after
- *     the common regions (a page's own rows: pg_di_page_region_rows()).
- *   • inside a tag, a comment, a script or a textarea only the opening
- *     bracket is written another way (pg_di_content_region_inert()).
- *   • a <!--pg- marker becomes <!-- pg-, a comment no pass looks for.
+ *   - One inside a tag, a comment or a text area becomes &lt;?, inside a
+ *     script \u003C?.
+ *   - A marker becomes <!-- pg-, a comment no pass looks for. The comments
+ *     block's is taken out by pg_di_content_tags_as_text().
+ *
+ * Pure: no query.
  *
  * @param string $content  cregion_content or pregion_content
  * @return string
  */
-function pg_di_content_region_text($content)
+function pg_di_content_code_as_text($content)
 {
-    $content = str_ireplace('<!--pg-', '<!-- pg-', (string)$content);
-    if (pg_di_content_region_inert($content) === $content && stripos($content, '<menu') === false) return $content;
+    $content = preg_replace('/<!--pg-(?!comments-block-->)/i', '<!-- pg-', (string)$content);
+    if (strpos($content, '<?') === false) return $content;
 
     $text = preg_replace_callback(
-        '~<!--.*?-->|<(script|style|textarea|noscript)\b[^>]*>.*?</\1\s*>|</?[a-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*+>|<\?[^>]*+(?:>|$)~is',
+        '~<!--.*?-->|<(script|style|textarea|title|noscript)\b[^>]*>.*?</\1\s*>|</?[a-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*+>|<\?[^>]*+(?:>|$)~is',
         function ($m) {
-            if (strncmp($m[0], '<?', 2) === 0) {
-                return '<!--' . substr(rtrim($m[0], '>'), 1) . '-->';
-            }
-            if (isset($m[1]) && strtolower($m[1]) === 'script') return pg_di_content_region_inert($m[0], '\u003C');
-            if (preg_match('~^<(/?)menu(?=[\s>])(.*)$~is', $m[0], $menu)) {
-                return pg_di_content_region_inert('<' . $menu[1] . 'ul' . $menu[2]);
-            }
-            if (preg_match('~^<(/?)' . pg_di_content_region_tags() . '~i', $m[0], $tag)) return '<' . $tag[1] . 'span>';
-            return pg_di_content_region_inert($m[0]);
+            if (strncmp($m[0], '<?', 2) === 0) return '<!--' . substr(rtrim($m[0], '>'), 1) . '-->';
+            if (isset($m[1]) && strtolower($m[1]) === 'script') return str_replace('<?', '\u003C?', $m[0]);
+            return pg_defuse_php_tags($m[0]);
         },
         $content
     );
     // What the pattern did not take (a tag never closed, a failed match).
-    return pg_di_content_region_inert($text === null ? $content : $text);
-}
-
-// The tags get_page_content.php fills before it puts common and page region
-// content in, as a pattern for what follows the bracket. <dregion is found
-// with anything behind it.
-function pg_di_content_region_tags()
-{
-    return '(?:dregion|(?:cregion|menu|menu_sequence|system|login|ad|cart|tcloud|mobile_switch|pdf|if|else)(?=[\s>]))';
-}
-
-// A piece of markup with no PHP open tag, page marker or region tag in it:
-// their bracket becomes $bracket, the characters stay.
-function pg_di_content_region_inert($html, $bracket = '&lt;')
-{
-    $html = str_replace('<?', $bracket . '?', str_ireplace('<!--pg-', '<!-- pg-', (string)$html));
-    $out = preg_replace_callback('~<(?=/?' . pg_di_content_region_tags() . ')~i', function () use ($bracket) { return $bracket; }, $html);
-    return $out === null ? str_replace('<', $bracket, $html) : $out;
+    return pg_defuse_php_tags($text === null ? $content : $text);
 }
 
 /**
- * The same for the converted tree: the parser decodes an attribute written
- * as &lt;? and writes it back undecoded into the text and the raw HTML of a
- * node. Only those two are drawn as markup; the renderer escapes the rest.
+ * The same two rules for the converted tree: the parser decodes an
+ * attribute written with &lt; and writes it back undecoded into the text and
+ * the raw HTML of a node. Only those two are drawn as markup; the renderer
+ * escapes the rest.
  */
-function pg_di_content_region_inert_tree(&$node)
+function pg_di_content_tree_as_text(&$node)
 {
     if (isset($node['type']) && $node['type'] === 'content') {
         foreach (array('text', 'html') as $key) {
             if (isset($node['props'][$key]) && is_string($node['props'][$key])) {
-                $node['props'][$key] = pg_di_content_region_inert($node['props'][$key]);
+                $node['props'][$key] = pg_defuse_php_tags(pg_di_content_tags_as_text(str_ireplace('<!--pg-', '<!-- pg-', $node['props'][$key]), true));
             }
         }
     }
     if (!empty($node['children'])) {
-        foreach ($node['children'] as &$child) pg_di_content_region_inert_tree($child);
+        foreach ($node['children'] as &$child) pg_di_content_tree_as_text($child);
         unset($child);
     }
 }
@@ -526,7 +554,7 @@ function pg_di_content_region_inert_tree(&$node)
  *
  * @param array $contents  pregion_content values in pregion_order
  * @param int   $count     page region tags on the page
- * @return array  $count strings, no page region tag left in them
+ * @return array  $count strings
  */
 function pg_di_page_region_rows($contents, $count)
 {
@@ -540,27 +568,27 @@ function pg_di_page_region_rows($contents, $count)
             break;
         }
     }
-    return preg_replace('~</?pregion(?=[\s>])[^>]*>~i', '', $slots);
+    return $slots;
 }
 
 /**
  * The tree of a shared component drawing a common region's content: the
  * content converted as a designer region's is, inside one block marked
  * `_editable`, so the managers and the users granted the region keep editing
- * all of it at content level. PHP and region tags written in it are text, as
- * on the classic page (pg_di_content_region_text()).
+ * all of it at content level. PHP and region tags written in it stay text
+ * (pg_di_content_code_as_text(), pg_di_content_tags_as_text()).
  *
- * @param string   $content  cregion_content
- * @param callable $lookup   as pg_di_designer_region_tree(), asked for nothing: no <cregion> tag is left
- * @param array    $opts     as pg_di_designer_region_tree(), 'php' not read
+ * @param string $content  cregion_content
+ * @param array  $opts     'page_content' => true
+ *                         for a page region's content, which holds no page region
  * @return array  as pg_di_designer_region_tree(), 'php' 'none' or 'text'
  */
-function pg_di_common_region_tree($content, $lookup, $opts = array())
+function pg_di_common_region_tree($content, $opts = array())
 {
-    $opts['php'] = false;
-    $res = pg_di_designer_region_tree(pg_di_content_region_text($content), $lookup, $opts);
+    $text = pg_di_content_tags_as_text(pg_di_content_code_as_text($content), empty($opts['page_content']));
+    $res = pg_di_designer_region_tree($text, null);
     if (strpos((string)$content, '<?') !== false) $res['php'] = 'text';
-    pg_di_content_region_inert_tree($res['tree']);
+    pg_di_content_tree_as_text($res['tree']);
     $block = pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => '', '_editable' => 1), $res['tree']['children']);
     $res['tree'] = pg_di_root(array($block));
     return $res;
@@ -572,7 +600,8 @@ function pg_di_common_region_tree($content, $lookup, $opts = array())
  * content editors, with the users granted the region granted the component.
  * From then on the region's <cregion> tag draws the component on every page
  * (get_page_content.php); the row stays, its content no longer read.
- * A component made here holds no other component.
+ * Region tags inside stay text, as the classic page shows them; the page
+ * region tag alone stays a region.
  *
  * Needs the content-editing schema (pg_shared_component_content_ready()):
  * without it the people who edit the region would lose it.
@@ -595,7 +624,7 @@ function pg_common_region_component($cregion_id, $user, &$warnings)
                      ORDER BY id ASC LIMIT 1");
     if (is_array($have)) return array('id' => (int)$have['id'], 'name' => (string)$have['name'], 'created' => false);
 
-    $res = pg_di_common_region_tree($row['cregion_content'], null);
+    $res = pg_di_common_region_tree($row['cregion_content']);
     foreach ($res['warnings'] as $note) {
         $warnings[] = $row['cregion_name'] . ': ' . $note;
     }
@@ -626,16 +655,14 @@ function pg_common_region_component($cregion_id, $user, &$warnings)
  *
  * @param array    $contents  pregion_content values in pregion_order
  * @param int      $count     page region nodes on the page
- * @param callable $lookup    as pg_di_designer_region_tree()
- * @param array    $opts      as pg_di_designer_region_tree()
  * @return array  'blocks' (one semantic node each), 'warnings' (prefixed with the region's number)
  */
-function pg_di_page_region_blocks($contents, $count, $lookup, $opts = array())
+function pg_di_page_region_blocks($contents, $count)
 {
     $contents = pg_di_page_region_rows(array_values((array)$contents), (int)$count);
     $out = array('blocks' => array(), 'warnings' => array());
     for ($i = 0; $i < (int)$count; $i++) {
-        $res = pg_di_common_region_tree($contents[$i], $lookup, $opts);
+        $res = pg_di_common_region_tree($contents[$i], array('page_content' => true));
         $out['blocks'][] = $res['tree']['children'][0];
         foreach ($res['warnings'] as $note) {
             $out['warnings'][] = lang(array('string' => 'Page region {var:1}', 'vars' => array($i + 1))) . ': ' . $note;
@@ -663,5 +690,5 @@ function pg_page_region_blocks($page_id, $count)
     $contents = ($count > 0) ? db_values("SELECT pregion_content FROM pregion
                                           WHERE pregion_page = '$pid' AND collection = '" . e($collection) . "'
                                           ORDER BY pregion_order ASC LIMIT $count") : array();
-    return pg_di_page_region_blocks($contents, $count, null);
+    return pg_di_page_region_blocks($contents, $count);
 }

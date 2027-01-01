@@ -141,10 +141,14 @@ function ws_direct_open($viewer, $user_id)
  * count.
  *
  * @param array $viewer ws_viewer()
+ * @param string $after the condition of a page after a cursor (api_list_after_sql())
+ * @param array|null $last by reference: the last row read when others follow it
  * @return array[] channel_id, last_message_id, last_message_at, unread, read_only, person
  */
-function ws_directs_for($viewer)
+function ws_directs_for($viewer, $after = '', &$last = null)
 {
+    $last = null;
+
     if (empty($viewer['member']) || !ws_direct_on()) {
         return array();
     }
@@ -161,9 +165,14 @@ function ws_directs_for($viewer)
         FROM ws_channel_members m
         INNER JOIN ws_channels c ON c.id = m.channel_id AND c.kind = 'direct' AND c.last_message_id > 0
         INNER JOIN ws_channel_members o ON o.channel_id = c.id AND o.user_id <> '" . $me . "'
-        WHERE m.user_id = '" . $me . "'
+        WHERE m.user_id = '" . $me . "'" . $after . "
         ORDER BY c.last_message_at DESC, c.id DESC
-        LIMIT " . WS_DIRECTS_MAX);
+        LIMIT " . (WS_DIRECTS_MAX + 1));
+
+    if (count($rows) > WS_DIRECTS_MAX) {
+        $rows = array_slice($rows, 0, WS_DIRECTS_MAX);
+        $last = end($rows);
+    }
 
     if (!$rows) {
         return array();
@@ -286,10 +295,13 @@ function ws_direct_people_order($people, $me)
  * The people "New direct message" offers the reader (ws_direct_people_order()).
  *
  * @param array $viewer ws_viewer()
+ * @param bool $cut by reference: there are more than were returned
  * @return array[]
  */
-function ws_direct_people($viewer)
+function ws_direct_people($viewer, &$cut = false)
 {
+    $cut = false;
+
     if (empty($viewer['member']) || !ws_direct_on()) {
         return array();
     }
@@ -297,7 +309,9 @@ function ws_direct_people($viewer)
     $rows = (array) db_items(ws_people_select() . "
         WHERE " . ws_team_condition() . "
         ORDER BY c.first_name, c.last_name, u.user_username
-        LIMIT 1000");
+        LIMIT 1001");
+    $cut = (count($rows) > 1000);
+    $rows = array_slice($rows, 0, 1000);
 
     return ws_direct_people_order(array_map('ws_direct_person', $rows), (int) $viewer['id']);
 }

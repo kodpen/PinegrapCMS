@@ -10,7 +10,7 @@ description: ERP VAT report by tax name (GST + QST, CGST + SGST): the second tab
 
 ## Where do the figures come from?
 - The names each invoice keeps (`erp_document_tax_parts()`, [[erp-named-tax-parts]]), never today's zones. A line's tax is the figure By rate adds up (`erp_vat_line_bases()`, second tax included), shared among its names, so the total is calculated plus the second tax on sales, to the cent.
-- "Taxes without a name": a document typed by hand or older, a line of a zone without names, and a line whose parts miss its tax. One row without a rate; left out when it comes to nothing.
+- "Taxes without a name": an older document, a typed line whose rate was changed by hand or that has a second tax (`erp-named-tax-parts-typed.md`), a line of a zone without names, and a line whose parts miss its tax. One row without a rate; left out when it comes to nothing.
 - The taxable amount is that of lines that carried tax. A line at 0% and one paid on the customer's behalf ([[erp-on-behalf-mark]]) stand in By rate alone. An amount taxed under two names is in both rows, so the total row gives the tax alone.
 - The return that completes a foreign invoice takes the rounding rest under each name too (`erp_vat_names_with_rest()`, [[erp-vat-report-returns-rest]]): an invoice given back whole leaves nothing under any name.
 
