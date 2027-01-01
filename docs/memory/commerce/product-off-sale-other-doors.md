@@ -22,7 +22,7 @@ module: product_off_sale
 
 ## What does a delete say?
 - The subscriptions that go on renewing the product, whether it was on sale before or not: no list shows it any more. Edit Product, the products list, the Catalog Manager, Variant Sets, the API (`warnings`) and the Workspace say it.
-- A part of a bundle is refused by every delete, so a deleted product never goes on in a bundle.
+- A part of a bundle is refused by every delete, so a deleted product never goes on in a bundle. A card in the Workspace is refused as it is proposed (#24323); before, it could be pressed, failed, and said "Still sold in the bundle".
 - Edit Product's delete lands on the products list when it came from a page that draws no panel warning.
 
 ## What was left?

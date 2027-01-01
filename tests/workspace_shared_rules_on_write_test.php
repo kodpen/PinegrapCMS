@@ -145,6 +145,23 @@ function test_workspace_shared_rules_contact_held_is_not_deleted()
 	pg_assert_same(4, count($free['asked']), 'the contact, its groups, its opt-ins and the log');
 }
 
+// Every delete refuses a part of a bundle: the card is refused as it is
+// proposed, and does not wait for a press that can only fail.
+function test_workspace_shared_rules_part_of_a_bundle_is_not_proposed_for_deletion()
+{
+	$result = workspace_shared_rules_on_write_run(array('ws_change_delete_blocked'),
+		'function pg_bundle_is_component($id) { return $id === 42; }',
+		'echo json_encode(array(ws_change_delete_blocked("product", array("id" => "42")), ws_change_delete_blocked("product", array("id" => "43")), ws_change_delete_blocked("product_group", array("id" => "42", "parent_id" => "0"))));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('This product is part of a bundle. Take it out of the bundle before deleting it.', $result[0]);
+	pg_assert_same('', $result[1]);
+	pg_assert_contains('root product group', $result[2], 'a group of that number is no product');
+}
+
 // The event writer, by an account that may not publish ($publishes false).
 function workspace_shared_rules_on_write_event($action, $values, $clears = false, $commits = true, $published = 0, $orders = array())
 {

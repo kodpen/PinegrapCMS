@@ -4341,6 +4341,11 @@ function ws_change_delete_blocked($type, $record, $names_orders = false)
         return lang('This record is already in the Recycle Bin.');
     }
 
+    // Asked as it is proposed: the writer refuses it at the press alone.
+    if (($type === 'product') && pg_bundle_is_component((int) $record['id'])) {
+        return lang('This product is part of a bundle. Take it out of the bundle before deleting it.');
+    }
+
     if ($type === 'product_group') {
         if ((int) $record['parent_id'] === 0) {
             return lang('This product group could not be deleted because it is the root product group.');
