@@ -15166,7 +15166,7 @@
     "This request has no working link.": "Cette demande n’a pas de lien valide.",
     "This request is about your own account: another manager answers it.": "Cette demande concerne votre propre compte : un autre gestionnaire y répond.",
     "This request is already closed.": "Cette demande est déjà close.",
-    "This request is already closed: its answer stands as message {var:1}. Do not send it again.": "Cette demande est déjà close\\u00A0: sa réponse figure dans le message {var:1}. Ne la renvoyez pas.",
+    "This request is already closed: its answer stands as message {var:1}. Do not send it again.": "Cette demande est déjà close : sa réponse figure dans le message {var:1}. Ne la renvoyez pas.",
     "This request is no longer waiting for your own session: the site's Claude routine takes it.": "Cette demande n’attend plus votre propre session : la routine Claude du site la prend.",
     "This request is no longer waiting.": "Cette demande n’attend plus.",
     "This request is too large for Pinegrap AI's allowance. Ask in fewer words or about fewer records.": "Cette demande est trop volumineuse pour l’allocation de Pinegrap AI. Demandez en moins de mots ou sur moins d’enregistrements.",
