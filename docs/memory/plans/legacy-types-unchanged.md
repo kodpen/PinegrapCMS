@@ -1,6 +1,6 @@
 ---
 name: legacy-types-unchanged
-description: Plan (owner 2027-01-01): a classic page type becomes a widget in the bulk move only when its pages look and answer as before; the list by kind and layout source; steps LT1-LT12
+description: Plan (owner 2027-01-01): a classic page type becomes a widget in the bulk move only when its pages look and answer as before; the list by kind and layout source; steps LT1-LT13
 priority: 7
 ---
 
@@ -18,18 +18,18 @@ priority: 7
 - An access or personal-data fault is written on GitHub as the rule and a count only.
 
 ## Which steps are there? (claim as `[plan:legacy-types-unchanged] LT3 — …`)
-- LT1 (S, started as its own PR) the sign-in address: a visitor goes where the classic page sent them, the registration or membership entrance or the login page, converted or not; the login page stands in only where a site has no page of that type.
-- LT2 (S, started) the RSS icon under the content stays, in its place and on classic's condition.
-- LT3 (M) what only the sender may see, and the tax boxes: a form item view's sender-only setting is carried as the widget's `submitter_only` (`pg_layout_widget_seed()`), the same answer for sender, watcher and editor, also from "Convert to design elements"; every access setting of the classic types is listed with where it goes; Tax number and Tax Office are hidden where classic hides them.
-- LT4 (S) the move itself: `<system>` written in page content as an example stays text; the page `site-search` is saved.
-- LT5 (M) after LT3, same files: the page's own record layout is read (column `layout` of the two form view tables).
+- Landed: LT1 the sign-in address, LT2 the RSS icon, LT3 the sender-only setting and the tax boxes, LT4 the example `<system>` text and `site-search`, LT9 the account profile's security block and the comments.
+- LT7 (M, ready) the shop list's breadcrumb; the product page's added blocks, category menu, reviews and preselected option.
+- LT8 (M, ready) a page opened outside its flow answers as classic (message or sign-in).
+- LT5 (M) the page's own record layout is read (column `layout` of the two form view tables).
 - LT6 (M) after LT5: the calendar's month grid; the order form's columns, price heading and payment schedule.
-- LT7 (M) the shop list's breadcrumb; the product page's added blocks, category menu, reviews and preselected option.
-- LT8 (M) a page opened outside its flow answers as classic (message or sign-in); a record or event page without one answers 404 (architect, 2026-12-25).
-- LT9 (M) with content: comments form and list on record and event pages; the account profile's signed-in devices and two-step verification first; the items table of order preview and shipping method.
-- LT10 (S) the starter layout check refuses all 24 layouts: its reason goes to the architect before a fix.
-- LT12 (M) before LT11, after LT2: the share buttons above or under the System region stay, in their place and on classic's condition (twelve page types, a public page, the design's position setting; the site's own code where the setting is advanced), from one function for both pages, as elements a designer can remove.
-- LT11 (M) last: the list holds pairs, a kind and where its layout comes from (own file taken whole, or the stock layout); a page of another pair stays `look`. The measurement is run again and the pairs that are the same enter.
+- LT9b (M) after LT6: the items table of order preview and shipping method.
+- LT10 (S) the move checks a starter layout as a widget layout, with the existing check.
+- LT12 (M) the share buttons above or under the System region stay, in their place and on classic's condition, as elements a designer can remove.
+- LT7b (M) after LT7, on a `classic_page` page only, each with a trial on content made for it: a search lists what classic lists (no group, no single variant); a mixed group keeps classic's order; a missing product gives classic's words and status; the old `<page id>_query` address takes the word; a product group's address opens; a product page opened without a product draws the comment form.
+- LT8b (S) after LT8: the set-password form and the email preferences come under the limit; a missing record or event address shows the site's error page with classic's status, on a `classic_page` page only.
+- LT13 (S) the content move puts no extra `<div>` around a region's content, leaves plain text beside an element aligned as before and puts no line end between menu items.
+- LT11 (M) last: the list holds pairs, a kind and where its layout comes from (own file taken whole, or the stock layout); a page of another pair stays `look`. The measurement is run again on the settled page, LT7b's cases with it; a shift of 1 px or less from a thumbnail's size on a phone is no difference. The pairs that are the same enter.
 
 ## Close-out
 - By the architect: the rules to `designer/`, this file deleted. Pairs that still differ after LT11 are named to the owner.
