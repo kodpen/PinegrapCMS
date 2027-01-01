@@ -25,7 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // file and file_gone of ws_message_payload() for each row, the files table
 // holding $stored (id => name). Every other function it calls answers false, but
-// for the office reader's, which it loads itself.
+// for the office reader's and the deleted agents', which it loads itself.
 function workspace_message_file_gone_test_payloads($rows, $stored)
 {
 	preg_match('/^function ws_message_payload\(.*?^\}$/ms', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'), $match);
@@ -38,11 +38,12 @@ function db_value($sql) { preg_match("/id = \'(\d+)\'/", $sql, $m); return $GLOB
 function encode_url_path($path) { return $path; }
 function ws_file_kind($name) { return "file"; }
 function ws_tokens() { return array(); }
+function pg_schema_has() { return false; }
 function ws_canvas_picture_url($url, $canvas) { return $url; }
 function ws_app_line_flags() { return array("one_line" => false, "mentions_me" => false); }
 preg_match_all("/(?<![\w\$>])([a-z_][a-z0-9_]*)\(/", $source, $calls);
 foreach (array_unique($calls[1]) as $name) {
-	if (!function_exists($name) && !in_array($name, array("ws_message_payload", "array", "isset", "empty", "if", "elseif", "function", "use", "foreach", "return", "require_once", "pg_office_preview_kind"), true)) {
+	if (!function_exists($name) && !in_array($name, array("ws_message_payload", "array", "isset", "empty", "if", "elseif", "function", "use", "foreach", "return", "require_once", "pg_office_preview_kind", "ws_agent_deleted_refs"), true)) {
 		eval("function " . $name . "() { return false; }");
 	}
 }
