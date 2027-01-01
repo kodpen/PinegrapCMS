@@ -5,7 +5,7 @@ module: order_access_account, membership_link, widgets, widgets_account
 ---
 
 ## What does a file say when the access to its folder has ended?
-- What a page of the same folder says: the day the access ended and a link to where it is bought again, the order that sold it or the product's page (`get_file_ended_message()` in `get_file.php`: `pg_order_access_ended_message()`; a members' file `pg_membership_page_ended_message()`). Before #18767 a file only said that access was denied (#18620).
+- What a page of the same folder says: the day the access ended and a link to where it is bought again, the order that sold it or the product's page (`get_file_ended_message()` in `get_file.php`: `pg_order_access_ended_told()`; a members' file `pg_membership_page_ended_message()`). Before #18767 a file only said that access was denied (#18620).
 - Only the signed-in visitor whose own access it was reads the day and the order. Everybody else keeps the general sentence.
 - A file whose folder is ordered already and not open yet (a pre-order before its day, a transfer that has not arrived) says what its page says: "You have ordered this already, and it is not open yet.", the product and when it opens. Page and file ask one reader, `pg_order_access_ordered()`. Before #24157 the file offered the product for sale again.
 - A file fetched as part of a page (picture, script) keeps the general sentence: nobody reads it there.
