@@ -90,7 +90,7 @@ $out["customer"] = pg_customer_quantity_left(array("maximum_quantity" => 3, "max
 
 function test_second_language_visitor_a_cart_notice_names_the_product_in_the_language()
 {
-	$run = second_language_visitor_run(array('pg_required_product_notice', 'pg_required_product_error', 'pg_cart_gone_line_notices', 'pg_cart_unshipped_line_notices', 'pg_cart_price_change_sentences', 'pg_order_access_quantity_html'), '
+	$run = second_language_visitor_run(array('pg_required_product_notice', 'pg_required_product_error', 'pg_cart_gone_line_notices', 'pg_cart_unshipped_line_notices', 'pg_cart_price_change_sentences', 'pg_order_access_quantity_text', 'pg_order_access_quantity_html'), '
 function pg_base_move_sale_held() { return false; }
 function pg_cart_ended_notices() { return array(); }
 function pg_line_quantity_refusal_take() { return ""; }

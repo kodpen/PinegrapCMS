@@ -273,6 +273,22 @@ function pg_order_access_quantity_rows(array $lines)
 }
 
 /**
+ * One of those rows as a sentence, plain text. Pure but for lang() and the
+ * site's number format.
+ *
+ * @param array $row pg_order_access_quantity_rows() item
+ * @return string
+ */
+function pg_order_access_quantity_text(array $row)
+{
+    $vars = array(pg_tr_data_text($row['name']), pg_format_number($row['quantity'], 0), pg_format_number($row['days'], 0));
+
+    return ($row['kind'] === 'membership')
+        ? lang(array('string' => '{var:1}: {var:2} × {var:3} days of membership for one account', 'vars' => $vars))
+        : lang(array('string' => '{var:1}: {var:2} × {var:3} days for one account', 'vars' => $vars));
+}
+
+/**
  * Those rows as an alert of the cart and the checkout. Printed directly, as
  * pg_order_access_checkout_line() is. Pure but for lang() and the site's
  * number format.
@@ -289,11 +305,7 @@ function pg_order_access_quantity_html(array $rows)
     $lines = array();
 
     foreach ($rows as $row) {
-        $vars = array(pg_tr_data_text($row['name']), pg_format_number($row['quantity'], 0), pg_format_number($row['days'], 0));
-
-        $lines[] = '<div>' . h(($row['kind'] === 'membership')
-            ? lang(array('string' => '{var:1}: {var:2} × {var:3} days of membership for one account', 'vars' => $vars))
-            : lang(array('string' => '{var:1}: {var:2} × {var:3} days for one account', 'vars' => $vars))) . '</div>';
+        $lines[] = '<div>' . h(pg_order_access_quantity_text($row)) . '</div>';
     }
 
     return '<div class="alert alert-info pg-order-access-quantity" role="status">' /* @pg-site-output */
@@ -301,19 +313,21 @@ function pg_order_access_quantity_html(array $rows)
 }
 
 /**
- * The alert for a cart.
+ * The cart's lines of more than one piece that give timed access or
+ * membership days, as pg_order_access_quantity_rows() takes them.
  *
  * @param int $order_id the cart's order
- * @return string HTML, '' for none
+ * @return array rows, each with the line's id
  */
-function pg_order_access_quantity_line($order_id)
+function pg_order_access_quantity_lines($order_id)
 {
     if ((int) $order_id <= 0) {
-        return '';
+        return array();
     }
 
     $lines = db_items(
         "SELECT
+            order_items.id,
             order_items.quantity,
             products.name,
             " . pg_order_line_title_sql() . " AS short_description,
@@ -329,7 +343,18 @@ function pg_order_access_quantity_line($order_id)
             AND ((products.private_days > 0) OR (products.membership_renewal > 0))" . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
-    return pg_order_access_quantity_html(pg_order_access_quantity_rows(is_array($lines) ? $lines : array()));
+    return is_array($lines) ? $lines : array();
+}
+
+/**
+ * The alert for a cart.
+ *
+ * @param int $order_id the cart's order
+ * @return string HTML, '' for none
+ */
+function pg_order_access_quantity_line($order_id)
+{
+    return pg_order_access_quantity_html(pg_order_access_quantity_rows(pg_order_access_quantity_lines($order_id)));
 }
 
 /**
