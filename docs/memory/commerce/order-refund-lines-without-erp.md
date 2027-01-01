@@ -15,6 +15,8 @@ module: order_refund_lines
 
 ## How much?
 - The lines' worth or less, at most what is left; more: `amount_mismatch`. 0 only for lines worth 0; a box without a number is refused, never read as the whole worth (`pg_order_refund_lines_sum()`).
+- The chosen units come to all units given back so far less the earlier ones (`pg_order_refund_lines_worth()`, #24053), so the refunds add up to the order to the cent. Priced alone, a cent could stay on an order given back whole.
+- Whole units only, on the order's own lines; shipping and a surcharge may go back in part (`pg_order_refund_lines_part_refusal()`).
 - A lowered sum still gives back the whole unit. The rest of its money can go back later as a sum.
 - All of the money cancels the order, with lines or without.
 
