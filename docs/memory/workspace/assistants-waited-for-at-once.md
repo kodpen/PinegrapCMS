@@ -13,11 +13,13 @@ description: At most three web requests wait for Pinegrap AI, a model assistant 
 - The command line needs no place: `job.php` from a crontab is no web worker. Called over the web it counts.
 - Where the folder cannot be written or the disk knows no locks, nobody is held back.
 
+## What happens to a pressed AI button ("Write with AI", a banner, a site plan)?
+- It counts among the same three places (#24273). With no place left it is refused at once, before the day's allowance is counted, with a sentence that says to try again in a moment.
+
 ## Why three?
 - The number of workers cannot be read on every host. Three of the usual five leave two, which was enough for the shop beside ten open panels.
 
 ## What is not under it?
-- A direct press ("Write with AI", a banner, a sketch, a site plan) calls `pg_ai_chat()` in its own request, without a limit for the site: #24273.
 - The short answer under a line written while the assistant works (20 s at most).
 
 Tests: `tests/open_screens_few_workers_test.php`.
