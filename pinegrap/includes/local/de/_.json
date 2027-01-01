@@ -4121,7 +4121,7 @@
     "{var:1}: {var:2} asked, none taken: {var:3} is closed to sale.": "{var:1}: {var:2} angefragt, keine entnommen: {var:3} ist für den Verkauf geschlossen.",
     "{var:1}: {var:2} asked, {var:3} free at the restore.": "{var:1}: {var:2} angefragt, {var:3} beim Wiederherstellen frei.",
     "{var:1}: {var:2} asked, {var:3} free now.": "{var:1}: {var:2} angefragt, {var:3} jetzt frei.",
-    "{var:1}: {var:2} asked, {var:3} in stock at the restore.": "{var:1}: {var:2} angefragt, {var:3} auf Lager bei der Wiederherstellung.",
+    "{var:1}: {var:2} asked, {var:3} in stock at the restore.": "{var:1}: {var:2} angefragt, {var:3} bei der Wiederherstellung auf Lager.",
     "{var:1}: {var:2} asked, {var:3} in stock now.": "{var:1}: {var:2} angefragt, {var:3} jetzt auf Lager.",
     "{var:1}: {var:2} by {var:3}% on {var:4} record{suffix:4} ({var:5})": "{var:1}: {var:2} um {var:3} % bei {var:4} Datensätzen ({var:5})",
     "{var:1}: {var:2} counted.": "{var:1}: {var:2} gezählt.",

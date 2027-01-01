@@ -188,6 +188,50 @@ function ws_return_credit_fill($action, $record, $list)
 }
 
 /**
+ * What a person has to know before the press that refunds a return: how the
+ * money goes, that the customer is told, and that it does not come back. Of
+ * store credit the card says the first itself (ws_change_card_warning()).
+ *
+ * @param int   $id     the return
+ * @param array $values field => value: amount, method
+ * @return string plain text, '' for a return that is refunded no more
+ */
+function ws_return_refund_warning($id, $values)
+{
+    $return = pg_return_load((int) $id);
+    $plan = ($return && pg_return_can_refund($return)) ? pg_return_refund_plan($return) : null;
+
+    if ($plan === null) {
+        return '';
+    }
+
+    $amount = (int) round((float) ($values['amount'] ?? 0));
+    $method = (string) ($values['method'] ?? '');
+
+    if ($amount <= 0) {
+        return lang('No money goes back, and the customer is not e-mailed.');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+    $texts = array();
+
+    if ($method === 'driver') {
+        $texts[] = lang(array('string' => '{var:1} is sent back through {var:2}, which took the payment.', 'vars' => array(pg_return_money_text($amount, $plan['order']), pg_payment_provider_label((string) $plan['driver']))));
+    } elseif ($method !== 'credit') {
+        $texts[] = lang('Nothing is sent from here: the refund is recorded as made another way.');
+    }
+
+    $mails = (pg_order_mail_address((int) $return['order_id']) !== '') && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
+    $texts[] = $mails ? lang('The customer gets an e-mail.') : lang('No e-mail is sent.');
+
+    if ($method === 'driver') {
+        $texts[] = lang('There is no way back: money that was sent is not called back.');
+    }
+
+    return implode(' ', $texts);
+}
+
+/**
  * What the person who gave a return's refund as store credit is told, as the
  * return's screen tells it; the mail that did not go is in the same sentence.
  *

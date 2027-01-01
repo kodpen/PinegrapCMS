@@ -101,6 +101,30 @@ function pg_subscription_change_shop_mail_text($rise)
 }
 
 /**
+ * What the shop reads before it cancels a subscription: when it ends and
+ * whether an e-mail tells the customer. A flow that only may mail is passed
+ * over in silence.
+ *
+ * @param array $row the subscriptions row with pg_subscription_skip_facts_sql()
+ * @return string plain text
+ */
+function pg_subscription_cancel_shop_question($row)
+{
+    $over = pg_subscription_cancel_ends_now($row);
+
+    if (pg_subscription_told_by_mail('subscription_cancelled', 'subscription.cancelled')) {
+        return $over
+            ? lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.')
+            : lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.');
+    }
+
+    return ($over
+        ? lang('Nothing more is charged and the subscription ends. This cannot be undone.')
+        : lang('Nothing more is charged. The subscription runs until the end of the period already paid. This cannot be undone.'))
+        . (pg_event_flow_mails('subscription.cancelled') ? '' : ' ' . lang('No e-mail tells the customer: no campaign profile with the action Subscription Cancelled is on.'));
+}
+
+/**
  * A product form's piece as the panel draws it. Bootstrap 6.
  *
  * @param array $block one of _pg_cart_item_form_blocks()

@@ -693,7 +693,6 @@
     "Cancelling the order leaves its invoice standing: unbill as the next step of the same chain cancels it.": "Cancelar el pedido deja en pie su factura: unbill como paso siguiente de la misma cadena la anula.",
     "Cancelling the order leaves staff a payment to refund by hand": "Al cancelar el pedido, el personal debe reembolsar el pago a mano",
     "Cancelling this order:": "Al cancelar este pedido:",
-    "Cancelling tries to refund the payment and e-mails the customer.": "La cancelación intenta reembolsar el pago y envía un correo al cliente.",
     "Candidate": "Candidato",
     "Candidates": "Candidatos",
     "Candidates and employers": "Candidatos y empleadores",
