@@ -1534,19 +1534,24 @@ function pg_comments_nested_record_decision($top, $children, $types)
  * block stays empty. A page with no System region at all needs it, and so
  * does a page of a classic type that only draws other pages' regions (a blog
  * post with the list in its side column), whose own region a widget stands
- * in for. A standard page that draws another page's region stays as it is.
- * Pure.
+ * in for. A region that names the page itself is its own one. A standard page
+ * that draws another page's region stays as it is. Pure.
  *
  * @param string $content    the page's text before its System regions are drawn
  * @param string $page_type
+ * @param string $page_name
  * @return bool
  */
-function pg_comments_block_needs_region($content, $page_type)
+function pg_comments_block_needs_region($content, $page_type, $page_name = '')
 {
     $content = (string) $content;
 
     if ((strpos($content, '<system>') === false) && (strpos($content, '<system ') === false)) {
         return true;
+    }
+
+    if (((string) $page_name !== '') && (strpos($content, '<system>' . $page_name . '</system>') !== false)) {
+        return false;
     }
 
     return !in_array((string) $page_type, array('', 'standard'), true) && !preg_match('~<system>\s*</system>~i', $content);

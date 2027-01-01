@@ -6,7 +6,7 @@ module: layout_convert
 
 ## What does the catalog's map do?
 - `_pg_lc_catalog_map()` in `includes/fn/layout_convert.php`, read through `pg_layout_piece_map('catalog')` ([[layout-type-converter]]). The items loop is the listing's list with the layout's own row; groups and products are one list on both sides.
-- The categories loop (`$product_groups`) is the widget's group tree: loop value `section:group_tree`; the `<ul>` the loop filled becomes the node bound to the section, so the theme's `<nav>` and heading stay, the list inside is the widget's ([[catalog-listing-open-blocks]]).
+- The categories loop (`$product_groups`) is the widget's group tree: loop value `section:group_tree`; the theme's own `<ul>` is bound to the section and holds the groups ([[converted-shop-pages]]).
 - The search form (`form:search_form` on `$search_attributes`) is bound to `search_form`; `page_query` is bound to `search_query`, `page_submit` loses its name, `page_clear` becomes a second, empty `query` (the address reads the last one). The currency form's tags go (`form:strip`); its `currency_id` select stays.
 
 ## What does each piece become?
@@ -25,4 +25,5 @@ module: layout_convert
 
 ## What did the starting sites give?
 - 10 file pages, 9 texts (985, 997, 999, 1000, 1001 on each site; tr 1000 and 1001 the same): all convert with nothing dropped, no setting held, so the editor's Convert takes each whole (the run converts no kind yet: [[legacy-types-measured]]). `tests/layout_convert_test.php` runs every text; `tests/catalog_listing_layout_test.php` draws a converted card and surround.
+- The stock layout converts whole too.
 - Catalog detail: [[layout-type-converter-catalog-detail]].

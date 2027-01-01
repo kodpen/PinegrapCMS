@@ -3282,6 +3282,7 @@
     "A product group was created through the API or the Workspace": "API ya da Çalışma alanı üzerinden bir ürün grubu oluşturuldu",
     "A product group was deleted or moved to the Recycle Bin through the API": "Bir ürün grubu API üzerinden silindi ya da Geri Dönüşüm Kutusu'na taşındı",
     "A product group with the name {var:1} already exists (id {var:2}).": "{var:1} adında bir ürün grubu zaten var (id {var:2}).",
+    "A product group without attributes is shown": "Nitelikleri olmayan bir ürün grubu gösterilir",
     "A product in a chosen group, or in a group under it, is in no feed. Hold Ctrl (or ⌘) to choose several.": "Seçilen grupta ya da onun altındaki bir grupta olan ürün hiçbir akışa girmez. Birden fazla seçmek için Ctrl (ya da ⌘) tuşunu basılı tutun.",
     "A product in a ticked group, or in a group under it, is in no feed.": "İşaretli bir gruptaki ya da onun altındaki bir gruptaki ürün hiçbir beslemede yer almaz.",
     "A product in stock that was neither sold nor used in a make for this long is dead stock, valued at its average cost.": "Bu süre boyunca satılmayan ve üretimde kullanılmayan stoktaki ürün ölü stoktur ve ortalama maliyetiyle değerlenir.",

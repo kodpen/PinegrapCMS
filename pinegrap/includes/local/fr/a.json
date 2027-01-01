@@ -3282,6 +3282,7 @@
     "A product group was created through the API or the Workspace": "Un groupe de produits a été créé par l’API ou l’espace de travail",
     "A product group was deleted or moved to the Recycle Bin through the API": "Un groupe de produits a été supprimé ou mis à la corbeille par l’API",
     "A product group with the name {var:1} already exists (id {var:2}).": "Un groupe de produits nommé {var:1} existe déjà (id {var:2}).",
+    "A product group without attributes is shown": "Un groupe de produits sans attributs est affiché",
     "A product in a chosen group, or in a group under it, is in no feed. Hold Ctrl (or ⌘) to choose several.": "Un produit d’un groupe choisi, ou d’un groupe en dessous, n’est dans aucun flux. Maintenez Ctrl (ou ⌘) pour en choisir plusieurs.",
     "A product in a ticked group, or in a group under it, is in no feed.": "Un produit d’un groupe coché, ou d’un groupe en dessous, n’est dans aucun flux.",
     "A product in stock that was neither sold nor used in a make for this long is dead stock, valued at its average cost.": "Un produit en stock ni vendu ni utilisé dans une fabrication depuis cette durée est du stock dormant, évalué à son coût moyen.",

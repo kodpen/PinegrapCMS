@@ -3698,6 +3698,7 @@
     "Products are made from a CSV, Excel or OpenDocument file.": "Produkte werden aus einer CSV-, Excel- oder OpenDocument-Datei erstellt.",
     "Products are saved": "Produkte sind gespeichert",
     "Products bought together": "Zusammen gekaufte Produkte",
+    "Products bought together (widget built from a classic page)": "Zusammen gekaufte Produkte (aus einer klassischen Seite erstelltes Widget)",
     "Products bought together: 1 shown, 0 none to suggest, empty switched off": "Zusammen gekaufte Produkte: 1 angezeigt, 0 nichts vorzuschlagen, leer deaktiviert",
     "Products cannot be read from {var:1} yet. Match them one at a time on the marketplace screen.": "Produkte können noch nicht von {var:1} gelesen werden. Ordnen Sie sie einzeln in der Marktplatz-Ansicht zu.",
     "Products deleted since the quote was written: {var:1}. Their lines keep the description; pick a product again if one is needed.": "Seit dem Schreiben des Angebots gelöschte Produkte: {var:1}. Ihre Zeilen behalten die Beschreibung; wählen Sie bei Bedarf wieder ein Produkt aus.",

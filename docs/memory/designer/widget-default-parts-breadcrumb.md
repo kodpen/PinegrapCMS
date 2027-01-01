@@ -18,7 +18,7 @@ description: The catalog breadcrumb default part (W16, #1945): the catalog.crumb
 - `__breadcrumb_html` bound, or a text or custom HTML that is the token alone: host + full part. `__breadcrumb_inner_html`: host + ol.
 - `_bindings.section = breadcrumb`: the node keeps tag, classes, attributes; the binding goes and its children are replaced by the ol (`pg_sw_part_token_of()` reads it as `section:breadcrumb`).
 - Content type `breadcrumb`: the node is replaced by the full part (`content:breadcrumb`); its `cssClass` was never printed and is dropped.
-- The listing appended its own breadcrumb before the toolbar when no section binding placed one: now a lead part (`pg_sw_default_lead_parts()`, editor `SW_DEFAULT_LEADS`, `_sdDefaultLeads()`) put just before the main loop once, unless the tree places `__breadcrumb_html`, `__breadcrumb_inner_html` or a `catalog.crumbs` list. Not on a template placeholder; a tree without a main loop gets none.
+- The listing appended its own breadcrumb before the toolbar when no section binding placed one: now a lead part (`pg_sw_default_lead_parts()`, editor `SW_DEFAULT_LEADS`, `_sdDefaultLeads()`) put just before the main loop once, unless the tree places `__breadcrumb_html`, `__breadcrumb_inner_html` or a `catalog.crumbs` list. Not on a template placeholder; a tree without a main loop, or a widget with `classic_page` ([[converted-shop-pages]]), gets none.
 
 ## What is gone?
 - The renderers no longer fill the two old tokens; they left `pg_sw_raw_token_keys()` and `SW_ATTR_MARKUP`, the section map, the item view's section pass and its marker replacement. The section option "Breadcrumb" left both panels; old trees convert on load and at render.

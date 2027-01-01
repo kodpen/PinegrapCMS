@@ -8279,6 +8279,7 @@
     "The option {var:1} reads the same as option {var:2} ({var:3}) that the attribute already has.": "La opción {var:1} se lee igual que la opción {var:2} ({var:3}) que ya tiene el atributo.",
     "The option {var:1} takes no meaning_value: only the options of an attribute whose meaning is gender or age_group have one.": "La opción {var:1} no admite meaning_value: solo lo tienen las opciones de un atributo cuyo significado es gender o age_group.",
     "The option “{var}” was deleted. Places that chose a value for it drop it at their next save.": "Se eliminó la opción “{var}”. Los lugares que elegían un valor para ella lo pierden la próxima vez que se guarden.",
+    "The options of an option row (widget built from a classic page)": "Las opciones de una fila de opciones (widget creado a partir de una página clásica)",
     "The options shown in the dropdown on the front end.": "Las opciones que se muestran en el menú desplegable del sitio.",
     "The order adds a new record. With Update Submitted Form on too, only when no record fits.": "El pedido añade un registro nuevo. Si Actualizar el formulario enviado también está activado, solo cuando no encaja ningún registro.",
     "The order asked for {var:1}. What is this product?": "El pedido pedía {var:1}. ¿Qué es este producto?",

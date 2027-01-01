@@ -3698,6 +3698,7 @@
     "Products are made from a CSV, Excel or OpenDocument file.": "Ürünler CSV, Excel veya OpenDocument dosyasından oluşturulur.",
     "Products are saved": "Kayıtlı ürün var",
     "Products bought together": "Birlikte alınan ürünler",
+    "Products bought together (widget built from a classic page)": "Birlikte alınan ürünler (klasik sayfadan oluşturulan widget)",
     "Products bought together: 1 shown, 0 none to suggest, empty switched off": "Birlikte satın alınan ürünler: 1 gösteriliyor, 0 önerilecek ürün yok, boş kapalı",
     "Products cannot be read from {var:1} yet. Match them one at a time on the marketplace screen.": "{var:1} üzerinden henüz ürün okunamıyor. Ürünleri pazaryeri ekranında tek tek eşleştirin.",
     "Products deleted since the quote was written: {var:1}. Their lines keep the description; pick a product again if one is needed.": "Teklif yazıldıktan sonra silinen ürün: {var:1}. Satırları açıklamasını korur; gerekiyorsa ürünü yeniden seçin.",
