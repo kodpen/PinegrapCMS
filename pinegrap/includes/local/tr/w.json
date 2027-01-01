@@ -2924,6 +2924,8 @@
     "Whether the customer is told is chosen for a move only.": "Müşteriye haber verilip verilmeyeceği yalnızca randevu taşınırken seçilir.",
     "Whether the firewall lets assistants and AI search in; robots.txt says the same for them.": "Güvenlik duvarının asistanları ve yapay zekâ aramasını içeri alıp almadığı; robots.txt onlara aynısını söyler.",
     "Whether the number of payments is required (1 / empty)": "Ödeme sayısının zorunlu olup olmadığı (1 / boş)",
+    "Whether the server follows the rules could not be asked.": "Sunucunun kurallara uyup uymadığı sorulamadı.",
+    "Whether the server follows them is asked when an administrator opens System Status.": "Sunucunun bunlara uyup uymadığı, bir yönetici Sistem Durumu'nu açtığında sorulur.",
     "Whether the start date may be chosen (1 / empty)": "Başlangıç tarihinin seçilebilip seçilemeyeceği (1 / boş)",
     "Whether the telescopes open tonight, the dark hours, the cloud cover, the planets up and the objects of the season.": "Teleskopların bu gece açılıp açılmadığı, karanlık saatler, bulut örtüsü, gökteki gezegenler ve mevsimin gök cisimleri.",
     "Whether there is a discount (1/0)": "İndirim var mı (1/0)",

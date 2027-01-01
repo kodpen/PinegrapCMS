@@ -111,6 +111,7 @@ function test_panel_session_refusal_exempt_handlers_refuse_before_validate_user(
 		'includes/panel/commerce.php' => array('pg_panel_get_unselected_products', 'pg_panel_erp_refund_preview', 'pg_panel_product_insights', 'pg_panel_get_product_barcodes'),
 		'includes/panel/system.php' => array(
 			'pg_panel_database_deep_check',
+			'pg_panel_server_rules_ask',
 			'pg_panel_server_config_repair',
 			'pg_panel_write_permissions_repair',
 			'pg_panel_purge_cache',

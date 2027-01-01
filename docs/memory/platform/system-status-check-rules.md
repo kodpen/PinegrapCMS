@@ -6,6 +6,7 @@ description: System Status rules - a check row and its button share one read, th
 ## Why must a status row and its action button share one read?
 - `get_system_status_checks()` is cached for ten minutes; the server-rules tile reads the file live. When they diverge, a row says "2 missing" next to a button that is never drawn (nothing to do), read as "says missing, does not fix".
 - Rule: **a check row and its action button are fed by the same read.** `pg_server_config_scan()` is memoized per request; `pg_server_rules_signature()` collects everything the scan decided into one string, stored with the cache and compared on read - if different the cache is dropped.
+- It also holds the server's answer: `server-rules-asked-of-the-server.md`.
 - When adding a new "check + button" pair, build the same pattern.
 
 ## When is the cache dropped?

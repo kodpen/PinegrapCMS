@@ -2924,6 +2924,8 @@
     "Whether the customer is told is chosen for a move only.": "Ob der Kunde benachrichtigt wird, wird nur bei einer Verschiebung gewählt.",
     "Whether the firewall lets assistants and AI search in; robots.txt says the same for them.": "Ob die Firewall Assistenten und KI-Suche hereinlässt; robots.txt sagt ihnen dasselbe.",
     "Whether the number of payments is required (1 / empty)": "Ob die Anzahl der Zahlungen erforderlich ist (1 / leer)",
+    "Whether the server follows the rules could not be asked.": "Ob der Server die Regeln befolgt, konnte nicht erfragt werden.",
+    "Whether the server follows them is asked when an administrator opens System Status.": "Ob der Server sie befolgt, wird erfragt, wenn ein Administrator den Systemstatus öffnet.",
     "Whether the start date may be chosen (1 / empty)": "Ob das Startdatum gewählt werden darf (1 / leer)",
     "Whether the telescopes open tonight, the dark hours, the cloud cover, the planets up and the objects of the season.": "Ob die Teleskope heute Nacht öffnen, die dunklen Stunden, die Bewölkung, die sichtbaren Planeten und die Objekte der Saison.",
     "Whether there is a discount (1/0)": "Ob es einen Rabatt gibt (1/0)",

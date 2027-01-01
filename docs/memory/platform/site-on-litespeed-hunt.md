@@ -22,7 +22,7 @@ module: ini_set
 - Jobs by command line leave files of the user that runs them.
 
 ## What was left?
-- Enterprise ends PHP when the browser leaves and does not know `ignore_user_abort()`; a `noabort` rule is needed (read): #24268.
+- Enterprise ends PHP when the browser leaves and does not know `ignore_user_abort()` (read): the `noabort` rule of `server-config-litespeed.md`.
 - `/.well-known/acme-challenge/` is answered by OpenLiteSpeed itself; an address with `%00`, `%0a` or a broken `%` is its own 400.
 - With several server workers and as few PHP children, requests stall ("possible dead lock" in its log): children must be at least workers x `maxConns`, a server setting.
 - Two more points: told off GitHub.

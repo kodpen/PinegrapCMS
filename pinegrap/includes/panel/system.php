@@ -5,6 +5,7 @@
  * Panel actions - the System Status widget's jobs.
  *
  *   database_deep_check       the full CHECK TABLE sweep
+ *   server_rules_ask          asks the web server whether its rules run
  *   server_config_repair      writes the missing web.config / .htaccess rules
  *   write_permissions_repair  opens the folders and files the server cannot
  *                             write
@@ -73,6 +74,34 @@ function pg_panel_database_deep_check($request, $action)
         // health tile's room -- a couple of words. The sentence above goes
         // in the row beneath it; this is what fits on the tile itself.
         'summary' => $deep['summary'],
+    ));
+}
+
+function pg_panel_server_rules_ask($request, $action)
+{
+    // Sent by the System Status card once it is drawn, for an administrator
+    // alone: it writes two files for a moment and sends a request.
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+    $user = validate_user();
+
+    if ((int) $user['role'] !== 0) {
+        respond(array('status' => 'error', 'message' => lang('Access denied.')));
+    }
+
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/server_rules_ask.php');
+
+    // Up to three seconds: the next page must not queue behind them.
+    session_write_close();
+
+    $before = pg_server_rules_asked_mark(pg_server_rules_asked());
+
+    respond(array(
+        'status'  => 'success',
+        'changed' => pg_server_rules_asked_mark(pg_server_rules_ask()) !== $before,
     ));
 }
 

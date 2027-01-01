@@ -93,6 +93,7 @@ function pg_dashboard_widget_2($request, $user)
         // Tools row reads too (includes/fn/maintenance_tools.php). Who may
         // press what is decided there, by the role each endpoint asks for.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/server_rules_ask.php');
 
         $output_jobs = pg_maintenance_tools_widget_html(
             pg_maintenance_tools_list(pg_maintenance_tools_facts($status), (int) $user['role'], null, $mailboxes_open)
@@ -112,7 +113,7 @@ function pg_dashboard_widget_2($request, $user)
                     ' . $output_jobs . '
                 </div>
             </div>
-        </div>';
+        </div>' . pg_server_rules_ask_script($user['role']);
 
         $response = array(
             'status' => 'success',

@@ -3914,124 +3914,24 @@ function get_system_status_checks()
     // Scored like the firewall, because two of the blocks are the firewall's
     // equivalent for static files: without them data/ (config.php with the
     // database password, the backups, every upload) is downloadable.
-    $server_rules = pg_server_config_scan();
+    //
+    // The text alone does not say that the server follows it: the row also
+    // reads what the server answered when it was last asked. Nothing is asked
+    // here, as a job and a manager's page come by.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/server_rules_ask.php');
 
-    $server_rules_detail = array();
-    $server_rules_required = 0;
-    $server_rules_recommended = 0;
-    $server_rules_core = 0;
+    $server_rules = pg_server_rules_row(pg_server_config_scan(), pg_server_rules_asked());
 
-    foreach ($server_rules['missing'] as $server_rules_block) {
-        $server_rules_detail[] = array(
-            'label' => lang($server_rules_block['label']),
-            'state' => ($server_rules_block['level'] == 'recommended') ? 'info' : 'fail',
-            'when'  => lang('Missing'),
-        );
-        if ($server_rules_block['level'] == 'required') {
-            $server_rules_required++;
-        } elseif ($server_rules_block['level'] == 'core') {
-            $server_rules_core++;
-        } else {
-            $server_rules_recommended++;
-        }
-    }
-
-    // A rule that names a folder the software is not in. The router rule makes
-    // that obvious -- the site 404s -- but the two deny rules fail silently and
-    // this is the only place that says so.
-    if ($server_rules['stale_path']) {
-        $server_rules_detail[] = array(
-            'label' => lang(array(
-                'string' => 'Rules name another folder, not {var:1}',
-                'vars'   => pg_server_config_software_dir(),
-            )),
-            'state' => 'fail',
-            'when'  => lang('Wrong folder'),
-        );
-    }
-
-    if ($server_rules['server'] == 'nginx') {
-        // nginx reads nothing from the web root, so there is no file to be
-        // missing anything. Saying "problem" here would be asking the operator
-        // to fix something this software cannot see or reach.
-        $output .= $makeIcon(
-            'bi-file-earmark-code',
-            'fg-secondary',
-            'Web Server Rules',
-            'This server is nginx, which reads no configuration file from the web root. The rules have to be pasted into the server block by hand; the tile writes a sample to copy.',
-            lang('nginx'),
-            '',
-            array()
-        );
-
-    } elseif (!$server_rules['exists']) {
-        $output .= $makeIcon(
-            'bi-file-earmark-x',
-            'fg-danger',
-            'Web Server Rules',
-            'The web server configuration file is missing from the web root, so no address other than a real file can be reached and nothing is blocked.',
-            lang('Missing'),
-            '',
-            $server_rules_detail
-        );
-        $score -= $weights['server_rules'] * pg_system_status_cost_share('fg-danger');
-
-    } elseif (!$server_rules['valid']) {
-        // A web.config IIS cannot parse answers 500.19 to every request. The
-        // repair refuses to touch it, and so does this: the number says so.
-        $output .= $makeIcon(
-            'bi-file-earmark-x',
-            'fg-danger',
-            'Web Server Rules',
-            'The web server configuration file is not valid XML. It has to be repaired by hand — nothing here will write to a file it cannot read.',
-            lang('Invalid'),
-            '',
-            array()
-        );
-        $score -= $weights['server_rules'] * pg_system_status_cost_share('fg-danger');
-
-    } elseif ($server_rules_required > 0 || $server_rules_core > 0 || $server_rules['stale_path']) {
-        $output .= $makeIcon(
-            'bi-file-earmark-excel',
-            'fg-danger',
-            'Web Server Rules',
-            'The web server configuration file is missing rules that keep private folders from being downloaded. Open the panel to see which, and use the tile below to add them.',
-            lang(array(
-                'string' => '{var:1} missing',
-                'vars'   => pg_format_number(count($server_rules_detail), 0),
-            )),
-            '',
-            $server_rules_detail
-        );
-        $score -= $weights['server_rules'] * pg_system_status_cost_share('fg-danger');
-
-    } elseif ($server_rules_recommended > 0) {
-        // Nothing is exposed; a header is absent. Worth a nudge, not a red tile.
-        $output .= $makeIcon(
-            'bi-file-earmark-text',
-            'fg-warning',
-            'Web Server Rules',
-            'The private folders are protected. Some recommended rules are not in the file yet — open the panel to see which.',
-            lang(array(
-                'string' => '{var:1} missing',
-                'vars'   => pg_format_number(count($server_rules_detail), 0),
-            )),
-            '',
-            $server_rules_detail
-        );
-        $score -= $weights['server_rules'] * pg_system_status_cost_share('fg-warning', 0.3);
-
-    } else {
-        $output .= $makeIcon(
-            'bi-file-earmark-check',
-            'fg-success',
-            'Web Server Rules',
-            'The web server configuration file carries every rule this version expects.',
-            $server_rules['name'],
-            '',
-            array()
-        );
-    }
+    $output .= $makeIcon(
+        $server_rules['icon'],
+        $server_rules['color'],
+        'Web Server Rules',
+        $server_rules['message'],
+        $server_rules['value'],
+        '',
+        $server_rules['detail']
+    );
+    $score -= $weights['server_rules'] * pg_system_status_cost_share($server_rules['color'], 0.3);
 
     // 🌐 CORS preflight — can a browser-based MCP or OAuth client get in?
     //

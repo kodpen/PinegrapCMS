@@ -108,6 +108,31 @@ function pg_server_config_detect_server()
 
 
 /**
+ * Whether LiteSpeed serves this request, either edition. It reads .htaccess
+ * like Apache, so pg_server_config_detect_server() answers 'apache' for it.
+ *
+ * @return bool
+ */
+function pg_server_config_litespeed()
+{
+    return stristr(isset($_SERVER['SERVER_SOFTWARE']) ? (string) $_SERVER['SERVER_SOFTWARE'] : '', 'litespeed') !== false;
+}
+
+/**
+ * Whether it is OpenLiteSpeed: it reads .htaccess when it is started, not on
+ * each request, and follows its rewrite rules alone. LiteSpeed Enterprise
+ * names another edition or none.
+ *
+ * @return bool
+ */
+function pg_server_config_openlitespeed()
+{
+    return pg_server_config_litespeed()
+        && (stristr(isset($_SERVER['LSWS_EDITION']) ? (string) $_SERVER['LSWS_EDITION'] : '', 'openlitespeed') !== false);
+}
+
+
+/**
  * Which server, and which file belongs to it.
  *
  * @return array server, label, file (absolute path), name (for the screen)
@@ -278,6 +303,31 @@ function pg_server_config_refused_extension($name, $server = '', $windows = null
 
 
 /**
+ * The scripts that go on working when the browser leaves: each calls
+ * pg_ignore_user_abort(), itself or through what it loads. LiteSpeed
+ * Enterprise ends PHP when the browser leaves unless a rule names the script.
+ *
+ * router.php and get_file.php are left out on purpose: they answer every
+ * visitor, and LiteSpeed's documentation warns against the rule for a whole
+ * site. tests/server_config_long_scripts_test.php compares the list with the
+ * calls in the code.
+ *
+ * @return array names without .php; the installer's folder is added by the rule
+ */
+function pg_server_config_long_scripts()
+{
+    return array(
+        'api', 'api_settings', 'database_engine', 'edit_contacts', 'edit_currency', 'edit_orders',
+        'edit_products', 'edit_subscriptions', 'erp_orders_to_invoice', 'get_share_card', 'import',
+        'import_contacts', 'import_key_codes', 'import_payments', 'import_products', 'import_submitted_forms',
+        'import_users', 'integration', 'job', 'legacy_to_designer', 'marketplace_products', 'mcp',
+        'privacy_erase', 'search_console', 'settings_security', 'update_search_index', 'view_contacts',
+        'view_orders', 'view_submitted_forms', 'workspace_recurring_job',
+    );
+}
+
+
+/**
  * The blocks, for the server in use.
  *
  * Each block is:
@@ -290,6 +340,8 @@ function pg_server_config_refused_extension($name, $server = '', $windows = null
  *   detect    regex tested against the file, or '' for "cannot be missing"
  *   snippet   the text to insert
  *   anchor    where it goes, per server (see the insert functions)
+ *   only      optional, 'litespeed': a new file always carries the block, but
+ *             only a site LiteSpeed serves is told that it is missing
  *
  * @param string $server 'apache' | 'iis' | 'nginx' | 'unknown'
  * @return array
@@ -556,6 +608,8 @@ function pg_server_config_blocks($server = '')
         Deny from all
     </IfModule>';
 
+    $long_scripts = 'RewriteRule (^|/)((' . implode('|', pg_server_config_long_scripts()) . ')\\.php(/|$)|install/(index\\.php)?$) - [E=noabort:1,E=noconntimeout:1]';
+
     return array(
 
         array(
@@ -617,6 +671,43 @@ RewriteRule ^(' . $dir . '/)?includes/ - [F,L]',
 ' . $deny . '
 </FilesMatch>
 RewriteRule (^|/)\\.(git|svn|hg|env)(/|$) - [F,L]',
+        ),
+
+        // The <FilesMatch> above once more as a rewrite rule, from the same
+        // list: OpenLiteSpeed passes every other line of the file by.
+        array(
+            'key'    => 'leftovers',
+            'label'  => 'Leftover files, for LiteSpeed',
+            'why'    => 'OpenLiteSpeed follows the rewrite rules of this file alone and passes the block that refuses leftover files by, so they are served like any other file.',
+            'level'  => pg_server_config_openlitespeed() ? 'required' : 'recommended',
+            'only'   => 'litespeed',
+            'detect' => '/#\s*pg-block-leftovers\b/i',
+            'anchor' => 'before-rewrite',
+            'snippet' =>
+'# pg-block-leftovers
+# The files pg-block-hidden refuses, for OpenLiteSpeed, which follows the
+# rewrite rules of this file alone.
+RewriteRule \\.(' . implode('|', pg_server_config_refused_extensions('apache')) . ')$ - [F,L]
+RewriteRule (^|/)\\.(?!well-known$)[^/]+$ - [F,L]',
+        ),
+
+        // Detected by the rule itself, so a list that has grown is added to
+        // a site that has the older one; two rules do no harm.
+        array(
+            'key'    => 'long-scripts',
+            'label'  => 'Long jobs, for LiteSpeed',
+            'why'    => 'LiteSpeed Enterprise ends a script when the browser leaves: an import, a bulk edit, a backup or an update stops in the middle when its window is closed.',
+            'level'  => 'recommended',
+            'only'   => 'litespeed',
+            'detect' => '/' . preg_quote($long_scripts, '/') . '/',
+            'anchor' => 'before-rewrite',
+            'snippet' =>
+'# pg-long-scripts
+# Scripts that finish their work after the browser has left. Apache passes
+# this block by.
+<IfModule LiteSpeed>
+' . $long_scripts . '
+</IfModule>',
         ),
 
         // The hidden block's "^\." takes the name .well-known too: when the
@@ -934,6 +1025,10 @@ RewriteEngine on
 
 ' . $blocks['includes'] . '
 
+' . $blocks['leftovers'] . '
+
+' . $blocks['long-scripts'] . '
+
 # The following lines redirect all requests to the Pinegrap router,
 # except for when an actual file or directory exists for the request.
 
@@ -968,7 +1063,67 @@ function pg_server_rules_signature()
         $scan['writable'] ? '1' : '0',
         $scan['stale_path'] ? '1' : '0',
         implode(',', $keys),
+        pg_server_rules_asked_mark(pg_server_rules_asked()),
     ));
+}
+
+
+/**
+ * Where the server's last answer is kept (pg_server_rules_ask() in
+ * includes/fn/server_rules_ask.php writes it).
+ */
+function pg_server_rules_asked_file()
+{
+    return dirname(dirname(__FILE__)) . '/data/temp/server_rules_asked.json';
+}
+
+
+/**
+ * What an answer was given about: the server and the text of its file. An
+ * answer about another text says nothing of this one.
+ *
+ * @return string
+ */
+function pg_server_rules_asked_about()
+{
+    $target = pg_server_config_target();
+
+    return md5($target['server'] . '|' . pg_server_config_path() . '|' . pg_server_config_software_dir() . '|' . (string) @file_get_contents($target['file']));
+}
+
+
+/**
+ * What the server answered when it was last asked whether its rules run, or
+ * null: never asked, or its file has changed since. Reads only; nothing is
+ * asked here, as visitors' requests and jobs come by.
+ *
+ * @return array|null time, state ('run', 'not', 'unknown'), reason, place,
+ *                    private, leftovers ('refused', 'served', 'unknown')
+ */
+function pg_server_rules_asked()
+{
+    $file = pg_server_rules_asked_file();
+    $asked = is_file($file) ? json_decode((string) @file_get_contents($file), true) : null;
+
+    if (!is_array($asked) || !isset($asked['about'], $asked['time'], $asked['state'], $asked['reason'], $asked['place'], $asked['private'], $asked['leftovers'])) {
+        return null;
+    }
+
+    return ($asked['about'] === pg_server_rules_asked_about()) ? $asked : null;
+}
+
+
+/**
+ * An answer without its time, as one string: two alike draw the same row.
+ *
+ * @param array|null $asked pg_server_rules_asked()
+ * @return string
+ */
+function pg_server_rules_asked_mark($asked)
+{
+    return is_array($asked)
+        ? implode(',', array($asked['state'], $asked['reason'], $asked['place'], $asked['private'], $asked['leftovers']))
+        : '';
 }
 
 
@@ -1105,7 +1260,7 @@ function pg_server_config_scan($recheck = false)
     foreach ($blocks as $block) {
         if ($block['detect'] !== '' && preg_match($block['detect'], $contents)) {
             $result['present'][] = $block['key'];
-        } else {
+        } elseif (!isset($block['only']) || pg_server_config_litespeed()) {
             $result['missing'][] = $block;
         }
     }
