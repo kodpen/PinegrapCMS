@@ -101,15 +101,44 @@ function test_captcha_error_codes()
 // The widget carries the site key escaped; the script comes only when asked.
 function test_captcha_widget_html()
 {
+	$line = pg_captcha_refused_line();
+	$handler = ' onerror="' . h(pg_captcha_refused_script()) . '"';
+
 	pg_assert_same(
-		'<div class="cf-turnstile software_captcha_widget" data-sitekey="0x4AAA&quot;&gt;&lt;x"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>',
+		'<div class="cf-turnstile software_captcha_widget" data-sitekey="0x4AAA&quot;&gt;&lt;x"></div>' . $line . '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer' . $handler . '></script>',
 		pg_captcha_widget_html('turnstile', '0x4AAA"><x', true));
 
 	pg_assert_same(
-		'<div class="h-captcha software_captcha_widget" data-sitekey="10000000-ffff-ffff-ffff-000000000001"></div>',
+		'<div class="h-captcha software_captcha_widget" data-sitekey="10000000-ffff-ffff-ffff-000000000001"></div>' . $line,
 		pg_captcha_widget_html('hcaptcha', '10000000-ffff-ffff-ffff-000000000001', false));
 
 	pg_assert_same('', pg_captcha_widget_html('recaptcha', 'x', true));
+}
+
+// A browser that refuses the provider's script (a content blocker, a company
+// network) leaves the widget's place empty, and the form asked for a check
+// nobody saw. Every widget carries a hidden line that says why; the script's
+// error event shows the ones in the page and, once it is read to its end,
+// those that came later.
+function test_captcha_says_when_the_browser_refuses_the_provider()
+{
+	$line = pg_captcha_refused_line();
+	pg_assert_true((bool) preg_match('/^<p class="software_captcha_refused" data-pg-captcha-refused role="alert" hidden>[^<]+<\/p>$/', $line), $line);
+
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pg_captcha') . '.js';
+	file_put_contents($file, "var lines = [{hidden: true}], ready = null;\n"
+		. "var document = {querySelectorAll: function (s) { return s === '[data-pg-captcha-refused]' ? lines : []; }, addEventListener: function (name, call) { ready = name === 'DOMContentLoaded' ? call : null; }};\n"
+		. pg_captcha_refused_script() . ";\nvar first = lines[0].hidden;\nlines.push({hidden: true});\nready();\n"
+		. "console.log([first, lines[1].hidden].join(','));\n");
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines);
+	unlink($file);
+	pg_assert_same('false,false', implode("\n", $lines), 'the line of this widget, then of a later one');
 }
 
 // The widget speaks the page's language, not the browser's: Turnstile takes
@@ -117,6 +146,9 @@ function test_captcha_widget_html()
 // is no language code is left to the provider.
 function test_captcha_widget_speaks_the_page_language()
 {
+	$line = pg_captcha_refused_line();
+	$handler = ' onerror="' . h(pg_captcha_refused_script()) . '"';
+
 	pg_assert_same('tr', pg_captcha_widget_language('tr'));
 	pg_assert_same('pt-br', pg_captcha_widget_language('pt_BR'));
 	pg_assert_same('de', pg_captcha_widget_language(' DE '));
@@ -125,15 +157,15 @@ function test_captcha_widget_speaks_the_page_language()
 	pg_assert_same('', pg_captcha_widget_language(array('tr')));
 
 	pg_assert_same(
-		'<div class="cf-turnstile software_captcha_widget" data-sitekey="0xsite" data-language="tr"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>',
+		'<div class="cf-turnstile software_captcha_widget" data-sitekey="0xsite" data-language="tr"></div>' . $line . '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer' . $handler . '></script>',
 		pg_captcha_widget_html('turnstile', '0xsite', true, 'tr'));
 
 	pg_assert_same(
-		'<div class="h-captcha software_captcha_widget" data-sitekey="0xsite"></div><script src="https://js.hcaptcha.com/1/api.js?hl=de" async defer></script>',
+		'<div class="h-captcha software_captcha_widget" data-sitekey="0xsite"></div>' . $line . '<script src="https://js.hcaptcha.com/1/api.js?hl=de" async defer' . $handler . '></script>',
 		pg_captcha_widget_html('hcaptcha', '0xsite', true, 'de'));
 
 	pg_assert_same(
-		'<div class="h-captcha software_captcha_widget" data-sitekey="0xsite"></div><script src="https://js.hcaptcha.com/1/api.js" async defer></script>',
+		'<div class="h-captcha software_captcha_widget" data-sitekey="0xsite"></div>' . $line . '<script src="https://js.hcaptcha.com/1/api.js" async defer' . $handler . '></script>',
 		pg_captcha_widget_html('hcaptcha', '0xsite', true, 'x"y'), 'no language code, no hl');
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
