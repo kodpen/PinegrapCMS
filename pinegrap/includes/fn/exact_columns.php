@@ -352,6 +352,10 @@ function pg_exact_columns_convert(array $software_tables)
             db('ALTER TABLE `' . str_replace('`', '``', $table) . '` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
         }
 
+        // A backup of the same version runs no upgrade, whose end reads the
+        // statistics of every table.
+        pg_db_refresh_statistics($table);
+
         $changed[] = $table;
     }
 
