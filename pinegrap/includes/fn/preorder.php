@@ -1090,7 +1090,10 @@ function pg_preorder_line_moved_sql($day, $line = 'order_items', $parts = null)
  * A condition on an order line joined with its order: the order was placed
  * in the last $days, or the line was sold on pre-order for a day in them or
  * still ahead and the order is no older than PG_PREORDER_ORDER_DAYS. A day
- * moved since the sale counts as the line's (pg_preorder_line_moved_sql()).
+ * moved since the sale counts as the line's (pg_preorder_line_moved_sql()),
+ * and the other lines of its address wait with it. Those are looked for only
+ * while a pre-order is or was lately out (pg_preorder_out_lately(), asked when
+ * $ready is null).
  *
  * @param  int       $days
  * @param  int       $now
@@ -1110,10 +1113,15 @@ function pg_preorder_line_recent_sql($days, $now, $order = 'orders', $line = 'or
     }
 
     $day = date('Y-m-d', $since);
+    $advance = function ($name) use ($day, $parts) {
+        return $name . ".preorder_date >= '" . $day . "' OR " . pg_preorder_line_moved_sql($day, $name, $parts);
+    };
+    $beside = (($ready === null) && !pg_preorder_out_lately($days, $days, $now)) ? '' : "
+            OR (" . $line . ".ship_to_id > 0 AND EXISTS (SELECT 1 FROM order_items AS beside
+                WHERE beside.ship_to_id = " . $line . ".ship_to_id AND beside.preorder_date IS NOT NULL AND (" . $advance('beside') . ")))";
 
-    return "(" . $recent . " OR ((" . $line . ".preorder_date >= '" . $day . "' OR "
-        . pg_preorder_line_moved_sql($day, $line, $parts) . ") AND "
-        . $order . ".order_date >= " . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400)) . "))";
+    return "(" . $recent . " OR (" . $order . ".order_date >= " . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400))
+        . " AND (" . $advance($line) . $beside . ")))";
 }
 
 /**
