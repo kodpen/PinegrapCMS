@@ -20197,6 +20197,36 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-card-foot > .ws-card-push ~ .ws-card-push {
   margin-inline-start: 0;
 }
+/* The mail card's foot holds up to five parts, and its buttons grew one
+   over the other on a phone. By the foot's own width: first the long words
+   go, then every word, each button's icon and name staying; the status
+   word is cut last. */
+.ws-mail-foot {
+  container: wsmailfoot / inline-size;
+}
+.ws-mail-foot > .pg-button {
+  flex: none;
+}
+.ws-mail-foot > .pg-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.ws-mail-foot > .pg-pill > .ws-card-word {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+}
+@container wsmailfoot (max-width: 33rem) {
+  .ws-mail-foot > .pg-button > .ws-card-word-long {
+    display: none;
+  }
+}
+@container wsmailfoot (max-width: 25rem) {
+  .ws-mail-foot > .pg-button > .ws-card-word {
+    display: none;
+  }
+}
 .ws-card-count {
   flex: 1 1 auto;
   min-width: 0;
