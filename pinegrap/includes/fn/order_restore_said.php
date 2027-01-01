@@ -119,7 +119,7 @@ function pg_order_restore_booking_text($facts)
  * @param array|null $user     validate_user(): who may open the booking gets
  *                             its link in html
  * @return array rows of kind (stock, places, booking, subscription, access,
- *               preorder, erp_money, erp_invoice, key_code, withdrawal, mail), warning
+ *               gift_cards, preorder, erp_money, erp_invoice, key_code, withdrawal, mail), warning
  *               (something was not given back or waits for a person), text
  *               (plain), html and names (the records it names beside the order: kind of the Workspace's
  *               ws_record_kinds() or ws_change_types() => id, 0 for none in
@@ -139,6 +139,7 @@ function pg_order_restore_sentences($order_id, array $found, $restored = false, 
         'booking'      => pg_order_restore_booking_text($booking),
         'subscription' => pg_order_subscriptions_not_restarted_text(pg_order_subscriptions_stopped_count($order_id)),
         'access'       => pg_order_cancelled_before_access_text($found['before'] ?? array()),
+        'gift_cards'   => pg_order_cancelled_before_cards_text($found['before'] ?? array()),
         'preorder'     => pg_preorder_restore_notice($found['preorder_over'] ?? ''),
         'erp_money'    => pg_order_restore_erp_money_text($found['erp'] ?? array()),
         'erp_invoice'  => pg_order_restore_erp_invoice_text($found['erp'] ?? array()),

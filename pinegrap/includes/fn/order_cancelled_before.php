@@ -5,7 +5,8 @@
  * An order cancelled before the site's update to 2026.11.0. That release's
  * cancellation ended the order's gift cards and took nothing else back: no
  * folder access and no membership days. So a restore has neither to give
- * again.
+ * again. The note it wrote on a card does not say the card's earlier last day,
+ * so the card stays ended until somebody sets one.
  *
  * Loaded by includes/fn/order_restore_said.php, which every restore loads,
  * not by functions.php.
@@ -63,14 +64,15 @@ function pg_order_cancelled_before($cancelled_at)
  *
  * @param int $order_id
  * @return array old (the order was cancelled before the update), access (it
- *               sold folder access or membership days, which its buyer kept)
+ *               sold folder access or membership days, which its buyer kept),
+ *               cards (its gift cards with money on them that stay ended)
  */
 function pg_order_cancelled_before_read($order_id)
 {
     $order = db_item("SELECT id, user_id, cancelled_at FROM orders WHERE id = '" . (int) $order_id . "' AND status = 'cancelled'");
 
     if (!is_array($order) || !pg_order_cancelled_before($order['cancelled_at'])) {
-        return array('old' => false, 'access' => false);
+        return array('old' => false, 'access' => false, 'cards' => 0);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
@@ -81,7 +83,73 @@ function pg_order_cancelled_before_read($order_id)
         })
         : array();
 
-    return array('old' => true, 'access' => $folders || (pg_order_membership_sold($order['id']) !== null));
+    return array(
+        'old'    => true,
+        'access' => $folders || (pg_order_membership_sold($order['id']) !== null),
+        'cards'  => pg_order_cancelled_before_cards_count(
+            (array) db_items("SELECT expiration_date, notes FROM gift_cards WHERE (order_id = '" . (int) $order['id'] . "') AND (balance > 0)"),
+            $order['cancelled_at'], pg_order_cancelled_before_card_notes()),
+    );
+}
+
+/**
+ * The line the older release wrote on a card it ended, in the languages it
+ * may have been written in.
+ *
+ * @return string[]
+ */
+function pg_order_cancelled_before_card_notes()
+{
+    $notes = array('This gift card was automatically expired because the associated order was cancelled.');
+
+    foreach (array('tr', (string) lang(array('info' => true))) as $language) {
+        $notes[] = (string) lang(array('string' => 'This gift card was automatically expired because the associated order was cancelled.', 'language' => $language, 'if_known' => true));
+    }
+
+    return array_values(array_unique(array_filter($notes, 'strlen')));
+}
+
+/**
+ * How many cards still have the end that cancellation gave them: the day
+ * before it, with its line in the notes. One that got another day since is
+ * somebody's own choice. Pure.
+ *
+ * @param array[]  $cards        expiration_date, notes
+ * @param mixed    $cancelled_at orders.cancelled_at
+ * @param string[] $notes        pg_order_cancelled_before_card_notes()
+ * @return int
+ */
+function pg_order_cancelled_before_cards_count(array $cards, $cancelled_at, array $notes)
+{
+    if ((int) $cancelled_at <= 0) {
+        return 0;
+    }
+
+    $ended = date('Y-m-d', strtotime('-1 day', (int) $cancelled_at));
+
+    return count(array_filter($cards, function ($card) use ($ended, $notes) {
+        return ((string) $card['expiration_date'] === $ended)
+            && array_intersect(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $card['notes'])), $notes);
+    }));
+}
+
+/**
+ * What staff read of those cards. Pure but for lang().
+ *
+ * @param array $before pg_order_cancelled_before_read()
+ * @return string plain text, '' when there is nothing to say
+ */
+function pg_order_cancelled_before_cards_text(array $before)
+{
+    $cards = (int) ($before['cards'] ?? 0);
+
+    if ($cards <= 0) {
+        return '';
+    }
+
+    return ($cards === 1)
+        ? lang('The gift card this order sold stays expired: its earlier expiration date was not kept. Set one on the card in Gift Cards.')
+        : lang(array('string' => 'The {var:1} gift cards this order sold stay expired: their earlier expiration dates were not kept. Set one on each card in Gift Cards.', 'vars' => array($cards)));
 }
 
 /**

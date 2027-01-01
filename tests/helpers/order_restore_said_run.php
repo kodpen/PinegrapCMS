@@ -78,6 +78,7 @@ $stories = array(
 	'all'          => array($all, $everything),
 	'erp'          => array(array(), array('erp' => array('paid_back' => '15.00 USD', 'returned' => true))),
 	'before'       => array(array(), array('before' => array('old' => true, 'access' => true))),
+	'before, cards' => array(array(), array('before' => array('old' => true, 'access' => false, 'cards' => 2))),
 	'before, none' => array(array(), array('before' => array('old' => true, 'access' => false))),
 	'two events'   => array(array(), array('places' => array(array('event_id' => 3, 'label' => 'Harvest', 'asked' => 4, 'free' => 2), array('event_id' => 5, 'label' => 'Walk', 'asked' => 1, 'free' => 0)))),
 	'question'     => array($all, $everything, false),
