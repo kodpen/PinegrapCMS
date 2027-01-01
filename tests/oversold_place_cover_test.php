@@ -257,7 +257,7 @@ function test_oversold_place_cover_every_road_names_its_line()
 	}
 
 	ksort($calls);
-	pg_assert_same(array('calendar_event_changed.php' => false, 'ecommerce.php' => true, 'event_ticket_fewer.php' => true, 'event_ticket_move.php' => true, 'event_tickets.php' => true), $calls);
+	pg_assert_same(array('calendar_event_changed.php' => false, 'ecommerce.php' => true, 'event_ticket_fewer.php' => true, 'event_ticket_move.php' => true, 'event_tickets.php' => true, 'order_delete_places.php' => true), $calls);
 }
 
 function test_oversold_place_cover_giving_line()

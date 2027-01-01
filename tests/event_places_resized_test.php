@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for an event's places left after its size or its limit changed with
- * tickets sold: what the event has less what its living orders hold. The writes run over an in-memory database
+ * tickets sold, and after an order of it was deleted: what the event has less
+ * what its living orders hold. The writes run over an in-memory database
  * (tests/helpers/event_places_resized_run.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -66,10 +67,26 @@ function test_event_places_resized_limit_switched_off_tells_the_waiting()
 	pg_assert_true((bool) preg_match('/pg_calendar_event_places_unlimited\([^{]+\{\s*pg_event_ticket_kinds_told\(/', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php')), 'Edit Event tells them');
 }
 
+function test_event_places_resized_order_deleted()
+{
+	$run = event_places_resized_test_run();
+
+	pg_assert_same(array(array(6, 1, array(array(1, 3))), array(10, 1, array(array(1, 3)))), $run['deleted'], 'its places are free and the waiting list is told');
+	pg_assert_same(array(10, 0, array()), $run['deleted cancelled'], 'a cancelled order gave them back before');
+	pg_assert_same(array(7, 0, array()), $run['deleted cart'], 'a cart holds none');
+	pg_assert_same(array(7, 0, array()), $run['deleted tickets off'], 'with tickets off nothing comes back, as at a cancel');
+	pg_assert_same(array(8, 1, array(array(1, 3)), array(2), array(array('place_covered', 2, 1, '1001'), array('place_passed', 1, 1, '1002'))), $run['deleted covers'], 'an order sold without a place comes first');
+	pg_assert_same(0, $run['locks'], 'every lock is given back');
+}
+
 function test_event_places_resized_doors()
 {
 	$edit = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
+	$delete = pg_test_read_source(PG_FUNCTIONS_DIR . '/delete_order.php');
 
 	pg_assert_true(strpos($edit, 'pg_calendar_event_places_left(') < strpos($edit, 'pg_calendar_event_spots_follow('), 'Edit Event reads the places before its save');
 	pg_assert_true(strpos($edit, 'pg_calendar_event_spots_follow(') < strpos($edit, 'pg_calendar_event_places_settle('), 'and settles them after every other write');
+	pg_assert_true(strpos($delete, 'pg_order_delete_places_held(') < strpos($delete, 'DELETE FROM orders WHERE'), 'the deletion reads the places first');
+	pg_assert_true(strpos($delete, 'DELETE FROM orders WHERE') < strpos($delete, 'pg_order_delete_places_back('), 'gives them back once the order is gone');
+	pg_assert_true(strpos($delete, 'pg_order_delete_places_back(') < strpos($delete, 'DELETE FROM order_items'), 'and before its lines go');
 }

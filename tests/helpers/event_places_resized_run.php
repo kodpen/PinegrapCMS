@@ -4,7 +4,8 @@
  *
  * Runs the real writes of an event's places on the shop of
  * event_places_shop.php after Edit Event made the event smaller or larger or
- * switched its limit off and on, and prints what each story leaves as JSON after @@RESULT@@. Entry 1 has ten places on
+ * switched its limit off and on, and after an order was deleted, and prints
+ * what each story leaves as JSON after @@RESULT@@. Entry 1 has ten places on
  * each of its dates.
  *
  * Not a test file: tests/event_places_resized_test.php runs it as a process of its own.
@@ -182,6 +183,40 @@ pg_reservation_spots_write(1, 3, 'set', 4);
 save("name = 'Renamed'");
 $out['other change'] = array(left(1, 3), got());
 
+// A deleted order.
+function gone($id, $status = 'complete')
+{
+	tickets::$mailed = array();
+	db::$audit = array();
+	$held = pg_order_delete_places_held($id, (string) (1000 + $id));
+	db_q('DELETE FROM orders WHERE id = ?', array($id));
+	$dates = pg_order_delete_places_back($held);
+	db_q('DELETE FROM order_items WHERE order_id = ?', array($id));
+
+	return array(left(1, 3), $dates, tickets::$mailed);
+}
+
+shop();
+sell(1, 3);
+sell(2, 1, 2);
+$out['deleted'] = array(gone(1), gone(2));
+shop();
+sell(1, 3);
+cancel(1);
+$out['deleted cancelled'] = gone(1);
+shop();
+sell(1, 3);
+db::$con->exec("UPDATE orders SET status = 'incomplete'");
+$out['deleted cart'] = gone(1);
+shop();
+tickets::$on = false;
+sell(1, 3);
+$out['deleted tickets off'] = gone(1);
+tickets::$on = true;
+shop();
+sell(1, 9);
+sell(2, 2);
+$out['deleted covers'] = array_merge(gone(1), array(got(), db::$audit));
 $out['locks'] = array_sum(db::$locks);
 
 echo '@@RESULT@@' . json_encode($out);
