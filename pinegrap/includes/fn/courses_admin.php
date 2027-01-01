@@ -1037,8 +1037,8 @@ function pg_course_learner_done_sql(array $lesson_ids)
 /**
  * Where the accounts' first orders are read from: their site orders by
  * user_id, and the counter sales made to their contacts, as
- * pg_order_given_orders_sql() matches one account's: without those that came
- * with a contact merge.
+ * pg_order_given_orders_sql() matches one account's: without those that gave
+ * the account nothing.
  *
  * @param string $in       account ids, comma separated integers
  * @param bool   $has_type whether orders.type exists
@@ -1103,7 +1103,7 @@ function pg_course_first_orders(array $ids, $folder_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_orders.php');
     $rows = array();
     $in = implode(',', array_map('intval', $ids));
-    $merged = pg_order_merged_out_sql((array) db_values("SELECT user_contact FROM user WHERE (user_contact > 0) AND (user_id IN (" . $in . "))"));
+    $merged = pg_order_merged_out_sql((array) db_values("SELECT user_contact FROM user WHERE (user_contact > 0) AND (user_id IN (" . $in . "))"), 'user.user_id');
 
     foreach (pg_course_first_orders_sources($in, pg_schema_has('orders', 'type'), $merged) as $source) {
         $found = db_items(

@@ -231,6 +231,10 @@ function pg_order_paid_access_open($order_id, $visit = false)
             }
         }
 
+        // A counter sale's lines go to the account its buyer has today.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_given.php');
+        pg_order_rights_given_record($order, $user_id, pg_order_paid_access_folder_lines($opened_lines));
+
         // The store's own folder, when it waited with one of these lines.
         if (pg_order_paid_access_store_folder_waits($opened_lines)) {
             pg_order_complete_private_access(($user_id > 0) ? $user_id : '');
@@ -277,6 +281,20 @@ function pg_order_paid_access_held_lines(array $lines, array $ids)
     return array_values(array_filter($lines, function ($line) use ($ids) {
         return in_array((int) $line['order_item_id'], $ids, true);
     }));
+}
+
+/**
+ * The lines among these whose folder opens with the payment: one still on
+ * pre-order opens on its own day. Pure.
+ *
+ * @param array $lines pg_order_paid_access_lines()
+ * @return int[] order item ids
+ */
+function pg_order_paid_access_folder_lines(array $lines)
+{
+    return array_map('intval', array_column(array_filter($lines, function ($line) {
+        return !empty($line['grant_private_access']) && empty($line['preorder_waits']);
+    }), 'order_item_id'));
 }
 
 /**

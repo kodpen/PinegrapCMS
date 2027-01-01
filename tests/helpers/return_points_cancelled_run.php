@@ -70,6 +70,7 @@ function pg_order_gave_sql() { return ''; }
 function pg_return_only_recorded_sql() { return '(order_returns.refund_amount = 0)'; }
 function pg_return_refund_kind($return) { return ($return === null) ? 'screen' : (($return['amount'] > 0) ? 'paid' : 'recorded'); }
 function pg_order_came_with_merge($order_id) { return array('local' => db::$merged); }
+function pg_order_rights_given($order_id) { return array('user_id' => null, 'lines' => array()); }
 function pg_return_kept_shares($order_id, $return_id) { return array(); }
 function pg_return_later_steps($order_id, $return_id) { return array(); }
 function pg_order_line_reward_points(array $line, $on) { return $on ? (int) $line['reward_points'] * (int) $line['quantity'] : 0; }

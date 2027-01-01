@@ -1079,6 +1079,25 @@ function pg_local_order_check($user, $order_id, $lines, $input)
 }
 
 /**
+ * Whether a completed counter sale gave, or would have given, an account
+ * something: reward points, or the access to a folder. Pure.
+ *
+ * @param array $lines  the order's lines (pg_order_lines_sql())
+ * @param int   $points the reward points they give
+ * @return bool
+ */
+function pg_local_order_gives_rights(array $lines, $points)
+{
+    foreach ($lines as $line) {
+        if (!empty($line['grant_private_access']) && ((int) ($line['private_folder'] ?? 0) > 0)) {
+            return true;
+        }
+    }
+
+    return (int) $points > 0;
+}
+
+/**
  * What a completed counter sale sold that nobody was given: membership days
  * need a contact, folder access the contact's account. The money is taken,
  * so the operator reads it on the sale and gives it by hand. Pure but for
@@ -1390,6 +1409,13 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         && !in_array(MEMBERSHIP_CONTACT_GROUP_ID, $contact_groups)
     ) {
         $contact_groups[] = MEMBERSHIP_CONTACT_GROUP_ID;
+    }
+
+    // Whom the sale gave its points and folders to, for its cancellation: the
+    // contact may get an account, or another one, later.
+    if (pg_local_order_gives_rights($site_lines, $collected['reward_points'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_given.php');
+        pg_order_rights_given_record(array('id' => $order_id, 'type' => 'local', 'order_number' => $order_number), $buyer_id);
     }
 
     if ($contact_id > 0) {
