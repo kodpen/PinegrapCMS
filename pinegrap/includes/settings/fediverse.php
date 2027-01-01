@@ -27,6 +27,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_settings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/fediverse_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 $ap_card = function ($id, $title, $body) {
     return '

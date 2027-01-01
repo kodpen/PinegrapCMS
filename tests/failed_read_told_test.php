@@ -151,7 +151,7 @@ JS
 
 function test_failed_read_saved_replies_drawer_does_not_load_for_ever()
 {
-	$out = failed_read_run('var body = el(), channelId = 1, h = { api: api, fail: fail, clear: clear }, footer = el();'
+	$out = failed_read_run('var body = el(), channelId = 1, shown = { view: 0, list: null }, h = { api: api, fail: fail, clear: clear }, footer = el();'
 		. failed_read_part('workspace_replies.js', 'function list() {', "\n        }\n"), <<<'JS'
 list();
 asked[0].no(lost);
@@ -168,16 +168,16 @@ JS
 function test_failed_read_of_a_difference_does_not_say_the_change_is_gone()
 {
 	$out = failed_read_run('var document = {}; function keepChoices() {} function node() { var parts = {}; return { setAttribute: function () {}, querySelector: function (name) { parts[name] = parts[name] || el(); if (name === ".drawer-header") { parts[name].querySelector = function () { return name2 = name2 || el(); }; } return parts[name]; } }; } var name2 = null, diff = null;'
-		. failed_read_part('workspace_assist.js', 'function loadDiff() {', "\n    }\n")
+		. failed_read_part('workspace_assist.js', 'function loadDiff(change) {', "\n    }\n")
 		. failed_read_part('workspace_assist.js', 'function fillDiff(answer) {', "\n    }\n"), <<<'JS'
 var h = { api: api, el: el, t: t };
-diff = { change: 1, node: node(), h: h };
-loadDiff();
+diff = { change: 0, turn: 0, node: node(), h: h };
+loadDiff(1);
 asked[0].no(lost);
 await wait();
 out.push(words(diff.node.querySelector('.drawer-body')));
-diff = { change: 2, node: node(), h: h };
-loadDiff();
+diff = { change: 0, turn: 0, node: node(), h: h };
+loadDiff(2);
 asked[1].yes({});
 await wait();
 out.push(words(diff.node.querySelector('.drawer-body')));
@@ -186,6 +186,99 @@ JS
 
 	if ($out !== null) {
 		pg_assert_same(array('no answer', 'assist_gone'), $out);
+	}
+}
+
+// A gateway that gave up on a long upload does not know whether the file was
+// posted: that is a lost answer, as for every other request. A refusal is not.
+function test_an_upload_a_gateway_gave_up_on_is_a_lost_answer()
+{
+	$out = failed_read_run('var CFG = {}, window = {}, sent = []; function FormData() { this.append = function () {}; } function XMLHttpRequest() { var on = this.on = {}; this.upload = { addEventListener: function () {} }; this.addEventListener = function (name, run) { on[name] = run; }; this.open = this.send = function () {}; sent.push(this); }'
+		. failed_read_part('workspace.js', 'function noAnswer() {', "\n    }\n")
+		. failed_read_part('workspace.js', 'function apiUploadOnce(', "\n    }\n"), <<<'JS'
+for (const [status, text] of [[504, '<html>'], [502, ''], [413, '<html>'], [500, 'x'], [502, '{"status":"error","message":"no"}']]) {
+    var one = apiUploadOnce('ws_attach', {}, {}, 'a.txt');
+    one.xhr.status = status;
+    one.xhr.responseText = text;
+    one.xhr.on.load();
+    await one.done.catch(function (error) { out.push([error.message, !!error.lost]); });
+}
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array('error_no_answer', true), array('error_no_answer', true), array('upload_too_large_server', false), array('error_generic', false), array('no', false)), $out);
+	}
+}
+
+// Cancel pressed while a reply is being saved, and another one begun: the
+// answer of the first neither clears the second form nor hides its refusal.
+function test_late_save_of_a_saved_reply_keeps_the_form_being_written()
+{
+	$out = failed_read_run('var body = el(), footer = el(), channelId = 1, cache = {}, shown = { view: 0, list: null }, toasts = 0, made = []; El.prototype.focus = function () {}; footer.classList = body.classList;'
+		. 'var h = { api: api, fail: fail, clear: function (n) { return clear(n); }, toast: function () { toasts++; }, richField: function () { return null; }, formRow: function (label, field) { return field; }, button: function (name, text) { var b = el("button", name, text); made.push(b); return b; } };'
+		. failed_read_part('workspace_replies.js', 'function forget() {', "\n    }\n")
+		. failed_read_part('workspace_replies.js', 'function list() {', "\n        }\n")
+		. failed_read_part('workspace_replies.js', 'function form(item, scope) {', "\n        }\n"), <<<'JS'
+form(null, 'personal');
+var cancel = made[0], save = made[1];
+save.on.click();
+cancel.on.click();
+form(null, 'personal');
+var kept = body.kids[0];
+asked[0].yes({});
+await wait();
+out.push(body.kids[0] === kept, toasts, asked.length);
+made[3].on.click();
+form(null, 'personal');
+asked[2].no(new Error('taken'));
+await wait();
+out.push(said);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(true, 1, 2, array('taken')), $out);
+	}
+}
+
+// The buttons act on the proposal on the screen: not on one still on its way,
+// and an earlier answer never takes the place of the one asked for last.
+function test_late_read_of_a_difference_is_not_what_the_buttons_act_on()
+{
+	$out = failed_read_run('var document = {}; function keepChoices() {} function chosen() { return []; } function asksFirst() { return Promise.resolve(true); } function appliedSaid() {} function node() { var parts = {}; return { setAttribute: function () {}, querySelectorAll: function () { return []; }, querySelector: function (name) { parts[name] = parts[name] || el(); if (name === ".drawer-header") { parts[name].querySelector = function () { return el(); }; } return parts[name]; } }; } var diff = null;'
+		. failed_read_part('workspace_assist.js', 'function loadDiff(change) {', "\n    }\n")
+		. failed_read_part('workspace_assist.js', 'function fillDiff(answer) {', "\n    }\n")
+		. failed_read_part('workspace_assist.js', 'function decide(button, action) {', "\n    }\n")
+		. failed_read_part('workspace_assist.js', 'function decided(shown', "\n    }\n")
+		. failed_read_part('workspace_assist.js', 'function diffClick(event) {', "\n    }\n"), <<<'JS'
+var h = { api: api, el: el, t: t, fail: fail };
+function press(what, change) {
+    var button = { tagName: 'BUTTON', disabled: false, getAttribute: function (name) { return (name === 'data-ws-diff') ? what : String(change || 0); } };
+    diffClick({ target: { closest: function () { return button; } } });
+}
+diff = { change: 0, turn: 0, node: node(), h: h, view: { sync: function () {} } };
+loadDiff(1);
+asked[0].yes({ body: 'one' });
+await wait();
+press('go', 2);
+press('apply');
+await wait();
+out.push([diff.node.querySelector('.drawer-body').innerHTML, asked[2].action, asked[2].data.change_id]);
+press('go', 3);
+asked[3].yes({ body: 'three' });
+await wait();
+asked[1].yes({ body: 'two' });
+await wait();
+out.push([diff.node.querySelector('.drawer-body').innerHTML, diff.change]);
+asked[2].yes({});
+await wait();
+out.push([diff.node.querySelector('.drawer-body').innerHTML, asked.length]);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array('one', 'ws_ai_change_apply', 1), array('three', 3), array('three', 4)), $out);
 	}
 }
 
@@ -225,8 +318,8 @@ JS
 
 function test_failed_read_of_the_earlier_talk_is_told_under_its_button()
 {
-	$out = failed_read_run('var words2 = { failed: "failed" }, assistant = { key: "a" }, lines = [{ id: 9 }], earlier = true, earlierSay = "", drawn = [], sent = []; function send(data) { var one = { done: function (run) { one.yes = run; return one; }, fail: function (run) { one.no = run; return one; } }; sent.push(one); return one; } function draw() { drawn.push(earlierSay); } function designsNow(all) { return all; } function merge(a, b) { return a.concat(b); } function takeQuestions() {}'
-		. str_replace('words.failed', 'words2.failed', failed_read_part('pg_assistant_talk.js', 'function showEarlier() {', "\n        }\n")), <<<'JS'
+	$out = failed_read_run('var words2 = { failed: "failed", unread: "unread" }, assistant = { key: "a" }, lines = [{ id: 9 }], earlier = true, earlierSay = "", drawn = [], sent = []; function send(data) { var one = { done: function (run) { one.yes = run; return one; }, fail: function (run) { one.no = run; return one; } }; sent.push(one); return one; } function draw() { drawn.push(earlierSay); } function designsNow(all) { return all; } function merge(a, b) { return a.concat(b); } function takeQuestions() {}'
+		. str_replace(array('words.failed', 'words.unread'), array('words2.failed', 'words2.unread'), failed_read_part('pg_assistant_talk.js', 'function showEarlier() {', "\n        }\n")), <<<'JS'
 showEarlier();
 if (sent[0].no) { sent[0].no(); }
 showEarlier();
@@ -238,7 +331,34 @@ JS
 	);
 
 	if ($out !== null) {
-		pg_assert_same(array(array('failed', 'failed', ''), 2), $out);
+		pg_assert_same(array(array('unread', 'unread', ''), 2), $out);
+	}
+}
+
+// New conversation was pressed while the earlier lines were on their way:
+// they belong to the talk before it, and so does their failure.
+function test_late_read_of_the_earlier_talk_stays_out_of_a_new_conversation()
+{
+	$out = failed_read_run('var words2 = { failed: "failed", unread: "unread" }, assistant = { key: "a" }, lines = [{ id: 9 }], earlier = true, earlierSay = "", drawn = 0, sent = []; function send(data) { var one = { done: function (run) { one.yes = run; return one; }, fail: function (run) { one.no = run; return one; } }; sent.push(one); return one; } function draw() { drawn++; } function designsNow(all) { return all; } function merge(a, b) { return a.concat(b); } function takeQuestions() {}'
+		. str_replace(array('words.failed', 'words.unread'), array('words2.failed', 'words2.unread'), failed_read_part('pg_assistant_talk.js', 'function showEarlier() {', "\n        }\n")), <<<'JS'
+showEarlier();
+showEarlier();
+showEarlier();
+sent[0].yes({ status: 'success', data: { lines: [{ id: 1 }], earlier: true } });
+sent[1].yes({ status: 'success', data: { lines: [{ id: 1 }], earlier: true } });
+out.push(lines.length, drawn);
+lines = [];
+earlier = false;
+showEarlier();
+sent[2].no();
+lines = [{ id: 20 }];
+sent[3].yes({ status: 'success', data: { lines: [{ id: 1 }], earlier: true } });
+out.push(lines.length, earlier, drawn);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(2, 1, 1, false, 1), $out);
 	}
 }
 

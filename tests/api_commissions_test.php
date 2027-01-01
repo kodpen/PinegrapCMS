@@ -26,6 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/commissions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
 
@@ -62,7 +63,9 @@ function api_commissions_test_row($changes = array())
 
 function test_api_commissions_commission_on_an_order()
 {
+	api_current_scopes(array('orders:read'));
 	$commission = api_commission_present(api_commissions_test_row(array('affiliate_contact_id' => '41', 'affiliate_name' => 'Ayşe Kaya')));
+	api_current_scopes(array());
 
 	pg_assert_same(12, $commission['id']);
 	pg_assert_same('K7Q2M9', $commission['reference_code']);
@@ -282,7 +285,9 @@ function api_commissions_test_profile_row($changes = array())
 
 function test_api_commissions_recurring_profile_present()
 {
+	api_current_scopes(array('orders:read'));
 	$profile = api_commission_recurring_profile_present(api_commissions_test_profile_row(array('affiliate_contact_id' => '41', 'affiliate_name' => 'Ayşe Kaya')));
+	api_current_scopes(array());
 
 	pg_assert_same(7, $profile['id']);
 	pg_assert_same('Ayse', $profile['affiliate_code']);

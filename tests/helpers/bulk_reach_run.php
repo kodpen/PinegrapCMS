@@ -20,6 +20,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said.php');
 define('WS_SEARCH_AI_RECORDS_MAX', 20);
 define('WS_CHANGE_APPLYING_TIMEOUT', 600);
 

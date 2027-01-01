@@ -153,8 +153,7 @@ return array($done["ok"], $done["error"], $done["warnings"] ?? null, $after["sta
 		pg_assert_same('Left out of the task, as it was deleted or archived: Product “Cup”', $ran['out'][5][0]['note'], 'its card goes on saying it');
 		pg_assert_same('Left out of the task, as it was deleted or archived: Product', $ran['out'][6][0]['note']);
 		pg_assert_same(array('{"title":"Order more","refs":["product:230"]}'), $ran['did']);
-		pg_assert_contains('Left out of the task, as it was deleted or archived: Product', implode("\n", $ran['told']));
-		pg_assert_false(strpos(implode("\n", $ran['told']), 'Cup'), 'the channel reads the kind');
+		pg_assert_false(strpos(implode("\n", $ran['told']), 'Left out of the task'), 'the card says it to each reader, no message');
 	}
 }
 

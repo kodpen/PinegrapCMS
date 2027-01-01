@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
 
 function _membership_job_source()
 {
@@ -173,4 +174,64 @@ function test_membership_warning_waits_for_the_database_before_the_mark()
 	$mark = (int) strpos($source, 'UPDATE contacts SET warning_expiration_date = ?');
 
 	pg_assert_contains('pg_db_guard_wait_back(', substr($source, $send, $mark - $send));
+}
+
+// Which members a run reads, by id, over a small shop. Null without SQLite.
+function _membership_job_warned($ready)
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return null;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+	$db->exec('CREATE TABLE contacts (id INTEGER, member_id TEXT)');
+	$db->exec('CREATE TABLE user (user_id INTEGER, user_contact INTEGER)');
+	$db->exec('CREATE TABLE products (id INTEGER, membership_renewal INTEGER)');
+	$db->exec('CREATE TABLE subscriptions (user_id INTEGER, product_id INTEGER, status TEXT)');
+
+	// 1 to 5 one status each, 6 no membership days, 7 no subscription, 8 no
+	// account, 9 a second contact of member 1, 10 one ended and one running.
+	$db->exec("INSERT INTO contacts VALUES (1, 'M1'), (2, 'M2'), (3, 'M3'), (4, 'M4'), (5, 'M5'), (6, 'M6'), (7, 'M7'), (8, 'M8'), (9, 'M1'), (10, 'M10'), (11, ''), (12, NULL)");
+	$db->exec('INSERT INTO user VALUES (101, 1), (102, 2), (103, 3), (104, 4), (105, 5), (106, 6), (107, 7), (110, 10), (111, 11), (112, 12), (113, 0)');
+	$db->exec('INSERT INTO products VALUES (1, 30), (2, 0)');
+	$db->exec("INSERT INTO subscriptions VALUES (101, 1, 'active'), (102, 1, 'past_due'), (103, 1, 'cancelled'), (104, 1, 'paused'), (105, 1, 'ended'), (106, 2, 'active'), (110, 1, 'ended'), (110, 1, 'active'), (111, 1, 'active'), (112, 1, 'active'), (113, 1, 'active')");
+
+	$rows = $db->query("SELECT id FROM contacts WHERE (member_id != '') AND (member_id IS NOT NULL)" . pg_access_ending_membership_renewed_sql($ready) . ' ORDER BY id');
+
+	return array_map('intval', $rows->fetchAll(PDO::FETCH_COLUMN));
+}
+
+// A subscriber's card is charged and the days are added: "your membership
+// ends" went to them before every renewal.
+function test_membership_warning_leaves_out_who_a_subscription_renews()
+{
+	$warned = _membership_job_warned(true);
+
+	if ($warned !== null) {
+		pg_assert_same(array(3, 4, 5, 6, 7, 8), $warned, 'active and late ones are left out, with every contact of the member number');
+		pg_assert_same(range(1, 10), _membership_job_warned(false), 'without the subscription tables everybody is warned');
+	}
+
+	pg_assert_same('', pg_access_ending_membership_renewed_sql(false), 'nothing asks tables that are not there');
+}
+
+function test_membership_warning_and_folder_mail_count_the_same_subscriptions()
+{
+	$runs = pg_access_ending_subscription_runs_sql();
+
+	pg_assert_contains($runs, pg_access_ending_membership_renewed_sql(true));
+	pg_assert_same(3, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php'), 'pg_access_ending_subscription_runs_sql()'), 'its definition, the folder\'s rule and the membership\'s');
+}
+
+function test_membership_job_asks_for_subscribers_in_its_own_reads()
+{
+	$source = _membership_job_source();
+
+	$rule = strpos($source, '$warning_account_sql .= pg_access_ending_membership_renewed_sql(pg_subscriptions_ready());');
+	$select = strpos($source, "email_address,\n                expiration_date\n            FROM contacts");
+
+	pg_assert_true(($rule !== false) && ($select !== false) && ($rule < $select), 'the condition is ready before the members are read');
+	pg_assert_same(1, substr_count($source, 'pg_access_ending_membership_renewed_sql('), 'asked once, not for each member');
 }

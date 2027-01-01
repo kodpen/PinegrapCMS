@@ -401,6 +401,38 @@ function ws_model_setup_script()
                 }
             }
 
+            // Cancel gives the new agent up: its fields are as they were
+            // drawn, so the window's Save adds nothing.
+            function empty(box) {
+                var kind = field(box, 'kind');
+                var controls = Array.prototype.slice.call(box.querySelectorAll('input[name], select[name], textarea[name]'));
+
+                controls.forEach(function (control) {
+                    if (control.tagName === 'SELECT') {
+                        control.selectedIndex = first(control);
+                    } else if ((control.type === 'checkbox') || (control.type === 'radio')) {
+                        control.checked = control.defaultChecked;
+                    } else {
+                        control.value = control.defaultValue;
+                    }
+
+                    control.removeAttribute('data-ws-proposed');
+                });
+
+                // The Add window goes back to its cards (assistants_add.php).
+                kind.setAttribute('data-ws-leaving', '');
+                controls.forEach(function (control) {
+                    if ((control.type !== 'radio') || control.checked) {
+                        control.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
+                kind.removeAttribute('data-ws-leaving');
+
+                if (window.pgSettingsAdopt) {
+                    window.pgSettingsAdopt(controls);
+                }
+            }
+
             function watch(kind) {
                 var drawer = kind.closest('#pgset-ws-agent-0');
 
@@ -470,6 +502,17 @@ function ws_model_setup_script()
             document.addEventListener('click', function (event) {
                 var add = event.target.closest ? event.target.closest('[data-ws-assistants-add]') : null;
                 var button = event.target.closest ? event.target.closest('[data-ws-model-list-read]') : null;
+                var cancel = event.target.closest ? event.target.closest('#pgset-ws-agent-0 [data-ws-add-cancel]') : null;
+
+                if (cancel) {
+                    var form = document.querySelector('#pgset-ws-agent-0 .ws-agent-form');
+
+                    if (form) {
+                        empty(form);
+                    }
+
+                    return;
+                }
 
                 if (add) {
                     var kind = document.querySelector('#pgset-ws-agent-0 [data-ws-agent-field="kind"]');

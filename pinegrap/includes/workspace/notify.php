@@ -65,7 +65,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                           mail_notice.php)
  *                         | stand_in_named, stand_in_moved, stand_in_released (one stands in
  *                           for somebody who is away: mail_away.php)
- *                         | mail_unsent (an e-mail one wrote could not be sent: mail_send.php)
+ *                         | mail_unsent (an e-mail one wrote could not be sent, or did not reach
+ *                           all of its recipients: mail_send.php, mail_missed.php)
  *                         | mail_held (an e-mail waiting for its time was not sent because its
  *                           writer may no longer answer there; back in Drafts: mail_later.php)
  *                         | mail_remind (a conversation set aside with Remind me later came
@@ -955,6 +956,12 @@ function ws_inbox_describe($viewer, $row)
                 'url'   => $base . (((int) $row['message_id'] > 0) ? 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'] : $list),
                 'icon'  => 'bi-alarm',
             );
+
+        // A change the person set up had more to say than its line.
+        case 'change_said':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said_line.php');
+
+            return ws_change_said_inbox_describe($channel, $row, $channel_name, $base) + array('place' => $place);
 
         // A discussion was started about one's message (threads.php).
         case 'thread':

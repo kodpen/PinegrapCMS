@@ -139,23 +139,23 @@ function test_booking_cancel_order_stands_in_the_one_place()
 function test_booking_cancel_order_staff_words()
 {
 	$order = array('order_id' => 7, 'order_number' => '1042', 'offline' => true, 'kind' => 'goes');
-	$html = pg_booking_cancel_order_html($order, true);
+	$html = pg_booking_cancel_order_html($order, true, true);
 
 	pg_assert_contains('name="cancel_order_shown" value="1"', $html);
 	pg_assert_contains('Also cancel the unpaid order', $html);
 	pg_assert_contains('#1042', $html);
 	pg_assert_contains('the money may already be on its way', $html);
 	pg_assert_contains(' checked>', $html);
-	pg_assert_false(strpos(pg_booking_cancel_order_html($order, false), ' checked') !== false);
-	pg_assert_same('', pg_booking_cancel_order_html(null, true));
+	pg_assert_false(strpos(pg_booking_cancel_order_html($order, false, true), ' checked') !== false);
+	pg_assert_same('', pg_booking_cancel_order_html(null, true, true));
 
-	$stays = pg_booking_cancel_order_html(array('kind' => 'invoice') + $order, true);
+	$stays = pg_booking_cancel_order_html(array('kind' => 'invoice') + $order, true, true);
 	pg_assert_contains('Order #1042 stays: it is invoiced.', $stays);
 	pg_assert_false(strpos($stays, 'name="cancel_order') !== false, 'nothing to choose');
 
-	pg_assert_same(array('warning' => false, 'text' => 'Its unpaid order #1042 was cancelled too.'), pg_booking_cancel_order_notice(array('order_number' => '1042', 'outcome' => 'cancelled')));
-	pg_assert_same(true, pg_booking_cancel_order_notice(array('order_number' => '1042', 'outcome' => 'failed'))['warning']);
-	pg_assert_same(null, pg_booking_cancel_order_notice(null));
+	pg_assert_same(array('warning' => false, 'text' => 'Its unpaid order #1042 was cancelled too.'), pg_booking_cancel_order_notice(array('order_number' => '1042', 'outcome' => 'cancelled'), true));
+	pg_assert_same(true, pg_booking_cancel_order_notice(array('order_number' => '1042', 'outcome' => 'failed'), true)['warning']);
+	pg_assert_same(null, pg_booking_cancel_order_notice(null, true));
 }
 
 function test_booking_cancel_order_customer_words()

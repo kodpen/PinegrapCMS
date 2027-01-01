@@ -86,6 +86,6 @@ function test_preorder_address_wait_moved_day_keeps_the_right_open()
 
 	pg_assert_contains('pg_return_dates_not_out($dates, $not_out[\'day\'])', $body, 'the delivery reads it');
 	pg_assert_contains('$part_sent || (!$has_left && ($shipped_quantity <= 0))', $body, 'also after other goods of the address were sent');
-	pg_assert_contains('order_items.shipped_quantity < order_items.quantity', preorder_address_wait_test_body('preorder.php', 'pg_preorder_address_wait'), 'goods that were sent wait for nothing');
+	pg_assert_contains("pg_order_line_units_left_sql('order_items')", preorder_address_wait_test_body('preorder.php', 'pg_preorder_address_wait'), 'goods that were sent or refunded wait for nothing');
 	pg_assert_contains("\$not_out['all'] ? ''", $body, 'goods that are not out have not left');
 }

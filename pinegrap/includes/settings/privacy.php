@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention_overview.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 // Each part's card and its line of state, by row key; drawn as rows at the
 // end in pg_privacy_fold_order().

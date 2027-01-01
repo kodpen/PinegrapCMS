@@ -307,6 +307,8 @@ function pg_explorer_handle_short_links_list($type, $request, $user)
 // a page's panel sends that page as page_id.
 function pg_explorer_handle_short_link_options($type, $request, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     $short_link_row = array_key_exists('item_id', $request) ? pg_short_link_by_id($user, $request['item_id']) : null;
     $short_link_keep_product = $short_link_row ? (int) $short_link_row['product_id'] : 0;
     $short_link_keep_group = $short_link_row ? (int) $short_link_row['product_group_id'] : 0;
@@ -719,6 +721,8 @@ function pg_explorer_handle_short_link_update($type, $request, $user)
 // does: a second link to the same place, under a free name.
 function pg_explorer_handle_short_link_duplicate($type, $request, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     $short_link_made = array();
     $short_link_failed = array();
 

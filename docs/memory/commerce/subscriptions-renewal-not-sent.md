@@ -1,7 +1,7 @@
 ---
 name: subscriptions-renewal-not-sent
 description: A renewal that never reached the payment service waits (no try, no customer mail); one sent without an answer is asked about before anything else; what Stripe and iyzico answer
-module: subscription_renewal_ask, subscription_renewal, payments
+module: subscription_renewal_ask, subscription_renewal_left, subscription_renewal, payments
 ---
 
 ## Which three answers does a driver give for a renewal that was not paid?
@@ -16,14 +16,15 @@ module: subscription_renewal_ask, subscription_renewal, payments
 
 ## What happens to a renewal that was never sent?
 - It waits as one whose keys are missing (`subscriptions-provider-keys.md`): tries, status and `next_charge_at` stay, no customer mail, no end. One `renewal_unsent` event a date.
-- The alert `renewals_waiting` names the service from the second failed day on. Three rows in a row not reached: that service is left alone for the run.
+- The alert `renewals_waiting` names the service from the second failed day on. Three rows in a row not reached, or sent without any answer (a timeout): that service is left alone for the run, the rest stay due.
 - A first order that is gone waits too; the alert says to cancel what should not go on. Before: the retry ladder and "payment failed" to the customer.
 
 ## What happens to one that was sent?
 - Before it goes out a `renewal_sent` event keeps its reference (`pg_subscription_renewal_reference()`: subscription, date, try, first order) and amount; it is deleted once the outcome is known. It cannot be written: not sent.
 - The reference is Stripe's idempotency key (alone, without card or amount) and `metadata.renewal`, and iyzico's conversation id. A repeat of one attempt carries the same one.
-- The daily run first asks about every row held as pending or unclear (driver operation `renewal_result`), then charges. Paid: the order. Refused: the 1/3/7 days. No such charge, 35 minutes after it was sent and the customer still known there: back to its date and charged again. Refunded or another amount: unclear.
-- A due row that still has the event (a run cut short) is asked about, not charged.
+- The daily run first asks about every held row (driver operation `renewal_result`), one waiting for the customer's confirmation too (its message may never have come; still waiting: nothing is written or mailed again), then charges. Paid: the order. Refused: the 1/3/7 days. No such charge, 35 minutes after it was sent and the customer still known there: back to its date and charged again. Refunded or another amount: unclear.
+- A due row that still has the event (a run cut short) is asked about, not charged; Stripe's message about that very charge settles it too (`pg_subscription_renewal_awaits()`).
+- An event no row waits for any more (cut after the row moved, paused or cancelled meanwhile): `subscriptions-service-unwell-hunt.md`.
 - Not answered on a later day: the alert names the subscriptions, so staff can look before the 7 days end them (`subscriptions-held-renewal.md`). They settle one on its page: `subscriptions-held-settled-in-panel.md`.
 - A charge sent before the update: Stripe is asked by number and time, iyzico cannot be.
 

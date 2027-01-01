@@ -205,6 +205,47 @@ return $out;');
 	pg_assert_same(array(), $ran['did'], 'nothing is written');
 }
 
+// "11 x 1" twice was merged into one before the return's own rule saw it: a
+// return of one unit was opened, and nobody was told.
+function test_workspace_change_return_open_a_line_named_twice_is_refused()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
+
+	$field = array('lines', array(100, 40), 'Items', '', 'each');
+	$sent = array('twice' => array('11 x 1', '11 x 1'), 'twice_in_text' => "11 x 1\n11 x 1", 'glued' => '11 x 1,12 x 1', 'decimal' => '11 x 1,5', 'word' => array('11 x 1', 'mug'),
+		'comma' => '11 x 2, 12 x 1', 'lines' => "11 x 2\n12 x 1", 'list' => array('11 x 2', '12 x 1'));
+	$read = array_map(function ($value) use ($field) { return ws_change_value($field, $value); }, $sent);
+
+	pg_assert_contains("lang('Items to Return'), '', 'each')", pg_test_function_source('ws_return_open_fields'));
+
+	$ran = workspace_change_return_open_test_run('
+$values = function ($lines) { return array("order_id" => array(7), "lines" => $lines, "reason" => "damaged"); };
+$out = array();
+foreach (' . var_export($read, true) . ' as $name => $lines) {
+	$read = ws_return_open_read($values($lines), 1);
+	$out[$name] = array($read["why"], array_map("intval", array_filter($read["quantities"])));
+}
+$out["write"] = ws_return_open_write(array("id" => 1), $values(array("11 x 1", "11 x 1")));
+return $out;');
+
+	if ($ran === null) {
+		return;
+	}
+
+	foreach (array('twice', 'twice_in_text', 'glued', 'decimal', 'word') as $name) {
+		pg_assert_contains('Name what comes back in lines', $ran['out'][$name][0], $name);
+		pg_assert_contains('11: Mug × 3', $ran['out'][$name][0], $name . ' says what can come back');
+	}
+
+	foreach (array('comma', 'lines', 'list') as $name) {
+		pg_assert_same(array('', array(11 => 2, 12 => 1)), $ran['out'][$name], $name);
+	}
+
+	pg_assert_same(false, $ran['out']['write']['ok'], 'nor is it written');
+	pg_assert_same(array(), $ran['did']);
+}
+
 function test_workspace_change_return_open_late_is_a_tick_of_its_own()
 {
 	$ran = workspace_change_return_open_test_run('
@@ -332,4 +373,18 @@ function test_workspace_change_return_label_two_processes_make_one_label()
 		pg_assert_same(array(1, array('label of 21')), array_slice((array) $after['out'], 0, 2), $what . ': one label, one e-mail; ' . json_encode(array($set, $ran, $after)));
 		pg_assert_same(1, count(array_filter(array_merge($ran[0]['did'] ?? array(), $ran[1]['did'] ?? array(), $after['did'] ?? array()))), $what . ': the service was asked once');
 	}
+}
+
+function test_workspace_change_return_open_says_when_only_kept_parts_are_left()
+{
+	$ran = workspace_change_return_open_test_run('
+$delivery = array(4 => array("ship_to_id" => 4, "lines" => array(array("id" => 11, "name" => "Set", "returnable" => 0, "kept_parts" => array(76 => array("product_id" => 76, "name" => "Mug", "open" => 1))))));
+return ws_return_open_delivery($delivery, array(11 => 1));');
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(null, $ran['out']['delivery']);
+	pg_assert_true(strpos($ran['out']['why'], 'parts kept of a returned set') !== false, 'not an empty list of what can be returned: ' . $ran['out']['why']);
 }

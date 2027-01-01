@@ -599,6 +599,8 @@ function ws_keeper_why_said($why)
         'drawn'      => lang('A picture here may hold words the second check cannot read, so it waits for a person.'),
         'agent'      => lang('The Site keeper\'s assistant works outside this site, which cannot see what it read, so a person puts this on the site.'),
         'sources'    => lang('The second check cannot be given the sources this was written from, so it waits for a person.'),
+        'refused'    => lang('The site refused a source of this, as it gives orders to its writer, and no facts are left. The second check is not asked, so it waits for a person.'),
+        'factless'   => lang('The sources of this gave no facts, or too few, to check it by. The second check is not asked, so it waits for a person.'),
         'apart'      => lang('A source of this says two different things about the same matter, so it waits for a person.'),
         'unchecked'  => lang('No other assistant on this site can check it, so it waits for a person.'),
         'quiet'      => lang('The quiet hours hold it; it is written when they end.'),

@@ -1011,7 +1011,7 @@ function ws_talk_change_card($change, $icon)
         'compare'     => ($here && !$bulk && !$mcp && (($action !== 'create') || $cut) && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
         'table'       => ($here && !$mcp && (!$folds || $sets) && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
-    );
+    ) + (!empty($change['beside']) ? array('said' => $change['beside']) : array());
 }
 
 /**
@@ -1421,8 +1421,9 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     }
 
     $done = ws_handle_action($actions[$decision], array('change_id' => (int) $row['id']) + $given);
+    $refused = (($done['status'] ?? '') !== 'success');
 
-    if (($done['status'] ?? '') !== 'success') {
+    if ($refused && !ws_talk_decision_over($decision, (string) db_value("SELECT status FROM ws_ai_changes WHERE id = '" . (int) $row['id'] . "'"))) {
         return array('ok' => false, 'error' => (string) ($done['message'] ?? lang('An error occurred.')), 'card' => null);
     }
 
@@ -1432,7 +1433,7 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
 
     foreach ($cards as $one) {
         if ((int) $one['id'] === (int) $row['id']) {
-            $card = $one;
+            $card = in_array($decision, array('apply', 'for_good'), true) ? ws_talk_card_said($one, (array) ($done['data'] ?? array())) : $one;
         }
     }
 
@@ -1441,7 +1442,7 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     $out = array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards), 'others' => $others['lines'])
         + (($linked || $others['here']) ? array('cards' => ws_talk_answer_all_cards($viewer, (int) $row['message_id'])) : array());
 
-    if ($decision === 'open') {
+    if (($decision === 'open') && !$refused) {
         $out['flow_id'] = (int) ($done['data']['flow_id'] ?? 0);
         $out['flow_url'] = ws_talk_flow_url((int) ($done['data']['flow_id'] ?? 0));
         $out['notes'] = ws_talk_flow_notes($row);
@@ -1449,6 +1450,21 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     }
 
     return $out;
+}
+
+/**
+ * Whether a refused press met a card that is over: decided at another door,
+ * by a press whose answer was lost, or closed by this one because its record
+ * changed. The card as it stands says so; one that still takes the decision
+ * keeps the refusal beside its buttons. Pure.
+ *
+ * @param string $decision a key of ws_talk_decide_actions()
+ * @param string $status   the proposal's, read after the press
+ * @return bool
+ */
+function ws_talk_decision_over($decision, $status)
+{
+    return ($status !== '') && ($decision !== 'step') && ($status !== (($decision === 'undo') ? 'applied' : 'pending'));
 }
 
 /**
@@ -1475,6 +1491,34 @@ function ws_talk_twin_lines($viewer, $talk, $message_id)
     }
 
     return $out;
+}
+
+/**
+ * An applied card with what its write had to say beside the change, for the
+ * person who pressed (ws_change_apply()'s warnings): said, a list of text,
+ * the bookings a leave falls on with their label and url. What the card says
+ * already (its choices, what was found, the account's ways in) is left out;
+ * with nothing left the card stays as it is. Pure.
+ *
+ * @param array $card   ws_talk_change_card()
+ * @param array $answer the data of ws_ai_change_apply: warnings, bookings
+ * @return array the card
+ */
+function ws_talk_card_said($card, $answer)
+{
+    $there = ws_change_said_there($card);
+    $bookings = $answer['bookings'] ?? null;
+    $said = array();
+
+    foreach (array_unique(array_map('strval', (array) ($answer['warnings'] ?? array()))) as $line) {
+        if (!in_array($line, $there, true)) {
+            $said[] = (is_array($bookings) && ($line === (string) $bookings['text']))
+                ? array('text' => $line, 'label' => (string) $bookings['label'], 'url' => (string) $bookings['url'])
+                : array('text' => $line);
+        }
+    }
+
+    return $said ? array('said' => $said) + $card : $card;
 }
 
 /**
@@ -1885,6 +1929,10 @@ function ws_talk_decide_all($viewer, $talk, $message_id, $decision)
         if (is_int($card['id'] ?? null) && isset($outcome['troubles'][$card['id']])) {
             $cards[$index]['trouble'] = $outcome['troubles'][$card['id']];
         }
+
+        if (($decision === 'apply') && is_int($card['id'] ?? null) && isset($answers[$card['id']])) {
+            $cards[$index] = ws_talk_card_said($cards[$index], (array) ($answers[$card['id']]['data'] ?? array()));
+        }
     }
 
     return array('ok' => true, 'error' => '', 'cards' => $cards, 'bulk' => ws_talk_bulk($cards), 'others' => ws_talk_twin_lines($viewer, $talk, (int) $message_id)['lines'], 'sentence' => ws_talk_bulk_sentence($decision, $outcome['done'], $outcome['failed'], count($answers)));
@@ -2033,7 +2081,7 @@ function ws_talk_task_decide($viewer, $talk, $draft_id, $decision)
 
     $done = ws_handle_action($actions[$decision], array('draft_id' => (int) $row['id']));
 
-    if (($done['status'] ?? '') !== 'success') {
+    if ((($done['status'] ?? '') !== 'success') && !ws_talk_decision_over($decision, (string) db_value("SELECT status FROM ws_ai_drafts WHERE id = '" . (int) $row['id'] . "'"))) {
         return array('ok' => false, 'error' => (string) ($done['message'] ?? lang('An error occurred.')), 'card' => null);
     }
 

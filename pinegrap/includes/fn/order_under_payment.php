@@ -42,7 +42,7 @@ const PG_ORDER_UNDER_PAYMENT_KEEP = 60;
  * @param int   $order_id
  * @param array $io stand-ins: lock, unlock, order, look, earlier, complete,
  *                  record, log, alert, kept, keep, let_go,
- *                  mine; now
+ *                  known, mine; now
  * @param bool  $ask_again true for the visit that started the payment: it has
  *                  just been to the service, so no kept answer is used
  * @param bool  $opening   true when somebody takes the cart over: a payment
@@ -99,6 +99,11 @@ function pg_order_under_payment_state($order, array $io, $ask_again)
         return 'free';
     }
 
+    // Nobody can be asked: the mark stands until staff take it off.
+    if ($driver === 'unanswered') {
+        return 'open';
+    }
+
     $kept = $ask_again ? '' : $io['kept']($order, $io['now']);
 
     if ($kept !== '') {
@@ -126,6 +131,7 @@ function pg_order_under_payment_state($order, array $io, $ask_again)
 
     if ($answer['success'] && ($answer['status'] === 'none')) {
         $state = 'free';
+        $io['known']((int) $order['id']);
     } elseif ($answer['success'] && in_array($answer['status'], array('paid', 'authorized'), true)) {
         $state = pg_order_under_payment_taken($order, $answer, $driver, $io);
     }
@@ -210,6 +216,10 @@ function pg_order_under_payment_io()
             return pg_payment_unclear_alert($line, $order, false);
         },
         'let_go'   => 'pg_payment_let_go',
+        // Not taken after all: the units it held need not wait any more.
+        'known'    => function ($order_id) {
+            pg_stock_hold_unclear($order_id, false);
+        },
         'mine'     => 'pg_order_payment_is_mine',
         'kept'     => 'pg_order_under_payment_kept',
         'keep'     => 'pg_order_under_payment_keep',
@@ -363,9 +373,10 @@ function pg_order_under_payment_door($order_id)
             return 'own';
         }
 
-        $owner = (int) db_value("SELECT user_id FROM orders WHERE id = '" . (int) $order_id . "'");
+        $order = db_item("SELECT user_id, transaction_id FROM orders WHERE id = '" . (int) $order_id . "'");
+        $owner = (int) ($order['user_id'] ?? 0);
         $own_account = defined('USER_LOGGED_IN') && USER_LOGGED_IN && ($owner > 0) && ((int) USER_ID === $owner);
-        pg_order_under_payment_note(pg_order_under_payment_sentence($own_account));
+        pg_order_under_payment_note(pg_order_under_payment_sentence($own_account, $order['transaction_id'] ?? '', time()));
     } elseif ($state === 'taken') {
         pg_order_under_payment_note(lang('The cart this link opened has already been ordered.'));
     }
@@ -375,13 +386,27 @@ function pg_order_under_payment_door($order_id)
 
 /**
  * What the visitor reads whose cart is being paid for: nothing of the order or
- * of who pays.
+ * of who pays. A payment that got no answer from a service nobody can ask
+ * (payment_unanswered.php) cannot be finished anywhere: its account is asked
+ * to wait for the store, and anybody else reads why the cart is closed. While
+ * its request may still run, five minutes at most, the payment is open as any
+ * other.
  *
- * @param bool $own_account the visitor is signed in to the order's account
+ * @param bool        $own_account the visitor is signed in to the order's account
+ * @param string|null $payment     orders.transaction_id
+ * @param int         $now
  * @return string
  */
-function pg_order_under_payment_sentence($own_account)
+function pg_order_under_payment_sentence($own_account, $payment = '', $now = 0)
 {
+    $mark = pg_payment_unanswered_read($payment);
+
+    if (($mark !== null) && ((int) $now - $mark['at'] > 300)) {
+        return $own_account
+            ? lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.')
+            : lang('This cart cannot be opened, because the store is checking a payment made for it. If you paid, please ask the store before you order again.');
+    }
+
     return $own_account
         ? lang('Your payment for this cart is still open, so the cart cannot be opened here. Finish the payment where you started it, or try again later.')
         : lang('This cart is being paid for right now, so it cannot be opened. Please try again later.');

@@ -26,9 +26,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 define('ADD_CART_QUOTE_ROWS', 10);
 
 // With the ERP on a contact is read with the title of its account, the one
-// Create Order bills to when an older link left it with several.
+// Create Order bills to.
 $erp_tables = local_sale_erp_on();
-$account_column = $erp_tables ? ', (SELECT a.title FROM erp_accounts a WHERE a.contact_id = contacts.id ORDER BY a.id ASC LIMIT 1) AS account_title' : '';
 
 $request = is_string($_GET['request'] ?? null) ? $_GET['request'] : '';
 
@@ -62,12 +61,16 @@ if ($request !== '') {
             // contact groups: each hit shows a name, an e-mail address and a phone.
             $scope = pg_cart_quote_contact_scope_sql(defined('USER_ROLE') ? (int) USER_ROLE : 3, defined('USER_ID') ? (int) USER_ID : 0, 'contacts.id');
 
-            foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone, business_country" . $account_column . " FROM contacts
+            $rows = (array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone, business_country FROM contacts
                 WHERE (first_name LIKE '%" . $like . "%' OR last_name LIKE '%" . $like . "%'
                     OR CONCAT(first_name, ' ', last_name) LIKE '%" . $like . "%'
                     OR company LIKE '%" . $like . "%' OR email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('email_address'), $q) . pg_phone_search_or_sql(array('mobile_phone', 'business_phone', 'home_phone'), $q)
                     . ($erp_tables ? erp_tax_number_search_or_sql('contacts.tax_number', $q) . local_sale_account_or_sql('contacts.id', $q) : '') . ")" . $scope . "
-                ORDER BY last_name, first_name LIMIT 20") as $row) {
+                ORDER BY last_name, first_name LIMIT 20");
+            $accounts = $erp_tables ? array_column(pg_contact_account_titles(array_column($rows, 'id'), true), 'title', 'contact_id') : array();
+
+            foreach ($rows as $row) {
+                $row['account_title'] = $accounts[(int) $row['id']] ?? '';
                 $results[] = array('id' => (int) $row['id'], 'text' => add_cart_quote_contact_text($row, $q));
             }
         }

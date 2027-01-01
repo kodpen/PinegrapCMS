@@ -203,6 +203,8 @@ function pg_variant_change_price($row, $pairs, $axes, $set, $rules)
  */
 function pg_variant_change_resolve($change, $set)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
     $change += array('axes' => array(), 'variants' => array(), 'remove' => array());
     $error = '';
     $field = 'variants';
@@ -331,6 +333,8 @@ function pg_variant_change_resolve($change, $set)
  */
 function pg_variant_change_set($group_id, $change = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
     $group_id = (int) $group_id;
     $group = db_item("SELECT * FROM product_groups WHERE id = '" . $group_id . "'");
 
@@ -389,6 +393,8 @@ function pg_variant_change_set($group_id, $change = array())
  */
 function pg_variant_change_plan($group_id, $change)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
     $set = pg_variant_change_set($group_id, $change);
 
     if ($set === null) {
@@ -545,6 +551,8 @@ function pg_variant_change_data($plan, $change, $defaults)
  */
 function pg_variant_change_write($group_id, $change, $defaults, $user_id, $opts = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
     $group_id = (int) $group_id;
     $lock = "CONCAT('pg_variant_whole_', MD5(DATABASE()))";
     $none = array('error' => '', 'field' => 'variants', 'code' => 409, 'added' => array(), 'removed' => array(), 'plan' => null);

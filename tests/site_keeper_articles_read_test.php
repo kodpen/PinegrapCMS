@@ -93,14 +93,14 @@ PHP
 	pg_assert_false(isset($out['error']), substr((string) json_encode($out), 0, 900));
 	pg_assert_same(10, count($out['numbers']));
 	pg_assert_same(array('/lamp-40', '/lamp-37'), array($out['numbers'][1], $out['numbers'][2]), 'the newest first, without a draft and one no visitor finds');
-	pg_assert_same(array('id' => 40, 'text' => "Lamp 40\nIt shines blue at night.", 'url' => '/lamp-40', 'at' => 86400), $out['part']);
+	pg_assert_same(array('id' => 40, 'text' => "Lamp 40\nIt shines blue at night.", 'cut' => false, 'url' => '/lamp-40', 'at' => 86400), $out['part']);
 	pg_assert_same(array(), $out['no title'], 'a home without a title of its own');
 	pg_assert_contains('- The lamp is blue. | Quote: "It shines blue at night."', $out['first']['facts']);
 	pg_assert_false(strpos((string) json_encode($out['first']), 'chairs'), 'a fact that stands on nothing');
 	pg_assert_same(array(array(), 1), array($out['again'], $out['calls']), 'once a run');
 	pg_assert_same(array(40), array_keys($out['kept']), 'the facts of each article by its number, for a run that asks for its text');
 	pg_assert_contains('- The lamp is blue. | Quote: "It shines blue at night."', $out['kept'][40]);
-	pg_assert_same(array('ours' => array(array('id' => 40, 'mark' => 'mark 40', 'url' => '/lamp-40', 'time' => $out['quotes']['ours'][0]['time'], 'quote' => 'It shines blue at night.')), 'of another hand' => array()), $out['quotes'], 'kept for the second check, another hand\'s never');
+	pg_assert_same(array('ours' => array(array('id' => 40, 'mark' => 'mark 40', 'url' => '/lamp-40', 'time' => $out['quotes']['ours'][0]['time'], 'quote' => 'It shines blue at night.', 'sentence' => '', 'before' => 'Lamp 40')), 'of another hand' => array()), $out['quotes'], 'kept for the second check, another hand\'s never');
 	pg_assert_false(strpos($out['sent'], '555 0101'), 'no other answer of the form, not even to the reader');
 	pg_assert_same(array('refused' => array(), 'no json' => array(), 'nothing proved' => array(), 'none' => array()), $out['bad'], 'the run goes on');
 }

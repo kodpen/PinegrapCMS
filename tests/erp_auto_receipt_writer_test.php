@@ -125,10 +125,10 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_ERP_ENTRY', true);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, status TEXT, type TEXT, payment_method TEXT, transaction_id TEXT, paid_at INTEGER, order_date INTEGER, total INTEGER, gift_card_discount INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0, return_paid INTEGER DEFAULT 0, follows_kind TEXT DEFAULT '', contact_id INTEGER, erp_account_id INTEGER DEFAULT 0, erp_on_account INTEGER DEFAULT 0, charged_currency TEXT DEFAULT '', charged_rate TEXT DEFAULT '')");
+$pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, status TEXT, type TEXT, payment_method TEXT, transaction_id TEXT, paid_at INTEGER, order_date INTEGER, total INTEGER, gift_card_discount INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0, return_paid INTEGER DEFAULT 0, follows_kind TEXT DEFAULT '', contact_id INTEGER, erp_invoice_id INTEGER DEFAULT 0, erp_account_id INTEGER DEFAULT 0, erp_on_account INTEGER DEFAULT 0, charged_currency TEXT DEFAULT '', charged_rate TEXT DEFAULT '')");
 $pdo->exec("CREATE TABLE applied_gift_cards (order_id INTEGER, amount INTEGER)");
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER, contact_id INTEGER)");
-$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER, direction TEXT DEFAULT 'sales', doc_type TEXT DEFAULT 'invoice', full_number TEXT DEFAULT '', status TEXT DEFAULT 'issued', grand_total INTEGER)");
+$pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER, direction TEXT DEFAULT 'sales', doc_type TEXT DEFAULT 'invoice', full_number TEXT DEFAULT '', status TEXT DEFAULT 'issued', grand_total INTEGER, parent_invoice_id INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_invoice_items (id INTEGER, invoice_id INTEGER, order_id INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER, name TEXT, kind TEXT, currency TEXT, is_active INTEGER, sort_order INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, account_id INTEGER, order_id INTEGER DEFAULT 0, direction TEXT, doc_type TEXT, doc_id INTEGER DEFAULT 0, amount INTEGER, amount_base INTEGER, currency TEXT, exchange_rate TEXT DEFAULT '1', exchange_rate_date TEXT DEFAULT '', exchange_rate_source TEXT DEFAULT 'base', payment_method TEXT, description TEXT, created_by INTEGER DEFAULT 0)");
@@ -183,6 +183,8 @@ function erp_post_receipt($d) {
 	if ($d['invoice_id'] > 0) { erp_settlement_allocate(array('invoice_id' => $d['invoice_id'], 'account_txn_id' => (int) $pdo->lastInsertId(), 'amount' => min($d['amount'], erp_invoice_open_amount($d['invoice_id'])))); }
 	return array('success' => true, 'cash_id' => $id, 'error' => '');
 }
+$GLOBALS['contact_accounts'] = array(4 => array(40));
+require dirname(PG_FUNCTIONS_DIR) . '/tests/helpers/contact_account_plain.php';
 require $pg_dir . '/includes/fn/order_return_paid.php';
 require $pg_dir . '/includes/erp/invoice_orders.php';
 $bridge = file_get_contents($pg_dir . '/includes/erp/order_bridge.php');
@@ -190,6 +192,8 @@ foreach (array('erp_order_billable_statuses', 'erp_invoice_for_order', 'erp_orde
 	preg_match('/^function ' . $name . '\(.*?^\}/ms', $bridge, $m);
 	eval($m[0]);
 }
+preg_match('/^function erp_order_no_account_key\(.*?^\}/ms', file_get_contents($pg_dir . '/includes/erp/accounts.php'), $m);
+eval($m[0]);
 require_once $pg_dir . '/includes/fn/erp_settled.php';
 // The module's own files are read without what they load at their head.
 foreach (array('auto_receipts.php', 'auto_receipt_writer.php', 'auto_receipt_back.php') as $file) {

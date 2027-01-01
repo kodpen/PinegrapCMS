@@ -140,7 +140,6 @@ function test_contact_since_reads()
 	pg_assert_same(array(0, 0, 1), $got['asked_channels'], 'its lines are read for a channel from before the day alone');
 	pg_assert_same(array('7' => 500, '10' => 2000, '12' => 640, '20' => 600), $got['later'], 'a number deleted after the last read is found, the kept ones stay');
 	pg_assert_true($got['later_from'] > 1, 'without the first lines being read again');
-	pg_assert_same(array(31, 32, 33), $got['accounts'], 'an account up to the erasure is an earlier holder\'s');
 	pg_assert_same($got['later'], $got['another'], 'a trail shorter than the one read is read whole');
 }
 
@@ -160,7 +159,6 @@ function _contact_since_readers()
 		'includes/api/resources/volunteers.php' => array('api_volunteer_hours_for'),
 		'includes/dashboard/widgets/widget_7.php' => array('pg_dashboard_activity_forms'),
 		'includes/dashboard/widgets/widget_8.php' => array('pg_dashboard_widget_8', 'pg_dashboard_recent_orders'),
-		'includes/erp/notify.php' => array('erp_overdue_notify_candidates'),
 		'includes/fn/application_repeats.php' => array('pg_application_repeat_rows'),
 		'includes/fn/audiences.php' => array('pg_audience_sql_condition', 'pg_audience_sql_visits'),
 		'includes/fn/calendar_event_back.php' => array('pg_calendar_event_back_rows'),
@@ -177,7 +175,7 @@ function _contact_since_readers()
 		'includes/fn/customer_rhythm_pass.php' => array('pg_customer_rhythm_job_run'),
 		'includes/fn/customer_rhythm_report.php' => array('pg_customer_rhythm_contact_row', '_pg_customer_rhythm_orders_read', 'pg_customer_rhythm_customer_orders'),
 		'includes/fn/customer_values.php' => array('pg_customer_value_job_run'),
-		'includes/fn/ecommerce.php' => array('pg_offer_customer_orders_sql', 'pg_erp_member_account'),
+		'includes/fn/ecommerce.php' => array('pg_offer_customer_orders_sql'),
 		'includes/fn/email_campaign_send.php' => array('pg_email_campaign_create_follow_ups'),
 		'includes/fn/event_ticket_move.php' => array('pg_event_ticket_move_campaigns', 'pg_event_ticket_move_reminders'),
 		'includes/fn/feedback_followup.php' => array('pg_feedback_answered', 'pg_feedback_followup_where'),
@@ -202,13 +200,12 @@ function _contact_since_readers()
 		'includes/fn/order_page_list.php' => array('pg_order_page_list_from', 'pg_order_page_list_search_tables'),
 		'includes/fn/order_ship_mark.php' => array('pg_order_ship_mail_address'),
 		'includes/fn/order_view.php' => array('pg_order_view_contact_orders_count'),
-		'includes/fn/outside_mail_language.php' => array('pg_outside_mail_language'),
 		'includes/fn/referral.php' => array('pg_referral_referrer'),
 		'includes/fn/sms.php' => array('pg_sms_marketing_contacts_found', 'pg_sms_marketing_permissions'),
 		'includes/fn/submission_customer.php' => array('pg_submission_customer_earlier'),
 		'includes/fn/submitted_form_contacts.php' => array('pg_submitted_form_contacts_read'),
 		'includes/fn/submitted_form_list.php' => array('pg_submitted_form_list_filter'),
-		'includes/fn/subscription_customer_price.php' => array('pg_subscription_agreed_price', 'pg_subscription_contact_id'),
+		'includes/fn/subscription_customer_price.php' => array('pg_subscription_contact_id'),
 		'includes/fn/tax_exemption.php' => array('pg_contact_tax_exemptions', 'pg_tax_exemptions_of_contacts'),
 		'includes/fn/tax_exemption_order.php' => array('pg_order_certificate_covers_sql'),
 		'includes/fn/user_shown_records.php' => array('pg_user_shown_records'),
@@ -232,7 +229,6 @@ function _contact_since_readers()
 		'includes/workspace/flow_mail_fields_cart.php' => array('ws_flow_mail_cart_row'),
 		'includes/workspace/flow_mail_person.php' => array('ws_flow_mail_person'),
 		'includes/workspace/flow_no_order.php' => array('ws_flow_no_order_scan'),
-		'includes/workspace/flow_quote_person.php' => array('ws_flow_quote_person'),
 		'includes/workspace/flow_record_get.php' => array('ws_step_record_get_read'),
 		'includes/workspace/flow_records_find.php' => array('ws_step_records_find_source'),
 		'includes/workspace/flow_sms_box.php' => array('ws_step_sms_person'),

@@ -26,6 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_alone_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
@@ -72,7 +73,7 @@ define('WS_KEEPER_EVENTS_DAY_MAX', 1000);
  */
 function ws_keeper_may_delete($assistant, $type, $bin_of = null)
 {
-    if (!preg_match('/^(ai|model:[1-9][0-9]*)$/', (string) $assistant)) {
+    if (!ws_keeper_reading('match', '/^(ai|model:[1-9][0-9]*)$/', $assistant, $read)) {
         return false;
     }
 
@@ -241,7 +242,7 @@ function ws_keeper_wake($wake)
     if ($type === 'event') {
         $event = is_string($wake['event'] ?? null) ? $wake['event'] : '';
 
-        return preg_match('/^[a-z][a-z0-9_.]{0,63}$/', $event) ? array('type' => 'event', 'event' => $event, 'status' => ws_scheduled_draft_line($wake['status'] ?? '', 32),
+        return ws_keeper_reading('match', '/^[a-z][a-z0-9_.]{0,63}$/', $event, $read) ? array('type' => 'event', 'event' => $event, 'status' => ws_scheduled_draft_line($wake['status'] ?? '', 32),
             'page_id' => $number('page_id'), 'channel_id' => $number('channel_id')) : null;
     }
 
@@ -277,7 +278,7 @@ function ws_keeper_key($key)
 {
     $key = is_scalar($key) ? (string) $key : '';
 
-    return ((strlen($key) <= WS_KEEPER_KEY_MAX) && preg_match('/^[a-z0-9]+$/D', $key)) ? $key : '';
+    return ((strlen($key) <= WS_KEEPER_KEY_MAX) && ws_keeper_reading('match', '/^[a-z0-9]+$/D', $key, $read)) ? $key : '';
 }
 
 /**
@@ -324,13 +325,14 @@ function ws_keeper_publish_day($value)
 function ws_keeper_publish_day_large($value)
 {
     $value = is_string($value) ? trim($value) : $value;
+    $read = true;
 
     // Digits alone are compared as a whole number, the rest as the float PHP reads.
-    if (is_string($value) && preg_match('/^\+?\d+$/', $value)) {
+    if (is_string($value) && ws_keeper_reading('match', '/^\+?\d+$/', $value, $read)) {
         return filter_var(ltrim($value, '+0') ?: '0', FILTER_VALIDATE_INT) === false;
     }
 
-    return is_numeric($value) && !is_int($value) && ((float) $value >= (float) PHP_INT_MAX);
+    return !$read || (is_numeric($value) && !is_int($value) && ((float) $value >= (float) PHP_INT_MAX));
 }
 
 /**
@@ -356,13 +358,16 @@ function ws_keeper_duty($duty)
 
         return array_slice($out, 0, $max);
     };
+    // How a run reads the web rests on it, so one not read is no duty of words.
+    ws_keeper_reading('match', '/\s+/u', is_scalar($duty['ready'] ?? '') ? ($duty['ready'] ?? '') : '', $read);
+    $ready = ws_keeper_reading('replace', '/[^a-z0-9_]/', ws_scheduled_draft_line($duty['ready'] ?? '', 32), $read, '');
     $out = array(
         'key'     => ws_keeper_key($duty['key'] ?? ''),
-        'ready'   => preg_replace('/[^a-z0-9_]/', '', ws_scheduled_draft_line($duty['ready'] ?? '', 32)),
+        'ready'   => $ready,
         'text'    => ws_scheduled_draft_text($duty['text'] ?? '', WS_KEEPER_DUTY_TEXT_MAX),
         'name'    => ws_scheduled_draft_line($duty['name'] ?? '', 80),
         'does'    => ws_scheduled_draft_line($duty['does'] ?? '', 500),
-        'can'     => (($duty['can'] ?? null) === true),
+        'can'     => $read && (($duty['can'] ?? null) === true),
         'cannot'  => $list('cannot', WS_KEEPER_CANNOT_MAX, 200),
         'notes'   => array(),
         'wakes'   => array(),
@@ -667,18 +672,19 @@ function ws_keeper_duty_box($duty, $types = null)
  * Do these words stand in the duty's text, whole words, whatever their case
  * and spacing? Pure.
  *
- * @param mixed  $words
- * @param string $text
+ * @param mixed     $words
+ * @param string    $text
+ * @param bool|null $read ws_keeper_reading(): false where they may stand there all the same
  * @return bool
  */
-function ws_keeper_words_stand($words, $text)
+function ws_keeper_words_stand($words, $text, &$read = null)
 {
-    $fold = function ($value) {
-        return trim(mb_strtolower((string) preg_replace('/\s+/u', ' ', (string) $value)));
+    $fold = function ($value) use (&$read) {
+        return trim(mb_strtolower(ws_keeper_reading('replace', '/\s+/u', $value, $read, ' ')));
     };
     $words = is_string($words) ? $fold($words) : '';
 
-    return (mb_strlen($words) >= 3) && (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($words, '/') . '(?![\p{L}\p{N}])/u', $fold($text)) === 1);
+    return (mb_strlen($words) >= 3) && ws_keeper_reading('match', '/(?<![\p{L}\p{N}])' . preg_quote($words, '/') . '(?![\p{L}\p{N}])/u', $fold($text), $read) && $read;
 }
 
 /**
@@ -794,18 +800,21 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
         $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists, (string) ($duty['ready'] ?? ''));
         $checked = array('key' => $duty['key'] ?? '', 'text' => $duty['text'] ?? '', 'ready' => $duty['ready'] ?? '') + $checked;
         $checked = $follows ? ws_keeper_news_duty($checked, $duty['sources'] ?? array(), $duty['pictures'] ?? array()) : $checked;
-        // Each address read costs a call more than the assistant reckoned with,
-        // and so do the site's articles of another hand (site_keeper_articles_read.php).
+        // Each address read costs a call more than the assistant reckoned with
+        // and the questions of its check (site_keeper_news_check.php); the site's
+        // articles of another hand cost a call too (site_keeper_articles_read.php).
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_check.php');
 
         if (!empty($checked['web']) && ws_keeper_duty_reads_apart($checked)) {
-            $checked['tokens_run'] = (int) $checked['tokens_run'] + (count($checked['web']) + (empty($checked['after_web']) ? 0 : 1)) * WS_KEEPER_SOURCE_TOKENS;
+            $checked['tokens_run'] = (int) $checked['tokens_run'] + (count($checked['web']) + (empty($checked['after_web']) ? 0 : 1)) * WS_KEEPER_SOURCE_TOKENS
+                + count($checked['web']) * ws_keeper_news_check_questions() * WS_KEEPER_RESEARCH_CHECK_COST;
         }
 
-        // So does each page its research may read (site_keeper_research_run.php).
+        // So does each page its research may read (site_keeper_research_run.php), and the check of its sentences.
         if (($assistant === 'ai') && !empty($checked['web_search']) && ws_keeper_duty_reads_apart($checked)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research.php');
-            $checked['tokens_run'] = (int) $checked['tokens_run'] + WS_KEEPER_RESEARCH_PAGES * WS_KEEPER_SOURCE_TOKENS;
+            $checked['tokens_run'] = (int) $checked['tokens_run'] + WS_KEEPER_RESEARCH_PAGES * (WS_KEEPER_SOURCE_TOKENS + WS_KEEPER_RESEARCH_CHECK_COST);
         }
 
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);

@@ -24,7 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * Gives the order its contact, from the billing address the order has, by the
  * steps of the express order: the buyer's own, which is only filled where it
- * names nobody, or a guest's new one. Marketing is written only as answered.
+ * names nobody, or a guest's new one. Of marketing the contact takes only an
+ * answer.
  *
  * @param int       $order_id
  * @param int       $user_id     the signed-in buyer, 0 for a guest
@@ -57,8 +58,15 @@ function pg_order_placing_contact($order_id, $user_id, $contact_id, $opt_in)
     $form->assign_field_value('opt_in_displayed', ($opt_in === null) ? 'false' : 'true');
     $form->assign_field_value('opt_in', $opt_in ? '1' : '');
 
-    // The order says yes unless it is told otherwise, and nobody was asked.
-    db_q('UPDATE orders SET opt_in = ? WHERE id = ?', array($opt_in ? '1' : '0', (string) $order_id)) or output_error('Query failed.');
+    // The order says yes unless it is told otherwise. Where nobody was asked it
+    // says what a checkout without the box does: yes for a buyer who is
+    // subscribed already.
+    if ($opt_in === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_opt_in.php');
+        pg_order_opt_in_unasked_write($order_id, (int) $contact_id);
+    } else {
+        db_q('UPDATE orders SET opt_in = ? WHERE id = ?', array($opt_in ? '1' : '0', (string) $order_id)) or output_error('Query failed.');
+    }
 
     // The website remembers the box of the visit there.
     $had = isset($_SESSION['software']) && is_array($_SESSION['software']) && array_key_exists('update_contact', $_SESSION['software']);

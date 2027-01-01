@@ -28,7 +28,7 @@ description: Steps AG1-AG4 of the plan agent-marks: the marks and their one func
 - The sandbox: three agents of three providers and one unknown name in one channel.
 
 ## AG4: what else?
-- Site Settings, Assistants and agents: each row's picture by the same function (`workspace/workspace-agent-settings.md`). Where `assistants-pane.md` has rebuilt the pane, its one list is the place.
+- Site Settings, Assistants and agents: each row's picture by the same function (`workspace/workspace-agent-settings.md`). Its one list is the place (`ui/settings-assistants-list.md`).
 - The dashboard's Assistant card when it speaks as Claude: Claude's mark at 2rem in place of the gradient circle (`pinegrap-ai-icon.md`, PA2).
 - Close-out by the architect: this plan's three files go; `ui/agent-marks.md` keeps the rule, the function and where a mark is drawn; `pinegrap-ai-icon.md` loses what this plan replaced.
 

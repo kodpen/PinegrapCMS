@@ -47,13 +47,13 @@ function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 function db_value($sql) { return db_values($sql)[0] ?? ''; }
 db('CREATE TABLE orders (id INTEGER, order_number INTEGER, status TEXT, paid_at INTEGER, total INTEGER, gift_card_short INTEGER, erp_invoice_id INTEGER, return_paid INTEGER DEFAULT 0, follows_kind TEXT DEFAULT "", follows_order_id INTEGER DEFAULT 0)');
-db('CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, direction TEXT DEFAULT "sales", doc_type TEXT DEFAULT "invoice", status TEXT DEFAULT "issued", full_number TEXT, grand_total INTEGER, paid_total INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0)');
-db('CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER, line_no INTEGER)');
+db('CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, direction TEXT DEFAULT "sales", doc_type TEXT DEFAULT "invoice", status TEXT DEFAULT "issued", full_number TEXT, grand_total INTEGER, paid_total INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, created_at INTEGER DEFAULT 0)');
+db('CREATE TABLE erp_invoice_items (invoice_id INTEGER, order_id INTEGER, line_no INTEGER, line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_amount INTEGER DEFAULT 0)');
 db('CREATE TABLE erp_settlements (id INTEGER, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER, reverses_id INTEGER DEFAULT 0)');
 db('CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT)');
 foreach (array(1 => 12000, 2 => 24000, 3 => 41000, 4 => 5000) as $id => $total) {
 	db("INSERT INTO orders (id, order_number, status, paid_at, total, gift_card_short, erp_invoice_id) VALUES ($id, 100$id, 'complete', 0, $total, 0, " . (($id === 4) ? 6 : 5) . ')');
-	db("INSERT INTO erp_invoice_items VALUES (" . (($id === 4) ? 6 : 5) . ", $id, $id)");
+	db("INSERT INTO erp_invoice_items (invoice_id, order_id, line_no) VALUES (" . (($id === 4) ? 6 : 5) . ", $id, $id)");
 }
 db("INSERT INTO erp_invoices (id, order_id, full_number, grand_total) VALUES (5, 0, 'PGF5', 77000), (6, 4, 'PGF6', 5000)");
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
@@ -168,10 +168,42 @@ function test_erp_shared_invoice_money_a_part_belongs_to_no_order()
 		$out[] = $read();
 		receipt(5, 57000);
 		$out[] = $read();
-		db("INSERT INTO erp_invoices (id, order_id, doc_type, grand_total, parent_invoice_id) VALUES (7, 2, \'return\', 9000, 5)");
+		db("INSERT INTO erp_invoices (id, order_id, doc_type, grand_total, parent_invoice_id) VALUES (7, 4, \'return\', 900, 6)");
 		$out[] = array_map("pg_order_erp_returned", array(1, 2, 3, 4));',
-		array(array(0, 0, 0, 0), array(0, 0, 0, 2000), array(12000, 24000, 41000, 2000), array(0, 9000, 0, 0)),
-		'each its own total once the invoice is paid; a return is its own order\'s');
+		array(array(0, 0, 0, 0), array(0, 0, 0, 2000), array(12000, 24000, 41000, 2000), array(0, 0, 0, 900)),
+		'each its own total once the invoice is paid; the return of an order\'s own invoice is its own');
+}
+
+// A return of the shared invoice holds 0 on its header, as the writer leaves
+// it: its lines name the orders. Order 2 gives goods back before the payment,
+// orders 1 and 3 after it.
+function test_erp_shared_invoice_money_what_went_back_is_the_orders_own()
+{
+	erp_shared_invoice_money_test_check('
+		$back = function ($id, $at, $lines) {
+			$total = 0;
+			foreach ($lines as $n => $line) {
+				db("INSERT INTO erp_invoice_items VALUES ($id, $line[0], $n, $line[1], $line[2], $line[3], 0)");
+				$total += $line[1] - $line[2] + $line[3];
+			}
+			db("INSERT INTO erp_invoices (id, order_id, doc_type, grand_total, parent_invoice_id, created_at) VALUES ($id, 0, \'return\', $total, 5, $at)");
+		};
+		$read = function ($of) { return array_map($of, array(1, 2, 3)); };
+		$back(7, 900, array(array(2, 8000, 500, 1500)));
+		$out = array($read("pg_order_erp_returned"));
+		receipt(5, 68000);
+		db("UPDATE erp_invoices SET status = \'paid\' WHERE id = 5");
+		db("UPDATE orders SET paid_at = 1000 WHERE erp_invoice_id = 5");
+		$out[] = $read("pg_order_erp_received");
+		$back(8, 1100, array(array(1, 12000, 0, 0), array(3, 1000, 0, 200)));
+		$out[] = $read("pg_order_erp_returned");
+		$out[] = $read("pg_order_erp_received");
+		db("UPDATE erp_invoices SET status = \'cancelled\' WHERE id = 8");
+		$out[] = $read("pg_order_erp_returned");
+		db("UPDATE orders SET paid_at = 0 WHERE id = 2");
+		$out[] = $read("pg_order_erp_received");',
+		array(array(0, 9000, 0), array(12000, 15000, 41000), array(12000, 9000, 1200), array(12000, 15000, 41000), array(0, 9000, 0), array(12000, 15000, 41000)),
+		'the parts come to the receipt of 680.00; what goes back once it is paid had been paid for');
 }
 
 function test_erp_shared_invoice_money_finds_an_invoice_by_one_of_its_orders()
@@ -355,4 +387,57 @@ $out = array($sums(false), $sums(true));
 $all[] = array("id" => 9, "amount" => 500, "amount_base" => 500); $own = 0;
 $out[] = array_merge(array(0), $sums(true));
 echo json_encode($out);')), true), 'an invoice of one order, one of several, and before that one is paid');
+}
+
+// My Invoices of the customer: the real list over the real orders, with the
+// open amount and the days of the aging rows the staff's reminders read too.
+function test_erp_shared_invoice_money_my_invoices_asks_what_the_reminders_ask()
+{
+	erp_shared_invoice_money_test_check(<<<'PHP'
+foreach (array('account_id INTEGER DEFAULT 11', 'issue_date TEXT DEFAULT "2026-01-05"', 'due_date TEXT DEFAULT "2026-01-20"', 'currency TEXT DEFAULT "USD"', 'grand_total_base INTEGER') as $column) {
+	db('ALTER TABLE erp_invoices ADD COLUMN ' . $column);
+}
+db('ALTER TABLE orders ADD COLUMN order_date INTEGER DEFAULT 0');
+db('ALTER TABLE orders ADD COLUMN type TEXT DEFAULT ""');
+db('ALTER TABLE orders ADD COLUMN po_number TEXT DEFAULT ""');
+db("INSERT INTO erp_invoices (id, order_id, full_number, grand_total) VALUES (8, 0, 'TYPED', 900), (9, 0, 'LATER', 77000)");
+db("UPDATE erp_invoices SET grand_total_base = grand_total * 2");
+db("UPDATE erp_invoices SET issue_date = '2999-01-01' WHERE id = 9");
+db("INSERT INTO erp_invoice_items (invoice_id, order_id, line_no) VALUES (8, 0, 1), (9, 1, 1), (9, 2, 2), (9, 3, 3)");
+function erp_aging_due_sql($alias) { return $alias . '.due_date'; }
+function erp_aging_invoices($direction, $day, $filters = array()) {
+	$rows = db_items("SELECT *, grand_total - paid_total AS open, (grand_total - paid_total) * 2 AS open_base FROM erp_invoices WHERE issue_date < '2999' AND doc_type = 'invoice' AND paid_total < grand_total ORDER BY id");
+	return array_map(function ($row) { return $row + array('days' => $GLOBALS['days']); }, $rows);
+}
+function erp_invoice_returned_total($id) { return 0; }
+function erp_opening_lines_joined($rows, $today, $accounts) { return $rows; }
+pg_test_stand_in_files(array('/includes/fn/erp_opening_lines.php'));
+require_once $pg_dir . '/includes/fn/order_return_paid.php';
+require_once $pg_dir . '/includes/erp/notify.php';
+require_once $pg_dir . '/includes/erp/storefront.php';
+$days = 12;
+$list = function () {
+	$seen = array();
+	foreach (erp_storefront_documents(11) as $row) { $seen[$row['id']] = array($row['open'], $row['open_base'], $row['days'], $row['state']); }
+	$aged = erp_aging_invoices('sales', '');
+	$staff = array_column(erp_overdue_unpaid_documents($aged, erp_overdue_orders($aged)), 'open', 'id');
+	return array($seen[5], (int) ($staff[5] ?? 0) === $seen[5][0], $seen[6], $seen[8], $seen[9][0], count($seen));
+};
+$out = array($list());
+db('UPDATE orders SET paid_at = 1000 WHERE id = 2');
+$out[] = $list();
+$days = 0;
+$out[] = $list();
+receipt(5, 30000);
+$out[] = $list();
+db('UPDATE orders SET paid_at = 1000 WHERE id IN (1, 3)');
+$out[] = $list();
+PHP
+, array(
+		array(array(77000, 154000, 12, 'overdue'), true, array(5000, 10000, 12, 'overdue'), array(900, 1800, 12, 'overdue'), 77000, 4),
+		array(array(53000, 106000, 12, 'overdue'), true, array(5000, 10000, 12, 'overdue'), array(900, 1800, 12, 'overdue'), 53000, 4),
+		array(array(53000, 106000, 0, 'open'), true, array(5000, 10000, 0, 'open'), array(900, 1800, 0, 'open'), 53000, 4),
+		array(array(47000, 94000, 0, 'partial'), true, array(5000, 10000, 0, 'open'), array(900, 1800, 0, 'open'), 53000, 4),
+		array(array(0, 0, 0, 'paid'), true, array(5000, 10000, 0, 'open'), array(900, 1800, 0, 'open'), 0, 4),
+	), 'one of three paid through a service, a receipt beside it, all of them paid; an invoice of one order and a typed one as they were');
 }

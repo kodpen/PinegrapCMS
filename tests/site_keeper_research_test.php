@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_brief_apart.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research.php');
+require_once(__DIR__ . '/helpers/stopped_patterns.php');
 
 function site_keeper_research_page($body, $type = 'text/html; charset=utf-8')
 {
@@ -130,7 +131,7 @@ function test_site_keeper_research_the_sheet_holds_checked_facts_alone()
 	), $seen);
 
 	pg_assert_same('done', $ran['ended']);
-	pg_assert_same(array(array('url' => SITE_KEEPER_RESEARCH_A, 'time' => '2026-12-20', 'read' => '2026-12-31', 'fact' => 'The harbour opens at 8.', 'quote' => 'The harbour opens at 8 in the morning.')), $ran['sheet']);
+	pg_assert_same(array(array('url' => SITE_KEEPER_RESEARCH_A, 'time' => '2026-12-20', 'read' => '2026-12-31', 'fact' => 'The harbour opens at 8.', 'quote' => 'The harbour opens at 8 in the morning.', 'sentence' => '', 'before' => '')), $ran['sheet']);
 	pg_assert_same(array(array('query' => 'harbour hours PASS QUERY')), $seen['searched'], 'the search is sent the words alone');
 
 	foreach (array('PASS', 'READER TITLE', 'SNIPPET') as $words) {
@@ -374,7 +375,7 @@ function test_site_keeper_research_a_long_sheet_is_kept_within_its_room()
 	}), $seen);
 
 	pg_assert_same(WS_KEEPER_SOURCE_RUN, WS_KEEPER_RESEARCH_SHEET);
-	pg_assert_true(ws_keeper_facts_size($ran['sheet']) <= WS_KEEPER_RESEARCH_SHEET);
+	pg_assert_true(ws_keeper_facts_size(ws_keeper_sentence_less($ran['sheet'])) <= WS_KEEPER_RESEARCH_SHEET, 'as the writer is told it');
 	pg_assert_same(array_keys($found), array_values(array_unique(array_column($ran['sheet'], 'url'))), 'every page read has its part of it');
 }
 
@@ -420,15 +421,16 @@ function test_site_keeper_research_what_was_not_read_to_its_end_is_unread()
 	$ran = $run(SITE_KEEPER_RESEARCH_BODY, array('ok' => true, 'text' => '{"items":[]}', 'cut' => false));
 	pg_assert_same(array('read', 0), array($ran['pages'][0]['state'], $ran['pages'][0]['facts']), 'read whole and nothing proved is another matter');
 
-	// A pattern that gives up in the middle of the text.
-	$jit = ini_set('pcre.jit', '0');
-	$limit = ini_set('pcre.backtrack_limit', '1');
-	$whole = ws_keeper_research_whole(str_repeat("The harbour  opens at 8.\n", 50));
-	ini_set('pcre.backtrack_limit', (string) $limit);
-	ini_set('pcre.jit', (string) $jit);
-	pg_assert_false($whole, 'the text was not read to its end');
-	pg_assert_true(ws_keeper_research_whole("The harbour  opens at 8.\n"));
-	pg_assert_false(ws_keeper_research_whole("not \xC3 UTF-8"));
+	// A pattern that gives up in the middle of the text, and a broken letter.
+	$text = str_repeat("The harbour  opens at 8.\n", 50);
+	$whole = function ($text) {
+		return ws_keeper_source_whole(ws_keeper_source_parts($text, SITE_KEEPER_RESEARCH_A, array()));
+	};
+	pg_assert_same(true, $whole($text));
+	pg_assert_same(false, pg_test_patterns_stopped(function () use ($whole, $text) {
+		return $whole($text);
+	}, 1), 'the text was not read to its end');
+	pg_assert_same(false, $whole("not \xC3 UTF-8"));
 }
 
 function test_site_keeper_research_the_pages_own_day()

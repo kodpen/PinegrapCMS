@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+
 function test_product_attribute_title()
 {
 	pg_assert_same('Colour', pg_product_attribute_title('Colour', 'color'), 'a label is the title');

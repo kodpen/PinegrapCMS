@@ -16629,7 +16629,14 @@ function pg_order_restore_refused($order_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
-    return pg_order_return_paid_spent($order_id);
+    if (pg_order_return_paid_spent($order_id)) {
+        return true;
+    }
+
+    // Paid back from the ERP's card of the order, which writes nothing on it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_erp.php');
+
+    return is_array($row) && pg_order_restore_erp_paid_back($order_id);
 }
 
 // Why pg_order_restore_refused() refuses order $order_id, plain text.
@@ -16670,11 +16677,14 @@ function pg_order_restore_refunded_message()
 // a cancellation under way ends first; when the lock cannot be had $refusal is
 // 'busy', nothing is written, and the caller answers with
 // pg_order_cancel_busy_message(). The caller records the audit row and
-// announces the status change.
-function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal = null)
+// announces the status change. $found is what the restore met, for
+// pg_order_restore_sentences(): the event places and the pre-order limit as
+// they stood before it, and what the stock gave.
+function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal = null, &$found = null)
 {
     $order_id = (int) $order_id;
     $refusal  = '';
+    $found    = array();
     $locked   = pg_order_cancel_lock($order_id);
     $decision = pg_order_restore_decision($locked, $locked ? db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'") : null);
 
@@ -16684,7 +16694,7 @@ function pg_order_restore_cancelled($order_id, $status = 'complete', &$refusal =
     }
 
     try {
-        return ($decision === 'restore') && pg_order_restore_cancelled_locked($order_id, $status, $refusal);
+        return ($decision === 'restore') && pg_order_restore_cancelled_locked($order_id, $status, $refusal, $found);
     } finally {
         pg_order_cancel_unlock($order_id);
     }
@@ -16704,7 +16714,7 @@ function pg_order_restore_decision($locked, $status)
 
 // The restore itself, the order's cancel lock held. Only
 // pg_order_restore_cancelled() calls it.
-function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$refusal = null)
+function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$refusal = null, &$found = null)
 {
     $order_id = (int) $order_id;
     $status   = ($status === 'exported') ? 'exported' : 'complete';
@@ -16738,9 +16748,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
         return false;
     }
 
-    // Read before the order's own units count as sold again.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
-    $preorder_over = pg_preorder_restore_over_text($order_id);
+    // Read before the order's own units and places count as sold again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_said.php');
+    $found = pg_order_restore_preview($order_id);
+    $preorder_over = $found['preorder_over'];
 
     // One statement, guarded by the status: a cancel landing between a status
     // write and a later clearing lost its date, reason and refund flag.
@@ -16750,6 +16761,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     }
 
     pg_order_restore_gift_cards($order_id, (string) $cancelled_order['order_number'], $cancelled_order['cancelled_at'] ?? 0);
+
+    // An invoice returned in full is no invoice of a sale that stands.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_erp.php');
+    pg_order_restore_erp_free($order_id);
 
     // And sent there again.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
@@ -16802,6 +16817,7 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     // The stock the cancellation put back is taken again, as far as the
     // stock holds (pg_order_stock_take_again(): never more than went back).
     $stock_again = pg_order_stock_take_again($order_id, 'panel');
+    $found['stock'] = $stock_again['products'];
     $stock_line = pg_order_restore_stock_line(pg_order_log_number($cancelled_order), $stock_again['taken'], $stock_again['short'], $stock_again['closed']);
     if ($stock_line !== '') {
         log_activity($stock_line);
@@ -16819,7 +16835,7 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     // The automatic e-mails the cancellation withdrew start again, and the
     // customer it wrote to hears that the order stands.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
-    pg_order_state_mails_restored($order_id, $cancelled_order['cancelled_at'] ?? 0);
+    pg_order_state_mails_restored($order_id, $cancelled_order['cancelled_at'] ?? 0, $found);
 
     log_activity(pg_log_lang(array('string' => 'Restored cancelled order #{var:1} to {var:2}.', 'vars' => array(pg_order_log_number($cancelled_order), pg_order_log_status($status)))));
 
@@ -17702,7 +17718,7 @@ function pg_erp_member_account()
         return $account;
     }
 
-    $row = db_item("SELECT id, kind, status FROM erp_accounts WHERE contact_id = '" . $contact_id . "'" . pg_contact_since_sql('erp_accounts', $contact_id) . " ORDER BY id ASC LIMIT 1");
+    $row = db_item("SELECT id, kind, status FROM erp_accounts WHERE id = '" . pg_contact_account_id($contact_id) . "'");
 
     if (is_array($row)) {
         $account = array('id' => (int) $row['id'], 'kind' => (string) $row['kind'], 'status' => (string) $row['status']);

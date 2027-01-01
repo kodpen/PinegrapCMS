@@ -532,7 +532,9 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
             $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values, $done);
         }
 
-        $warnings = array_merge($warnings, ws_change_notice_lines($done));
+        // What the write has to say, to the person who saves it, by the right
+        // of the record each sentence names (change_said.php).
+        $warnings = array_merge($warnings, ws_change_said_own($viewer, ws_change_notice_lines($done), (array) ($done['kinds'] ?? array())));
 
         $named = ws_change_decision_named($viewer, $row['type'], $check['record'], $channel, array('action' => 'update', 'id' => (int) $id, 'values' => $values));
         $all_named = $all_named && $named;
@@ -578,9 +580,6 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
     if ($decision && $channel && ws_can_post_channel($viewer, $channel)) {
         $body = ws_quick_edit_decision_body($type, $tag, $told);
-        // What goes beside the change is about the record as well; the person
-        // is told it in the drawer.
-        $body .= ($warnings && $all_named) ? "\n" . implode("\n", $warnings) : '';
         $goes_on = $all_named ? ws_off_sale_said($off_sale) : '';
         $body .= ($goes_on !== '') ? "\n" . $goes_on : '';
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'unattended' => true));

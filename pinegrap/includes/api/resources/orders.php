@@ -177,7 +177,7 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// another method or when the service named none.
 		'payment' => array(
 			'method'         => $row['payment_method'],
-			'transaction_id' => $row['transaction_id'],
+			'transaction_id' => pg_payment_unanswered_shown($row['transaction_id']),
 			'paid_with'      => (isset($row['card_type']) && ($row['payment_method'] === 'Credit/Debit Card')) ? (string)$row['card_type'] : '',
 			// The driver that took the payment (stripe, iyzico, ...); '' for a
 			// gateway that is none and for an older order that does not say.
@@ -2875,6 +2875,22 @@ function api_order_returns_parts($parts) {
 
 }
 
+// The lines a rehearsal says a return would be made of, each once: a line of
+// which only kept parts come back is in the checked lines too, with 0. Pure.
+function api_order_returns_asked($checked) {
+
+	$items = array();
+
+	foreach (array_diff_key($checked['lines'], $checked['parts']) as $item_id => $quantity) {
+
+		$items[] = array('order_item_id' => (int)$item_id, 'quantity' => (int)$quantity, 'pieces' => !empty($checked['pieces'][$item_id]) ? $checked['pieces'][$item_id] : null, 'exchange_product_id' => !empty($checked['exchange'][$item_id]) ? (int)$checked['exchange'][$item_id] : null, 'parts' => array());
+
+	}
+
+	return array_merge($items, api_order_returns_parts($checked['parts']));
+
+}
+
 // Answers a refusal of pg_return_create_check() or pg_return_create(), by its
 // code and field rather than by its sentence. $ship_to says how the delivery
 // was chosen: sent (the caller named it), one (the order's only one), several
@@ -3074,17 +3090,10 @@ function api_orders_returns_create($params) {
 	$detail = array(
 		'order_id'   => $id,
 		'ship_to_id' => $ship_to_id,
-		'reason'     => $checked['reason'],
-		'items'      => array()
+		'reason'     => $checked['reason']
 	);
 
-	foreach ($checked['lines'] as $item_id => $quantity) {
-
-		$detail['items'][] = array('order_item_id' => (int)$item_id, 'quantity' => (int)$quantity, 'pieces' => !empty($checked['pieces'][$item_id]) ? $checked['pieces'][$item_id] : null, 'exchange_product_id' => !empty($checked['exchange'][$item_id]) ? (int)$checked['exchange'][$item_id] : null, 'parts' => array());
-
-	}
-
-	$detail['items'] = array_merge($detail['items'], api_order_returns_parts($checked['parts']));
+	$detail['items'] = api_order_returns_asked($checked);
 
 	api_dry_run_stop('created', 'order_return', $detail);
 

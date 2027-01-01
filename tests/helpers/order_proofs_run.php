@@ -88,6 +88,7 @@ require_once(__DIR__ . '/function_text.php');
 ), 'PgOrderProofs');
 
 function e($value) { return str_replace("'", "''", (string) $value); }
+function pg_order_item_preorder_ready() { return true; }
 
 // Asked for with function_exists(), which reads the global name.
 eval('function pg_booking_deposit_ready() { return true; }');
@@ -107,7 +108,7 @@ db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 foreach (array(
 	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_number INT, reference_code TEXT, billing_email_address TEXT DEFAULT 'ada@example.test', billing_first_name TEXT DEFAULT 'Ada', type TEXT DEFAULT 'online', follows_kind TEXT DEFAULT '', last_modified_timestamp INT DEFAULT 0)",
 	"CREATE TABLE products (id INTEGER PRIMARY KEY, proof_required INT)",
-	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, saved_for_later INT DEFAULT 0, proof_required INT DEFAULT 0, quantity INT DEFAULT 1, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0)",
+	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, saved_for_later INT DEFAULT 0, proof_required INT DEFAULT 0, quantity INT DEFAULT 1, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, preorder_date TEXT)",
 	"CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, ship_date TEXT DEFAULT '0000-00-00')",
 	"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT DEFAULT 'created', delivered_at INT DEFAULT 0, source TEXT DEFAULT 'panel')",
 	"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT DEFAULT 'refund', notes TEXT)",
@@ -295,6 +296,10 @@ $stories = array(
 	'refunded in part' => array('online', '2, 0, 0', array('refund 1')),
 	'one sent, one refunded' => array('online', '2, 1, 1', array('refund 1')),
 	'a counter sale returned' => array('local', '2, 0, 0', array('return 2')),
+	'a counter pre-order that waits' => array('local', '2, 0, 1', array('preorder')),
+	'a counter pre-order handed over in part' => array('local', '2, 1, 1', array('preorder')),
+	'a counter pre-order handed over' => array('local', '2, 2, 1', array('preorder')),
+	'a counter pre-order, one handed over, one refunded' => array('local', '2, 1, 1', array('preorder', 'refund 1')),
 	'a deposit of a booking ahead' => array('online', '1, 0, 0', array('booking confirmed ahead')),
 	'a deposit of a request ahead' => array('online', '1, 0, 0', array('booking requested ahead')),
 	'a deposit of a booking that is over' => array('online', '1, 0, 0', array('booking confirmed over')),
@@ -313,6 +318,8 @@ foreach ($stories as $word => $told) {
 
 		if ($part[0] === 'dated') {
 			$more[] = $dated($story_id);
+		} elseif ($part[0] === 'preorder') {
+			$more[] = "UPDATE order_items SET preorder_date = '2026-12-01' WHERE id = " . $story_id . "1";
 		} elseif ($part[0] === 'refund') {
 			$more[] = "INSERT INTO order_refunds (order_id, notes) VALUES (" . $story_id . ", 'lines:" . $story_id . "1=" . $part[1] . "')";
 		} elseif ($part[0] === 'booking') {

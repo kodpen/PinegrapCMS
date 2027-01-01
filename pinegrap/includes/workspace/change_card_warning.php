@@ -55,6 +55,26 @@ function ws_change_card_sees($viewer, $type, $right, $row)
 }
 
 /**
+ * Whether a warning may name a record of another kind than the change's, for
+ * this reader: by the right that reads what an applied change says
+ * (ws_change_said_held()), and to nobody where others read the text too
+ * (ws_change_card_warns_viewer()). Without it the warning says what will
+ * happen and names nothing.
+ *
+ * @param array  $viewer
+ * @param string $kind a tag of ws_record_kinds() or a kind of
+ *                     ws_change_types()
+ * @param int    $id
+ * @return bool
+ */
+function ws_change_warning_names($viewer, $kind, $id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+
+    return empty($viewer['read_by_others']) && ws_change_said_held($viewer, $kind, (int) $id, ws_change_reader_scopes());
+}
+
+/**
  * The warning on the card of one change, for this reader.
  *
  * @param array   $viewer
@@ -101,10 +121,10 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
 
     if ($sees && $cancels) {
         $warning = trim(lang('Cancelling tries to refund the payment and e-mails the customer.')
-            . ($pending ? ' ' . trim(ws_order_restock_warning((int) $row['record_id'], $values) . ' ' . ws_order_booking_warning($viewer, (int) $row['record_id'])) : ''));
+            . ($pending ? ' ' . trim(ws_order_restock_warning((int) $row['record_id'], $values) . ' ' . ws_order_booking_warning($viewer, (int) $row['record_id'], $values)) : ''));
     } elseif ($sees && $pending && ($type === 'booking') && ($warning === '')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
-        $warning = ws_booking_chain_warning($action, (int) $row['record_id'], $values);
+        $warning = ws_booking_chain_warning($action, (int) $row['record_id'], $values, $viewer);
     } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
         $warning = ws_order_ship_mail_warning((int) $row['record_id']);
     } elseif ($sees && $pending && ws_order_document_is($type, $action)) {
@@ -205,8 +225,24 @@ function ws_change_card_warns_row($request, $row)
 }
 
 /**
+ * The reader a tool's answer is written for: the person who asked, marked
+ * where others read the answer with them.
+ *
+ * @param array $request ws_ai_requests row
+ * @param array $viewer  the person who asked
+ * @return array
+ */
+function ws_change_card_warns_viewer($request, $viewer)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+
+    return ws_change_told_to_others($request) ? array('read_by_others' => true) + (array) $viewer : (array) $viewer;
+}
+
+/**
  * What the cards of these changes warn of, each once, as the person who
- * asked reads them.
+ * asked reads them; a record of another kind is not named where others read
+ * the answer.
  *
  * @param array   $request ws_ai_requests row
  * @param array[] $rows    of ws_changes_input()
@@ -219,6 +255,7 @@ function ws_change_card_warns($request, $rows, $viewer)
 
     $types = ws_change_types();
     $says = array();
+    $viewer = ws_change_card_warns_viewer($request, $viewer);
 
     foreach ((array) $rows as $row) {
         $type = (string) ($row['type'] ?? '');

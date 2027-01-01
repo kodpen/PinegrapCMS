@@ -36,19 +36,17 @@ function test_preorder_restore_notice()
 
 function test_preorder_restore_button_asks()
 {
-	pg_assert_contains('pre-order limit: Harbour last map × 1.', pg_order_view_restore_button('cancelled', 0, false, 0, 'Harbour last map × 1'));
+	pg_assert_contains('pre-order limit: Harbour last map × 1.', pg_order_view_restore_button('cancelled', false, array(array('text' => pg_preorder_restore_notice('Harbour last map × 1')))));
 	pg_assert_same(false, strpos(pg_order_view_restore_button('cancelled'), 'pre-order limit'), 'nothing goes over');
 }
 
-// The order screen, the Workspace and, for every door, the Site Log.
+// The order screen and the Workspace (includes/fn/order_restore_said.php) and,
+// for every door, the Site Log.
 function test_preorder_restore_doors_say_it()
 {
-	foreach (array('/view_order.php', '/includes/workspace/changes.php', '/includes/fn/ecommerce.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
-		$asked = strpos($source, "= pg_preorder_restore_over_text(");
-		pg_assert_same(true, $asked !== false, $file . ' reads it');
-	}
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_said.php');
+	pg_assert_contains('=> pg_preorder_restore_over_text($order_id)', $source, 'the one list reads it');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
-	pg_assert_same(true, strpos($source, 'pg_preorder_restore_over_text($order_id)') < strpos($source, 'db(pg_order_restore_sql($order_id'), 'read before its own units count as sold');
+	pg_assert_same(true, strpos($source, '$found = pg_order_restore_preview($order_id)') < strpos($source, 'db(pg_order_restore_sql($order_id'), 'read before its own units count as sold');
 }

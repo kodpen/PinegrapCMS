@@ -868,6 +868,11 @@
         form.appendChild(el('div', 'small fg-secondary mb-1', t('wa_reply_to', data.name ? data.name + ' (' + data.to + ')' : data.to)));
         form.appendChild(el('div', 'small fg-secondary mb-3', data.window));
 
+        // The number may be somebody else's now; the answer can still go.
+        if (data.number_left) {
+            form.appendChild(el('p', 'small mb-3', data.number_left));
+        }
+
         if (open) {
             post = whatsappText(form, data, view, h, sms, conversation);
         } else if (templates.length) {

@@ -5289,6 +5289,34 @@
         }), count: count };
     }
 
+    // An open row's boxes over a language's texts read again (the picture was
+    // saved, a language drawn): the texts there are now, in their order. A
+    // box with typed words keeps them, what it was drawn with and its
+    // message; one of a text that is gone goes. Pure.
+    function languageTextsFresh(boxes, texts) {
+        var by = {};
+
+        (boxes || []).forEach(function (box) { by[box.string] = box; });
+
+        return languageTextBoxes(texts).map(function (box) {
+            var old = by[box.string];
+
+            if (!old || (!languageTextsChanged([old]).length && (old.drawn !== box.drawn))) {
+                return box;
+            }
+
+            return Object.assign({}, old, { source: box.source, nodes: box.nodes });
+        });
+    }
+
+    // Whether two lists of boxes are of the same texts in the same layers,
+    // in one order: the lines drawn for one do for the other. Pure.
+    function languageTextsAlike(a, b) {
+        return (a.length === b.length) && a.every(function (box, i) {
+            return (box.string === b[i].string) && (box.nodes.join('\n') === b[i].nodes.join('\n'));
+        });
+    }
+
     // The list with one language's row replaced by a newer one. Pure.
     function languageRowPut(list, row) {
         return (list || []).map(function (lang) {
@@ -5386,7 +5414,7 @@
         languageCorrectedPut: languageCorrectedPut, languagePast: languagePast, languageCorrectionAt: languageCorrectionAt, languageView: languageView,
         languageViewSettle: languageViewSettle, languageViewCorrections: languageViewCorrections,
         languageRowPlan: languageRowPlan, languageRowStatus: languageRowStatus, languagesWaiting: languagesWaiting,
-        languageTextNames: languageTextNames, languageTextBoxes: languageTextBoxes, languageTextsChanged: languageTextsChanged, languageTextsTaken: languageTextsTaken,
+        languageTextNames: languageTextNames, languageTextBoxes: languageTextBoxes, languageTextsChanged: languageTextsChanged, languageTextsTaken: languageTextsTaken, languageTextsFresh: languageTextsFresh, languageTextsAlike: languageTextsAlike,
         languageRowPut: languageRowPut, languageTextsButton: languageTextsButton, languageTextsSaid: languageTextsSaid,
         BOARD_PRESETS: BOARD_PRESETS, BOARD_BACKGROUNDS: BOARD_BACKGROUNDS, boardSide: boardSide, boardPreset: boardPreset, blankStart: blankStart,
         boardDrag: boardDrag, boardAnchored: boardAnchored, boardAround: boardAround, applyBoard: applyBoard,

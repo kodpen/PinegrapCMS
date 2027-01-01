@@ -31,7 +31,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
  */
 function ws_site_keeper_duty_node($key)
 {
-    return preg_match('/\A[a-z0-9]{1,30}\z/', (string) $key) ? 'd_' . $key : '';
+    $length = strlen((string) $key);
+
+    return (($length >= 1) && ($length <= 30) && (strspn((string) $key, 'abcdefghijklmnopqrstuvwxyz0123456789') === $length)) ? 'd_' . $key : '';
 }
 
 /**
@@ -43,8 +45,10 @@ function ws_site_keeper_duty_node($key)
 function ws_site_keeper_duty_of($graph)
 {
     foreach ((array) ($graph['nodes'] ?? array()) as $node) {
-        if (((string) $node['kind'] === 'assist') && preg_match('/\Ad_([a-z0-9]{1,30})\z/', (string) $node['id'], $found)) {
-            return $found[1];
+        $key = (strncmp((string) ($node['id'] ?? ''), 'd_', 2) === 0) ? (string) substr((string) $node['id'], 2) : '';
+
+        if (((string) $node['kind'] === 'assist') && (ws_site_keeper_duty_node($key) !== '')) {
+            return $key;
         }
     }
 

@@ -9,6 +9,7 @@ description: How the queue's outcome reaches a Workspace mail (ws_mail_send_outc
   - `failed`/`suppressed` only for the current attempt: the row the item names, or while `queued` the row queued after the one it named. That closes the race of a row finished before its id is written; an older row retried on the Mail queue screen leaves the item alone.
   - The same outcome twice changes nothing; the UPDATE is guarded by the state and row it read.
 - Failed: `send_error` (the queue's reason), inbox `mail_unsent` to the writer; the card is touched so open screens redraw.
+- Sent, but not to everybody: `mail-refused-recipient.md`.
 
 ## Why these rules?
 - The queue may send a row and call the handler before `ws_mail_send_dispatch()` writes the row's id on the item (`pg_mail_enqueue()` writes `send_after = 0`), so the reference carries the row the item named before (`<item>:<previous row>`).
@@ -19,6 +20,7 @@ description: How the queue's outcome reaches a Workspace mail (ws_mail_send_outc
 - A file of its messages that cannot be read now (`ws_mail_send_files()`: Files row deleted, object store silent): `email()` would skip it and the mail leave without it (#12706). Reason "The file … could not be read, so the e-mail was not sent.", Send again.
 
 ## Who may press Send again?
+- Those who have the mail from the attempt before (a colleague in Cc while the customer's address was refused) are passed by: `core/mail-one-bad-recipient.md`.
 - Action `ws_mail_resend`: anyone who may send from the item's channel (`ws_mail_can_answer()`, team only), the same rule as sending; the conversation is the channel's. Hourly limit and the bounce list again. One press counts: `failed` → `queued` only where the row still reads failed. Refused while the box is switched off.
 
 ## And a mail whose queue row is gone?

@@ -41,6 +41,10 @@ define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 function pg_refund_attempt_open($id) { return null; }
 function pg_order_refund_waits($status) { return $status === 'manual_required'; }
 function pg_order_cancel_refund_owed($order) { return array('payment' => $order['total'] - $order['refunded_amount'], 'gift_card' => 0); }
+function pg_order_cancel_row($id) { return db_item("SELECT * FROM orders WHERE id = " . (int) $id); }
+function pg_order_cancel_settle($order, $unread, $refund, $elsewhere) { return array('action' => 'manual', 'asks' => false, 'attempt' => null); }
+function pg_credit_refund_cancel_owed($order, $owed) { return $owed + array('sent' => 0); }
+function pg_order_cancel_effects($facts) { return array(array('key' => 'payment', 'text' => 'Give it back by hand.')); }
 function pg_payment_provider_name($order) { return ''; }
 function pg_order_refund_way(array $order) { return empty($order['booking_deposit']) ? (string) ($order['payment_method'] ?? '') : ''; }
 function pg_order_refund_instruction($method, $provider) { return 'NOT refunded.'; }
@@ -110,7 +114,7 @@ return array($before, $press, $half, $talk());');
 	pg_assert_same(array(true, true, ''), array($card['chain']['can_apply'], $card['chain']['can_leave'], $card['why']));
 	pg_assert_same(array('Cancel the order', 'Cancel the invoice'), array_column($card['chain']['steps'], 'title'), 'in the words of the screen');
 	pg_assert_same(array('Cannot be undone', 'E-mails the customer'), array_column($card['chain']['steps'][0]['marks'], 'text'), 'a cancellation refunds, so nothing brings it back');
-	pg_assert_same(array('TRY 3000'), array_column($card['chain']['money'], 'amount'), 'what is left of the payment is asked for first');
+	pg_assert_same(array(array('position' => 1, 'amount' => 'TRY 3000', 'where' => 'Give it back by hand.', 'with' => 0, 'instead' => 0)), $card['chain']['money'], 'what is left of the payment is asked for first');
 	pg_assert_same(array('ok', 'waiting', 1), $press);
 	pg_assert_same(array('pending', 'done', 'waiting'), array_merge(array($half[0]['status']), array_column($half[0]['chain']['steps'], 'state')));
 	pg_assert_same(array('applied', 'Applied · 2 steps · TRY 3000 to give back by hand · now'), array($after[0]['status'], $after[0]['line']));
@@ -393,6 +397,34 @@ JS
 	pg_assert_contains('Something went wrong. Please try again.', $out['error']);
 }
 
+// Two steps about the same money name it once, and leaving one of them out
+// brings the other's own line back.
+function test_assistant_chain_card_names_the_same_money_once()
+{
+	$line = function ($position, $amount, $where, $with = 0, $instead = 0) {
+		return array('position' => $position, 'amount' => $amount, 'where' => $where, 'with' => $with, 'instead' => $instead);
+	};
+	$out = assistant_chain_card_test_page(array(
+		pg_test_chain_card(array('money' => array($line(1, '50.00', 'to the card'), $line(2, '71.00', 'by hand', 1), $line(2, '121.00', 'by hand', 0, 1), $line(2, '', 'A sentence alone.')))),
+	), <<<'JS'
+var node = window.pgAssistantChain.card(cards[0], given);
+yes = false;
+press(node, "Apply 2 steps");
+await settle();
+set(ticks(node)[0], false);
+press(node, "Apply 1 step");
+await settle();
+out.asked = asked.map(function (one) { return one.message; });
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('1. 50.00 – to the card 2. 71.00 – by hand 2. A sentence alone.', '2. 121.00 – by hand 2. A sentence alone.'), $out['asked']);
+}
+
 function test_assistant_chain_card_dismiss_and_the_other_member()
 {
 	$out = assistant_chain_card_test_page(array(
@@ -471,6 +503,64 @@ JS
 	pg_assert_same(array(1, 1), $out['stopped']);
 	pg_assert_same(1, $out['later']);
 	pg_assert_same(1, $out['over']);
+}
+
+// What applying a step said stands under it, once, also on a page opened
+// later, and gives way to what undoing it did.
+function test_assistant_chain_card_keeps_what_its_steps_said()
+{
+	$first = array('state' => 'done', 'can_undo' => true, 'chosen' => array('The customer was told.'), 'beside' => array(array('text' => '5 units went to order 1042.'), array('text' => 'Bookings.', 'label' => 'Open', 'url' => '/b')));
+	$over = array('state' => 'done', 'applied' => 2, 'next' => 0, 'can_apply' => false, 'can_leave' => false);
+	$out = assistant_chain_card_test_page(array(
+		pg_test_chain_card(),
+		pg_test_chain_card(array('state' => 'stopped', 'applied' => 1, 'next' => 2, 'can_apply' => false, 'can_try' => true), 'failed', array(1 => $first)),
+		pg_test_chain_card($over, 'done', array(1 => $first)),
+		pg_test_chain_card($over, 'done', array(1 => array('state' => 'undone', 'beside' => array(array('text' => 'The order stays cancelled.'))))),
+	), <<<'JS'
+var count = function (node) { return ["The customer was told.", "5 units went to order 1042.", "Bookings. Open", "Of the whole.", "The order stays cancelled."].map(function (text) { return node.textContent.split(text).length - 1; }); };
+var node = window.pgAssistantChain.card(cards[0], given);
+out.waiting = count(node);
+answers = [function (request) {
+	var answer = refused(cards[1], "No.")(request);
+	answer.warnings = ["The customer was told.", "5 units went to order 1042.", "Bookings.", "Of the whole."];
+	return answer;
+}];
+press(node, "Apply 2 steps");
+await settle();
+out.stopped = count(node);
+var later = window.pgAssistantChain.card(Object.assign(JSON.parse(JSON.stringify(cards[2])), {id: "chain:12", chain: Object.assign({}, cards[2].chain, {id: 12})}), given);
+out.later = count(later);
+out.link = later.all().filter(function (one) { return one.tagName === "a"; }).map(function (one) { return one.href; });
+answers = [said(cards[3])];
+press(later, "Undo");
+await settle();
+out.undone = count(later);
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, 0, 0, 0, 0), $out['waiting']);
+	pg_assert_same(array(1, 1, 1, 1, 0), $out['stopped'], 'under its step, and once');
+	pg_assert_same(array(1, 1, 1, 0, 0), $out['later'], 'on a page opened later');
+	pg_assert_same(array('/b'), $out['link']);
+	pg_assert_same(array(0, 0, 0, 0, 1), $out['undone']);
+}
+
+// The step carries them as the reader's own card of the change has them.
+function test_assistant_chain_card_gives_each_reader_their_sentences()
+{
+	$ran = assistant_chain_card_test_scene('
+propose($cancel);
+$entries = $GLOBALS["cards"](array(9))[9];
+$entries[0]["beside"] = array(array("text" => "5 units went."));
+return array_column(ws_change_chain_card($GLOBALS["reader"], 1, $entries)["steps"], "beside");');
+
+	if ($ran !== null) {
+		pg_assert_same(array(array(array('text' => '5 units went.')), array()), $ran['out']);
+	}
 }
 
 // A step whose record is gone is off and is left out by the press; the

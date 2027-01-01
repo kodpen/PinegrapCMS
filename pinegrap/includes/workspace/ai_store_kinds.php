@@ -124,7 +124,7 @@ function ws_ai_store_kinds()
                 'method'          => array('enum', array('driver', 'credit', 'manual'), lang('Refund method'), ''),
                 'credit'          => array('money', 0, lang('Store credit given'), ''),
                 'reference'       => array('text', 255, lang('Reference'), ''),
-                'goods'           => array('lines', array(100, 320), lang('Goods in Stock'), '__goods'),
+                'goods'           => array('lines', array(100, 320), lang('Goods in Stock'), '__goods', 'each'),
             ),
             'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'credit', 'reference', 'goods', 'order_id', 'lines', 'reason', 'customer_note', 'notify'),
             'ask_always' => true,
@@ -192,7 +192,7 @@ function ws_ai_store_kinds()
                 'status' => array('enum', array('cancelled'), lang('Status'), 'status'),
             ),
             'create'   => array(
-                'lines'       => array('lines', array(PG_CART_QUOTE_MAX_LINES, 40), lang('Products'), ''),
+                'lines'       => array('lines', array(PG_CART_QUOTE_MAX_LINES, 40), lang('Products'), '', 'each'),
                 'contact_id'  => array('int', array(0, 2147483647), lang('Contact'), ''),
                 'valid_until' => array('date', 0, lang('Valid until'), ''),
             ),
@@ -572,6 +572,21 @@ function ws_ai_store_cart_quote_lines($lines)
 }
 
 /**
+ * A cart quote's lines as they are written, a product named twice once with
+ * its quantities added up; lines the quote refuses as they were given. Pure.
+ *
+ * @param mixed $lines list of strings, as ws_change_value() made them
+ * @return array list of product_id, quantity
+ */
+function ws_ai_store_cart_quote_sums($lines)
+{
+    $given = ws_ai_store_cart_quote_lines($lines);
+    $clean = pg_cart_quote_lines_clean($given);
+
+    return ($clean['problem'] === '') ? $clean['lines'] : $given;
+}
+
+/**
  * A cart quote's last day as the quote keeps it (its end, unix seconds), 0
  * for no end.
  *
@@ -696,6 +711,11 @@ function ws_ai_store_return_goods($lines)
 
     foreach ((array) $lines as $line) {
         if (!preg_match('~^(\d{1,10})(?:/(\d{1,10}))?(?: fit=(\d{1,10}))?(?: kept=(\d{1,10}))?(?: into=(\d{1,10}))?(?: unfit_into=(\d{1,10}))?(?: reason=(.+))?$~u', trim((string) $line), $match)) {
+            return null;
+        }
+
+        // An entry after a comma in the reason is one of its own, not a word of it.
+        if (preg_match('~,\s*\d{1,10}(?:/\d{1,10})? (?:fit|kept)=~', $match[7] ?? '')) {
             return null;
         }
 
@@ -922,7 +942,7 @@ function ws_change_write_return($viewer, $action, $record, $values)
  * @param string $to   the move, '' for one that writes to nobody
  * @param array  $done the answer of the return's function: ok, mailed,
  *                     mail_error
- * @return array told (lines), or empty
+ * @return array told (lines) and their kinds, or empty
  */
 function ws_ai_store_return_unmailed($to, $done)
 {
@@ -930,7 +950,7 @@ function ws_ai_store_return_unmailed($to, $done)
         return array();
     }
 
-    return array('told' => array(pg_return_mail_failure_text(lang('The customer could not be told by e-mail.'), (string) ($done['mail_error'] ?? ''))));
+    return ws_change_said_told(array(array(array('order' => 0), array(pg_return_mail_failure_text(lang('The customer could not be told by e-mail.'), (string) ($done['mail_error'] ?? ''))))));
 }
 
 /**
@@ -1151,7 +1171,7 @@ function ws_ai_store_show($type, $name, $value, $record_id = 0)
     }
 
     if (($type === 'cart_quote') && ($name === 'lines')) {
-        $lines = ws_ai_store_cart_quote_lines($value);
+        $lines = ws_ai_store_cart_quote_sums($value);
 
         return ws_ai_store_cart_quote_text($lines, pg_cart_quote_products($lines));
     }
@@ -1472,6 +1492,8 @@ function ws_ai_store_attribute_looks($sent, $current, $values)
  */
 function ws_ai_store_attribute_pictures_refusal($options, $viewer)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     $names = array_filter(array_map('strval', array_column($options, 'image_name')), 'strlen');
     $found = $names ? (array) db_values("SELECT name FROM files WHERE name IN ('" . implode("', '", array_map('e', $names)) . "')
         AND " . pg_picker_where_for(pg_picker_kinds()['image'], $viewer)) : array();
@@ -1848,6 +1870,8 @@ function ws_ai_store_read_line($kind, $row)
     }
 
     if ($kind === 'product_attribute') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meaning_values.php');
+
         $options = (array) ($row['__options'] ?? array());
         // The colors, pictures and values as their fields take them.
         $lines = function ($text) use ($options) {

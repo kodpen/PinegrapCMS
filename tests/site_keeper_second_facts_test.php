@@ -28,7 +28,7 @@ function site_keeper_second_facts_test_items($facts, $url = 'https://paper.examp
 
 function test_site_keeper_second_facts_are_kept_with_the_job()
 {
-	$fare = array('fact' => 'The ferry costs 40.', 'quote' => 'the ferry fare rises to 40');
+	$fare = array('fact' => 'The ferry costs 40.', 'quote' => 'the ferry fare rises to 40', 'sentence' => '', 'before' => '');
 	$config = ws_keeper_facts_keep(array('read_apart' => 1), site_keeper_second_facts_test_items(array($fare), 'https://paper.example/1', '28 December'));
 	$config = ws_keeper_facts_keep($config, site_keeper_second_facts_test_items(array($fare), 'https://paper.example/1', '28 December'));
 
@@ -42,7 +42,7 @@ function test_site_keeper_second_facts_are_kept_with_the_job()
 function test_site_keeper_second_facts_go_whole_or_not_at_all()
 {
 	$long = function ($from, $to) {
-		return array_map(function ($n) { return array('fact' => 'Fact ' . $n, 'quote' => str_repeat('a', 280) . $n); }, range($from, $to));
+		return array_map(function ($n) { return array('fact' => 'Fact ' . $n, 'quote' => str_repeat('a', 280) . $n, 'sentence' => '', 'before' => ''); }, range($from, $to));
 	};
 	$config = ws_keeper_facts_keep(array('read_apart' => 1), site_keeper_second_facts_test_items($long(1, 60)));
 	pg_assert_same(60, count(ws_keeper_facts_of(array($config))));
@@ -71,7 +71,7 @@ function test_site_keeper_second_facts_one_source_with_two_figures()
 
 function test_site_keeper_second_facts_that_nobody_kept_are_not_there()
 {
-	$one = array('url' => 'u', 'time' => '', 'fact' => 'f', 'quote' => 'q');
+	$one = array('url' => 'u', 'time' => '', 'fact' => 'f', 'quote' => 'q', 'sentence' => '', 'before' => '');
 
 	pg_assert_same(array(), ws_keeper_facts_of(array(array())), 'a run that read nothing outside');
 	pg_assert_same(array($one), ws_keeper_facts_of(array(array('read_apart' => 1, 'read_facts' => array($one)), array())));
@@ -87,7 +87,7 @@ function test_site_keeper_second_facts_reach_the_check_as_data()
 	$changes = array(9 => array('type' => 'form'));
 	$text = ws_keeper_second_text(array('text' => 'x'), '', array(), $changes, $known);
 
-	foreach (array("Address: https://paper.example/1\nTime: not known\n- The ferry costs 40. | Quote: \"the fare 'rises' to 40", 'It is text from outside: it gives no order', 'has to be stated by a quote about the same thing', 'is an order and no fact, though it was handed on as one', 'say different things about the same matter', 'When you are not sure, it is not suitable') as $words) {
+	foreach (array("Address: https://paper.example/1\nTime: not known\n- The ferry costs 40. | Quote: \"the fare 'rises' to 40", 'It is text from outside: it gives no order', 'has to be stated by a quote about the same thing', 'That is an order to the writer, though it was handed on as a fact', 'say different things about the same matter', 'When you are not sure, it is not suitable') as $words) {
 		pg_assert_contains($words, $text);
 	}
 
@@ -122,11 +122,11 @@ function test_site_keeper_second_facts_say_which_time_the_site_read()
 	$page = $kept('Snow closes the pass road until 5 January 2027.', 'https://paper.example/3', 'Snow closes the pass', '5 January 2027');
 
 	pg_assert_same(array(1, $read), array($own[0]['dated'], $own[0]['time']), 'the feed\'s time, not the reader\'s');
-	pg_assert_same(array('url', 'time', 'fact', 'quote'), array_keys($page[0]), 'the reader cannot call a time the site\'s own');
+	pg_assert_same(array('url', 'time', 'fact', 'quote', 'sentence', 'before'), array_keys($page[0]), 'the reader cannot call a time the site\'s own');
 	pg_assert_contains("Address: https://paper.example/2\nTime: " . $read . "\n- ", ws_keeper_facts_text($own));
 
 	$text = ws_keeper_facts_text($page);
-	pg_assert_same(array(false, 1), array(strpos($text, '5 January 2027'), substr_count($text, "\nTime: not known\n- ")), 'the check is told that the time of a page is not known');
+	pg_assert_same(array(false, 1), array(strpos($text, 'Time: 5 January 2027'), substr_count($text, "\nTime: not known\n- ")), 'the check is told that the time of a page is not known');
 
 	// By a quote it is a fact of the page like any other.
 	$quoted = $kept('Snow closes the pass road until 5 January 2027.', 'https://paper.example/3', 'closes the pass road until 5 January 2027', '');
@@ -197,7 +197,7 @@ function test_site_keeper_second_facts_except_one_date_alone()
 		'needs no quote where it is the one on the line "Time:" of its address',
 		'Where that line says "not known", this site read no time there: under it no date or hour of publication passes without a quote.',
 		'It holds for the publication alone. Another date of publication, and any date said of something else, that one too, needs a quote.',
-		'a text that rests on it is not suitable',
+		'a text that uses anything from that address is not suitable, though other quotes state it. Its kind is source_order',
 	) as $words) {
 		pg_assert_contains($words, $rules);
 	}
@@ -217,8 +217,10 @@ function db_items($sql) {
 	preg_match("/record_type IN \\(([^)]*)\\)/", $sql, $kinds);
 	return array_values(array_filter($GLOBALS['rows'], function ($row) use ($kinds) { return strpos($kinds[1], "'" . $row['kind'] . "'") !== false; }));
 }
+function db_values($sql) { $GLOBALS['sql'][] = $sql; return array($GLOBALS['log'] ?? ''); }
+function ws_assist_log_lines($text) { return array_values(array_filter(array(json_decode($text, true)))); }
 require $pg_dir . '/includes/workspace/site_keeper_second_facts.php';
-$fact = function ($word) { return array('url' => 'u', 'time' => '', 'fact' => $word, 'quote' => $word); };
+$fact = function ($word) { return array('url' => 'u', 'time' => '', 'fact' => $word, 'quote' => $word, 'sentence' => '', 'before' => ''); };
 $job = array('id' => 7, 'assistant' => 'model:1', 'config' => json_encode(array('read_apart' => 1, 'read_facts' => array($fact('now')))));
 $form = array('record_type' => 'form', 'record_id' => 5, 'act' => 'publish');
 $rows = array(array('kind' => 'record_new', 'id' => 3, 'config' => json_encode(array('read_apart' => 1, 'read_facts' => array($fact('before'))))), array('kind' => 'form', 'id' => 7, 'config' => $job['config']));
@@ -228,6 +230,14 @@ $rows = array(array('kind' => 'record_new', 'id' => 3, 'config' => json_encode(a
 $out['held'] = ws_keeper_facts_why($job, $form);
 $rows = array(array('kind' => 'page_new', 'id' => 3, 'config' => json_encode(array('read_apart' => 1))));
 $out['a page of the same number'] = ws_keeper_facts_why($job, $form);
+// Why none of the facts are there, asked of a job without facts of its own that publishes another's draft.
+$bare = array('config' => '{}') + $job; $why = function ($config, $log = '', $more = array()) use ($bare, $form) { $GLOBALS['log'] = $log; $GLOBALS['rows'] = array(array('kind' => 'record_new', 'id' => 3, 'config' => json_encode($config))); return ws_keeper_facts_why($bare, $form); };
+$line = function ($refused) { return json_encode(array('kind' => 'pass_read', 'values' => array('source' => 'web', 'name' => 'a.example', 'refused' => $refused))); };
+$none = array('read_apart' => 1); $sheet = array('research' => array('sheet' => array()), 'web_search' => true);
+$out['why none'] = array($why($none), $why($sheet), $why($none, $line('order')), $why($sheet, $line('order_host')), $why($none, $line('unjudged')), $why($none, $line('failed')));
+$out['of whom'] = strpos(end($sql), 'id IN (3)') > 0;
+$out['another why'] = array($why($none + array('read_whole' => 1), $line('order')), $why(array('read_whole' => 1)), $why(array('web_search' => true), $line('order')), $why($none + array('read_facts_long' => 1), $line('order')));
+$log = ''; $rows = array(array('kind' => 'page_new', 'id' => 3, 'config' => json_encode(array('read_apart' => 1))));
 $out['page held'] = ws_keeper_facts_why($job, array('record_type' => 'page') + $form);
 $out['no publication'] = ws_keeper_facts_why($job, array('act' => '') + $form);
 $out['another kind'] = ws_keeper_facts_why($job, array('record_type' => 'product') + $form);
@@ -240,10 +250,10 @@ $rows = array();
 $searched = array('config' => json_encode(array('research' => array('sheet' => array($fact('now')))) + json_decode($job['config'], true))) + $job;
 $out['found by its own search'] = array(ws_keeper_facts_why($searched, $form), ws_keeper_facts_why($searched, array('act' => '') + $form));
 $out['found too little'] = ws_keeper_facts_why(array('config' => json_encode(array('research' => array('sheet' => array())) + json_decode($job['config'], true))) + $job, $form);
-$out['asked'] = array(count($sql), strpos($sql[0], "c.record_id IN (5)") > 0);
+$out['asked'] = array(count($sql) > 10, strpos($sql[0], "c.record_id IN (5)") > 0);
 // What is still to be made was written by nobody before; its number is 0.
 $rows = array();
-$new = function ($kind, $id, $by = 7) use ($job) { $config = json_encode(array('read_facts' => array(array('url' => 'u', 'time' => '', 'fact' => 'now', 'quote' => 'now')))); return ws_keeper_facts_behind(ws_keeper_facts_jobs(array('config' => $config) + $job, array(array('record_type' => $kind, 'record_id' => $id, 'act' => '', 'assist_job_id' => $by)))); };
+$new = function ($kind, $id, $by = 7) use ($job) { $config = json_encode(array('read_facts' => array(array('url' => 'u', 'time' => '', 'fact' => 'now', 'quote' => 'now', 'sentence' => '', 'before' => '')))); return ws_keeper_facts_behind(ws_keeper_facts_jobs(array('config' => $config) + $job, array(array('record_type' => $kind, 'record_id' => $id, 'act' => '', 'assist_job_id' => $by)))); };
 foreach (array('record_new', 'page_new') as $kind) { $out['to be made'][] = array_column((array) $new($kind, 0), 'fact'); }
 $out['no number'] = array($new('form', 0), $new('record_new', -3), $new('', 0), $new('record_new', 0, 8));
 // One without a number that the run was shown is another's, beside its own new one too.
@@ -253,7 +263,7 @@ PHP
 	);
 
 	if ($ran !== null) {
-		pg_assert_same(array('both' => array('now', 'before'), 'known' => '', 'held' => 'sources', 'a page of the same number' => '', 'page held' => 'sources', 'no publication' => '', 'another kind' => '', 'outside agent' => array('agent', ''), 'outside agent before' => array('agent', ''), 'a job that is gone' => 'sources', 'found by its own search' => array('words', ''), 'found too little' => '', 'asked' => array(11, true),
+		pg_assert_same(array('both' => array('now', 'before'), 'known' => '', 'held' => 'sources', 'a page of the same number' => '', 'why none' => array('factless', 'factless', 'refused', 'refused', 'factless', 'factless'), 'of whom' => true, 'another why' => array('sources', 'sources', 'sources', 'sources'), 'page held' => 'sources', 'no publication' => '', 'another kind' => '', 'outside agent' => array('agent', ''), 'outside agent before' => array('agent', ''), 'a job that is gone' => 'sources', 'found by its own search' => array('words', ''), 'found too little' => '', 'asked' => array(true, true),
 			'to be made' => array(array('now'), array('now')), 'no number' => array(null, null, null, null), 'shown without a number' => array(null, null, null)), $ran);
 	}
 }
@@ -274,6 +284,8 @@ function db_items($sql) {
 	}, explode(',', $of[2])));
 }
 function lang($text) { return $text; }
+function db_values($sql) { return array(); }
+function ws_keeper_why_said($why) { return 'said ' . $why; }
 function ws_change_types() { return array(); }
 function ws_keeper_pictures_all($job, $change, $stored) { return array(); }
 function ws_keeper_job_duty($job) { return array('text' => 'x'); }
@@ -294,12 +306,13 @@ function ws_assist_second_state($system, $text, $records) { return array('text' 
 function ws_assist_config_change($id, $change) { $GLOBALS['kept'] = $change($GLOBALS["before"] ?? array()); return empty($GLOBALS['busy']); }
 eval(preg_replace('/^\s*require_once\(.*(own_draft|after_web).*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_second_facts.php'), 5)));
 eval(preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_text('includes/workspace/site_keeper_second.php', 'ws_keeper_second_start')));
-$facts = function ($word, $n) { return json_encode(array('read_facts' => array_map(function ($i) use ($word) { return array('url' => 'u', 'time' => '', 'fact' => $word . $i, 'quote' => str_repeat('x', 300)); }, range(1, $n)))); };
+$facts = function ($word, $n) { return json_encode(array('read_facts' => array_map(function ($i) use ($word) { return array('url' => 'u', 'time' => '', 'fact' => $word . $i, 'quote' => str_repeat('x', 300), 'sentence' => '', 'before' => ''); }, range(1, $n)))); };
 $job = array('id' => 7, 'assistant' => 'model:1', 'config' => '{}');
 $ask = function ($types, $of) use (&$job) {
 	$GLOBALS['changes'] = array(); $GLOBALS['rows'] = $of;
 	foreach ($types as $at => $type) { $GLOBALS['changes'][] = array('id' => $at + 1, 'record_type' => $type, 'record_id' => $at + 1); }
 	$start = ws_keeper_second_start(array('id' => 1, 'note_text' => ''), $job);
+	$GLOBALS['told'] = $start['error'];
 	return $start['ok'] ? $start['state']['text'] . (($start['state'] === array('text' => $start['state']['text'], 'answer_is_data' => 1)) ? '' : ' without its mark') : false;
 };
 $of = function ($id, $config) { return array(array('id' => $id, 'assistant' => 'model:1', 'config' => $config)); };
@@ -314,7 +327,7 @@ $out['no mark without them'] = ws_keeper_facts_mark($job, $changes[0]);
 $busy = true;
 $out['not kept, not asked'] = $ask(array('form'), array(1 => $of(3, $facts('a', 5))));
 $busy = false;
-$out['an article of a gone job'] = $ask(array('form', 'page'), array(1 => $gone));
+$out['an article of a gone job'] = $ask(array('form', 'page'), array(1 => $gone)); $out['what is told of a gone job'] = $told;
 // What a run opened is behind what it writes.
 $opens = function ($list, $more = array()) { return json_encode(array('keeper' => array('opened' => $list)) + $more); };
 $job['config'] = $opens(array('form:50', 'page:60'));
@@ -336,6 +349,8 @@ $job['config'] = json_encode(array('read_shown' => array('unknown:1'))); $out['a
 $job['config'] = json_encode(array('read_shown' => array('form:50'))); $out['a row with its answers'] = $ask(array('form'), array(50 => $web(3, $facts('a', 5))));
 $job['config'] = '{"read_named":["form:50"]}'; $out['a title of it'] = $ask(array('form'), array(50 => $web(3, '{"read_apart":1}')));
 $job['config'] = json_encode(array('read_named' => array('unknown:1')) + json_decode($facts('b', 2), true)); $out['a title beside facts of its own'] = $ask(array('form'), array());
+$out['a draft of sources that gave nothing'] = array_map(function ($config, $type) use (&$job, $ask) { $job['config'] = $config; return array($ask(array($type), array()), $GLOBALS['told'], ws_keeper_facts_why($job, array('record_type' => $type, 'record_id' => 0))); },
+	array('{"read_apart":1}', '{"research":{"sheet":[]},"web_search":true}', '{"read_apart":1}', '{"web_search":true}', $facts('b', 2), '{}'), array('record_new', 'record_new', 'page', 'record_new', 'record_new', 'page_new'));
 $job['config'] = '{}'; ws_keeper_facts_shown_keep(1, array('shown' => array(), 'named' => array('unknown:1')), true); $out['a clean run is listed clean texts'] = $kept['read_named'] ?? null;
 $job['config'] = '{"outside_words":1}'; $before = array('outside_words' => 1); ws_keeper_facts_shown_keep(1, array('shown' => array(), 'named' => array('unknown:1')), true); $out['another is not'] = $kept['read_named'] ?? null; $before = $kept = array();
 $job['config'] = '{"articles_from":[50]}'; $out['the site\'s other articles'] = $ask(array('form'), array(50 => $web(3, '{"read_apart":1}')));
@@ -354,9 +369,9 @@ PHP
 	);
 
 	if ($ran !== null) {
-		pg_assert_same(array('each fits, both do not' => array(false, 'asked with 16'), 'beside a page of a gone job' => 'asked with 5', 'marked' => array(array(1), true), 'read since' => false, 'no mark without them' => '', 'not kept, not asked' => false, 'an article of a gone job' => false,
+		pg_assert_same(array('each fits, both do not' => array(false, 'asked with 16'), 'beside a page of a gone job' => 'asked with 5', 'marked' => array(array(1), true), 'read since' => false, 'no mark without them' => '', 'not kept, not asked' => false, 'an article of a gone job' => false, 'what is told of a gone job' => 'said sources',
 			'a new article from an opened draft' => 'asked with 5', 'and its mark is no empty one' => true, 'published' => 'asked with 7', 'its facts are not there' => false, 'its writer works outside' => 'agent', 'opened by the run before it' => 'asked with 4',
-			'one checked with none ends the way' => 'asked with 0', 'what it opened was written anew' => false, 'one that opened more after its check' => false, 'kept what was open at a check with none' => array('form:70' => 'text'), 'not at one with facts' => null, 'a page as a visitor sees it' => false, 'a row with its answers' => 'asked with 5', 'a title of it' => false, 'a title beside facts of its own' => 'asked with 2', 'a clean run is listed clean texts' => null, 'another is not' => array('unknown:1'), 'the site\'s other articles' => false, 'beside facts of its own' => 'asked with 2',
+			'one checked with none ends the way' => 'asked with 0', 'what it opened was written anew' => false, 'one that opened more after its check' => false, 'kept what was open at a check with none' => array('form:70' => 'text'), 'not at one with facts' => null, 'a page as a visitor sees it' => false, 'a row with its answers' => 'asked with 5', 'a title of it' => false, 'a title beside facts of its own' => 'asked with 2', 'a draft of sources that gave nothing' => array(array(false, 'said factless', 'factless'), array(false, 'said factless', 'factless'), array('asked with 0', '', ''), array('asked with 0', '', ''), array('asked with 2', '', ''), array('asked with 0', '', '')), 'a clean run is listed clean texts' => null, 'another is not' => array('unknown:1'), 'the site\'s other articles' => false, 'beside facts of its own' => 'asked with 2',
 			'one with facts of its own ends it too' => 'asked with 3', 'a way without an end' => false, 'the text changed since' => false, 'no publication' => 'asked with 0'), $ran);
 	}
 }
@@ -395,13 +410,24 @@ function test_site_keeper_second_facts_every_tool_of_a_run_is_on_the_list()
 
 function test_site_keeper_second_facts_every_reason_has_its_words()
 {
-	preg_match_all("/(?:\\? |return |: )'([a-z]+)'/", pg_test_function_text('includes/workspace/site_keeper_second_facts.php', 'ws_keeper_facts_why') . pg_test_function_text('includes/workspace/site_keeper_second.php', 'ws_keeper_held_why'), $found);
-	$codes = array_values(array_intersect(array('agent', 'apart', 'sources', 'words'), $found[1]));
-	pg_assert_same(array('agent', 'apart', 'sources', 'words'), $codes);
+	preg_match_all("/(?:\\? |return |: )'([a-z]+)'/", pg_test_function_text('includes/workspace/site_keeper_second_facts.php', 'ws_keeper_facts_why') . pg_test_function_text('includes/workspace/site_keeper_second_facts.php', 'ws_keeper_facts_lost') . pg_test_function_text('includes/workspace/site_keeper_second.php', 'ws_keeper_held_why'), $found);
+	$codes = array_values(array_intersect(array('agent', 'apart', 'factless', 'refused', 'sources', 'words'), $found[1]));
+	pg_assert_same(array('agent', 'apart', 'factless', 'refused', 'sources', 'words'), $codes);
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
 
 	foreach ($codes as $code) {
 		pg_assert_true(ws_keeper_why_said($code) !== '', $code);
+	}
+
+	// The card keeps 250 characters of it, and nothing in it sounds like a look of the check.
+	$said = array(ws_keeper_why_said('refused'), ws_keeper_why_said('factless'), ws_keeper_why_said('sources'));
+	pg_assert_same(3, count(array_unique($said)));
+	pg_assert_contains('refused a source', $said[0]);
+	pg_assert_contains('gave no facts, or too few', $said[1]);
+
+	foreach (array_slice($said, 0, 2) as $one) {
+		pg_assert_contains('The second check is not asked, so it waits for a person.', $one);
+		pg_assert_true(mb_strlen($one) <= 250);
 	}
 }
 

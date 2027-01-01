@@ -1035,7 +1035,7 @@ function test_subscription_renewal_confirmed_flags_a_payment_no_order_holds()
 	// The callback alerts staff about it.
 	$callback = file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
 	$unrecorded = substr($callback, strpos($callback, "} elseif (\$result === 'unrecorded') {"), 600);
-	pg_assert_contains("pg_ops_alert('payment_notice', \$line);", $unrecorded);
+	pg_assert_contains("pg_ops_alert('payment_notice', \$line, \$subject);", $unrecorded);
 
 	$io = pg_subscription_renewal_io();
 	pg_assert_true(is_callable($io['recorded']), 'the real io looks the payment up');

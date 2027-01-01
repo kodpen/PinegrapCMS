@@ -32,6 +32,8 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null
 function db_values($sql) { return array_map(function ($row) { return reset($row); }, db_items($sql)); }
 function e($text) { return $text; }
 function lang($text) { return is_array($text) ? vsprintf(preg_replace('/\{var:\d\}/', '%s', $text['string']), $text['vars']) : $text; }
+// No line here had a unit refunded before it came (tests/preorder_address_left_test.php).
+function pg_order_line_has_rest_sql() { return ''; }
 function pg_schema_has($table, $column = null) { return true; }
 function pg_stock_taken_ready($table) { return true; }
 function pg_order_item_active_sql($alias = 'order_items') { return ' AND ' . $alias . '.saved_for_later = 0'; }

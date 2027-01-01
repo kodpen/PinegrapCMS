@@ -38,6 +38,8 @@ class S
 	public static $hits = array();
 	// What another request does while this one waits for the cart.
 	public static $meanwhile = null;
+	// The sentence of the last refusal.
+	public static $said = '';
 }
 
 function api_row($sql) { $row = S::$pdo->query($sql)->fetch(PDO::FETCH_ASSOC); return $row ? $row : null; }
@@ -67,14 +69,14 @@ function api_storefront_address_subject() { return 'storefront:' . S::$app . ':'
 function waf_setting($name, $default) { return $default; }
 function waf_rate_record($subject, $scope, $window) { return S::$hits[$subject . $scope] = waf_rate_hits($subject, $scope, $window) + 1; }
 function api_extra_headers($name, $value) {}
-function api_fail($status, $code, $message, $field = null, $errors = null, $id = null, $more = array()) { throw new Refused($status . ' ' . $code . (isset($more['order_number']) ? ' ' . $more['order_number'] : '')); }
+function api_fail($status, $code, $message, $field = null, $errors = null, $id = null, $more = array()) { S::$said = $message; throw new Refused($status . ' ' . $code . (isset($more['order_number']) ? ' ' . $more['order_number'] : '')); }
 function api_fail_not_found($what = '') { throw new Refused('404 not_found'); }
 function api_request_method() { return S::$method; }
 function api_dry_run_requested() { return S::$dry; }
 function api_fail_server($message = '') { throw new Refused('500 server_error'); }
 function pg_buyer($set = null) { return array('id' => S::$buyer); }
 // The first step that writes.
-function pg_stock_hold_release($order_id) { throw new Refused('refreshed'); }
+function pg_stock_hold_release_left($order_id) { throw new Refused('refreshed'); }
 function api_storefront_too_many($seconds, $message) { throw new Refused('429 rate_limited'); }
 function pg_schema_has($table, $column = '') { return true; }
 function pg_encryption_key_own() { return 'test-key'; }
@@ -88,6 +90,7 @@ function pg_order_under_payment($order_id, $io = array())
 
 	return S::$payment;
 }
+function pg_order_under_payment_sentence($own_account, $payment = '', $now = 0) { return ($own_account ? 'own ' : 'other ') . $payment . (($now > 0) ? ' now' : ''); }
 function generate_order_reference_code() { static $n = 0; return 'NEW' . (++$n); }
 function waf_rate_hits($subject, $scope, $window) { return S::$hits[$subject . $scope] ?? 0; }
 function waf_rate_exceeded($subject, $scope, $limit, $window) { S::$hits[$subject . $scope] = waf_rate_hits($subject, $scope, $window) + 1; return S::$hits[$subject . $scope] > $limit; }
@@ -116,7 +119,7 @@ function fresh()
 	// A text: an older PDO cuts a function's whole number to 32 bits.
 	S::$pdo = pg_test_sqlite(array('UNIX_TIMESTAMP' => function () { return '4000000001'; }));
 	S::$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, reference_code TEXT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, status TEXT DEFAULT 'incomplete',
-		order_number INT, special_offer_code TEXT DEFAULT '', type TEXT DEFAULT 'online', market_id INT DEFAULT 0, last_modified_timestamp INT)");
+		order_number INT, special_offer_code TEXT DEFAULT '', type TEXT DEFAULT 'online', market_id INT DEFAULT 0, last_modified_timestamp INT, transaction_id TEXT)");
 	S::$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT)');
 	// A time no clock has reached: nothing here runs out.
 	$now = 4000000000;
@@ -203,6 +206,14 @@ $out['counter'] = opens(token(1, 'AAA'));
 fresh();
 S::$payment = 'open';
 $out['being_paid'] = array(opens(token(1, 'AAA')), opens(token(1, 'AAA'), 'c2'), order(1)[0]);
+// Why, to whose cart it is: the website's own sentence, asked with the
+// payment the order holds and whether the shopper is its customer.
+$out['paid_said'] = array();
+foreach (array(array(4, 'c2'), array(1, '')) as $whose) {
+	S::$pdo->exec("UPDATE orders SET transaction_id = 'unanswered-sage-1' WHERE id = " . $whose[0]);
+	opens(($whose[1] === '') ? token(1, 'AAA') : '', $whose[1]);
+	$out['paid_said'][] = S::$said;
+}
 S::$payment = 'paid';
 $out['found_paid'] = opens(token(1, 'AAA'));
 S::$payment = 'free';

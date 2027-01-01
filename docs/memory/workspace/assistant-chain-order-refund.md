@@ -17,7 +17,7 @@ description: Money of an order refunded through its payment service by an assist
 - No earlier step of a chain lifts one of these. The money of an order that is to be cancelled goes back with its cancellation.
 
 ## And with the ERP on?
-- The order screen refunds by lines there (`pg_order_refund_source()`), so all lines that are left go back together and the amount is theirs. A part is refused: it is chosen by lines on the order's screen. After an invoiced order's refund the answer asks for the return invoice.
+- The order screen refunds by lines alone there (`pg_order_refund_lines_needed()`), so all lines that are left go back together and the amount is theirs. A part is refused: it is chosen by lines on the order's screen. After an invoiced order's refund the answer asks for the return invoice.
 
 ## What does a bad answer do?
 - Unclear: the step fails, the chain stops, and the text says the money may have gone, that nothing is sent again, and to open the order. The open attempt (`order-refund-attempts.md`) refuses every further refund until it is settled there.

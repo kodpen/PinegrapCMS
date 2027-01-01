@@ -6,7 +6,7 @@ module: parasut
 
 ## Whom do the drivers ask which orders an invoice stands for?
 - `includes/erp/invoice_orders.php` ([[invoice-several-orders]]), never `erp_invoices.order_id`: it reads 0 on an invoice of several orders, as on a typed one.
-- `erp_edoc_with_orders()` (`includes/erp/edoc/order_facts.php`) puts the orders on the invoice: one order as the fields `order_number`, `order_date`, `order_shipment_id`, `order_parasut_invoice_id`; several as `order_facts`, a row an order. `erp_edoc_order_rows()` reads both. An invoice of one order and a typed one send the same bytes as before.
+- `erp_edoc_with_orders()` (`includes/erp/edoc/order_facts.php`) puts the orders on the invoice: one order as the fields `order_number`, `order_date`, `order_shipment_id`, `order_parasut_invoice_id`; several as `order_facts`, a row an order. `erp_edoc_order_rows()` reads both. One order or a typed invoice sends the same bytes as before.
 
 ## What does the document say of its orders?
 - The description, at both providers: the invoice number and every order number ("Orders #5001, #5002"), cut at 255 characters with the rest counted (`erp_edoc_document_description()`). An unanswered create is found again by these words.
@@ -16,7 +16,7 @@ module: parasut
 - The carrier, name and number, is the one of the dispatch day's shipment; where no order left that day, or two carriers did, it is missing and the sentence names them. A person writes one in the e-Document card.
 
 ## How is the total kept at Paraşüt?
-- The invoice is the sum of its orders; Paraşüt computes VAT once a rate on the sum, so a rate's total can be one no amount reaches. `erp_edoc_parasut_goes_lower()` sends an invoice of several orders a kuruş lower a rate, as one of an order whose prices hold their tax ([[prices-with-tax-parasut-kurus]]); nothing stored changes.
+- The invoice is the sum of its orders; Paraşüt computes VAT once a rate on the sum, so a rate's total can be one no amount reaches. `erp_edoc_parasut_goes_lower()` sends an invoice of several orders a kuruş lower a rate, as one of an order whose prices hold their tax ([[prices-with-tax-parasut-kurus]]); once issued, the kuruş is given up ([[remainder-edoc-lowered]]).
 - Measured on 4,000 random invoices of 2 to 12 orders, prices without tax: without this 17.0% were refused (2 to 50 orders: 22.8%), the same orders alone 0%; with it none, none higher, never over one kuruş a rate. Orders write no withholding, so none waits for that.
 - İşbaşı's driver has no such refusal.
 

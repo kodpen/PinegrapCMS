@@ -272,6 +272,13 @@ function erp_api_invoices_edocument_refresh($params)
         api_fail(409, 'edocument_not_sent', lang('The document has not been sent to a provider.'));
     }
 
+    // An answer that the document was issued lower than the invoice gives the
+    // difference up, which can be the last of what the invoice asks for.
+    if (($given = erp_remainder_edoc_may_give($invoice)) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_allocations.php');
+        erp_api_invoice_cards_gate((int) $invoice['id'], $given, 0, 'id');
+    }
+
     api_dry_run_stop('refreshed', 'erp_invoice_edocument', array('invoice_id' => (int) $invoice['id'], 'provider' => (string) $invoice['edoc_provider']));
 
     $result = erp_edoc_invoice_poll((int) $invoice['id']);

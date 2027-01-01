@@ -44,6 +44,7 @@ define('SOFTWARE_DIRECTORY', 'pinegrap');
 define('ENCRYPTION_KEY', 'k');
 $pdo->exec("CREATE TABLE config (erp_overdue_notify_checked INTEGER, erp_overdue_notify_sent_at INTEGER)");
 require(dirname($pg_dir) . '/tests/helpers/contact_since_none.php');
+require(dirname($pg_dir) . '/tests/helpers/contact_account_plain.php');
 $stamped = true;
 $texts = array();
 $mails = array();

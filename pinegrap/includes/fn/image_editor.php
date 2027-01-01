@@ -221,6 +221,8 @@ function pg_image_editor_text_languages()
  */
 function pg_image_editor_config()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     return array(
         'scripts' => pg_js_bundle_urls('assets/js/pg_image_editor.min.js'),
         'style'   => pg_image_editor_style_url(),
@@ -282,10 +284,10 @@ function pg_image_editor_config()
         // The one picker for From the site (assets/js/pg_picker.js): its
         // settings and script, loaded the first time on a panel screen that
         // did not print them (pickerLoad(), pg_image_editor_artboard.js).
-        'picker'         => function_exists('pg_picker_config') ? array(
+        'picker'         => array(
             'config'  => pg_picker_config(),
             'scripts' => pg_js_bundle_urls('assets/js/pg_picker.min.js'),
-        ) : null,
+        ),
         // Import's From Unsplash: the site's key and the rich text editor's
         // Unsplash dialog, loaded the first time it is used; null without a
         // key (pg_image_editor_unsplash.js).
@@ -3883,6 +3885,7 @@ function pg_image_editor_strings_langtexts()
         'langTextsSaving'     => lang('Saving…'),
         'langTextsLeave'      => lang('Leave the texts without saving?'),
         'langTextsError'      => lang('The texts could not be saved. What you wrote is still in the boxes.'),
+        'langTextsChanged'    => lang('The picture was saved with other texts meanwhile: these are its texts now. What you wrote for the ones still there is kept. Look them over and save again.'),
         'langTextElsewhere'   => lang('This text was changed elsewhere meanwhile: these are the newer words.'),
         'langTextsSaved'      => lang('{language}: {n} texts saved.'),
         'langTextsSavedOne'   => lang('{language}: 1 text saved.'),

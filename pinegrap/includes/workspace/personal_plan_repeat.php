@@ -912,8 +912,12 @@ function ws_personal_plan_save_time($viewer, $plan, $data)
     }
 
     $new_id = (int) $saved['plan']['id'];
-    // The customer goes with it; the drawer sends a changed one after.
-    db("UPDATE ws_personal_plans SET contact_id = '" . (int) ($plan['contact_id'] ?? 0) . "' WHERE id = '" . $new_id . "'");
+    // The customer goes with it; the drawer sends a changed one after. A
+    // number given again since keeps the day that tells whose it was.
+    $contact_id = (int) ($plan['contact_id'] ?? 0);
+    $made_at = (int) ($plan['created_at'] ?? 0);
+    db("UPDATE ws_personal_plans SET contact_id = '" . $contact_id . "'"
+        . (pg_contact_since_holds($contact_id, $made_at) ? '' : ", created_at = '" . $made_at . "'") . " WHERE id = '" . $new_id . "'");
 
     // The time the "I am away" days stand on is a plan of its own now.
     ws_personal_plan_away_time($plan, $time, array('start' => (string) $saved['plan']['start'], 'end' => (string) $saved['plan']['end'], 'plan_id' => $new_id));

@@ -38,6 +38,7 @@ function pg_user_ws_load() { return true; }
 function ws_lead_channel_name($contact) { return trim($contact['first_name'] . ' ' . $contact['last_name']) ?: $contact['email_address']; }
 function pg_privacy_ws_channel_name_held($name, $id) { return (int) db_value("SELECT COUNT(*) FROM ws_channels WHERE name = '" . e($name) . "' AND id <> " . (int) $id) > 0; }
 
+function pg_privacy_address_where($table, $column, array $values, $meant) { return _pg_privacy_export_in($column, $values); }
 function pg_schema_has($table, $column = null)
 {
 	foreach (state::$pdo->query("PRAGMA table_info('" . $table . "')")->fetchAll(\PDO::FETCH_ASSOC) as $row) {

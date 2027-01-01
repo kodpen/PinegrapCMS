@@ -345,6 +345,7 @@ function test_order_access_receipt_texts_ended()
 		array(3 => $sentence('2026-12-20'), 4 => '', 5 => $sentence('2026-11-02')),
 		pg_order_access_receipt_texts($lines, $nothing, false, array(7 => '2026-12-20', 8 => '2026-11-02')));
 	pg_assert_same('<p>This order was cancelled.</p>', pg_order_access_receipt_texts($lines, $nothing, true, array(7 => '2026-12-20'))[3], 'cancelled comes first');
+	pg_assert_same('<p>' . h(lang('Your access to what you bought has ended.')) . '</p>', pg_order_access_receipt_texts($lines, $nothing, false, array(7 => ''))[3], 'closed with its subscription, which keeps no day');
 }
 
 // Two editions with the same message print it once; one kept off the page

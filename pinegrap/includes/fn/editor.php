@@ -554,6 +554,8 @@ function pg_editor_bridge_script()
 
     $printed = true;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     $config = array(
         'endpoint' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/picker.php',
         // Where the panel's dialog layer is missing (a site page in Edit

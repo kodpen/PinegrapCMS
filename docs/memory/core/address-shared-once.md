@@ -41,4 +41,4 @@ module: privacy_people, privacy_left_behind, contacts
 
 Tests: `tests/privacy_address_kept_test.php`, `tests/privacy_left_behind_test.php`.
 
-Related: docs/memory/core/shared-phone-number-tick.md, docs/memory/core/personal-data-request-one-person.md, docs/memory/core/personal-data-erasure.md, docs/memory/core/privacy-inventory.md
+Related: docs/memory/core/shared-marked-at-once.md, docs/memory/core/shared-phone-number-tick.md, docs/memory/core/personal-data-request-one-person.md, docs/memory/core/personal-data-erasure.md

@@ -17,7 +17,7 @@ module: whatsapp_webhook
 ## What happens to a customer's message?
 - `whatsapp_inbox` (step 11.0.198): one row per wamid (`INSERT IGNORE` on the UNIQUE key, so Meta's second delivery is neither kept nor announced again). Kept only while the card's switch is on.
 - Text: the text, a caption, a document's name, a button's or list item's title, a reaction's emoji, a place's name; cut at 4096. Media keeps the media id and type only.
-- Contact: of the contacts whose mobile phone is the number however typed (`pg_sms_number_sql()`), the one the profile name fits (`pg_whatsapp_contact_pick()`), else the newest (#22902); with none, the contact of the same WhatsApp user id's last message (a username without a number).
+- Contact: the only one with the number as mobile phone; of several the one the profile name fits, else nobody (`workspace/mail-phone-shared-number.md`); with none, that of the same WhatsApp user id's last message.
 - Bell only without a Workspace conversation (`workspace/mail-unheld-told.md`): action `whatsapp_message` (title the text, order_total the sender, form_id the row), role below 3; the user role needs the contacts right and the row's contact in one of its contact groups (`pg_notification_whatsapp_visible()`, `pg_contact_owner_sql()`), so an unmatched number is staff only; module Shop; it opens the contact, else Contacts.
 - Devices: `workspace/customer-message-wakes-device.md`.
 - History: source `whatsapp` of the Workspace customer history (`workspace-customer-history.md`), contacts right and a contact the reader may open (`ws_customer_history_whatsapp_contact()`; `customers:read` over the API), detail sender and text.

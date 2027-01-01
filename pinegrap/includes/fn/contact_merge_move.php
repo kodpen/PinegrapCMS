@@ -221,9 +221,17 @@ function pg_contact_holder_left($table, array $holder, array $since)
         return array();
     }
 
-    $where = ($table === 'erp_accounts')
-        ? pg_contact_since_account_older($since)
-        : pg_contact_since_older($holder['column'], $day, $since);
+    if ($table === 'erp_accounts') {
+        $numbers = array_keys($since);
+
+        return array_values(array_diff(
+            array_map('intval', (array) db_values("SELECT id FROM erp_accounts WHERE contact_id IN (" . implode(',', $numbers) . ")")),
+            array_keys(pg_contact_account_held($numbers)),
+            ...array_map('pg_contact_account_all', $numbers)
+        ));
+    }
+
+    $where = pg_contact_since_older($holder['column'], $day, $since);
 
     foreach (isset($holder['type']) ? $holder['type'] : array() as $type_column => $type_value) {
         $where .= " AND (" . $type_column . " = '" . e($type_value) . "')";
@@ -254,6 +262,27 @@ function pg_contact_merge_holding(array $merged_ids, $at)
     return array_values(array_filter($merged_ids, function ($id) use ($at) {
         return pg_contact_since_holds($id, $at);
     }));
+}
+
+/**
+ * The rows that stay where they are, once those with a tie go by its day: a
+ * channel tied to the merged contact by hand, and the browsers and visits of
+ * the visitor journey.
+ *
+ * @param string $table
+ * @param int[]  $ids   pg_contact_holder_left()
+ * @param array  $since number => day (pg_contact_since_list())
+ * @return int[]
+ */
+function pg_contact_merge_left_tied($table, array $ids, array $since)
+{
+    if ($table === 'ws_channels') {
+        return array_values(array_diff($ids, array_keys(pg_contact_since_channels_tied($since, $ids))));
+    }
+
+    $sides = pg_contact_since_browser_sides($since, pg_contact_since_browser_days($table, array_keys($since)));
+
+    return array_values(array_unique(array_merge(array_diff($ids, $sides['theirs']), $sides['earlier'])));
 }
 
 /**
@@ -295,7 +324,7 @@ function pg_contact_merge_left(array $merged_ids)
                 }
             }
         } else {
-            $ids = pg_contact_holder_left($table, $holder, $since);
+            $ids = pg_contact_merge_left_tied($table, pg_contact_holder_left($table, $holder, $since), $since);
         }
 
         if ($ids) {
@@ -387,12 +416,12 @@ function pg_contact_holders_move($merged_ids, $keep_id)
             $values[] = $type_value;
         }
 
-        // The card that stays names the row that moves to it, never one found
-        // under its own number, which may be an earlier holder's. Written
-        // first: a merge that stops here still finds the row to move.
+        // The card that stays names the account the merged contact's card
+        // named, however many move with it, and never one found under its
+        // own number, which may be an earlier holder's. Written first: a
+        // merge that stops here still finds the row to move.
         if (isset($holder['mirror']) && pg_schema_has('contacts', $holder['mirror'])) {
-            $row_id = (int) db_value("SELECT id FROM " . $table . " WHERE " . $holder['column'] . " IN (" . implode(',', $merged_ids) . ")"
-                . (isset($left[$key]) ? " AND id NOT IN (" . implode(',', $left[$key]['ids']) . ")" : '') . " LIMIT 1");
+            $row_id = (int) key(pg_contact_account_held($merged_ids, true));
 
             if ($row_id > 0) {
                 db_q("UPDATE contacts SET " . $holder['mirror'] . " = ? WHERE id = ?", array((string) $row_id, (string) $keep_id)) or output_error(lang('Query failed.'));

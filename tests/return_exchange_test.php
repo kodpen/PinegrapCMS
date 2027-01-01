@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function return_exchange_test_run()
 {
@@ -275,4 +276,38 @@ function test_return_exchange_writes_nothing()
 
 	pg_assert_same(0, preg_match('/\b(?:UPDATE|INSERT INTO|DELETE FROM|REPLACE INTO)\s+[a-z`]/', $source));
 	pg_assert_same(0, preg_match('/[^_]db\(/', $source));
+}
+
+// The wish is a title and an option joined, which no translation has: each is
+// translated alone, and a mail names it in the language held while it is built.
+function test_return_exchange_wish_is_named_in_the_customers_language()
+{
+	$out = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+$language = '';
+function pg_tr_data_text($text, $format = 'text', $kind = 'content') { return ($GLOBALS['language'] === 'de') ? (array('Color:' => 'Farbe:', 'Green' => 'Gruen', 'Shirt' => 'Hemd')[$text] ?? $text) : $text; }
+function db_items($sql) { return array(array('id' => 31, 'name' => 'SH-G', 'short_description' => 'Shirt')); }
+function lang($text) { return $text; }
+function pg_product_attribute_title($label, $name) { return ($label !== '') ? $label : $name; }
+function pg_product_several_rows($ids) { return array(31 => array(array('label' => 'Color:', 'name' => 'color', 'option_label' => 'Green'))); }
+function pg_product_option_texts($rows) { return array_map(function ($row) { return rtrim($row['label'], ': ') . ': ' . $row['option_label']; }, $rows); }
+function pg_return_event_lines($lines) { return $lines; }
+function pg_return_later_shown($line) { return $line; }
+function pg_order_line_apart_name($name, $apart) { return $name; }
+require $pg_dir . '/includes/fn/return_exchange.php';
+preg_match('/^function pg_return_mail_lines\(.*?^}$/ms', str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/fn/returns.php')), $code);
+eval(preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code[0]));
+$line = array('name' => 'Shirt', 'quantity' => 1, 'exchange_product_id' => 31, 'exchange' => pg_return_exchange_names(array(31))[31]);
+$language = 'de';
+$told = pg_return_mail_lines(array($line, array('name' => 'Shirt', 'quantity' => 1, 'exchange_product_id' => 0, 'exchange' => '')));
+echo json_encode(array($line['exchange'], $told[0]['name'], $told[0]['exchange'], $told[1]['exchange']));
+PHP
+	);
+
+	if ($out === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_same(array('Color: Green', 'Hemd', 'Farbe: Gruen', ''), $out);
 }

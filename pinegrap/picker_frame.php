@@ -23,6 +23,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 
 header('Cache-Control: private, no-store');
 header('X-Robots-Tag: noindex');

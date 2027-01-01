@@ -22,7 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * Whether a refund leaves nothing of the order, so that the order is
  * cancelled with it (pg_order_refund_follow()). The cancel then puts the
- * stock back, not the refund. Pure.
+ * stock back, not the refund. An order of 0 stays: units taken off it leave
+ * the others. Pure.
  *
  * @param array $order          orders row before the refund: status, total
  * @param int   $refunded_total refunded_amount after it, minor units
@@ -30,7 +31,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_order_refund_cancels(array $order, $refunded_total)
 {
-    return ((string) ($order['status'] ?? '') !== 'cancelled') && ((int) $refunded_total >= (int) ($order['total'] ?? 0));
+    $total = (int) ($order['total'] ?? 0);
+
+    return ((string) ($order['status'] ?? '') !== 'cancelled') && ($total > 0) && ((int) $refunded_total >= $total);
 }
 
 /**

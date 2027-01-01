@@ -1188,6 +1188,8 @@ function output_theme_designer_module($file_id, $area, $object, $module, $css_ru
  */
 function pg_theme_designer_background_field($liveform, $name)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
+
     return pg_picker_field('public_image', $name, (string) $liveform->get_field_value($name), array(
         'id' => preg_replace('/[^A-Za-z0-9_-]+/', '_', $name),
         'title' => lang('Choose a picture'),

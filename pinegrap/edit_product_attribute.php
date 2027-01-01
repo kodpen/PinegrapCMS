@@ -36,6 +36,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 $liveform = new liveform('edit_product_attribute');
 
 $product_attribute = db_item(

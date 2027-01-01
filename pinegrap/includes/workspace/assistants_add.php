@@ -90,7 +90,7 @@ function ws_assistants_add_foot_html($current, $first, $last, $in_dialog, $extra
     };
 
     return $extra
-        . '<button type="button" class="pg-button pg-button-quiet pg-button-sm ms-auto" ' . ($in_dialog ? 'data-pgdrawer-close' : 'data-bs-dismiss="drawer"') . '>' . h(lang('Cancel')) . '</button>'
+        . '<button type="button" class="pg-button pg-button-quiet pg-button-sm ms-auto" data-ws-add-cancel ' . ($in_dialog ? 'data-pgdrawer-close' : 'data-bs-dismiss="drawer"') . '>' . h(lang('Cancel')) . '</button>'
         . '<button type="button" class="pg-button pg-button-quiet pg-button-sm' . $hide($current === $first) . '" data-ws-step-back>' . h(lang('Back')) . '</button>'
         . '<button type="button" class="pg-button pg-button-fill pg-button-sm' . $hide($current === 'try') . '" data-ws-step-next>' . h(lang('Continue')) . '</button>'
         . '<span class="' . (($current === 'try') ? '' : 'd-none') . '" data-ws-step-last>' . $last . '</span>';

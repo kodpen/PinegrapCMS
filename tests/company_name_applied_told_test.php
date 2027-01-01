@@ -147,27 +147,29 @@ function test_applied_settings_say_where_the_old_name_stands()
 	pg_assert_contains("'said' => array()", $write, 'a refusal has none');
 }
 
-// The decision in a channel, the answer to who applied it (on a task there is
-// no decision) and the API's answer say the same sentences.
+// The answer to who applied it, on a task and in a channel, and the API's
+// answer say the same sentences; no message's text holds them.
 function test_applied_change_hands_its_sentences_to_who_applied_it()
 {
 	$setting = pg_test_function_source('ws_change_write_setting');
-	pg_assert_contains("'notice' => implode(\"\\n\", \$done['said'])", $setting, 'the setting writer gives them as its notice');
+	pg_assert_contains("'notice' => implode(\"\\n\", \$done['said']), 'kinds' => array()", $setting, 'the setting writer gives them as its notice, for who applied it alone');
 
 	$apply = pg_test_function_source('ws_change_apply');
-	pg_assert_contains('$body .= "\n" . $notice;', $apply, 'the decision ends with them');
+	pg_assert_false(strpos($apply, '$body .= "\n" . $notice'), 'the decision holds none');
 	pg_assert_same(2, substr_count($apply, "'warnings' => \$warnings"), 'both endings return them: on a task and in a channel');
 
 	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	pg_assert_contains("'warnings' => \$result['warnings'] ?? array()", $actions, 'the screen is told');
 
 	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_delegate.js');
-	pg_assert_contains('answer.warnings', $panel, 'the task\'s panel shows them');
-	pg_assert_contains("h.el('li', '', line)", $panel, 'as text, never as markup');
+	pg_assert_contains("applied: h.t('dg_change_done')", $panel, 'the task\'s panel says them under its own word');
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_contains('changeApplied(answer, change.agent', $screen, 'by the screen\'s one function');
+	pg_assert_contains("el('li', '', line)", $screen, 'as text, never as markup');
 }
 
-// Always a list, empty when there is nothing to say; a change read, set aside
-// or undone has no such field.
+// Always a list, empty when there is nothing to say; a change read or set
+// aside has no such field.
 function test_api_apply_answers_with_warnings()
 {
 	pg_assert_same('string[]', ws_api_change_applied_schema()['warnings']);
@@ -175,6 +177,7 @@ function test_api_apply_answers_with_warnings()
 
 	$returns = array_column(ws_api_routes(), 'returns', 'id');
 	pg_assert_same('WorkspaceChangeApplied', $returns['workspace.changes.apply']);
+	pg_assert_same('WorkspaceChangeApplied', $returns['workspace.changes.undo']);
 	pg_assert_same('WorkspaceChange', $returns['workspace.changes.dismiss']);
 
 	pg_assert_contains("array('warnings' => \$result['warnings'] ?? array())", pg_test_function_source('ws_api_changes_apply'));

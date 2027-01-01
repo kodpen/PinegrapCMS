@@ -6,7 +6,7 @@ module: order_refund_stock
 
 ## Which units does a refund by lines put back? (#23075)
 - The refunded units that have not left the shop, as far as the sale took them, a set's parts too; never one the rest of the line still waits to be sent with. Four ordered, two taken, two refunded: the two taken stay for the two still owed. Before, they stayed taken until a cancel and no screen said so.
-- Units that were sent are a return's matter; a return's own units that never left: `order-returns-unsent-units.md`. An amount names no line and puts nothing back. A counter sale's goods count as handed over, so a part refund gives none.
+- Units that were sent are a return's matter; a return's own units that never left: `order-returns-unsent-units.md`. An amount names no line and puts nothing back. A counter sale's goods count as handed over, so a part refund gives none, but for a pre-order's units not handed over yet.
 - Decision: `workflow/decisions-made-product-462.md`. Refunds from before this are not swept: their units stay taken until the order is cancelled.
 
 ## How is it counted?
@@ -22,6 +22,10 @@ module: order_refund_stock
 
 ## What happens to them afterwards?
 - A later cancel puts back only the rest. A restore takes again only what the order still needs (`pg_stock_take_again_units()`): refunded units stay on sale and in `stock_returned`. The Restore Order confirm names that number, the row "Stock put back" the whole sum.
-- "Taken from stock" and a pre-order's wait leave the units put back out of what is asked.
+- A pre-order's wait leaves the units put back out of what is asked.
+
+## What does "Taken from stock: a of b" ask for after a refund? (#23994)
+- The units the order still needs: a line's quantity less those refunded before they were sent, put back or never here. Three pre-ordered, one refunded before any came in, two came in: no note, where it read "2 of 3". A part of a set in "Contents" the same, by its units in one set.
+- `pg_order_view_stock_taken_fact()` takes off the larger of `refunded` of `pg_orders_units_to_send()` and the row's `stock_returned`: a unit refunded after it came in is in both. View Order reads the units once for the whole order, one without an address too.
 
 Tests: `tests/order_refund_stock_test.php`. Related: docs/memory/commerce/order-cancel-stock.md, docs/memory/commerce/order-refund-by-lines-gives-back.md

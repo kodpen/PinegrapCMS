@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_ways_in.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates_cards.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 $liveform_view_users = new liveform('view_users');
 $liveform = new liveform('edit_user');
 $liveform_credit = new liveform('edit_user_store_credit');

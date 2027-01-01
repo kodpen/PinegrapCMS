@@ -21,7 +21,7 @@ module: contacts
 - ERP account: erasure and export (`fn/privacy.php`, `fn/privacy_export.php`), only a person's account.
 
 ## By phone or tax number?
-- Phone: only `contacts.mobile_phone`: all contacts of the number for an SMS (`pg_sms_number_contacts()`), the newest for WhatsApp (`pg_whatsapp_contact_by_number()`). No user, account or guest is found by phone.
+- Phone: only `contacts.mobile_phone`: an SMS or WhatsApp message goes to the only contact of the number, with several to the one the profile name fits, else to nobody (`pg_phone_number_contact()`). No user, account or guest is found by phone.
 - Tax number: only account to account (`erp_account_form_check_tax_number_taken()`).
 
 ## Which copy wins when they differ?

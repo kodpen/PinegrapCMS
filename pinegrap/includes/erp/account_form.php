@@ -1243,6 +1243,69 @@ function erp_account_form_untouched($liveform, array $fields)
 }
 
 /**
+ * The notice above the form of an account that carries a contact number
+ * nobody can tell the holder of (pg_contact_account_holder()), with the two
+ * answers: the buttons send contact_choice, link or let_go.
+ *
+ * @param array $account  erp_accounts row
+ * @param bool  $may_use  whether the viewer may change the account
+ * @return string  HTML, '' when there is nothing to choose
+ */
+function erp_account_contact_choice_html($account, $may_use)
+{
+    $contact_id = (int) $account['contact_id'];
+
+    if (pg_contact_account_holder((int) $account['id'], $contact_id) !== 'undecided') {
+        return '';
+    }
+
+    $button = function ($choice, $class, $text) {
+        return '<button type="submit" name="contact_choice" value="' . $choice . '" class="pg-button ' . $class . ' pg-button-sm">' . h($text) . '</button>';
+    };
+
+    return '<div class="alert theme-warning d-flex flex-wrap align-items-center gap-3 mb-0" data-erp-contact-choice>'
+        . '<div class="d-flex align-items-start gap-3 min-w-0"><i class="bi bi-person-exclamation" aria-hidden="true"></i><span class="min-w-0 text-break">'
+        . h(lang(array('string' => 'This account carries contact number {var:1}, but it is not known whether it is the account of the contact who has that number now. Until you choose, no order of the contact is billed to it.', 'vars' => $contact_id))) . '</span></div>'
+        . ($may_use ? '<div class="d-flex flex-wrap gap-2">' . $button('link', 'pg-button-quiet', lang('Link the contact')) . $button('let_go', 'pg-button-ghost', lang('Not this contact\'s')) . '</div>' : '')
+        . '</div>';
+}
+
+/**
+ * The press of one of them.
+ *
+ * @param array $account  erp_accounts row
+ * @param mixed $choice   link or let_go
+ * @return array  success, text
+ */
+function erp_account_contact_choose($account, $choice)
+{
+    $contact_id = (int) $account['contact_id'];
+
+    // Chosen by somebody else in the meantime.
+    if (!in_array($choice, array('link', 'let_go'), true) || (pg_contact_account_holder((int) $account['id'], $contact_id) !== 'undecided')) {
+        return array('success' => false, 'text' => lang('Nothing was changed: the account or the contact has changed in the meantime.'));
+    }
+
+    $done = erp_account_link_contact((int) $account['id'], ($choice === 'link') ? $contact_id : 0);
+
+    return array('success' => $done['success'], 'text' => !$done['success'] ? $done['error']
+        : (($choice === 'link') ? lang('The contact is linked to this account.') : lang('The account no longer carries the number of a contact.')));
+}
+
+/**
+ * The contact Edit Account shows for an account: the one it is known to be
+ * of, 0 while its number is not known to be its contact's. Such a number is
+ * left as it is by a save that picks nobody.
+ *
+ * @param array $account  erp_accounts row
+ * @return int
+ */
+function erp_account_form_contact_shown($account)
+{
+    return in_array(pg_contact_account_holder((int) $account['id'], (int) $account['contact_id']), array('', 'theirs'), true) ? (int) $account['contact_id'] : 0;
+}
+
+/**
  * Refuses a picked contact that was deleted while the form was open, and
  * puts the account's stored contact back. The card names no deleted contact
  * and has no Unlink for one, so its number left in the form would refuse

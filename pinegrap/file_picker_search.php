@@ -23,6 +23,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_picker_search.php');
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: private, no-store');

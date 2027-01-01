@@ -7852,8 +7852,9 @@ function ws_api_change_schema()
     );
 }
 
-// What POST /workspace/changes/{id}/apply answers with: the change, and what
-// its write has to say beside it.
+// What POST /workspace/changes/{id}/apply and /undo answer with: the change,
+// and what its write has to say beside it, as the caller may read it
+// (change_said.php).
 function ws_api_change_applied_schema()
 {
     return ws_api_change_schema() + array('warnings' => 'string[]');
@@ -7898,6 +7899,20 @@ function ws_api_changes_present($viewer, $rows)
                 $entries[(int) $entry['id']] = $entry;
             }
         }
+    }
+
+    // Who decides on a job's changes, by the box's own answer, as on its card.
+    $jobs = array();
+
+    foreach ($rows as $row) {
+        if (((int) ($row['assist_job_id'] ?? 0) > 0) && ($row['status'] === 'pending') && isset($entries[(int) $row['id']])) {
+            $jobs[(int) $row['assist_job_id']][(int) $row['id']] = $entries[(int) $row['id']];
+        }
+    }
+
+    foreach ($jobs as $job_id => $asked) {
+        $job = (function_exists('ws_assist_ready') && ws_assist_ready()) ? ws_assist_job($job_id) : null;
+        $entries = ($job ? ws_assist_decide_entries($viewer, $job, $asked) : array()) + $entries;
     }
 
     $people = ws_people(array_unique(array_filter($people_ids)));
@@ -8213,6 +8228,7 @@ function ws_api_change_refused($result, $change = null)
         lang('Only the person who asked Claude can apply this change.'),
         lang('Only the person who asked Pinegrap AI can set this change aside.'),
         lang('Only the person who asked Claude can set this change aside.'),
+        lang('Only the people the job names decide on this change.'),
         lang('You may not change a record of this kind.'),
         lang('Your account can read the ERP but not change anything in it.'),
         lang('You cannot post in that channel.'),
@@ -8283,9 +8299,7 @@ function ws_api_changes_apply($params)
     ws_api_proposal_decision_gate($change);
 
     // The checks ws_change_apply() makes, made first so that a dry run meets
-    // the same refusals: a change to one record is laid against the record
-    // as it is now, a call of an MCP server's tool and a change to many
-    // records are checked as they run.
+    // the same refusals.
     $checked = ws_change_apply_check($viewer, (int) $change['id']);
 
     if (!$checked['ok']) {
@@ -8294,8 +8308,15 @@ function ws_api_changes_apply($params)
 
     $action = (string) ($checked['change']['action'] ?? 'update');
 
-    if (!$checked['mcp'] && ($action !== 'bulk')) {
-        $laid = ws_change_apply_record_check($viewer, $checked['change']);
+    // A dry run lays a change to one record against the record as it is now;
+    // a call of an MCP server's tool and a change to many records are checked
+    // as they run. The apply itself leaves it to ws_change_apply(), which
+    // also closes a change its record refuses, as a press on its card does.
+    if (api_dry_run_requested() && !$checked['mcp'] && ($action !== 'bulk')) {
+        // A job's change whose box names who decides is laid by the function
+        // that decides it, as the person the job runs for.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_decide_record.php');
+        $laid = ws_assist_decide_laid($viewer, $checked['change']) ?? ws_change_apply_record_check($viewer, $checked['change']);
 
         if (!$laid['ok']) {
             ws_api_change_refused($laid, $change);
@@ -8314,6 +8335,10 @@ function ws_api_changes_apply($params)
         ws_api_change_refused($result, $change);
     }
 
+    // To an application, by the scopes that read what each sentence names.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+    $scopes = ws_change_reader_scopes();
+    $result = ($scopes === null) ? $result : ws_change_said_answer($viewer, $result, db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'"), $scopes);
     ws_api_change_answer($viewer, $change['id'], array('warnings' => $result['warnings'] ?? array()));
 }
 
@@ -8355,7 +8380,7 @@ function ws_api_changes_undo($params)
         api_fail_validation($result['error']);
     }
 
-    ws_api_change_answer($viewer, $change['id']);
+    ws_api_change_answer($viewer, $change['id'], array('warnings' => $result['warnings'] ?? array()));
 }
 
 function ws_api_changes_dismiss($params)

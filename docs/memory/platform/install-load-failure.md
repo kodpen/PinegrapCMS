@@ -6,6 +6,7 @@ module: install_log
 
 ## What does the installer show when the load fails?
 - "The installation was stopped." with the server's own reason and the first 160 characters of the statement, and "Try again" (`$install_restore_failed` in `install/index.php`, `return_to_form()`).
+- A user known to lack CREATE, DROP or ALTER is refused before that, at the Database step and at Install (`pg_install_grants_refusal()`).
 - The site log gets a line only when the database has a `log` table, through `pg_install_log_activity()` (`includes/fn/install_log.php`). A line that cannot be written is left out: `log_activity()` alone ends the request on a failed INSERT, with that INSERT's error in place of the reason.
 
 ## Which requests of the installer can meet a database without a site?

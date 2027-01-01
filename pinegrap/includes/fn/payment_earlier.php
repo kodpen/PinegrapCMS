@@ -28,12 +28,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_current.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_unanswered.php');
 
 /**
  * The driver to ask about the payment an incomplete order keeps. Pure.
  *
  * @param array|null $order status, transaction_id, payment_method
- * @return string driver key, '' when there is nothing to ask about
+ * @return string driver key, '' when there is nothing to ask about;
+ *                'unanswered' for a charge of a way that cannot be asked
+ *                (payment_unanswered.php)
  */
 function pg_payment_earlier_driver($order)
 {
@@ -53,6 +56,10 @@ function pg_payment_earlier_driver($order)
 
     if (preg_match('/^PG[1-9][0-9]{0,18}T[0-9]{1,12}(K[0-9a-f]{16})?$/D', $payment) === 1) {
         return 'paytr';
+    }
+
+    if (pg_payment_unanswered_read($payment) !== null) {
+        return 'unanswered';
     }
 
     return (((string) ($order['payment_method'] ?? '') === 'PayPal Checkout') && (preg_match('/^[A-Z0-9]{1,36}$/D', $payment) === 1)) ? 'paypal' : '';
@@ -90,6 +97,14 @@ function pg_payment_earlier($order, $amount, $key, $states, $io = array())
 
     if (($driver === '') || (($driver === (string) $key) && in_array($driver, array('stripe', 'paypal'), true))) {
         return $go_on;
+    }
+
+    if ($driver === 'unanswered') {
+        return array(
+            'answer' => pg_payment_unanswered_met($order),
+            'driver' => $driver,
+            'method' => (pg_payment_unanswered_read($order['transaction_id'])['way'] === 'express') ? 'PayPal Express Checkout' : 'Credit/Debit Card',
+        ) + $go_on;
     }
 
     $io += array(
@@ -152,6 +167,38 @@ function pg_payment_wait_change($order_id, $from, $to)
         array((string) $to, (string) (int) $order_id, (string) $from)) or output_error('Query failed.');
 
     return mysqli_affected_rows(db::$con) === 1;
+}
+
+/**
+ * How an order keeps the payment a driver opens before it takes the money, for
+ * a driver whose service gives the payment an id first. Part of authorize()'s
+ * $payment.
+ *
+ * @param array         $order the orders row
+ * @param callable|null $write writes the id with whatever the caller knows of
+ *                             the order (id); null writes the id alone
+ * @return array opened (id): false when the order did not take it, and the
+ *               money is then not taken; dropped (id): after a definite
+ *               refusal the order keeps no payment again
+ */
+function pg_payment_order_keeps($order, $write = null)
+{
+    $order_id = (int) ($order['id'] ?? 0);
+
+    return array(
+        'opened'  => function ($id) use ($order, $order_id, $write) {
+            if ($write !== null) {
+                $write($id);
+            } else {
+                pg_payment_wait_change($order_id, (string) ($order['transaction_id'] ?? ''), $id);
+            }
+
+            return (string) db_value("SELECT transaction_id FROM orders WHERE id = '" . $order_id . "' AND status = 'incomplete'") === (string) $id;
+        },
+        'dropped' => function ($id) use ($order_id) {
+            pg_payment_wait_change($order_id, $id, '');
+        },
+    );
 }
 
 /**
@@ -322,7 +369,11 @@ function pg_payment_earlier_before_delete($order, $io = array())
         'string' => 'Order {var:1} was sent to a payment at {var:2}, and it is not known whether the money was taken. Check payment {var:3} on {var:2}\'s own screen.',
         'vars'   => array((int) $order['id'], pg_payment_log_name($driver), (string) $order['transaction_id'])));
 
-    if (isset($silent[$driver])) {
+    if ($driver === 'unanswered') {
+        $unknown = pg_payment_unanswered_met($order)['log'][0];
+    }
+
+    if (isset($silent[$driver]) || ($driver === 'unanswered')) {
         $io['log']($unknown);
         $io['alert']($unknown, $order);
 

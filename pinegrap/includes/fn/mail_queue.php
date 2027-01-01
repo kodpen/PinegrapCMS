@@ -1129,6 +1129,8 @@ function pg_mail_outcome_handlers()
     return array(
         // A mail sent from the Workspace: its item reads sent or Not sent.
         'workspace_mail' => array('function' => 'ws_mail_send_outcome', 'file' => 'includes/workspace/mail_send.php'),
+        // Who of its recipients did not get it ('on_missed').
+        'workspace_mail_missed' => array('function' => 'ws_mail_send_missed', 'file' => 'includes/workspace/mail_missed.php'),
         // The receipt of an online withdrawal: the statement holds when it left.
         'withdrawal_receipt' => array('function' => 'pg_withdrawal_receipt_sent', 'file' => 'includes/fn/withdrawal_receipt.php'),
     );
@@ -1146,7 +1148,16 @@ function pg_mail_outcome_handlers()
 function pg_mail_outcome_call($properties, $outbox_id, $outcome, $error, $mime, $handlers = null)
 {
     $name = (is_array($properties) && isset($properties['on_outcome']) && is_string($properties['on_outcome'])) ? $properties['on_outcome'] : '';
+    $ref = (isset($properties['outcome_ref']) && is_scalar($properties['outcome_ref'])) ? (string) $properties['outcome_ref'] : '';
 
+    return pg_mail_handler_run($name, $outbox_id,
+        array((int) $outbox_id, (string) $outcome, $ref, (string) $error, empty($properties['keep_mime']) ? '' : (string) $mime), $handlers);
+}
+
+// Calls one handler of pg_mail_outcome_handlers() by its name, as
+// pg_mail_outcome_call() says.
+function pg_mail_handler_run($name, $outbox_id, array $arguments, $handlers = null)
+{
     if ($name === '') {
         return false;
     }
@@ -1170,10 +1181,8 @@ function pg_mail_outcome_call($properties, $outbox_id, $outcome, $error, $mime, 
         return false;
     }
 
-    $ref = (isset($properties['outcome_ref']) && is_scalar($properties['outcome_ref'])) ? (string) $properties['outcome_ref'] : '';
-
     try {
-        call_user_func($function, (int) $outbox_id, (string) $outcome, $ref, (string) $error, empty($properties['keep_mime']) ? '' : (string) $mime);
+        call_user_func_array($function, $arguments);
     } catch (\Throwable $e) {
         // Logged only with a database: the Site Log is a table.
         if (function_exists('log_activity') && class_exists('db', false) && isset(db::$con) && db::$con) {
@@ -1217,7 +1226,11 @@ function pg_mail_queue_delete($id)
     $outcome = pg_mail_queue_delete_outcome($row['status']);
 
     if ($outcome !== '') {
-        pg_mail_outcome_call(pg_mail_properties_decode($row['properties']), $id, $outcome, lang('It was deleted from the mail queue before it was sent.'), '');
+        $properties = pg_mail_properties_decode($row['properties']);
+
+        pg_mail_outcome_call($properties, $id, $outcome, lang('It was deleted from the mail queue before it was sent.'), '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/mail/recipients.php');
+        pg_mail_missed_given_up($properties, $properties, $id, lang('It was deleted from the mail queue before it was sent.'));
     }
 
     return true;
@@ -1257,6 +1270,31 @@ function pg_mail_queue_next_id($only_id = 0)
     return 0;
 }
 
+// The 'to' a queued message is sent with once the blocked addresses are out of
+// it, null when nobody is left. One who has the message already is not sent to
+// again, so a block on them does not keep it from the others it waits for.
+// $blocked_among: pg_mail_bounce_blocked_among(). Pure.
+function pg_mail_queue_gate(array $properties, callable $blocked_among)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/mail/recipients.php');
+
+    $to = $properties['to'];
+    $delivered = (array) ($properties['delivered'] ?? array());
+    $blocked = call_user_func($blocked_among, pg_mail_bounce_lookup_addresses(pg_mail_still_waiting(array('to' => $to, 'delivered' => $delivered))));
+
+    if (!$blocked) {
+        return $to;
+    }
+
+    $keep = pg_mail_bounce_split($to, $blocked)['keep'];
+
+    if (!$keep || ($delivered && !pg_mail_still_waiting(array('to' => $keep) + $properties))) {
+        return null;
+    }
+
+    return is_array($to) ? $keep : $keep[0];
+}
+
 // Send what is due in the queue. Called by job.php on every run and by
 // mail_job.php. Bounded by both a row count and wall-clock time: an SMTP
 // server that has stopped answering costs PHPMailer its whole timeout per
@@ -1275,6 +1313,8 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
     if (!pg_mail_queue_ready()) {
         return $result;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/mail/recipients.php');
 
     $deadline = microtime(true) + $seconds;
 
@@ -1318,10 +1358,13 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
         if (($update['status'] === 'failed') && (mysqli_affected_rows(db::$con) > 0)) {
             $result['failed']++;
 
-            $given_up[] = array('id' => (int) $row['id'], 'recipient' => $row['recipient'], 'reason' => $update['last_error']);
-
             // Only a row given up is read whole, for its outcome handler.
-            pg_mail_outcome_call(pg_mail_properties_decode(db_value("SELECT properties FROM mail_outbox WHERE id = '" . (int) $row['id'] . "'")), $row['id'], 'failed', $update['last_error'], '');
+            $lost = pg_mail_properties_decode(db_value("SELECT properties FROM mail_outbox WHERE id = '" . (int) $row['id'] . "'"));
+
+            $given_up[] = array('id' => (int) $row['id'], 'recipient' => pg_mail_missed_by($row['recipient'], $lost), 'reason' => $update['last_error']);
+
+            pg_mail_outcome_call($lost, $row['id'], 'failed', $update['last_error'], '');
+            pg_mail_missed_given_up($lost, $lost, $row['id'], $update['last_error']);
         }
     }
 
@@ -1375,34 +1418,31 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
 
         unset($properties['queue']);
 
+        $whole = $properties;
+
         // The send gate, before the send and never after: an address that
         // bounced hard, complained or soft-bounced past the limit gets
         // nothing more. Only those recipients are dropped; a message left
         // with none is suppressed, a queue outcome rather than a failure:
         // no attempt counted, no notice, no retry.
         if (isset($properties['to']) && function_exists('pg_mail_bounce_blocked_among')) {
-            $blocked = pg_mail_bounce_blocked_among(pg_mail_bounce_lookup_addresses($properties['to']));
+            $properties['to'] = pg_mail_queue_gate($properties, 'pg_mail_bounce_blocked_among');
 
-            if ($blocked) {
-                $split = pg_mail_bounce_split($properties['to'], $blocked);
+            if ($properties['to'] === null) {
+                db(
+                    "UPDATE mail_outbox
+                    SET
+                        status = 'suppressed',
+                        last_error = '" . e(pg_mail_clip(lang('Not sent: the address bounced or complained.'), 500)) . "',
+                        claimed_at = 0
+                    WHERE id = '" . $id . "'");
 
-                if (!$split['keep']) {
-                    db(
-                        "UPDATE mail_outbox
-                        SET
-                            status = 'suppressed',
-                            last_error = '" . e(pg_mail_clip(lang('Not sent: the address bounced or complained.'), 500)) . "',
-                            claimed_at = 0
-                        WHERE id = '" . $id . "'");
+                $result['suppressed']++;
 
-                    $result['suppressed']++;
+                pg_mail_outcome_call($properties, $id, 'suppressed', lang('Not sent: the address bounced or complained.'), '');
+                pg_mail_missed_given_up($whole, $whole, $id, lang('Not sent: the address bounced or complained.'));
 
-                    pg_mail_outcome_call($properties, $id, 'suppressed', lang('Not sent: the address bounced or complained.'), '');
-
-                    continue;
-                }
-
-                $properties['to'] = is_array($properties['to']) ? $split['keep'] : $split['keep'][0];
+                continue;
             }
         }
 
@@ -1424,6 +1464,7 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
         if (email($properties)) {
             // Before anything else can call email() and clear it.
             $sent_mime = pg_mail_last_sent_mime();
+            $told = pg_mail_last_missed();
 
             // A mail server takes seconds to answer. A database restarted
             // meanwhile would leave the row in 'sending', and the message
@@ -1446,6 +1487,10 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
 
             pg_mail_outcome_call($properties, $id, 'sent', '', $sent_mime);
 
+            // Those the gate took out did not get it either.
+            $stopped = array_diff(pg_mail_still_waiting($whole), pg_mail_still_waiting($properties));
+            pg_mail_missed_call($properties, $id, $told['missed'] + array_fill_keys($stopped, lang('Not sent: the address bounced or complained.')), $told['got']);
+
             continue;
         }
 
@@ -1454,6 +1499,7 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
         $error = pg_mail_clip(pg_mail_last_error(), 500);
 
         $permanent = pg_mail_last_error_permanent();
+        $told = pg_mail_last_missed();
 
         // Who has it already is passed by at the next attempt, or when staff
         // press Retry.
@@ -1478,12 +1524,13 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
 
             log_activity(pg_log_lang(array(
                 'string' => 'An e-mail to {var:1} was given up after {var:2} attempts: {var:3}',
-                'vars'   => array($row['recipient'], $attempt, $error),
+                'vars'   => array(pg_mail_missed_by($row['recipient'], $kept), $attempt, $error),
             )), 'UNKNOWN');
 
-            $given_up[] = array('id' => $id, 'recipient' => $row['recipient'], 'reason' => $error);
+            $given_up[] = array('id' => $id, 'recipient' => pg_mail_missed_by($row['recipient'], $kept), 'reason' => $error);
 
             pg_mail_outcome_call($properties, $id, 'failed', $error, '');
+            pg_mail_missed_given_up($stored, $kept, $id, $error, $told['missed']);
 
         } else {
             db(

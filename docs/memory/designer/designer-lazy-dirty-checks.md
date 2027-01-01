@@ -9,7 +9,7 @@ description: When the designer compares a page with its baseline (the 1.5 s poll
 
 ## What is kept, and when is it dropped?
 - `_pgPageDirty()` keeps the answer of a page that is not open in `_pgDirtyMemo`, by page key, beside the pages: a page object is copied and sent, and the entry holds its tree.
-- It holds while `_pgDirtyMemoKey(p)` is the same (`_pgDirtyMemoSame()`): the edit epoch (`_sdEditEpoch`, moved by every `saveState()` and `render()`), the tree object, the baseline string and the settings as the baseline writes them. So an idle sweep and a redraw of the tab strip serialise no untouched page; any edit through the editor drops every kept answer.
+- It holds while `_pgDirtyMemoKey(p)` is the same (`_pgDirtyMemoSame()`): the edit epoch (`_sdEditEpoch`, moved by every `saveState()` and `render()`), the tree object, the baseline string and the settings as the baseline writes them. So an idle sweep and a redraw of the tab strip serialise no untouched page; any edit through the editor drops every kept answer. Code that changes the tree of a page not open calls `_sdEditableInvalidate()` itself, as `_sdPageEdit()` does.
 - The open page is never kept: typing in place changes its tree without moving the epoch. Its fields are read into it first, as before.
 
 ## How is it tested?

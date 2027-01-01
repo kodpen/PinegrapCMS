@@ -1200,6 +1200,11 @@ function bs6_scope_kind($path)
 		return 'site';
 	}
 
+	// The billing fields of a site's order preview page: site markup alone.
+	if ($path === 'includes/fn/order_preview_billing.php') {
+		return 'site';
+	}
+
 	// The Legacy design converter writes Bootstrap 5.3.8 site markup only, and
 	// a moved design's widget layouts the markup of the classic regions; the
 	// Assistant's browser check presses the controls of that markup.

@@ -20,6 +20,51 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The counter without the campaigns that ended since it was read. A campaign
+ * runs to the end of its last day on the vendor's calendar, in Istanbul. With
+ * the last one for all, the day's limit is the licence's own again; with the
+ * last one for the Site keeper, its extra allowance ends. An answer read after
+ * that day which still names the campaign is the vendor's word. Pure.
+ *
+ * @param array $quota pg_ai_quota()
+ * @param int   $now
+ * @return array the same shape
+ */
+function pg_ai_quota_campaigns_now($quota, $now)
+{
+    $day = function ($time) {
+        return (new DateTime('@' . (int) $time))->setTimezone(new DateTimeZone('Europe/Istanbul'))->format('Y-m-d');
+    };
+    $read = $day($quota['checked']);
+    $today = $day($now);
+    $runs = array();
+    $ended = array();
+
+    foreach ($quota['campaigns'] as $campaign) {
+        $last = $campaign['ends_on'];
+
+        if (($last !== null) && ($last >= $read) && ($last < $today)) {
+            $ended[] = $campaign['applies_to'];
+        } else {
+            $runs[] = $campaign;
+        }
+    }
+
+    $left = array_column($runs, 'applies_to');
+    $quota['campaigns'] = $runs;
+
+    if (in_array('all', $ended, true) && !in_array('all', $left, true) && isset($quota['base_daily_tokens'])) {
+        $quota['limit'] = (int) $quota['base_daily_tokens'];
+    }
+
+    if (in_array('site_keeper', $ended, true) && !in_array('site_keeper', $left, true)) {
+        unset($quota['site_keeper']);
+    }
+
+    return $quota;
+}
+
+/**
  * The parts of the view beside the day's count; a part the gateway did not
  * send is left out. The counts of a day that has ended are 0. The advisor's
  * share comes from advisor_used and advisor_daily, which are not in tokens

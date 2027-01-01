@@ -1613,9 +1613,15 @@
                     return;
                 }
 
+                // A gateway gave up waiting: the file may be posted already,
+                // so it is sent again as the same one.
+                if (!json && ((xhr.status === 502) || (xhr.status === 504))) {
+                    reject(noAnswer());
+                    return;
+                }
+
                 // Not an answer of ours: a web server or proxy refused the
-                // body before PHP saw it (nginx 413, IIS 404.13), or a
-                // gateway gave up waiting.
+                // body before PHP saw it (nginx 413, IIS 404.13).
                 var error = new Error((json && json.message) ? json.message
                     : ((xhr.status === 413 || xhr.status === 404) ? t('upload_too_large_server') : t('error_generic')));
 
@@ -2055,7 +2061,8 @@
 
     // options.info: a notice with nothing to cancel (a link already made)
     // shows only its OK button; options.cancel names the other answer
-    // where it is a choice of its own, not a cancel. options.answers: the
+    // where it is a choice of its own, not a cancel. options.sentences: the
+    // details are sentences alone, read out as the dialog opens. options.answers: the
     // ways a yes may go, [{ value, label, help, fill }], each a button over
     // its sentence in place of OK; the answer is the value of the one pressed.
     // Asked while another question is open or closing, it opens after that
@@ -2080,7 +2087,7 @@
                 // The Assistant column waits behind it (pg_assistant_panel.js).
                 dialog.setAttribute('data-pg-question', '');
                 dialog.setAttribute('aria-labelledby', 'ws-ask-text');
-                dialog.innerHTML = '<div class="dialog-body"><p class="mb-3" id="ws-ask-text" data-ws-ask-text></p><div data-ws-ask-details></div></div>'
+                dialog.innerHTML = '<div class="dialog-body"><p class="mb-3" id="ws-ask-text" data-ws-ask-text></p><div id="ws-ask-details" data-ws-ask-details></div></div>'
                     + '<div class="dialog-footer"><button type="button" class="pg-button pg-button-ghost pg-button-sm" data-bs-dismiss="dialog" data-ws-ask-cancel></button>'
                     + '<button type="button" class="pg-button pg-button-fill pg-button-sm" data-ws-ask-ok></button></div>';
                 document.body.appendChild(dialog);
@@ -2123,6 +2130,12 @@
             ok.className = 'pg-button pg-button-sm ' + (danger ? 'pg-button-danger' : 'pg-button-fill');
             cancel.textContent = (options && options.cancel) || t('cancel');
             cancel.hidden = !!(options && options.info);
+            // Sentences under the first line are read out with it.
+            if (options && options.sentences) {
+                dialog.setAttribute('aria-describedby', 'ws-ask-details');
+            } else {
+                dialog.removeAttribute('aria-describedby');
+            }
 
             ok.disabled = false;
             ok.removeAttribute('aria-busy');
@@ -11227,6 +11240,7 @@
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
             changeCards: changeCards,
+            changeApplied: changeApplied,
             pageCard: function (message) {
                 return window.PGWsPageCard.card(message, featureHelpers(), { replace: function () {} });
             },
@@ -11244,7 +11258,7 @@
     // The cards of proposed changes outside a channel: the channel's own
     // (app.changesNode()), with what a decision sets off done by the holder.
     // holder: task_id, sync() after a decision or a bulk change's slice,
-    // told(answer, change) in place of the channel's words on Apply. Answers
+    // applied, its own word that a change was applied, for the channel's. Answers
     // node(changes, ai, name), the cards of one answer: Pinegrap AI's, or of
     // the assistant shown with this name ('' for Claude).
     function changeCards(holder) {
@@ -11257,7 +11271,7 @@
         view.flowOpen = null;
         view.taskId = holder.task_id;
         view.sync = holder.sync;
-        view.applied = holder.told;
+        view.applied = holder.applied;
 
         return function (changes, ai, name) {
             return view.changesNode({ changes: changes, sender: { ai: ai, app: !!name, name: name } });
@@ -14332,6 +14346,7 @@
             form: formParts,
             openTask: function (taskId) { taskDrawer.open(taskId, null, taskDrawer.onSaved); },
             flowOpened: flowOpened,
+            changeApplied: changeApplied,
             // The task drawer and the plan item form, each calling done()
             // after a save, for a screen that draws them again (My calendar).
             taskDrawer: function (taskId, defaults, done) { taskDrawer.open(taskId, defaults || null, done); },
@@ -21086,6 +21101,9 @@
 
             main.appendChild(body);
 
+            // What a scheduled change had to say, as a card says it.
+            self.besideNode(main, message.said);
+
             // The card of its first web address, read once by the server
             // (link_preview.php); the server escapes it.
             if (message.link_preview && !message.deleted) {
@@ -24965,15 +24983,7 @@
                             });
 
                             api('ws_ai_change_apply', { change_id: change.id, choices: set, for_good: always ? 1 : 0 }).then(function (answer) {
-                                // A leave over bookings already made says so.
-                                if (answer && answer.bookings) {
-                                    planItemSaved(answer);
-                                } else if (self.applied) {
-                                    self.applied(answer, change);
-                                } else {
-                                    toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
-                                }
-
+                                changeApplied(answer, change.agent ? t('mcp_agent_sent') : (self.applied || t('change_done')));
                                 self.sync();
                             }).catch(function (error) {
                                 // A refused change may wait on, unchanged, and its
@@ -25013,6 +25023,7 @@
                         }).catch(function (error) {
                             open.disabled = false;
                             fail(error);
+                            self.sync();
                         });
                     });
 
@@ -25029,6 +25040,8 @@
                         api('ws_ai_change_dismiss', { change_id: change.id }).then(function () { self.sync(); }).catch(function (error) {
                             dismiss.disabled = false;
                             fail(error);
+                            // Decided at another door, it is drawn as it stands.
+                            self.sync();
                         });
                     });
 
@@ -25118,6 +25131,7 @@
                     });
 
                     self.foundNode(card, done, change.found);
+                    self.besideNode(card, change.beside);
 
                     // Applied at once within the agent's tier: a member who
                     // may change the record puts it back for 7 days.
@@ -25132,8 +25146,8 @@
 
                                 undo.disabled = true;
 
-                                api('ws_agent_change_undo', { change_id: change.id }).then(function () {
-                                    toast(t('change_undo_done'), 'success');
+                                api('ws_agent_change_undo', { change_id: change.id }).then(function (answer) {
+                                    changeApplied(answer, t('change_undo_done'));
                                     self.sync();
                                 }).catch(function (error) {
                                     undo.disabled = false;
@@ -25146,12 +25160,13 @@
                     }
                 } else if (change.status === 'undone') {
                     card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone) + ((change.bulk && change.bulk.said) ? ' ' + change.bulk.said : '')));
+                    self.besideNode(card, change.beside);
                 } else if (change.status === 'dismissed') {
                     card.appendChild(el('div', 'ws-draft-done', (change.error && !change.decided_by) ? change.error : t('change_dismissed', change.decided_by)));
                 } else if (change.status === 'stale') {
                     card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', change.proposer ? t('proposal_change_stale', change.proposer) : proposerText(message, self.channel, { ai: 'ai_change_stale', claude: 'change_stale', named: 'proposal_change_stale' })));
                 } else if (change.status === 'failed') {
-                    card.appendChild(el('div', 'ws-draft-done fg-emphasis-danger', t('change_failed', change.error)));
+                    card.appendChild(el('div', 'ws-draft-done fg-emphasis-danger', change.hidden ? change.error : t('change_failed', change.error)));
                 }
 
                 box.appendChild(card);
@@ -25162,6 +25177,28 @@
 
         // What was found on an applied card: how many on its line, each in a
         // list under it, and the asker's button that has them mended.
+        // What the write had to say beside the change, as the server gives it
+        // to this reader (change_said.php).
+        besideNode: function (card, lines) {
+            if (!lines || !lines.length) {
+                return;
+            }
+
+            var list = card.appendChild(el('ul', 'pg-text-meta text-break mt-1 mb-0'));
+
+            lines.forEach(function (one) {
+                var item = list.appendChild(el('li', '', one.text));
+
+                if (one.url) {
+                    var link = el('a', '', one.label);
+
+                    link.href = one.url;
+                    item.appendChild(document.createTextNode(' '));
+                    item.appendChild(link);
+                }
+            });
+        },
+
         foundNode: function (card, line, found) {
             var self = this;
 
@@ -25415,6 +25452,7 @@
                         }).catch(function (error) {
                             accept.disabled = dismiss.disabled = false;
                             fail(error);
+                            self.sync();
                         });
                     });
 
@@ -25423,6 +25461,7 @@
                         api('ws_ai_draft_dismiss', { draft_id: draft.id }).then(function () { self.sync(); }).catch(function (error) {
                             accept.disabled = dismiss.disabled = false;
                             fail(error);
+                            self.sync();
                         });
                     });
 
@@ -38739,6 +38778,45 @@
         } else {
             toast(t('plan_saved'), 'success');
         }
+    }
+
+    // After a proposed change was applied: what its write has to say beside
+    // the change (warnings), to the person who pressed alone, under the word
+    // that it was applied; it stays until it is read. With nothing to say,
+    // the word alone, and nothing where the caller gives none. Bookings a
+    // leave falls on are among the warnings too: they keep their link, and
+    // their own notice where nothing else is said.
+    function changeApplied(answer, word) {
+        var bookings = answer && answer.bookings;
+        var lines = (answer && answer.warnings) || [];
+
+        if (bookings && (lines.length < 2)) {
+            planItemSaved(answer);
+            return;
+        }
+
+        if (!lines.length) {
+            if (word) {
+                toast(word, 'success');
+            }
+            return;
+        }
+
+        var list = el('ul', 'small mb-0');
+
+        lines.forEach(function (line) {
+            var item = list.appendChild(el('li', '', line));
+
+            if (bookings && (line === bookings.text)) {
+                var link = el('a', '', bookings.label);
+
+                link.href = bookings.url;
+                item.appendChild(document.createTextNode(' '));
+                item.appendChild(link);
+            }
+        });
+
+        ask(word || t('change_done'), '', false, list, { info: true, sentences: true });
     }
 
     // One day written as leave from a day's menu.

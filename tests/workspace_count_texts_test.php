@@ -72,3 +72,51 @@ function test_workspace_count_texts_filled_by_a_script()
 
 	pg_assert_same('["1 member","5 members","0 members","5 of 1 task"]', $out);
 }
+
+// A count of one in German, Spanish and French: those wordings drop the
+// English ending, so a bare plural beside the figure reads "1 Zeilen". They
+// say "Zeile(n)", or put the figure last. "3 of 8" and "3 / 8" are left.
+function test_workspace_count_texts_other_languages_know_one()
+{
+	$plurals = array(
+		'de' => 'Zeilen|Werkzeugen?|Pfeile|Karten|Änderungen|Kanäle|Spalten|Felder|Dateien|Aufträge|Listen|Labels|Mitglieder|Nachrichten|Minuten|Sekunden|Notizen|Bilder|Datensätze|Aufgaben|Kommentare|Texte|Stimmen|Warnungen|Pläne|Tagen?|Gruppen|Elemente|Einträge|Freigaben|Prüfungen',
+		'es' => 'herramientas|imágenes|tareas|columnas|grupos|canales|veces|conversaciones|segundos|minutos|días|decisiones|discusiones|aprobaciones|caracteres|archivos|cambios|registros|elementos|pasos',
+		'fr' => 'outils|tâches|colonnes|étiquettes|commentaires|secondes|groupes|canaux|vérifications|fichiers|changements|textes|enregistrements|modifications|étapes',
+	);
+	$source = '';
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
+		$source .= (string) file_get_contents($file);
+	}
+
+	$source = str_replace("\\'", "'", $source);
+	$found = array();
+
+	foreach ($plurals as $language => $words) {
+		foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/' . $language . '/*.json') as $file) {
+			foreach ((array) json_decode((string) file_get_contents($file), true) as $key => $text) {
+				if ((strpos((string) $key, '{suffix:') === false) || (preg_match('~\} (?:of|/) \{~', (string) $key) === 1)
+					|| (preg_match_all('/\{var:(\d)\} (?:\p{L}+ )?(?:' . $words . ')(?![\p{L}(\/-])/u', (string) $text, $counts) === 0) || (strpos($source, "'" . $key . "'") === false)) {
+					continue;
+				}
+
+				foreach ($counts[1] as $number) {
+					// The count that has an ending in the key is the one that can be one.
+					if (preg_match('/\{var:' . $number . '\} [^{]*\{suffix:/', (string) $key) === 1) {
+						$found[$language . ' ' . $key] = $text;
+					}
+				}
+			}
+		}
+	}
+
+	pg_assert_same(array(), $found);
+}
+
+function test_workspace_count_texts_a_roadmap_template_of_one_step()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/customer.php');
+
+	pg_assert_same('{1} step{s1} · {2}', ws_js_template('{var:1} step{suffix:1} · {var:2}', 2));
+	pg_assert_same(1, preg_match("/'cust_template_meta' => ws_js_template\('\{var:1\} step\{suffix:1\} · \{var:2\}', 2\)/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/customer.php')));
+}

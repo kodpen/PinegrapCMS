@@ -25,109 +25,54 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_lines.php');
 
 /**
- * The lines a card refund can be chosen from.
+ * The lines a card refund can be chosen from: those of the order's issued
+ * sales invoice, or else the order's own (pg_order_refund_lines_own()).
  *
- * Shipping and the surcharge have no order_items row, so on the order's own
- * lines they carry the ids -1 and -2.
- *
- * left_out names the order_items rows the order did not charge
- * (erp_order_charged_items()), which no refund line stands for, so a caller
- * matching order lines to refund lines (pg_return_erp_line_map()) can pass
- * over them. On an invoice it is worked out from today's rows and gateway
- * setting: an invoice issued while such lines were still put on it may carry
- * them.
+ * On an invoice left_out is worked out from today's rows and gateway setting:
+ * an invoice issued while such lines were still put on it may carry them.
  *
  * @param int $order_id
- * @return array|null  ['source' => 'invoice'|'order', 'invoice_id' => int,
- *                      'invoice_number' => string, 'lines' => array,
- *                      'shared' => int the order, on an invoice of several orders alone,
- *                      'left_out' => int[] order_items ids,
- *                      'step' => int the smallest unit of the lines' currency in hundredths]
+ * @return array|null  as pg_order_refund_lines_own(), with source 'invoice',
+ *                     invoice_id, invoice_number and shared (the order, on an
+ *                     invoice of several orders alone, else 0) on an invoice;
  *                     null when the order cannot be read
  */
 function erp_order_refund_lines($order_id)
 {
     $order_id = (int) $order_id;
-    $order = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+    $read = pg_order_refund_lines_read($order_id);
 
-    if (!is_array($order)) {
+    if ($read === null) {
         return null;
     }
 
-    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
-            products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
-        FROM order_items
-        LEFT JOIN products ON order_items.product_id = products.id
-        WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
-        ORDER BY order_items.id ASC");
-
-    // Only what the order charged can be given back: a recurring line that
-    // had not started yet took no money (erp_order_charged_items()).
-    $charged = erp_order_charged_items($order, $items);
-    $left_out = array_values(array_diff(array_map('intval', array_column($items, 'id')),
-        array_map('intval', array_column($charged, 'id'))));
-
-    $invoice = ((int) ($order['erp_invoice_id'] ?? 0) > 0)
-        ? db_item("SELECT id, order_id, full_number, status, doc_type, currency FROM erp_invoices WHERE id = '" . (int) $order['erp_invoice_id'] . "' LIMIT 1")
+    $invoice = ((int) ($read['order']['erp_invoice_id'] ?? 0) > 0)
+        ? db_item("SELECT id, order_id, full_number, status, doc_type, currency FROM erp_invoices WHERE id = '" . (int) $read['order']['erp_invoice_id'] . "' LIMIT 1")
         : null;
 
-    // What earlier refunds by lines noted on their order_refunds rows
-    // (erp_order_refund_lines_note()): the order's own lines, or an invoice's
-    // under its id. Older rows carry no note.
-    $notes = array();
-    if (pg_schema_has('order_refunds', 'notes')) {
-        $notes = array_column((array) db_items(
-            "SELECT notes FROM order_refunds
-            WHERE order_id = '" . $order_id . "' AND refund_type = 'refund'"), 'notes');
+    if (!is_array($invoice) || ((string) $invoice['doc_type'] !== 'invoice') || in_array((string) $invoice['status'], array('draft', 'cancelled'), true)) {
+        return pg_order_refund_lines_own($read);
     }
 
-    $built = erp_order_lines($order, $charged);
-    $order_lines = erp_order_refund_order_lines($built['lines'], $charged);
+    // On an invoice of several orders, this one's lines alone.
+    $invoice_lines = erp_invoice_order_lines($invoice, erp_returnable_lines((int) $invoice['id']), $order_id);
+    $step = pg_currency_minor_step($invoice['currency']);
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
-    $events = array_column(pg_return_event_lines(array_map(function ($item) { return array('id' => (int) $item['id']); }, $charged)), 'event', 'id');
-
-    // The lines of every invoice of this order that a note names, so what was
-    // refunded on an invoice since cancelled still counts on the order's line.
-    $noted_invoices = array();
-    foreach (erp_order_refund_noted_invoices($notes) as $noted_id) {
-        $noted_invoices[$noted_id] = (array) db_items("SELECT i.id, i.product_id FROM erp_invoice_items i
-            INNER JOIN erp_invoices d ON i.invoice_id = d.id
-            WHERE i.invoice_id = '" . (int) $noted_id . "' AND " . erp_invoice_line_order_sql('i', 'd') . " = '" . $order_id . "'
-            ORDER BY i.line_no ASC, i.id ASC");
-    }
-
-    if (is_array($invoice) && ((string) $invoice['doc_type'] === 'invoice') && !in_array((string) $invoice['status'], array('draft', 'cancelled'), true)) {
-        // On an invoice of several orders, this one's lines alone.
-        $invoice_lines = erp_invoice_order_lines($invoice, erp_returnable_lines((int) $invoice['id']), $order_id);
-        $step = pg_currency_minor_step($invoice['currency']);
-
-        return array(
-            'source' => 'invoice',
-            'invoice_id' => (int) $invoice['id'],
-            'invoice_number' => (string) $invoice['full_number'],
-            'shared' => erp_invoice_shares_order($invoice, $order_id) ? $order_id : 0,
-            'lines' => erp_order_refund_lines_events(erp_order_refund_invoice_lines($invoice_lines,
-                erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices, (int) $invoice['id'], $invoice_lines), $step),
-                $events, (array) erp_order_refund_align($invoice_lines, $order_lines)),
-            'left_out' => $left_out,
-            'step' => $step,
-            'codes' => erp_line_product_codes($invoice_lines),
-        );
-    }
-
-    $step = pg_order_money_step($order_id);
-
-    // The pieces a customer return paid back leave no note of their lines, and
-    // without an invoice no return invoice counts them either.
-    $given = erp_order_refund_add_quantities(erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices),
-        pg_return_refunded_quantities($order_id, 0, true));
-
-    return array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
-        'lines' => erp_order_refund_lines_events(erp_order_refund_order_lines($built['lines'], $charged, $given, $step), $events),
-        'left_out' => $left_out, 'step' => $step, 'codes' => erp_line_product_codes($order_lines));
+    return array(
+        'source' => 'invoice',
+        'invoice_id' => (int) $invoice['id'],
+        'invoice_number' => (string) $invoice['full_number'],
+        'shared' => erp_invoice_shares_order($invoice, $order_id) ? $order_id : 0,
+        'lines' => erp_order_refund_lines_events(erp_order_refund_invoice_lines($invoice_lines,
+            erp_order_refund_noted_lines($read['notes'], $read['lines'], $read['noted_invoices'], (int) $invoice['id'], $invoice_lines), $step),
+            $read['events'], (array) erp_order_refund_align($invoice_lines, $read['lines'])),
+        'left_out' => $read['left_out'],
+        'step' => $step,
+        'codes' => erp_line_product_codes($invoice_lines),
+    );
 }
 
 /**
@@ -736,45 +681,21 @@ function erp_order_refund_value($source, $map, array $pieces, array $kept = arra
 }
 
 /**
- * The body of the card refund dialog: the lines, a quantity box on each, and
- * the total as the boxes change - each line priced alone at once
- * (erp_order_refund_line_prices()), then the server's figures for the whole
- * choice (api.php, erp_refund_preview: erp_order_refund_amount(), what the
- * refund itself is worked out with), so what is shown is what is refunded.
+ * The table a refund's lines are chosen in, with a quantity box on each that
+ * still has something to give back.
  *
- * @param array $source         from erp_order_refund_lines()
- * @param int   $order_id
- * @param int   $refunded_cents  Refunded to the card so far
- * @param int   $remaining_cents Still on the card
- * @param string $currency_code  The currency the order was charged in, which
- *                               its lines, its invoice and the card are in;
- *                               '' for the home currency
- * @return string  HTML; empty when no line is left to refund
+ * @param array $source from erp_order_refund_lines()
+ * @return string HTML
  */
-function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining_cents, $currency_code = '')
+function erp_order_refund_table_html($source)
 {
-    $currency_code = ((string) $currency_code !== '') ? (string) $currency_code : (defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
-    $money_out = function ($kurus) use ($currency_code) {
-        return erp_money_out_currency($kurus, $currency_code);
-    };
-
-    $refund_lines = array_filter($source['lines'], function ($line) {
-        return (float) $line['remaining_qty'] > 0.00001;
-    });
-
-    if (empty($refund_lines)) {
-        return '';
-    }
-
     $refund_rows = '';
-    $refund_prices = array();
-    foreach ($refund_lines as $refund_line) {
+    foreach (array_filter($source['lines'], 'pg_order_refund_line_open') as $refund_line) {
         $line_id = (int) $refund_line['id'];
         // A text box for a part of a unit: a number box drops the comma of
         // "0,62" in a browser of another language.
         $fraction = erp_order_refund_fraction($refund_line);
         $remaining = $fraction ? erp_quantity_out($refund_line['remaining_qty']) : (int) floor((float) $refund_line['remaining_qty'] + 0.00001);
-        $refund_prices[$line_id] = erp_order_refund_line_prices($refund_line, 200, (int) ($source['step'] ?? 1));
         // Sizes of one product share their name: the code tells them apart.
         $code = (string) ($source['codes'][(int) ($refund_line['product_id'] ?? 0)] ?? '');
         $code_shown = erp_line_code_shown($code, $refund_line['description']);
@@ -791,18 +712,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     </tr>';
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_stock.php');
-    $refund_uncovered = 0;
-    if ($source['source'] === 'invoice') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
-        $refund_uncovered = erp_order_refund_uncovered((int) $order_id, (int) $refunded_cents, erp_invoice_returned_total((int) $source['invoice_id']));
-    }
-
-    return '
-                            <input type="hidden" name="refund_mode" value="lines">
-                            <p class="small fg-secondary">' . lang('Choose what came back. The amount is worked out from the lines, the same way the return invoice will be.') . '</p>
-                            ' . (($refund_uncovered > 0) ? '<div class="alert theme-warning small py-3">' . lang(array('string' => '{var:1} refunded earlier has no return invoice yet. Issue it before refunding more, so the same goods are not refunded twice.', 'vars' => h($money_out($refund_uncovered)))) . ' <a href="add_erp_return.php?invoice_id=' . (int) $source['invoice_id'] . '&back_order=' . (int) $order_id . '">' . lang('Issue the return invoice') . '</a></div>' : '') . '
-                            <div class="table-responsive">
+    return '<div class="table-responsive">
                                 <table class="table table-sm align-middle mt-0 mb-3">
                                     <thead><tr>
                                         <th>' . lang('Description') . '</th>
@@ -813,14 +723,67 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     <tbody>' . $refund_rows . '
                                     </tbody>
                                 </table>
-                            </div>
+                            </div>';
+}
+
+/**
+ * The body of the card refund dialog: the lines, a quantity box on each, and
+ * the total as the boxes change - each line priced alone at once
+ * (erp_order_refund_line_prices()), then the server's figures for the whole
+ * choice (api.php, erp_refund_preview: erp_order_refund_amount(), what the
+ * refund itself is worked out with), so what is shown is what is refunded.
+ *
+ * @param array $source         from erp_order_refund_lines()
+ * @param int   $order_id
+ * @param int   $refunded_cents  Refunded to the card so far
+ * @param int   $remaining_cents Still on the card
+ * @param string $currency_code  The currency the order was charged in, which
+ *                               its lines, its invoice and the card are in;
+ *                               '' for the home currency
+ * @param bool  $till            A counter sale's money, given from the till and
+ *                               recorded (order_refund_till.php): the sum is
+ *                               the server's, and lines may come to 0
+ * @return string  HTML; empty when no line is left to refund
+ */
+function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining_cents, $currency_code = '', $till = false)
+{
+    $currency_code = ((string) $currency_code !== '') ? (string) $currency_code : (defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    $money_out = function ($kurus) use ($currency_code) {
+        return erp_money_out_currency($kurus, $currency_code);
+    };
+
+    $refund_lines = array_filter($source['lines'], 'pg_order_refund_line_open');
+
+    if (empty($refund_lines)) {
+        return '';
+    }
+
+    $refund_prices = array();
+    foreach ($refund_lines as $refund_line) {
+        $refund_prices[(int) $refund_line['id']] = erp_order_refund_line_prices($refund_line, 200, (int) ($source['step'] ?? 1));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_stock.php');
+    $refund_uncovered = 0;
+    if ($source['source'] === 'invoice') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+        $refund_uncovered = erp_order_refund_uncovered((int) $order_id, (int) $refunded_cents, erp_invoice_returned_total((int) $source['invoice_id']));
+    }
+
+    return '
+                            <input type="hidden" name="refund_mode" value="lines">
+                            <p class="small fg-secondary">' . ($till
+                                ? lang('Choose what the buyer does not take. The amount is worked out from the lines. Goods that come back are recorded with Record a Return instead.')
+                                : lang('Choose what came back. The amount is worked out from the lines, the same way the return invoice will be.')) . '</p>
+                            ' . (($refund_uncovered > 0) ? '<div class="alert theme-warning small py-3">' . lang(array('string' => '{var:1} refunded earlier has no return invoice yet. Issue it before refunding more, so the same goods are not refunded twice.', 'vars' => h($money_out($refund_uncovered)))) . ' <a href="add_erp_return.php?invoice_id=' . (int) $source['invoice_id'] . '&back_order=' . (int) $order_id . '">' . lang('Issue the return invoice') . '</a></div>' : '') . '
+                            ' . erp_order_refund_table_html($source) . '
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                                <button type="button" class="btn btn-sm btn-outline theme-secondary" id="payment_refund_all">' . lang('Everything') . '</button>
+                                <button type="button" class="pg-button pg-button-quiet" id="payment_refund_all">' . lang('Everything') . '</button>
                                 <div class="fw-semibold">' . lang('Refund Amount') . ': <span id="payment_refund_total">' . h($money_out(0)) . '</span></div>
                             </div>
                             <div class="small fg-secondary mt-1">' . lang('max') . ': ' . h($money_out($remaining_cents)) . '</div>
                             <div class="small fg-emphasis-danger d-none" id="payment_refund_refused" role="alert"></div>
-                            <div class="small fg-emphasis-warning d-none" id="payment_refund_capped">' . lang('The lines come to more than is left on the card (part was paid another way); the card refund stops at what is left.') . '</div>
+                            <div class="small fg-emphasis-warning d-none" id="payment_refund_capped"' . ($till ? ' aria-live="polite"></div>' : '>' . lang('The lines come to more than is left on the card (part was paid another way); the card refund stops at what is left.') . '</div>') . '
                             <ul class="list-unstyled small fg-secondary mt-3 mb-0 d-none text-break" id="payment_refund_back" aria-live="polite"></ul>
                             ' . pg_order_refund_stock_switch_html() . '
                             <p class="form-text fg-secondary mt-3">' . (($source['source'] === 'invoice')
@@ -830,6 +793,9 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                             (function () {
                                 var prices = ' . json_encode($refund_prices, JSON_HEX_TAG | JSON_HEX_AMP) . ';
                                 var max = ' . (int) $remaining_cents . ';
+                                // Money given from the till: what is given for the
+                                // choice, and why, is known to the server alone.
+                                var till = ' . ($till ? 'true' : 'false') . ';
                                 // The currency the order was charged in, as erp_money_out_currency() writes it.
                                 var marks = ' . json_encode(erp_currency_marks($currency_code), JSON_HEX_TAG | JSON_HEX_AMP) . ';
                                 // Separators of the panel language, as erp_money_out()
@@ -900,13 +866,24 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     stockSays();
                                 };
                                 stockSwitch.addEventListener("change", stockSays);
-                                var show = function (total, amounts, counts) {
+                                var chosen = function (counts) {
+                                    return Object.keys(counts).some(function (id) { return counts[id] > 0; });
+                                };
+                                var show = function (total, amounts, counts, answer) {
                                     refused.classList.add("d-none");
                                     Object.keys(counts).forEach(function (id) {
                                         document.querySelector("[data-refund-line-total=\"" + id + "\"]").textContent = (counts[id] || amounts[id]) ? money(amounts[id] || 0) : "-";
                                     });
-                                    document.getElementById("payment_refund_total").textContent = money(Math.min(total, max));
-                                    document.getElementById("payment_refund_capped").classList.toggle("d-none", total <= max);
+                                    var given = answer ? parseInt(answer.given, 10) || 0 : Math.min(total, max);
+                                    var capped = document.getElementById("payment_refund_capped");
+                                    document.getElementById("payment_refund_total").textContent = money(given);
+                                    if (till) {
+                                        capped.textContent = answer ? (answer.notes || []).join(" ") : "";
+                                        capped.classList.toggle("d-none", !capped.textContent);
+                                        hold(!answer || !chosen(counts));
+                                        return;
+                                    }
+                                    capped.classList.toggle("d-none", total <= max);
                                     hold(total <= 0);
                                 };
                                 // Several lines given back in part take their taxes per
@@ -920,7 +897,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     });
                                     if (!Object.keys(quantities).length) { takes([]); stocks(null); }
                                     if (!Object.keys(quantities).length || !window.fetch) { return; }
-                                    window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities, recordable: button("record") ? 1 : 0}).then(function (answer) {
+                                    window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities, recordable: button("record") ? 1 : 0, till: till ? 1 : 0}).then(function (answer) {
                                         if ((number !== asked) || !answer) { return; }
                                         // A choice the refund itself would refuse (a credit
                                         // line out of step with its goods) says why here and
@@ -935,7 +912,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                             return;
                                         }
                                         if ((answer.status !== "success") || !answer.data) { return; }
-                                        show(parseInt(answer.data.amount, 10) || 0, answer.data.lines || {}, counts);
+                                        show(parseInt(answer.data.amount, 10) || 0, answer.data.lines || {}, counts, till ? answer.data : null);
                                         takes(answer.data.back || []);
                                         stocks(answer.data.stock);
                                         if (answer.data.refusal) {
@@ -943,7 +920,10 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                             refused.classList.remove("d-none");
                                             hold(true, false);
                                         }
-                                    }).catch(function () {});
+                                    }).catch(function () {
+                                        // No answer: the save works the sum out itself.
+                                        if (till && (number === asked)) { hold(false); }
+                                    });
                                 };
                                 var refresh = function () {
                                     var total = 0;

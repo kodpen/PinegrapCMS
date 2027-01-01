@@ -551,8 +551,7 @@ function pg_erp_account_list_source($user, $params)
         'list' => 'erp_accounts',
         'records' => 'erp_account',
         'columns' => $columns,
-        // Joined by its key, so an account stays one row.
-        'from' => 'erp_accounts LEFT JOIN contacts ON contacts.id = erp_accounts.contact_id',
+        'from' => pg_erp_account_list_from(),
         'where' => $where,
         'id' => 'erp_accounts.id',
         'id_order' => 'asc',
@@ -573,6 +572,23 @@ function pg_erp_account_list_source($user, $params)
         },
         'params_out' => array('filter' => $filter),
     ));
+}
+
+/**
+ * The accounts, each with the contact pg_contact_of_account() answers for it.
+ * The contact is joined by its key, so an account stays one row, and no
+ * account is asked about on its own.
+ *
+ * @return string the FROM part of the list's query
+ */
+function pg_erp_account_list_from()
+{
+    $since = pg_contact_since_all();
+    $again = $since ? implode(',', array_keys($since)) : '0';
+    $theirs = $since ? array_merge(array(0), ...array_values(pg_contact_accounts_all(array_keys($since)))) : array(0);
+
+    return "erp_accounts LEFT JOIN contacts ON contacts.id = erp_accounts.contact_id AND (erp_accounts.id IN (" . implode(',', $theirs) . ")
+        OR (contacts.id NOT IN (" . $again . ") AND EXISTS (SELECT 1 FROM erp_accounts named WHERE named.id = contacts.erp_account_id AND named.contact_id = contacts.id)))";
 }
 
 /**

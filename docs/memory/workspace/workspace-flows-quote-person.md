@@ -13,7 +13,7 @@ description: A flow's e-mail, SMS and WhatsApp box writing to an ERP sales quote
 - Staff hold the ERP by role, and a role-3 member's flow may not hold these boxes at all. So the refusal is met when the ERP is switched off or the owner's role is lowered.
 
 ## Marketing?
-- An account with no contact gets information only: a yes is kept with a contact (`ws_flow_quote_marketing_line()`). With a contact the usual consent rules decide: `ws_flow_mail_marketing_refusal()`, `pg_sms_marketing_permission()`.
+- An account with no contact, or not known to be its contact's (`pg_contact_of_account()`), gets information only: a yes is kept with a contact (`ws_flow_quote_marketing_line()`). With a contact the usual consent rules decide: `ws_flow_mail_marketing_refusal()`, `pg_sms_marketing_permission()`.
 - `pg_sms_marketing_permission()` takes the bare digits. Asked with a leading +, it finds no contact and reports no consent.
 
 ## In which language?

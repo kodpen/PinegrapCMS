@@ -252,9 +252,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Less was given back than the goods are worth, a course left
             // half way say: whole pieces would credit the rest as well.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
-            $refund_less = pg_return_refund_less_text((int) $refunded['amount'], (int) ($refund_asked['suggested'] ?? 0), function ($amount) use ($refund_asked) {
+            $refund_less = pg_return_refund_less_text((int) $refunded['amount'], pg_return_refund_less_worth((array) $refund_asked), function ($amount) use ($refund_asked) {
                 return pg_return_money_text($amount, $refund_asked['order']);
-            });
+            }, in_array(0, $erp['quantities'], true));
 
             if ($refund_less !== '') {
                 $liveform_return->add_warning(h($refund_less));
@@ -751,7 +751,12 @@ if ($stock_open) {
     $stock_refused = (bool) array_filter(array_keys($stock_lines), function ($id) use ($liveform, $stock_lines) {
         return $liveform->field_in_session('unfit_reason_' . $id) || $liveform->field_in_session('kept_' . $id . '_' . key($stock_lines[$id]['parts']));
     });
-    $output_forms .= pg_return_stock_card_html($stock_lines, $stock_locations, $field_value, $form_keys, $stock_refused);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept_later.php');
+    $unpaid_text = pg_return_later_unpaid_text($return);
+    $output_forms .= (($unpaid_text !== '') ? '
+            <div class="alert theme-warning mb-7" role="status">' . h($unpaid_text) . ' <a href="view_order.php?id=' . (int) $return['order_id'] . '">' . h(lang('Open the order')) . '</a></div>' : '')
+        . pg_return_stock_card_html($stock_lines, $stock_locations, $field_value, $form_keys, $stock_refused);
 }
 
 // The request's return labels, and the button that makes one: shown while a

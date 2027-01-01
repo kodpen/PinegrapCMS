@@ -119,7 +119,6 @@ function pg_privacy_orders_to_invoice_sql($orders, array $facts)
 {
     return 'SELECT orders.id, orders.order_number
         FROM orders
-        LEFT JOIN contacts ON contacts.id = orders.contact_id
         WHERE ' . $orders . '
           AND ' . erp_order_to_invoice_sql('waiting', 'orders', $facts) . '
           AND ' . erp_order_has_buyer_sql() . '

@@ -21,6 +21,6 @@ description: Bug hunt (2026-12-31, #23848) of the AI agent guide's doors in the 
 - A leave is whole days: no half day is offered anywhere. A meeting or another plan item with hours takes part of a day.
 - The same days given twice to one person are two leaves, and removing one leaves the person away.
 - The Bookings agenda does not mark a day its staff member is on leave.
-- Not walked: the picker's line on a real upload, a holiday read from an address, a private label.
+- Not walked: a holiday read from an address. The picker's line on a real upload and a private label read right (`workspace/untried-december-hunt.md`).
 
 Tests: `tests/agent_guide_test.php`, `tests/easy_to_miss_test.php`, `tests/settings_team_fold_test.php`. Related: docs/memory/api/agent-guide-panel-foot.md, docs/memory/workspace/working-calendar-person-leave.md

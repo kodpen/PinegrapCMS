@@ -5,7 +5,8 @@
  * Tests for a Stripe call refused over the shop's key (401, 403, a key of the
  * other mode): the visitor at the checkout reads the site's own sentence,
  * the log and raw keep Stripe's words for the shop, and of an ordinary
- * refusal only a card error is read in Stripe's words. Stripe is a stand-in (the fixtures of
+ * refusal only a card error is read in Stripe's words; a card saved without
+ * a payment is told as not saved, never as a payment. Stripe is a stand-in (the fixtures of
  * payment_stripe_test.php); every key string is made up.
  *
  * @author      Erdal Güral (Kodpen)
@@ -99,8 +100,15 @@ function test_payment_stripe_other_refusals_name_the_card_only()
 				continue;
 			}
 
+			// Where only the card is kept there is no payment to speak of.
+			$sentence = ((strpos($caller, 'card saved') === 0) && ($refusal[2] === lang('The payment was not accepted.')))
+				? lang('Your card could not be saved. Please try again or use another card.')
+				: $refusal[2];
+
 			$answer = $call(array($refusal[0], array('error' => $refusal[1])));
-			pg_assert_same($refusal[2], $answer['error'], $caller . ': ' . $refusal[1]['message']);
+			pg_assert_same($sentence, $answer['error'], $caller . ': ' . $refusal[1]['message']);
+			pg_assert_same($refusal[1]['message'], $answer['raw']['message'], $caller . ': raw keeps Stripe\'s words');
+			pg_assert_contains(rtrim($refusal[1]['message'], '.'), $answer['log'][0], $caller . ': the log too');
 		}
 	}
 
@@ -136,26 +144,68 @@ function test_payment_stripe_renewal_keeps_stripes_words_of_any_type()
 	pg_assert_contains(' (invalid_request_error)', $answer['log'][0]);
 }
 
+// A server error at Stripe while the card is saved: nothing was charged.
+function test_payment_stripe_setup_server_error_speaks_of_the_card()
+{
+	$callers = payment_stripe_key_test_callers();
+
+	foreach (array('card saved, customer', 'card saved') as $caller) {
+		$answer = $callers[$caller](array(500, array('error' => array('type' => 'api_error', 'message' => 'An unknown error occurred'))));
+		pg_assert_same(lang('Your card could not be saved. Please try again or use another card.'), $answer['error'], $caller);
+		pg_assert_false($answer['unclear'], $caller);
+		pg_assert_contains('An unknown error occurred (api_error)', $answer['log'][0], $caller);
+	}
+}
+
+// The visitor is back from the bank's page: Stripe's answer about the SetupIntent.
+function payment_stripe_key_test_setup_return($answer)
+{
+	return pg_payment_answer('complete', pg_payment_stripe_setup_complete_with(
+		payment_stripe_test_order(array('transaction_id' => '')),
+		array('setup_intent' => 'seti_1Abc', 'order_id' => '438'),
+		payment_stripe_test_settings(),
+		payment_stripe_test_http(array('GET /v1/setup_intents/seti_1Abc' => $answer))));
+}
+
 // A card saved without a payment, refused after the visitor came back from the bank.
 function test_payment_stripe_setup_error_names_the_card_only()
 {
 	$setup = function ($error) {
-		$intent = array('id' => 'seti_1Abc', 'object' => 'setup_intent', 'status' => 'requires_payment_method', 'metadata' => array('order_id' => '438'), 'last_setup_error' => $error);
-
-		return pg_payment_answer('complete', pg_payment_stripe_setup_complete_with(
-			payment_stripe_test_order(array('transaction_id' => '')),
-			array('setup_intent' => 'seti_1Abc', 'order_id' => '438'),
-			payment_stripe_test_settings(),
-			payment_stripe_test_http(array('GET /v1/setup_intents/seti_1Abc' => array(200, $intent)))));
+		return payment_stripe_key_test_setup_return(array(200, array('id' => 'seti_1Abc', 'object' => 'setup_intent', 'status' => 'requires_payment_method', 'metadata' => array('order_id' => '438'), 'last_setup_error' => $error)));
 	};
 
 	$card = $setup(array('type' => 'card_error', 'code' => 'pickup_card', 'message' => 'Your card cannot be used.'));
 	pg_assert_same('Your card cannot be used.', $card['error']);
 
 	$request = $setup(array('type' => 'invalid_request_error', 'message' => 'No such thing'));
-	pg_assert_same(lang('The payment was not accepted.'), $request['error']);
+	pg_assert_same(lang('Your card could not be saved. Please try again or use another card.'), $request['error']);
 	pg_assert_same(array('message' => 'No such thing', 'code' => ''), $request['raw']);
 	pg_assert_contains('No such thing (invalid_request_error)', $request['log'][0]);
+}
+
+// The SetupIntent cannot be read on the way back: the sentences are those of
+// the way there, and the wait goes on.
+function test_payment_stripe_setup_return_tells_the_refusal_as_before_the_bank()
+{
+	$state = array('setup_intent' => 'seti_1Abc', 'order_id' => '438');
+
+	foreach (payment_stripe_key_test_refusals() as $name => $refusal) {
+		$answer = payment_stripe_key_test_setup_return(array($refusal[0], array('error' => $refusal[1])));
+		pg_assert_same(lang('This payment method is not available.'), $answer['error'], $name);
+		pg_assert_same($state, $answer['state'], $name);
+		pg_assert_same($refusal[1]['message'], $answer['raw']['message'], $name);
+		pg_assert_contains(rtrim($refusal[1]['message'], '.'), $answer['log'][0], $name);
+	}
+
+	foreach (array(
+		array(400, array('error' => array('type' => 'invalid_request_error', 'message' => 'No such setupintent'))),
+		array(500, array('error' => array('type' => 'api_error', 'message' => 'An unknown error occurred'))),
+		array(500, array()),
+	) as $answer) {
+		$refused = payment_stripe_key_test_setup_return($answer);
+		pg_assert_same(lang('Your card could not be saved. Please try again or use another card.'), $refused['error']);
+		pg_assert_same($state, $refused['state']);
+	}
 }
 
 // Stripe (classic): the bundled library throws, submit_order.php asks for the sentence.
@@ -230,6 +280,6 @@ function test_payment_stripe_classic_lost_answer_is_unclear()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$catch = substr($source, strpos($source, 'Stripe_Charge::create('), 3500);
 	pg_assert_contains('pg_payment_stripe_classic_unclear($e)', $catch);
-	pg_assert_contains('pg_payment_stripe_charge_unanswered($payment_order', $catch);
-	pg_assert_contains('pg_payment_unclear_alert(', $catch);
+	pg_assert_contains('pg_payment_unanswered_no_answer(0, ', $catch);
+	pg_assert_same(false, strpos($catch, 'pg_payment_unclear_alert('), 'one alert, the shared one');
 }

@@ -103,3 +103,11 @@ function test_erp_invoice_cancel_reason_screen()
 	pg_assert_contains("} elseif (!\$is_cancelled) {\n    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_cancel_reason.php');", $screen);
 	pg_assert_contains('erp_invoice_cancel_reason(erp_invoice_cancel_facts($settlements) + array(', $screen);
 }
+
+function test_erp_invoice_cancel_facts_leave_out_what_the_e_document_was_lower()
+{
+	$row = array('source_type' => 'remainder', 'doc_date' => '2026-05-01');
+
+	pg_assert_same(0, erp_invoice_cancel_facts(array($row + array('source_by' => '0')))['money'], 'it goes with the document');
+	pg_assert_same(1, erp_invoice_cancel_facts(array($row + array('source_by' => '4')))['money'], 'what a person closed holds it');
+}

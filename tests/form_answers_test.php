@@ -377,5 +377,5 @@ function test_form_writer_callers_are_known()
 	sort($found);
 	// All but designer_screen.php and form_widget_settle.php, which ask, write a page they have just made, or
 	// (page_copy_parts.php) give every field the page has; the update's step (2026.11.0.php) only adds.
-	pg_assert_same(array('2026.11.0.php', 'assist_form_new.php', 'assist_page_new.php', 'collection_pages.php', 'custom_form.php', 'design.php', 'designer.php', 'designer_screen.php', 'form_widget_settle.php', 'page_copy_parts.php'), $found, 'callers');
+	pg_assert_same(array('2026.11.0.php', 'assist_form_new.php', 'assist_page_new.php', 'collection_pages.php', 'custom_form.php', 'designer.php', 'designer_screen.php', 'form_widget_settle.php', 'page_copy_parts.php'), $found, 'callers');
 }

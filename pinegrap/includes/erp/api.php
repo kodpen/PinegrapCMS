@@ -482,7 +482,7 @@ function erp_api_routes()
             'returns' => 'ErpAccount',
             'summary' => 'Change an ERP account',
             'description' => 'Changes only the fields sent; the rest of the card stays as it is. The currency cannot be changed: a card with movements keeps the currency they were written in. contact_id null or 0 unties the customer record; a customer already tied to another card is refused. A price_account_id refusal (one hop only) is a 422 on that field. opening_balance and opening_date correct the opening entry. A dry run makes every check and its detail names the fields that would change.',
-            'details' => 'The opening entry can be corrected while no money covers any of it and its old and its new day are outside the locked period; the refusal names the receipts to free first. price_account_id makes the account buy at another account\'s prices; payment terms and credit limit stay its own, with the panel\'s one-hop checks. PATCH is accepted beside POST.',
+            'details' => 'The opening entry can be corrected while no money covers any of it and its old and its new day are outside the locked period; the refusal names the receipts to free first. An opening balance entered in lines takes opening_date alone, for all its lines together: refused while a line is dated after the new day, money on a line is dated before it, or the card is in another currency and has money on a line. price_account_id makes the account buy at another account\'s prices; payment terms and credit limit stay its own, with the panel\'s one-hop checks. PATCH is accepted beside POST.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
@@ -508,7 +508,7 @@ function erp_api_routes()
                 array('name' => 'price_account_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'Uses the prices of: the account whose agreed prices and account discount this account buys at instead of its own; null or 0 uses its own. One hop only: refused when the chosen account uses another account\'s prices itself, or while other accounts use this account\'s prices.'),
                 array('name' => 'discount_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'The account\'s discount, as a percentage, on every product without a price or a discount agreed for it; 0 for none. Sales only.'),
                 array('name' => 'opening_balance', 'in' => 'body', 'type' => 'money', 'description' => 'The corrected opening balance, in minor units of the card currency. Positive: the account owes the store. Negative: the store owes the account. 0 when nothing was owed. An account without an opening entry is refused.'),
-                array('name' => 'opening_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The day the opening entry is dated instead of its own.'),
+                array('name' => 'opening_date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The day the opening entry, or every line of an opening balance entered in lines, is dated instead of its own.'),
             ),
         ),
 
@@ -869,12 +869,14 @@ function erp_api_routes()
             'method' => 'POST',
             'path' => '/erp/invoices/{id}/edocument/refresh',
             'scope' => 'erp:write',
+            'moves_money_path' => true,
             'handler' => 'erp_api_invoices_edocument_refresh',
             'file' => 'erp/api_edocument.php',
             'dry_run' => true,
             'returns' => 'ErpInvoiceEdocument',
             'summary' => 'Ask the provider after an e-document',
-            'description' => 'Asks the e-document provider where a sent invoice stands, as Ask After the Status on the invoice screen, and keeps the answer: status, GİB number and ETTN. A record the provider no longer holds frees the invoice to be sent again. 409 edocument_not_sent when the provider was never given one, 503 service_unavailable when it does not answer (what the store knows stays as it was).',
+            'description' => 'Asks the e-document provider where a sent invoice stands, as Ask After the Status on the invoice screen, and keeps the answer: status, GİB number and ETTN. A record the provider no longer holds frees the invoice to be sent again. 409 edocument_not_sent when the provider was never given one, 503 service_unavailable when it does not answer (what the store knows stays as it was). Paying an order whose gift cards wait is closed to a sign-in connection (403 moves_money_closed).',
+            'details' => 'An invoice of several orders whose document Paraşüt issued a few minor units lower than its total has that difference closed when the answer is that it was issued. This can make the invoice paid, and its orders with it.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),

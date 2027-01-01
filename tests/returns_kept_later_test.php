@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/returns_only_sent_test.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept_later.php');
@@ -119,6 +121,82 @@ function test_returns_kept_later_two_waiting_at_once()
 	pg_assert_same(array(2 => 333, 3 => 333), returns_kept_later_test_worths($rows));
 	$rows[2]['refunded_at'] = 5000;
 	pg_assert_same(array(2 => 334, 3 => 333), returns_kept_later_test_worths($rows));
+}
+
+// What a refund paid for stays paid for, whatever is said of the arrival
+// afterwards: two kept units of 23.10 in all.
+function test_returns_kept_later_paid_units_stay_paid()
+{
+	$first = returns_kept_later_test_row(1, 1, 2, 2, 2310);
+	$paid = function ($units) { return array('refunded_quantity' => $units); };
+	$waits = array('refunded_at' => 0);
+
+	pg_assert_same(array(2 => 2310, 3 => 0), returns_kept_later_test_worths(array($first,
+		returns_kept_later_test_row(2, 0, 2, 1, 0, $paid(2)), returns_kept_later_test_row(3, 0, 1, 0, 0, $waits))), 'refunded for both, then one said missing');
+	pg_assert_same(array(2 => 2310, 3 => 0, 4 => 0), returns_kept_later_test_worths(array($first,
+		returns_kept_later_test_row(2, 0, 2, 2, 0, $paid(2)), returns_kept_later_test_row(3, 0, 1, 0, 0, $paid(1)), returns_kept_later_test_row(4, 0, 1, 0, 0, $waits))), 'both missing, each comes by itself');
+	pg_assert_same(array(2 => 1155, 3 => 1155), returns_kept_later_test_worths(array($first,
+		returns_kept_later_test_row(2, 0, 2, 1, 0, $paid(1)), returns_kept_later_test_row(3, 0, 1, 0, 0, $waits))), 'said missing before the refund');
+	pg_assert_same(array(2 => 1155), returns_kept_later_test_worths(array($first, returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(1)))), 'refunded for one, then both are here');
+	pg_assert_same(array(2 => 1155, 3 => 1155), returns_kept_later_test_worths(array($first,
+		returns_kept_later_test_row(2, 0, 2, 1, 0, $paid(null)), returns_kept_later_test_row(3, 0, 1, 0, 0, $waits))), 'no figure kept: read by what arrived');
+}
+
+// How many units the buyer still has follows the arrival, not the money.
+function test_returns_kept_later_open_follows_the_arrival()
+{
+	$first = returns_kept_later_test_row(1, 1, 2, 2, 2310);
+	$open = function ($missing, $paid) use ($first) {
+		return pg_return_later_states(array($first, returns_kept_later_test_row(2, 0, 2, $missing, 0, array('refunded_quantity' => $paid))))[12][90]['open'];
+	};
+
+	pg_assert_same(array(1, 0), array($open(1, 2), $open(0, 1)));
+}
+
+// Units said missing when the money went back and here after all: no return
+// can name them again, so the screen says what they are worth.
+function test_returns_kept_later_arrived_and_never_paid()
+{
+	$first = returns_kept_later_test_row(1, 1, 3, 3, 1000);
+	$paid = function ($units, $refunded_at = null) { return array('refunded_quantity' => $units) + (($refunded_at === null) ? array() : array('refunded_at' => $refunded_at)); };
+	$unpaid = function ($id, array $rows) use ($first) {
+		return pg_return_later_unpaid(pg_return_later_states(array_merge(array($first), $rows))[12][90], $id);
+	};
+	$none = array('units' => 0, 'amount' => 0);
+
+	pg_assert_same(array('units' => 1, 'amount' => 334), $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(1)))), 'refunded for one, both are here');
+	pg_assert_same(array('units' => 2, 'amount' => 667), $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(0)))), 'refunded for none of them');
+	pg_assert_same($none, $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 1, 0, $paid(1)))), 'still missing');
+	pg_assert_same($none, $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 1, 0, $paid(2)))), 'paid and missing');
+	pg_assert_same($none, $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(null)))), 'no figure kept');
+	pg_assert_same($none, $unpaid(2, array(returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(null, 0)))), 'not refunded yet');
+	pg_assert_same($none, $unpaid(1, array(returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(1)))), 'the return of the set itself');
+	pg_assert_same($none, $unpaid(3, array(returns_kept_later_test_row(2, 0, 1, 1, 0, $paid(1)), returns_kept_later_test_row(3, 0, 2, 0, 0, $paid(1)))), 'another refund paid for a unit that never came');
+
+	// What the returns gave and what is told add up to what was taken off.
+	$rows = array($first, returns_kept_later_test_row(2, 0, 2, 0, 0, $paid(1)), returns_kept_later_test_row(3, 0, 1, 0, 0, $paid(1)));
+	pg_assert_same(1000, array_sum(returns_kept_later_test_worths($rows)) + $unpaid(2, array_slice($rows, 1))['amount'], 'not a cent lost');
+}
+
+// The update adds the column once and fills no row.
+function test_returns_kept_later_step_adds_the_column_once()
+{
+	$ran = pg_test_php_run('
+define("INSTALL_OR_UPDATE", true);
+$out = array("added" => array(), "columns" => array());
+function install_note($text, $kind = "") {}
+function install_add_column($table, $column, $definition) {
+	if (!isset($GLOBALS["out"]["columns"][$table . "." . $column])) { $GLOBALS["out"]["added"][] = array($table, $column, $definition); }
+	$GLOBALS["out"]["columns"][$table . "." . $column] = 1;
+}
+require $pg_dir . "/includes/migrations/2026.11.0.php";
+upgrade_2026_11_0_return_paid_units();
+upgrade_2026_11_0_return_paid_units();
+echo json_encode($out["added"]);');
+
+	if ($ran !== null) {
+		pg_assert_same(array(array('order_return_item_parts', 'refunded_quantity', 'INT UNSIGNED NULL DEFAULT NULL')), $ran);
+	}
 }
 
 function test_returns_kept_later_everyone_may_ask()
@@ -254,6 +332,42 @@ function test_returns_kept_later_invoice_line_with_coupon_and_tax()
 	pg_assert_same(null, erp_return_part_line(returns_kept_later_test_sold(), $all, 90, array('units' => 1, 'amount' => 1), 'Knob'));
 }
 
+function test_returns_kept_later_hands_over_only_parts_with_money()
+{
+	$figures = array('erp' => array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array()), 'credited' => null, 'map' => array(7 => 51),
+		'source' => array('source' => 'invoice', 'invoice_id' => 3, 'invoice_number' => 'A3'));
+	$handed = function ($amount) use ($figures) {
+		return pg_return_later_hand_off($figures, array(7 => array(90 => array('units' => 1, 'amount' => $amount))));
+	};
+
+	pg_assert_same(array(3, array(51 => 0)), array($handed(720)['invoice_id'], $handed(720)['quantities']));
+	pg_assert_same($figures['erp'], $handed(0), 'its money went back with the set: no return invoice opens');
+}
+
+// The person who issues the return invoice is not always the one who refunded:
+// the order's own button finds the parts that wait, the first refunded first.
+function test_returns_kept_later_found_from_the_order()
+{
+	if (!function_exists('PgKeptWaiting\\erp_return_later_waiting')) {
+		eval('namespace PgKeptWaiting;
+function pg_returns_ready() { return true; }
+function db_items($sql) { return array_map(function ($id) { return array("id" => $id); }, array_keys($GLOBALS["kept_waiting"])); }
+function erp_return_later_parts(array $parent, array $lines, $id) { return $GLOBALS["kept_waiting"][$id]; }
+' . pg_test_function_source('erp_return_later_waiting'));
+	}
+
+	$parts = array(51 => array(90 => array('units' => 1, 'amount' => 1155)));
+
+	$GLOBALS['kept_waiting'] = array(4 => array(), 6 => $parts, 8 => $parts);
+	pg_assert_same(array('return_id' => 6, 'quantities' => array(51 => 0)), \PgKeptWaiting\erp_return_later_waiting(array(), array(), 5), 'the fourth stands on its paper');
+	$GLOBALS['kept_waiting'] = array(4 => array());
+	pg_assert_same(array('return_id' => 0, 'quantities' => array()), \PgKeptWaiting\erp_return_later_waiting(array(), array(), 5));
+	unset($GLOBALS['kept_waiting']);
+
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_return.php');
+	pg_assert_same(1, preg_match("/erp_return_later_waiting\\(.*?erp_return_hand_off_keep\\(\\\$invoice_id, \\\$waiting\\['quantities'\\], \\\$waiting\\['return_id'\\]\\)/s", $screen), 'the form opens as after the refund');
+}
+
 // Whatever the rounding, the lines of a set never add up to more than it was
 // sold for, nor their taxes to more than its tax.
 function test_returns_kept_later_invoice_lines_add_up()
@@ -273,6 +387,25 @@ function test_returns_kept_later_invoice_lines_add_up()
 
 		pg_assert_same(array($paid, $figures[2]), array(returns_kept_later_test_payable($back), $back['tax_total']));
 	}
+}
+
+// Two sets of 47.99 with 8.00 tax each: the first came back without two mugs,
+// 24.89 with 4.15 tax. The mugs come one by one, then the second set.
+function test_returns_kept_later_tax_of_a_set_given_back_part_by_part()
+{
+	$sold = returns_kept_later_test_sold(array('line_total' => 7998, 'discount_amount' => 0, 'tax_total' => 1600));
+	$back = array('line_total' => 2074, 'tax_total' => 415) + array_fill_keys(array('discount_amount', 'tax2_amount', 'withholding_amount'), 0);
+
+	foreach (array(1155, 1155) as $amount) {
+		$line = erp_return_part_line($sold, $back, 90, array('units' => 1, 'amount' => $amount), 'Mug');
+		pg_assert_same($amount, returns_kept_later_test_payable($line));
+
+		foreach ($back as $field => $sum) {
+			$back[$field] = $sum + $line[$field];
+		}
+	}
+
+	pg_assert_same(array(4799, 800), array(returns_kept_later_test_payable($back), $back['tax_total']), 'the first set is back with its own tax, no cent more');
 }
 
 function test_returns_kept_later_stock_moves_of_the_part()

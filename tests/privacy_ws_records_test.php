@@ -338,6 +338,53 @@ function test_privacy_ws_conversations_are_named_where_the_site_has_one()
 	pg_assert_same(array('mail'), privacy_ws_test_left($talk, array('ws_conversations' => 1))[0], 'said already of the person\'s own');
 }
 
+// A card of payment reminders numbers its rows: 1 is account 8, 2 account 12,
+// and account 9 was left out.
+function test_privacy_ws_bulk_of_numbered_rows_goes_by_the_records_they_name()
+{
+	$card = function ($rows, $sample, $state = array()) {
+		return array('action' => 'bulk', 'record_type' => 'erp_account', 'reason' => 'For the overdue', 'error' => '',
+			'fields' => privacy_ws_test_json(array('type' => 'erp_account', 'action' => 'update', 'scope' => 'work', 'operation' => 'run', 'rows' => $rows)),
+			'snapshot' => privacy_ws_test_json($state + array('ids' => array_keys($rows), 'matched' => count($rows), 'sample' => $sample)));
+	};
+	$row = function ($id) {
+		return array('id' => $id, 'action' => 'remind', 'fields' => array(array('name' => 'reminder', 'from' => null, 'to' => 2, 'seen' => array('documents' => 'x' . $id))));
+	};
+	$dora = array('label' => 'Dora Ltd', 'row' => 1, 'from' => '', 'to' => '2 overdue invoices');
+	$ali = array('label' => 'Ali Ltd', 'row' => 2, 'from' => '', 'to' => '1 overdue invoice');
+	$ece = array('label' => 'Ece Ltd', 'from' => '', 'to' => 'No address of Ece', 'row' => 0, 'state' => 'refused', 'count' => 1, 'about' => 9);
+	$many = $card(array(1 => $row(8), 2 => $row(12)), array($dora, $ali, $ece), array('rows' => array(1 => array('failed', 'Dora has none'), 2 => array('done', 'The payment reminder was e-mailed.'))));
+
+	$out = privacy_ws_test_run(array('contacts' => array(3), 'accounts' => array(8), 'rows' => array(
+		array('id' => 1) + $many,
+		array('id' => 2, 'status' => 'pending') + $card(array(1 => $row(8)), array($dora)),
+	)));
+	pg_assert_same(array(1, 2), $out['found1']);
+	pg_assert_same(array(), $out['found2']);
+	pg_assert_false(strpos(privacy_ws_test_json($out['now']), 'Dora'), 'neither the name nor why its row failed');
+	$state = json_decode($out['now'][1]['snapshot'], true);
+	pg_assert_same(array('Deleted customer', 'Ali Ltd', 'Ece Ltd'), array_column($state['sample'], 'label'));
+	pg_assert_same(array(1, 2, 0), array_column($state['sample'], 'row'), 'each row keeps its place');
+	pg_assert_same(array(array('failed', ''), array('done', 'The payment reminder was e-mailed.')), array_values($state['rows']));
+	pg_assert_same(array(), json_decode($out['now'][1]['fields'], true)['rows'][1]['fields']);
+	pg_assert_same($row(12), json_decode($out['now'][1]['fields'], true)['rows'][2]);
+	pg_assert_same(array('dismissed', pg_privacy_ws_mark()), array($out['now'][2]['status'], $out['now'][2]['snapshot']), 'one of that account alone is emptied whole');
+
+	// The accounts whose numbers are the rows' own are on no row.
+	pg_assert_same(null, pg_privacy_ws_bulk_emptied($many, array(1, 2), 'Deleted customer'));
+	pg_assert_false(pg_privacy_ws_bulk_words_stay($many, array(1, 2)));
+	pg_assert_true(pg_privacy_ws_bulk_words_stay($many, array(8)));
+	pg_assert_false(strpos((string) pg_privacy_ws_bulk_emptied($many, array(9), 'Deleted customer')['snapshot'], 'Ece'), 'one left out of the card too');
+}
+
+// What applying a bulk change said is kept with the kinds it names.
+function test_privacy_ws_bulk_loses_what_applying_it_said()
+{
+	$kept = array('text' => '<#contact:12>: Ali said', 'kinds' => array('contact' => 12));
+	$bulk = privacy_ws_test_bulk(array(), array('said' => array(array('text' => '<#contact:8>: Dora said', 'kinds' => array('contact' => 8)), $kept)));
+	pg_assert_same(array($kept), json_decode(pg_privacy_ws_bulk_emptied(array('record_type' => 'contact') + $bulk, array(8), 'Deleted customer')['snapshot'], true)['said']);
+}
+
 function test_privacy_ws_changes_of_an_erased_erp_account_follow_it()
 {
 	$bulk = privacy_ws_test_bulk(array('type' => 'erp_account'), array('said' => array('<#erp_account:8>: Dora said', '<#erp_account:12>: Ali said')));

@@ -308,6 +308,8 @@ function api_product_attribute_options_or_fail($raw, $with_ids) {
 // compared letter for letter: the table's collation reads kase.jpg as kaşe.jpg.
 function api_product_attribute_pictures_or_fail($options) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
+
 	foreach ($options as $index => $option) {
 
 		if ((string)($option['image_name'] ?? '') === '') {

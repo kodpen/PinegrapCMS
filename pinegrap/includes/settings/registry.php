@@ -628,7 +628,9 @@ function pg_settings_categories()
                 'pgset-ws-use'               => pg_settings_keywords(lang('workspace, assistant, use by person, tokens, requests, may use assistants, usage')),
             ),
             'lists' => array(
+                // An agent's form, and the mark of what it was drawn with.
                 'ws_agent' => 2,
+                'ws_agent_was' => 1,
                 'ws_mcp'   => 3,
                 // Daily digest: its topics' boxes.
                 'ws_digest_topic' => 1,

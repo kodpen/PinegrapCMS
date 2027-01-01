@@ -31,6 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(dirname(__FILE__)) . '/record_numbers.php');
 
 // A booking row as the API shows it. $services and $staff are
 // pg_booking_agenda_services() and pg_booking_agenda_staff(), $took the rooms
@@ -72,7 +73,7 @@ function api_booking_present($row, $services, $staff, $took = array()) {
 		'source'       => (string)$row['source'],
 		'hold_until'   => ((string)$row['status'] === 'held') ? api_time($row['hold_until']) : null,
 		'order_id'     => ($deposit['order_id'] > 0) ? $deposit['order_id'] : null,
-		'order_number' => ($deposit['order_number'] !== '') ? $deposit['order_number'] : null,
+		'order_number' => api_record_number($deposit['order_number'], 'orders:read'),
 		'paid_at'      => ($deposit['paid_at'] > 0) ? api_time($deposit['paid_at']) : null,
 		'deposit_state'    => pg_booking_deposit_state_name($deposit),
 		'deposit_refunded' => ($deposit['order_id'] > 0) ? (int)($deposit['back']['back'] ?? 0) : null,

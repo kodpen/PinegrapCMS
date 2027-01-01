@@ -712,7 +712,7 @@ function ws_erp_payment_warning()
  * @param array $seen    field => what the card was drawn on
  * @param int   $order_id the order whose part it is, kept with the receipt as
  *                        its screen does when it is opened from the order
- * @return array error, told, made (type, id)
+ * @return array error, told, kinds, made (type, id)
  */
 function ws_erp_payment_record($invoice, $user_id, $values, $seen, $order_id = 0)
 {
@@ -738,5 +738,6 @@ function ws_erp_payment_record($invoice, $user_id, $values, $seen, $order_id = 0
         return array('error' => (string) $done['error'], 'told' => array());
     }
 
-    return array('error' => '', 'told' => array(lang('Receipt recorded.')), 'made' => array('type' => 'receipt', 'id' => (int) $done['cash_id']));
+    return array('error' => '', 'made' => array('type' => 'receipt', 'id' => (int) $done['cash_id']))
+        + ws_change_said_told(array(array(array('receipt' => (int) $done['cash_id']), array(lang('Receipt recorded.')))));
 }

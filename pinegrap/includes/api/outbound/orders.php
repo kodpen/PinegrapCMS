@@ -1109,9 +1109,10 @@ function mp_order_note($map, $message) {
 
 // Take $units of one held line off the order: the line's quantity lowered,
 // or the line removed when none is left, and the stock that sale took given
-// back. Only what it took (stock_taken), recorded by lowering it; the
-// line's stock_returned is left as it was, so Restore of a later cancel does
-// not take the dropped units again. A line with no figure (NULL, before step
+// back. Only what it took (stock_taken) beyond the units that stay, recorded
+// by lowering it; the orders that wait take them first. The line's
+// stock_returned is left as it was, so Restore of a later cancel does not
+// take the dropped units again. A line with no figure (NULL, before step
 // 11.0.268) keeps none: its lowered quantity is what a later cancel gives.
 //
 // The row is the one the import wrote for the line, named in the record
@@ -1171,16 +1172,26 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 
 	$stock_units = min($units, max(0, (int)$item['quantity'] - (isset($settled[$item_id]) ? $settled[$item_id] : 0)));
 
-	$bundle = function_exists('pg_bundle_return_stock') ? pg_bundle_return_stock($item_id, $stock_units, 'marketplace') : false;
+	$left = (int)$item['quantity'] - $units;
+
+	// Lowered before the stock moves: the line asks for the units that stay
+	// alone, and the orders that wait take the dropped ones first.
+	db("UPDATE order_items SET quantity = '" . e($left) . "', tax_total = '" . e(((int)$item['tax']) * $left) . "'
+		WHERE id = '" . e($item_id) . "'");
+
+	$parts = array('here' => true, 'sent' => false);
+
+	$bundle = function_exists('pg_bundle_return_stock')
+		? pg_bundle_return_stock($item_id, $stock_units, 'marketplace', '', 0, 0, $parts, array(), $left, true) : false;
 
 	if (($bundle === false) && ((string)$item['inventory'] === '1')) {
 
-		$back = pg_stock_taken_put_back($item['stock_taken'], $stock_units);
+		$back = pg_stock_dropped_put_back($item['stock_taken'], $stock_units, $left);
 
 		if ($back > 0) {
 
 			pg_stock_put_back_units('order_items', $item_id, (int)$item['product_id'], $back,
-				pg_stock_order_item_location($item_id), 'marketplace', $order_number);
+				pg_stock_order_item_location($item_id), 'marketplace', $order_number, '', $back + $left, true);
 
 		}
 
@@ -1192,12 +1203,7 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 	// this, so the log says it and the order screen shows it.
 	pg_stock_put_back_log($order_id, $order_number, $mark);
 
-	$left = (int)$item['quantity'] - $units;
-
 	if ($left > 0) {
-
-		db("UPDATE order_items SET quantity = '" . e($left) . "', tax_total = '" . e(((int)$item['tax']) * $left) . "'
-			WHERE id = '" . e($item_id) . "'");
 
 		return $units;
 

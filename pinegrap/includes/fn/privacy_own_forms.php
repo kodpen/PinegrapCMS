@@ -216,8 +216,7 @@ function pg_privacy_form_sender(array $answers, $has_account)
  *
  * @param string[]   $emails
  * @param int[]      $user_ids the person's accounts
- * @param array|null $meant    pg_privacy_people_choice() with own; null when
- *                             the address is not shared
+ * @param array|null $meant    pg_privacy_whose(); null takes them all
  * @return int[]
  */
 function pg_privacy_address_only_forms(array $emails, array $user_ids, $meant)

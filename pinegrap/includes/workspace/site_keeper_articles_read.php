@@ -130,7 +130,7 @@ function ws_keeper_articles_parts($rows)
         $text = ws_keeper_articles_shown($data[$fields[$home]['title']] ?? '', array_intersect_key($data, array_flip($fields[$home]['texts'])), $listing['title'] . ' ' . ($listing['content'] ?? ''));
 
         if ($text !== '') {
-            $parts[count($parts) + 1] = array('id' => (int) $row['id'], 'text' => $text, 'url' => (string) pg_site_content_present($listing)['url'], 'at' => (int) $row['submitted_timestamp']);
+            $parts[count($parts) + 1] = array('id' => (int) $row['id'], 'text' => $text, 'cut' => mb_strlen($text) >= WS_KEEPER_ARTICLES_CHARS, 'url' => (string) pg_site_content_present($listing)['url'], 'at' => (int) $row['submitted_timestamp']);
         }
     }
 

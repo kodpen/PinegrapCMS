@@ -368,6 +368,23 @@ function pg_form_widget_settle($widget_id, $user_id, $opts = array())
 }
 
 /**
+ * Settles the fields of a page just written by something that writes no form
+ * itself: a layout put back, an assistant's change, a new page in a design's
+ * header and footer. Such a page may show a form for the first time, or one
+ * that changed while the page did not show it. Nobody is asked about answers
+ * here, so no field is deleted. Nothing happens on a page without a form.
+ *
+ * @param int $page_id
+ * @param int $user_id
+ */
+function pg_form_page_settle($page_id, $user_id)
+{
+    if (function_exists('pg_cf_reconcile_page_form')) {
+        pg_cf_reconcile_page_form((int) $page_id, (int) $user_id, array('__fields_only' => true, '__hold_fields' => true));
+    }
+}
+
+/**
  * @param int $deleted fields
  * @param int $lost    answers that went with them
  * @return string

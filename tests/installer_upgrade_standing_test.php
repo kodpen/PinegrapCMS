@@ -135,3 +135,13 @@ echo json_encode(array(ob_get_clean()));');
 		pg_assert_same(array('{"state":""}'), $run, 'nobody was shown the screen: no state, and no broken answer');
 	}
 }
+
+// disk_free_space() does not know a hosting account's quota: room on the disk is said of the
+// server alone, and the limit that may have been reached is named.
+function test_installer_upgrade_standing_does_not_promise_room_in_the_account()
+{
+	$notices = pg_install_ui_watch();
+	$slow = substr($notices, (int) strpos($notices, 'data-state="slow"'));
+
+	pg_assert_contains(h(lang('There is room on the disk of the server. A space limit of your hosting account cannot be read here, so look at it in your hosting panel if nothing moves.')), $slow);
+}

@@ -254,7 +254,9 @@ if ($_POST) {
             if ($result['success']) {
                 $done++;
             } else {
-                $number = (string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+                $number = ((int) $invoice_id < 0)
+                    ? erp_opening_line_number(-(int) $invoice_id, (int) $receipt['account_id'])
+                    : (string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
                 $errors[] = (($number !== '') ? ($number . ': ') : '') . $result['error'];
             }
         }

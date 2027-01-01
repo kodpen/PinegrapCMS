@@ -910,6 +910,24 @@ function ws_mail_send_attachments($rows, $local_copy)
 }
 
 /**
+ * A mail sent again passes by those who have it already, as the queue row of
+ * the attempt before holds them: a customer's address may be refused while a
+ * colleague in copy took the mail. Pure.
+ *
+ * @param array  $properties ws_mail_send_properties()
+ * @param string $before     the earlier row's stored properties, '' for none
+ * @return array
+ */
+function ws_mail_send_passing_by($properties, $before)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/mail/recipients.php');
+
+    $stored = ((string) $before !== '') ? pg_mail_properties_decode($before) : false;
+
+    return pg_mail_with_delivered($properties, is_array($stored) ? (array) ($stored['delivered'] ?? array()) : array());
+}
+
+/**
  * Hands an item that waits (send_state queued) to the mail: the queue while
  * the general job runs, with the outcome handler, else email() at once and
  * the outcome handled here, since email()'s own queue option calls no
@@ -950,8 +968,12 @@ function ws_mail_send_dispatch($item, $previous)
     }
 
     $properties = ws_mail_send_properties($item, $box, $route, $files);
+    $properties = ws_mail_send_passing_by($properties, ((int) $previous > 0)
+        ? (string) db_value("SELECT properties FROM mail_outbox WHERE id = '" . (int) $previous . "'") : '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_missed.php');
+    $properties += array('on_missed' => WS_MAIL_MISSED_HANDLER, 'missed_ref' => $ref);
 
-    $leave = function ($state) use ($properties, $ref, $item, $previous) {
+    $leave = function ($properties, $state) use ($ref, $item, $previous) {
         $outbox_id = pg_mail_enqueue(array_merge($properties, array('on_outcome' => WS_MAIL_SEND_HANDLER, 'outcome_ref' => $ref)), $state);
 
         if ($outbox_id > 0) {
@@ -964,21 +986,26 @@ function ws_mail_send_dispatch($item, $previous)
         return $outbox_id > 0;
     };
 
-    if (pg_mail_waits_for_job() && $leave(null)) {
+    if (pg_mail_waits_for_job() && $leave($properties, null)) {
         return 'queued';
     }
 
     $started = microtime(true);
     $sent = email($properties + (pg_mail_job_alive() ? array('sent_again' => true) : array()));
     pg_mail_now_spent(microtime(true) - $started);
+    $told = pg_mail_last_missed();
 
     // One that may still go is left for the job, where one runs at all.
     if (!$sent && pg_mail_job_alive() && !pg_mail_last_error_permanent()
-        && $leave(pg_mail_now_failed_state(pg_mail_last_error(), false, true))) {
+        && $leave(pg_mail_kept_with_delivered($properties), pg_mail_now_failed_state(pg_mail_last_error(), false, true))) {
         return 'queued';
     }
 
     ws_mail_send_outcome(0, $sent ? 'sent' : 'failed', $ref, $sent ? '' : (string) pg_mail_last_error(), $sent ? (string) pg_mail_last_sent_mime() : '');
+
+    if ($sent) {
+        ws_mail_send_missed(0, $ref, $told['missed'], $told['got']);
+    }
 
     return $sent ? 'sent' : 'failed';
 }
@@ -1302,7 +1329,10 @@ function ws_mail_resend($viewer, $item_id)
     $limits = ws_mail_send_limits($addresses, 'pg_mail_address_blocked', ws_mail_send_last_hour((int) $viewer['id'], time()));
 
     if (!$limits['ok']) {
-        return $refuse($limits['error'], $limits['detail']);
+        // Whoever sends it again is told of an address in Bcc when they wrote it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_missed.php');
+
+        return $refuse($limits['error'], ws_mail_missed_reason_shown(array('send_error' => $limits['detail'], 'reader_id' => (int) $viewer['id']) + $item));
     }
 
     // The previous row stays named until the new one is written, so an
@@ -1349,7 +1379,9 @@ function ws_mail_send_badge_html($item)
     }
 
     if ($state === 'failed') {
-        $reason = trim((string) ($item['send_error'] ?? ''));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_missed.php');
+
+        $reason = ws_mail_missed_reason_shown($item);
 
         return '<span class="badge theme-danger"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . h(lang('Not sent')) . '</span>'
             . (($reason !== '') ? ' <span class="ms-1">' . h($reason) . '</span>' : '');
@@ -1368,22 +1400,24 @@ function ws_mail_send_badge_html($item)
 
 /**
  * The subjects of the mails sent as these messages, found through the item
- * each message names (ws_mail_message_write()).
+ * each message names (ws_mail_message_write()), and whether the mail went out
+ * and missed some of its recipients (mail_missed.php).
  *
  * @param int[] $message_ids
- * @return string[] message id => subject
+ * @return array[] message id => subject, partly
  */
-function ws_mail_unsent_subjects($message_ids)
+function ws_mail_unsent_mails($message_ids)
 {
     $message_ids = ws_rows_ahead_ids($message_ids);
 
-    return $message_ids ? array_column((array) db_items("SELECT m.id, i.subject FROM ws_messages m
+    return $message_ids ? array_column((array) db_items("SELECT m.id, i.subject, (i.send_state = 'sent' AND i.send_error <> '') AS partly FROM ws_messages m
         INNER JOIN ws_mail_items i ON i.id = m.sender_id AND i.message_id = m.id AND i.direction = 'out'
-        WHERE m.id IN (" . implode(',', $message_ids) . ") AND m.sender_kind = 'mail'"), 'subject', 'id') : array();
+        WHERE m.id IN (" . implode(',', $message_ids) . ") AND m.sender_kind = 'mail'"), null, 'id') : array();
 }
 
 /**
- * An inbox line about a mail that could not leave (mail_unsent): its
+ * An inbox line about a mail that could not leave, or did not reach all of
+ * its recipients (mail_unsent): its
  * subject is the body, the line opens the mail, in its channel or on the
  * E-mails screen when its mailbox is kept in no channel.
  *
@@ -1396,12 +1430,14 @@ function ws_mail_unsent_subjects($message_ids)
 function ws_mail_unsent_describe($row, $channel_name, $base, $channel = null)
 {
     $message_id = (int) $row['message_id'];
-    $subject = ($message_id > 0) ? ws_row_ahead('mail_unsent', $message_id) : '';
-    $subject = (string) (($subject === false) ? (ws_mail_unsent_subjects(array($message_id))[$message_id] ?? '') : $subject);
+    $mail = ($message_id > 0) ? ws_row_ahead('mail_unsent', $message_id) : null;
+    $mail = ($mail === false) ? (ws_mail_unsent_mails(array($message_id))[$message_id] ?? null) : $mail;
 
     return array(
-        'title' => lang(array('string' => 'Your e-mail in {var:1} could not be sent', 'vars' => $channel_name)),
-        'body'  => $subject,
+        'title' => !empty($mail['partly'])
+            ? lang(array('string' => 'Your e-mail in {var:1} did not reach everyone', 'vars' => $channel_name))
+            : lang(array('string' => 'Your e-mail in {var:1} could not be sent', 'vars' => $channel_name)),
+        'body'  => (string) ($mail['subject'] ?? ''),
         'url'   => ws_mail_notice_url($base, (int) $row['channel_id'], (int) $row['message_id'], $channel, ws_enabled()),
         'icon'  => 'bi-envelope-x',
     );

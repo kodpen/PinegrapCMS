@@ -1960,16 +1960,19 @@ function pg_cf_notify_email_refused($text = null)
  * the moment an operator edits one, it is theirs and we stop touching it.
  * $old_fields is the field set as it was BEFORE this save, which is what makes
  * that comparison possible.
+ *
+ * Returns the columns of the e-mail bodies written, which name the fields as
+ * they are now.
  */
 function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields)
 {
     $page_id = (int)$page_id;
-    if ($page_id <= 0 || !is_array($settings)) return;
+    if ($page_id <= 0 || !is_array($settings)) return array();
 
     $row = db_item(
         "SELECT administrator_email_body, submitter_email_body
          FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
-    if (!is_array($row)) return;
+    if (!is_array($row)) return array();
 
     $set = array();
 
@@ -2095,10 +2098,11 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
         }));
     }
 
-    if (empty($set)) return;
+    if (empty($set)) return array();
     $sql = array();
     foreach ($set as $col => $val) $sql[] = $col . " = '" . e($val) . "'";
     db("UPDATE custom_form_pages SET " . implode(', ', $sql) . " WHERE page_id = '$page_id'");
+    return array_values(array_intersect(array('administrator_email_body', 'submitter_email_body'), array_keys($set)));
 }
 
 /**
@@ -2406,6 +2410,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $answers = pg_form_answers_counts(array_keys($gone));
     $stay    = pg_form_answers_word(isset($settings['__keep_answers']) ? $settings['__keep_answers'] : null);
     $may_go  = array_diff(pg_form_answers_word(isset($settings['__delete_answers']) ? $settings['__delete_answers'] : null), $stay);
+    $stays   = array_diff_key($existing, $kept);
     foreach ($gone as $id => $row) {
         $count = isset($answers[$id]) ? $answers[$id] : 0;
         if (($count > 0 || !empty($settings['__hold_fields'])) && !in_array((int)$id, $may_go, true)) {
@@ -2421,7 +2426,10 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         $result['deleted']++;
         $result['lost_values'] += $count;
         pg_form_answers_delete_field((int)$id);
+        unset($stays[(int)$id]);
     }
+    // The name of a row that stays may be a drawn field's by now.
+    $moved = pg_form_answers_yield_names($stays, $seen_names);
 
     // The pretty URL state before the settings are written: turning it on,
     // or moving the Title role or a slug kind to another field, renames the
@@ -2429,19 +2437,19 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $was_pretty = check_if_pretty_urls_are_enabled($page_id) == true;
 
     foreach ($old_list as $i => $row) $old_list[$i]['gone'] = !isset($kept[$row['id']]);
-    pg_cf_write_form_settings($page_id, $settings, $old_list, $written_list);
+    $lists = pg_cf_write_form_settings($page_id, $settings, $old_list, $written_list);
 
     // Fields taken out of the translation, or no text fields any more. After
     // the settings: whether the form is a collection has a say.
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/record_texts.php');
     pg_tr_form_fields_saved($page_id);
 
-    // After the settings: a mail body still the generated one is written new
+    // After the settings: a mail body still the generated one was written new
     // there, one the operator changed only has its variables renamed.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_field_rename.php');
     pg_form_fields_renamed($page_id, pg_form_field_renames(array_map(function ($row) {
         return $row['name'];
-    }, $existing), $kept));
+    }, $existing), $kept + $moved), $lists);
 
     $result['addresses'] = pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before);
 
@@ -5812,12 +5820,14 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
     $others = array();
     // The fields whose box holds a month or a week, stored as a date.
     $not_a_day = array();
+    // The row a group's boxes name: field key => id.
+    $group_ids = array();
     // $with: the rules of the field groups and the step around the node,
     // outermost first. Only the first container holding step breaks is
     // stepped, as pg_cf_apply_steps() draws it.
     $stepped = false;
     // $names: the fields the legend stands over (_pg_cf_legend_names()).
-    $walk = function ($n, $legend, $with, $names) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, &$not_a_day, $labels, $by_input, $skip, $tag_of, $page_id) {
+    $walk = function ($n, $legend, $with, $names) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, &$not_a_day, &$group_ids, $labels, $by_input, $skip, $tag_of, $page_id) {
         if (!is_array($n)) return;
         $tag = $tag_of($n);
 
@@ -5873,13 +5883,14 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                       : (($tag === 'select') ? 'pick list'
                       : (isset($by_input[$it]) ? $by_input[$it] : 'text box'));
 
+                $row_id = (isset($cf['ids'][(string)$page_id])) ? (int)$cf['ids'][(string)$page_id] : 0;
+                if ($row_id <= 0 && isset($cf['ids'][$page_id])) $row_id = (int)$cf['ids'][$page_id];
+                if ($check && $row_id > 0 && !isset($group_ids[$key])) $group_ids[$key] = $row_id;
+
                 if (!isset($out[$key])) {
                     $rss = $cf['rss_field'];
                     if ($rss !== '' && isset($roles_taken[$rss])) $rss = '';
                     if ($rss !== '' && pg_cf_rss_role_single($rss)) $roles_taken[$rss] = true;
-
-                    $row_id = (isset($cf['ids'][(string)$page_id])) ? (int)$cf['ids'][(string)$page_id] : 0;
-                    if ($row_id <= 0 && isset($cf['ids'][$page_id])) $row_id = (int)$cf['ids'][$page_id];
 
                     $default = '';
                     if ($tag === 'textarea')      $default = isset($n['props']['text']) && is_string($n['props']['text']) ? $n['props']['text'] : '';
@@ -5992,6 +6003,12 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
         }
     };
     $walk($widget_tree, '', array(), array());
+    // A group whose first choice is a new one is the question its other
+    // choices were, unless another field of the form has that row.
+    $named = array_flip(array_column($out, 'id'));
+    foreach ($group_ids as $key => $row_id) {
+        if ($out[$key]['id'] <= 0 && !isset($named[$row_id])) $out[$key]['id'] = $row_id;
+    }
     foreach ($others as $key => $other_label) {
         $out[$key]['rules'] = pg_cf_rules_clean(array_merge($out[$key]['rules'], array('other' => array('label' => $other_label))), $out[$key]['type']);
     }
@@ -8385,11 +8402,13 @@ function pg_cf_drawing_field()
  * was drawn (left out on a site without an encryption key) and the drawing's
  * key.
  *
+ * @param bool $sent_back false for a form the visitor was not sent back to:
+ *                        the time kept for the other stays
  * @return string
  */
-function pg_cf_issued_field()
+function pg_cf_issued_field($sent_back = true)
 {
-    $retry_at = isset($_SESSION['software']['pg_form_retry']) ? (int) $_SESSION['software']['pg_form_retry'] : 0;
+    $retry_at = ($sent_back && isset($_SESSION['software']['pg_form_retry'])) ? (int) $_SESSION['software']['pg_form_retry'] : 0;
 
     // Used once: the next form drawn is the one the visitor was sent back to.
     if ($retry_at) {

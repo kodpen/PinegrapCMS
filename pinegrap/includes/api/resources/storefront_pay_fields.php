@@ -118,6 +118,12 @@ function api_storefront_pay_answer($order_id, $checkout, $method, $paid) {
 
 	}
 
+	if ($paid['status'] === 'ordered') {
+
+		api_storefront_cart_closed($paid);
+
+	}
+
 	if ($paid['status'] !== 'placed') {
 
 		$now = array('totals' => $totals, 'messages' => $checkout['messages']);

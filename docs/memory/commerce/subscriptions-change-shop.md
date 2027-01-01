@@ -26,7 +26,7 @@ module: subscription_change_shop
 - One: `subscription_updated` (`subscriptions-change-mail.md`), with the waiting amount in the price fields; its sentence goes to the end of a text that does not name it. With no profile or flow for it, the `subscription_price_changed` mail is sent for the notice. The screen says when neither goes.
 
 ## What is not there?
-- No typed price, no other period (`plans/subscription-skip-change.md`), and no webhook of its own.
+- No typed price, no other period (`subscriptions-overview.md`), and no webhook of its own.
 
 Tests: `tests/subscription_change_test.php`, `tests/workspace_change_subscription_test.php`, `tests/api_customers_test.php`.
 

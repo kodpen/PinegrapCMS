@@ -87,6 +87,7 @@ function pg_schema_has($table, $column = '') { return true; }
 function pg_encryption_key_own() { return 'test-key'; }
 function pg_payment_order_lock_name($order_id) { return "'cart " . (int) $order_id . "'"; }
 function pg_order_under_payment($order_id, $io = array()) { return S::$payment; }
+function pg_order_under_payment_sentence($own_account, $payment = '', $now = 0) { return 'paid for'; }
 function generate_order_reference_code() { static $n = 0; return 'NEW' . (++$n); }
 function pg_order_item_active_sql($table = 'order_items') { return ' AND (saved_for_later = 0)'; }
 function pg_cart_saved_touch($order_id) {}
@@ -94,7 +95,7 @@ function pg_buyer($set = null) { static $buyer = null; $buyer = ($set === null) 
 function api_ok($data, $status = 200) { throw new Answered((string) $status); }
 function pg_market_cart_place($set) {}
 // The first step of the answer: the call was taken.
-function pg_stock_hold_release($order_id) { throw new Answered('taken'); }
+function pg_stock_hold_release_left($order_id) { throw new Answered('taken'); }
 function db_item($sql) { return api_row($sql); }
 function pg_checkout_tax_number($number, $country) { return trim($number); }
 
@@ -166,7 +167,7 @@ function fresh()
 	$columns = implode(' TEXT, ', pg_order_billing_columns()) . ' TEXT';
 	S::$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, reference_code TEXT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, status TEXT DEFAULT 'incomplete', order_number INT,
 		special_offer_code TEXT DEFAULT '', type TEXT DEFAULT 'online', market_id INT DEFAULT 1, currency_code TEXT DEFAULT 'EUR', last_modified_timestamp INT, " . $columns . ",
-		po_number TEXT, tax_number TEXT DEFAULT '', tax_office TEXT DEFAULT '', notes TEXT, tax_exempt INT DEFAULT 0, vat_id TEXT DEFAULT '', billing_complete INT DEFAULT 1)");
+		po_number TEXT, tax_number TEXT DEFAULT '', tax_office TEXT DEFAULT '', notes TEXT, tax_exempt INT DEFAULT 0, vat_id TEXT DEFAULT '', billing_complete INT DEFAULT 1, transaction_id TEXT)");
 	S::$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, product_id INT, product_name TEXT, saved_for_later INT DEFAULT 0)');
 	S::$pdo->exec('CREATE TABLE countries (id INT, code TEXT)');
 	S::$pdo->exec('CREATE TABLE states (id INT, country_id INT, code TEXT, name TEXT)');

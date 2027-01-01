@@ -61,6 +61,9 @@ function db_value($sql)
 	return '';
 }
 
+$GLOBALS['contact_accounts'] = array();
+require dirname(PG_FUNCTIONS_DIR) . '/tests/helpers/contact_since_none.php';
+require dirname(PG_FUNCTIONS_DIR) . '/tests/helpers/contact_account_plain.php';
 require PG_FUNCTIONS_DIR . '/includes/erp/accounts.php';
 $out = null;
 PHP;

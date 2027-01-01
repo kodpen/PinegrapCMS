@@ -435,10 +435,19 @@ function ws_message_payloads($viewer, $rows, $options = array())
     }
 
     $extra += ws_message_files_read($rows, $viewer);
+    // What a scheduled change had to say, under its line (change_said_line.php).
+    $said = array();
+
+    if (in_array('decision', array_column($rows, 'kind'), true) && function_exists('ws_changes_ready')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_said_line.php');
+        $said = ws_change_said_lines_map($viewer, $rows);
+    }
+
     $out = array();
 
     foreach ($rows as $row) {
-        $out[] = ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra);
+        $out[] = ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra)
+            + (isset($said[(int) $row['id']]) ? array('said' => $said[(int) $row['id']]) : array());
     }
 
     return $out;
@@ -555,6 +564,11 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
     $mail = (($row['sender_kind'] === 'mail') && function_exists('ws_mail_sender'));
 
     if ($mail) {
+        // Its card names an address in Bcc to its writer alone (mail_missed.php).
+        if (isset($extra['mail'][(int) $row['sender_id']])) {
+            $extra['mail'][(int) $row['sender_id']]['reader_id'] = (int) ($viewer['id'] ?? 0);
+        }
+
         $sender = ws_mail_sender($extra['mail'][(int) $row['sender_id']] ?? null);
 
         // The card a retention rule left names nobody.

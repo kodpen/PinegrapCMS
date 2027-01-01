@@ -76,6 +76,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
             sample_text: _sdT('A starter\'s sample words are still on the page.'),
             sample_image: _sdT('A starter\'s sample picture is still on the page.'),
             link_self: _sdT('The link opens the page it is on.'),
+            forms_share: _sdT('The page has more than one form widget. They share one list of submissions, one notification address and one confirmation message.'),
             weight_failed: _sdT('The page weight could not be measured.')
         };
     }
@@ -112,6 +113,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
             link_broken: _sdT('Select the link and choose a page that is on the site.'),
             link_empty: _sdT('Select the link and choose where it leads, or remove it.'),
             link_self: _sdT('Point the link at another page, or remove it.'),
+            forms_share: _sdT('Each form asks only for its own fields. For a list, an address or a message of its own, put the second form on another page.'),
             page_unreached: _sdT('Add a link to this page from a menu or another page.'),
             sample_text: _sdT('Select it and write your own words.'),
             sample_image: _sdT('Select the picture and choose one of your own.'),
@@ -127,7 +129,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
         heading_order: 'bi-type-h2', heading_empty: 'bi-type', img_alt: 'bi-image', img_alt_filename: 'bi-image',
         img_alt_is_filename: 'bi-image', img_no_size: 'bi-image', sample_image: 'bi-image', sample_text: 'bi-fonts',
         input_no_label: 'bi-input-cursor-text', form_label: 'bi-input-cursor-text', form_no_action: 'bi-ui-checks',
-        form_no_submit: 'bi-ui-checks', title_present: 'bi-window', title_tag_missing: 'bi-window', a11y_page_title: 'bi-window',
+        form_no_submit: 'bi-ui-checks', forms_share: 'bi-ui-checks', title_present: 'bi-window', title_tag_missing: 'bi-window', a11y_page_title: 'bi-window',
         link_broken: 'bi-link-45deg', link_empty: 'bi-link-45deg', link_self: 'bi-link-45deg', contrast: 'bi-circle-half'
     };
 
@@ -207,10 +209,26 @@ StyleDesigner.definePart('publishcheck', function (K) {
         }, function () { return false; });
     }
 
+    // The components a page places are loaded when its tab is opened: those of
+    // a page not opened yet are asked for here, or a form in them is missed.
+    function _pcLoaded(t) {
+        var ids = {};
+        K.collectSharedIds(t, ids);
+        ids = Object.keys(ids).map(Number).filter(function (id) { return id > 0 && !K.sharedCache[id]; });
+        return new Promise(function (resolve) { K.prefetchShared(ids, resolve); });
+    }
+
+    // The page's own form widgets, each by the node of the page that brings it.
+    function _pcForms(p, t) {
+        return K._cfWidgetsOn(t, p).filter(function (w) { return w.owns; }).map(function (w) {
+            return { node: w.ref, name: (K.sharedCache[w.sid] || {}).name || '' };
+        });
+    }
+
     function _pcRun(p, t) {
         var audit;
         try { audit = K.validateTree(t); } catch (e) { audit = false; }
-        return Promise.all([_pcInTime(_pcLinks(p)), _pcInTime(_pcSeo(p, t))]).then(function (got) {
+        return Promise.all([_pcInTime(_pcLinks(p)), _pcInTime(_pcSeo(p, t)), _pcInTime(_pcLoaded(t))]).then(function (got) {
             var links = got[0];
             var seo = got[1];
             var texts = _pcTexts();
@@ -220,7 +238,7 @@ StyleDesigner.definePart('publishcheck', function (K) {
             var found = C.regroup(F.read({ audit: audit, seo: seo, links: links ? links.list : false,
                 weight: weight ? weight.findings : weight, page: { title: p.page_title } }, texts));
             try {
-                found = found.concat(C.read(t, { samples: _pcSamples(), links: links ? links.spots : [], page: { id: p.page_id || 0, tab: p.key } }, texts));
+                found = found.concat(C.read(t, { samples: _pcSamples(), links: links ? links.spots : [], page: { id: p.page_id || 0, tab: p.key }, forms: _pcForms(p, t) }, texts));
             } catch (e) { /* the content check adds nothing when it cannot run */ }
             return { found: found, weight: weight || null };
         });

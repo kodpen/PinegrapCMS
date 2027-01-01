@@ -169,13 +169,6 @@ $out['asked_channels'] = array(
 	$count(function () { ws_channel_as_held(array('id' => 31, 'contact_id' => 7, 'created_at' => 400)); }),
 );
 
-// 20's accounts: one of each earlier holder, one the card names, one since.
-$pdo->exec("ALTER TABLE contacts ADD COLUMN erp_account_id INT DEFAULT 0");
-$pdo->exec("CREATE TABLE erp_accounts (id INT, contact_id INT, created_at INT)");
-$pdo->exec("INSERT INTO erp_accounts VALUES (31, 20, 200), (32, 20, 450), (33, 20, 600), (34, 20, 601), (35, 20, 100), (36, 19, 100)");
-$pdo->exec("UPDATE contacts SET erp_account_id = 35 WHERE id = 20");
-$out['accounts'] = array_map('intval', db_values('SELECT id FROM erp_accounts WHERE ' . pg_contact_since_account_older(array(20 => pg_contact_since(20))) . ' ORDER BY id'));
-
 // The trail grows past the lines read again each time.
 $fill = $pdo->prepare('INSERT INTO audit_log (id, created_at, entity_type, entity_id, action, label, before_json) VALUES (?, ?, ?, ?, ?, ?, ?)');
 $fill->execute(array(5000, 1900, 'order', 1, 'update', '', ''));

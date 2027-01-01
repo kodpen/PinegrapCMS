@@ -1674,13 +1674,9 @@ function ws_bulk_step($change_id)
             $state['lines'][] = '<#' . $types[$type]['tag'] . ':' . (int) $id . '>';
         }
 
-        // What the writer has to say beside a record's change, for the
-        // decision at the end (ws_bulk_finish()).
-        foreach (ws_change_notice_lines($done) as $said) {
-            if (count($state['said'] ?? array()) < 10) {
-                $state['said'][] = '<#' . $types[$type]['tag'] . ':' . (int) $id . '>: ' . $said;
-            }
-        }
+        // What the writer has to say beside a record's change, for the card
+        // (change_said.php).
+        $state = ws_change_said_many($state, (int) $viewer['id'], $done, '<#' . $types[$type]['tag'] . ':' . (int) $id . '>');
     }
 
     if ($own) {
@@ -1962,10 +1958,6 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
 
     if (!empty($state['lines'])) {
         $body .= "\n" . implode(' ', $state['lines']) . ((((int) $state['done'] > count($state['lines'])) && (!ws_bulk_pressed_is($spec) || (count($state['lines']) >= 30))) ? ' …' : '');
-    }
-
-    if (!empty($state['said']) && $named) {
-        $body .= "\n" . implode("\n", $state['said']);
     }
 
     // What every visitor reads of them, said and kept for its card.

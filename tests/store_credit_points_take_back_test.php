@@ -267,6 +267,22 @@ function test_store_credit_points_cancellation_record_round_trip()
 	pg_assert_same(array(), pg_credit_points_screen_noted(array($note)), 'and names no lines');
 }
 
+// A refund whose money turned out to have gone while the order was cancelled
+// notes its lines alone: their points went with the cancellation.
+function test_store_credit_points_restore_leaves_the_units_refunded_meanwhile()
+{
+	$lines = store_credit_points_take_back_lines();
+
+	pg_assert_same(55, pg_credit_points_of_restore(55, $lines, array()), 'nothing refunded: all the cancellation took');
+	pg_assert_same(35, pg_credit_points_of_restore(55, $lines, array('lines:11=2')), 'two units of ten points refunded meanwhile');
+	pg_assert_same(20, pg_credit_points_of_restore(55, $lines, array('lines:11=1', 'lines@5:1=1 points-lines:12=1')), 'two refunds, one of an invoiced order');
+	pg_assert_same(5, pg_credit_points_of_restore(25, $lines, array('lines:11=2')), 'a customer who had fewer points left');
+	pg_assert_same(0, pg_credit_points_of_restore(15, $lines, array('lines:11=2')), 'never below zero');
+	pg_assert_same(55, pg_credit_points_of_restore(55, $lines, array('Reward points taken back: 20 lines:11=2')), 'a refund that took its points itself');
+	pg_assert_contains("(id > '", pg_test_function_source('pg_credit_points_order_restored'), 'only refunds after the record');
+	pg_assert_same('Reward points given back by the restore: 0 user:7', pg_credit_points_record_note(0, 7, false), 'a record closed with none given');
+}
+
 function test_store_credit_points_record_is_wired_to_cancel_and_restore()
 {
 	$cancelled = pg_test_function_source('pg_credit_points_order_cancelled');

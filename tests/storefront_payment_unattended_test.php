@@ -73,6 +73,7 @@ function storefront_unattended_run(array $waiting, array $says, $asked = '', arr
 		'log'      => $note('log'),
 		'alert'    => $note('alert'),
 		'unhold'   => $note('release'),
+		'unsure'   => $note('kept'),
 		'forget'   => $note('forget'),
 	));
 
@@ -177,7 +178,7 @@ function test_storefront_unattended_no_answer_frees_nothing()
 	pg_assert_same(array('lock 401', 'note', 'look pay_with_iyzico 12345', 'unlock'), $steps);
 
 	list($steps) = storefront_unattended_run(array(storefront_unattended_row(1, 86400)), $unclear, '{"1":7}');
-	pg_assert_same(array('lock 401', 'note', 'look pay_with_iyzico 12345', 'log', 'alert', 'unlock'), $steps, 'the staff are told when the questions end');
+	pg_assert_same(array('lock 401', 'note', 'look pay_with_iyzico 12345', 'log', 'alert', 'kept', 'unlock'), $steps, 'the staff are told when the questions end');
 }
 
 /* ---------------------------------------------------------------------------

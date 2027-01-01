@@ -158,8 +158,7 @@ if ($request === 'search_customers') {
     $results = array();
 
     $contacts = db_items(
-        "SELECT c.id, c.first_name, c.last_name, c.company, c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_state, c.business_country, c.member_id"
-        . ($erp_tables ? ", (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id" : ", 0 AS account_id") . "
+        "SELECT c.id, c.first_name, c.last_name, c.company, c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_state, c.business_country, c.member_id
          FROM contacts c
          WHERE (c.first_name LIKE '%" . $like . "%'
             OR c.last_name LIKE '%" . $like . "%'
@@ -172,18 +171,20 @@ if ($request === 'search_customers') {
          LIMIT 10"
     );
     $titles = array();
-    $account_ids = array_filter(array_map('intval', array_column((array) $contacts, 'account_id')));
+    $contact_accounts = $erp_tables ? pg_contact_accounts(array_column((array) $contacts, 'id')) : array();
+    $account_ids = array_filter(array_column($contact_accounts, 'id'));
     if ($account_ids) {
         $titles = array_column((array) db_items("SELECT id, title FROM erp_accounts WHERE id IN (" . implode(', ', $account_ids) . ")"), 'title', 'id');
     }
     foreach ((array) $contacts as $row) {
         $name = pg_contact_heading_name($row);
+        $account_id = $contact_accounts[(int) $row['id']]['id'] ?? 0;
         $results[] = array(
             'kind' => 'contact',
             'contact_id' => (int) $row['id'],
-            'account_id' => (int) $row['account_id'],
+            'account_id' => $account_id,
             'label' => ($name !== '') ? $name : ('#' . (int) $row['id']),
-            'sub' => local_sale_contact_row_sub($row, $name, $titles[(int) $row['account_id']] ?? '', $q),
+            'sub' => local_sale_contact_row_sub($row, $name, $titles[$account_id] ?? '', $q),
             'member' => trim((string) $row['member_id']),
         );
     }

@@ -568,15 +568,8 @@ function api_storefront_customer_return_create($params) {
 
 	}
 
-	$items = array();
-
-	foreach ($checked['lines'] as $line => $quantity) {
-
-		$items[] = array('order_item_id' => (int)$line, 'quantity' => (int)$quantity, 'exchange_product_id' => !empty($checked['exchange'][$line]) ? (int)$checked['exchange'][$line] : null, 'parts' => array());
-
-	}
-
-	$items = array_merge($items, api_order_returns_parts($checked['parts']));
+	// The rehearsal names no pieces: the shopper ticked them on this call.
+	$items = array_map(function ($item) { unset($item['pieces']); return $item; }, api_order_returns_asked($checked));
 
 	api_dry_run_stop('created', 'return', array('shipment_id' => $ship_to_id, 'reason' => $checked['reason'], 'items' => $items));
 

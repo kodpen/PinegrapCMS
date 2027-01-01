@@ -148,6 +148,24 @@ function pg_stock_waiting_of(array $rows, array $units)
 }
 
 /**
+ * The order that is being deleted: its lines still stand while its units go
+ * back, and would take what they give. With an id it is kept, 0 ends it.
+ *
+ * @param int|null $order_id null only asks
+ * @return int 0 for none
+ */
+function pg_stock_waiting_leaving($order_id = null)
+{
+    static $leaving = 0;
+
+    if ($order_id !== null) {
+        $leaving = max(0, (int) $order_id);
+    }
+
+    return $leaving;
+}
+
+/**
  * The lines that wait for units of the products, the oldest first.
  *
  * @param int[]         $product_ids
@@ -177,6 +195,14 @@ function pg_stock_waiting_lines(array $product_ids, $select = null)
 
     if ($rows === false) {
         return false;
+    }
+
+    $leaving = pg_stock_waiting_leaving();
+
+    if ($leaving > 0) {
+        $rows = array_filter((array) $rows, function ($row) use ($leaving) {
+            return (int) $row['order_id'] !== $leaving;
+        });
     }
 
     return $rows ? pg_stock_waiting_of((array) $rows, pg_orders_units_to_send(array_column($rows, 'order_id'))) : array();

@@ -666,11 +666,15 @@ StyleDesigner.definePart('overrides', function (K) {
     }
 
     // One change to a place: an undo step, the values, the editor drawn.
-    function placeWrite(ref, values) {
+    function placeKeep(ref, values) {
         K.saveState();
         if (!ref.props) ref.props = {};
         if (values) ref.props._place = values;
         else delete ref.props._place;
+    }
+
+    function placeWrite(ref, values) {
+        placeKeep(ref, values);
         K.render();
     }
 
@@ -875,7 +879,9 @@ StyleDesigner.definePart('overrides', function (K) {
     // Typing in place on the canvas: `el` is the open text's element in the
     // place `ref` of component `sid`, `id` its text field. Escape leaves
     // with what was there, Enter or a click outside keeps the text; an
-    // emptied text shows the component's again.
+    // emptied text shows the component's again. Ctrl+S keeps the words so
+    // far and goes on to the page's save; the text stays open, and Escape
+    // then goes back to those words.
     function typeIn(el, ref, sid, id) {
         var field = placeFields(sid).filter(function (f) { return f.id === id && f.kind === 'text'; })[0];
         if (!el || !field || el.isContentEditable) return;
@@ -893,17 +899,37 @@ StyleDesigner.definePart('overrides', function (K) {
             el.removeEventListener('blur', onBlur);
             if (!keep) { el.innerHTML = before; K.render(); return; }
             if (el.innerHTML.trim() === before.trim()) { K.render(); return; }
+            var r = typed();
+            if (r.refused) { el.innerHTML = before; K.render(); return; }
+            placeWrite(ref, r.values);
+        };
+        // The place's values with the words in the element.
+        var typed = function () {
             // A plain text keeps the words, not the browser's codes for them.
             var text = isMarkup(sid, field)
                 ? el.innerHTML.replace(/(?:\s*<br\s*\/?>)+\s*$/i, '').trim()
                 : el.textContent.replace(/\u00a0/g, ' ').trim();
-            var r = placeSet(placeValuesOf(ref), field, text);
-            if (r.refused) { el.innerHTML = before; K.render(); return; }
-            placeWrite(ref, r.values);
+            return placeSet(placeValuesOf(ref), field, text);
+        };
+        // No redraw of the canvas here: it would end the typing.
+        var takeForSave = function () {
+            if (el.innerHTML.trim() === before.trim()) return;
+            var r = typed();
+            if (r.refused) return;
+            placeKeep(ref, r.values);
+            before = el.innerHTML;
+            K.renderProperties();
         };
         var onKey = function (e) {
+            if (K._sdIsSaveKey(e)) { takeForSave(); return; }
             if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
             else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); finish(true); }
+            // A button takes Space as a click on itself, which ends the typing.
+            else if ((e.key === ' ' || e.key === 'Spacebar') && el.closest('button')) {
+                e.preventDefault();
+                e.stopPropagation();
+                K._sdInsertEditSpace(el);
+            }
         };
         var onBlur = function () { finish(true); };
         el.addEventListener('keydown', onKey, true);

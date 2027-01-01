@@ -14,7 +14,7 @@ description: The open invoice of a cancelled order: no reminder, text message or
 
 ## Where is it decided?
 - `erp_overdue_asked_of_customer()` (`includes/erp/notify.php`) is what a customer may be asked for: `erp_overdue_unpaid_documents()` less the orders `erp_overdue_cancelled_orders()` names, less what the money on the account pays. `erp_overdue_unpaid_documents()` itself keeps the cancelled order's invoice, as My Invoices and the credit limit read it.
-- `erp_overdue_notify_sort()` sets the account's money against such an invoice after all the others: otherwise it took the money that pays the invoice the letter asks for.
+- `erp_overdue_notify_sort()` sets the account's money against such an invoice after all the others: otherwise it took the money that pays the invoice the letter asks for. Of an invoice of several orders the cancelled ones' part alone is weighed so (`cancelled_open`, `cancelled_left`).
 
 Tests: `tests/erp_order_paid_or_on_road_test.php`, `tests/erp_overdue_customer_account_test.php`, `tests/workspace_reminder_reasons_test.php`.
 

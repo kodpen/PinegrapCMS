@@ -12,8 +12,8 @@ description: The visual designer's Publish sheet: which pages it lists and check
 - Checked at opening (`PgDesignerPublish.defaults()`): drafts, changed live pages and a running experiment's changed variant (`designer-publish-sheet-variant-row.md`). Not checked: scheduled pages (checking one publishes it now and drops its time), other held rows and locked ones (box disabled).
 
 ## What does Publish do?
-- `PgDesignerPublish.plan()`: `publish` = checked drafts and scheduled pages, `hold` = unchecked changed live pages and running variants. The bridge calls `_pgSetDraft(publish, false, hold)` or, with no draft checked, `saveAjax({ hold })`: one save. Save and Ctrl+S hold the same way (`designer-save-shortcut.md`).
-- A held page is sent as `unchanged` (`_pgTabsSerialize()`, the hold read from `opts.hold` into `_pgSaveHold` by `_saveAjaxImpl()`): the server keeps its stored row and writes nothing for it. After the save its baseline, saved name and rename follow-up are left alone (`_pgTabsAfterSave()`), so it stays dirty in the editor. A shared component it shows is still flushed: a component is its own row, written for every page that shows it.
+- `PgDesignerPublish.plan()`: `publish` = checked drafts and scheduled pages, `hold` = unchecked changed live pages, running variants and drafts whose publish time has passed (`due`); not a page changed only by a shared component (`shared`), which is written. The bridge calls `_pgSetDraft(publish, false, hold)` or, with no draft checked, `saveAjax({ hold })`: one save. Save and Ctrl+S hold the same way (`designer-save-shortcut.md`).
+- A held page is sent as `unchanged` (`_pgTabsSerialize()`, the hold read from `opts.hold` into `_pgSaveHold` by `_saveAjaxImpl()`): the server keeps its stored row and writes nothing for it. After the save its baseline, saved name and rename follow-up are left alone (`_pgTabsAfterSave()`), so it stays dirty in the editor. A shared component it shows is still flushed.
 - An unchecked draft is saved as it is, off the site.
 
 ## Where did the publishing menu go?
@@ -22,7 +22,7 @@ description: The visual designer's Publish sheet: which pages it lists and check
 
 ## What does the sheet show during and after the save?
 - Publish keeps the sheet open: the button shows a spinner and "Publishing…", the rows and other actions are disabled (`busy()`). The bridge call is `publish(keys, hold, report)`.
-- The editor hands the reply to `report` through `opts.reportSaved` of `saveAjax()` (from `_pgSetDraft(keys, false, hold, report)` or the plain save), after `_pgTabsAfterSave()`. It returns whether the sheet was open to show it; only when it was not does the success toast appear. 
+- The editor hands the reply to `report` through `opts.reportSaved` of `saveAjax()`, after `_pgTabsAfterSave()`. It returns whether the sheet was open to show it; only when it was not does the success toast appear. 
 - `PgDesignerPublish.outcome(rows, reply.pages, hold)` groups the pages: on the site now, running variants, stayed drafts, not saved (held by the sheet, or another user's page, which comes back without `draft`). Listed (and what is left out): `designer-publish-sheet-view-page.md`.
 - A save that did not run (components loading, view mode, nothing to publish, a server or network error) calls `report(null)`: the pick view comes back.
 - Take off the site closes the sheet first, so its confirm is not under it.

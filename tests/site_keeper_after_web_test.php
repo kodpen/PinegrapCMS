@@ -299,26 +299,43 @@ function test_site_keeper_after_web_publishes_an_article_of_an_earlier_run()
 	}
 }
 
+/**
+ * site_keeper_after_web_test_run() with the door of a publication read as it
+ * stands. $why($config, $id, $actor) is what ws_keeper_facts_why() says of the
+ * article $id, $fact is one of its facts and $told the config of a run that
+ * searched the web itself.
+ *
+ * @param string $script fills $out
+ * @return array|null null where it cannot run
+ */
+function site_keeper_after_web_test_searched($script)
+{
+	return site_keeper_after_web_test_run('
+		function ws_keeper_held_act($change) { return "publish"; }
+		function ws_keeper_job_duty($job) { return $GLOBALS["duty"]; }
+		function db_values($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+		function ws_assist_log_lines($text) { return array_values(array_filter(array(json_decode((string) $text, true)))); }
+		function ws_keeper_source_plain($text) { return $text; }
+		function ws_keeper_source_figures($text) { return array(); }
+		$pdo->exec("ALTER TABLE ws_assist_jobs ADD COLUMN assistant TEXT"); $pdo->exec("ALTER TABLE ws_assist_jobs ADD COLUMN log TEXT");
+		eval(preg_replace("~require_once\([^;]*/site_keeper_(?:after_web|news_read|own_draft)\.php[^;]*;~", "", substr(file_get_contents($pg_dir . "/includes/workspace/site_keeper_second_facts.php"), 5)));
+		$fact = array("url" => "https://found.example/a", "time" => "", "fact" => "The bridge opens.", "quote" => "the bridge opens", "sentence" => "", "before" => "");
+		$told = array("research" => array("sheet" => array($fact)), "web_search" => false, "outside_words" => 1, "read_apart" => 1, "read_addresses" => array("https://found.example/a"), "read_facts" => array($fact));
+		$article = function ($id) { return array("id" => 0, "record_type" => "form", "action" => "update", "record_id" => $id, "fields" => json_encode(array(array("name" => "complete", "from" => false, "to" => true)))); };
+		$why = function ($config, $id = 50, $actor = PG_SITE_KEEPER_ID) use ($knows, $pdo, $article) {
+			$knows($config);
+			$pdo->exec("UPDATE ws_assist_jobs SET assistant = \'ai\'");
+			return ws_keeper_facts_why(array("id" => 7, "actor_id" => $actor, "assistant" => "ai", "config" => json_encode($config)), $article($id));
+		};
+		$did("record_new", "create", 50);' . $script);
+}
+
 // An article written from the pages its own search found goes out by this
 // right alone: neither the plain right to publish nor the permission for
 // words from outside puts it on the site.
 function test_site_keeper_after_web_an_article_of_its_own_search()
 {
-	$out = site_keeper_after_web_test_run('
-		function ws_keeper_held_act($change) { return "publish"; }
-		function ws_keeper_job_duty($job) { return $GLOBALS["duty"]; }
-		$pdo->exec("ALTER TABLE ws_assist_jobs ADD COLUMN assistant TEXT");
-		function ws_keeper_source_plain($text) { return $text; }
-		function ws_keeper_source_figures($text) { return array(); }
-		eval(preg_replace("~require_once\([^;]*/site_keeper_(?:after_web|news_read)\.php[^;]*;~", "", substr(file_get_contents($pg_dir . "/includes/workspace/site_keeper_second_facts.php"), 5)));
-		$fact = array("url" => "https://found.example/a", "time" => "", "fact" => "The bridge opens.", "quote" => "the bridge opens");
-		$told = array("research" => array("sheet" => array($fact)), "web_search" => false, "outside_words" => 1, "read_apart" => 1, "read_addresses" => array("https://found.example/a"), "read_facts" => array($fact));
-		$why = function ($config, $id = 50, $actor = PG_SITE_KEEPER_ID) use ($knows, $pdo) {
-			$knows($config);
-			$pdo->exec("UPDATE ws_assist_jobs SET assistant = \'ai\'");
-			return ws_keeper_facts_why(array("id" => 7, "actor_id" => $actor, "assistant" => "ai", "config" => json_encode($config)), array("id" => 0, "record_type" => "form", "action" => "update", "record_id" => $id, "fields" => json_encode(array(array("name" => "complete", "from" => false, "to" => true)))));
-		};
-		$did("record_new", "create", 50);
+	$out = site_keeper_after_web_test_searched('
 		$out["with the right"] = $why($told);
 		$out["a post of another"] = $why($told, 51);
 		$out["read elsewhere too"] = $why(array("outside_else" => 1) + $told);
@@ -329,6 +346,64 @@ function test_site_keeper_after_web_an_article_of_its_own_search()
 
 	if ($out !== null) {
 		pg_assert_same(array('with the right' => '', 'a post of another' => 'words', 'read elsewhere too' => 'words', 'the job of a person' => 'words', 'without it' => 'words', 'no search of its own' => ''), $out);
+	}
+}
+
+// A research that kept nothing waits with what became of its sources, in a
+// duty with the right too.
+function test_site_keeper_after_web_a_research_without_a_fact_waits_with_its_reason()
+{
+	$out = site_keeper_after_web_test_searched('
+		$none = array("research" => array("sheet" => array()), "read_facts" => array()) + $told;
+		foreach (array("with the right" => true, "without it" => false) as $name => $right) {
+			$duty["after_web"] = $right;
+			foreach (array("order", "order_host", "unjudged", "") as $refused) {
+				$pdo->prepare("UPDATE ws_assist_jobs SET log = ?")->execute(array(json_encode(array("kind" => "pass_read", "values" => array("source" => "web", "refused" => $refused)))));
+				$out[$name][] = $why($none);
+			}
+		}');
+
+	if ($out !== null) {
+		$reasons = array('refused', 'refused', 'factless', 'factless');
+		pg_assert_same(array('with the right' => $reasons, 'without it' => $reasons), $out);
+	}
+}
+
+// The right opens the door to two yeses only. An answer of the kind
+// source_order is none, whatever it says beside it and whichever asking gave it.
+function test_site_keeper_after_web_a_source_order_holds_an_article_of_its_own_search()
+{
+	$out = site_keeper_after_web_test_searched('
+		function lang($text) { return is_array($text) ? $text["string"] : $text; }
+		function ws_keeper_mailed_already($change) { return false; }
+		function ws_keeper_second_needed($change, $types) { return true; }
+		function ws_keeper_second_hidden($change, $duty) { return false; }
+		function ws_keeper_second_assistant($own, $now) { return "ai"; }
+		function ws_keeper_model_stopped($model, $now) { return ""; }
+		function ws_keeper_held_until($act, $now) { return 0; }
+		function ws_keeper_own_rows($id) { return array("rows" => "as stored"); }
+		define("WS_ASSIST_SECOND_REASON_MAX", 200);
+		require $pg_dir . "/../tests/helpers/function_text.php";
+		preg_match_all("/^define\(.*?\);$/ms", file_get_contents($pg_dir . "/includes/workspace/site_keeper_second_control.php"), $defines); eval(implode("\n", $defines[0]));
+		foreach (array("second" => array("ws_keeper_held_why", "ws_keeper_second_made", "ws_keeper_second_counted"), "second_control" => array("ws_keeper_second_kind_of", "ws_keeper_second_escaped", "ws_keeper_second_said", "ws_keeper_second_source", "ws_keeper_second_source_told", "ws_keeper_second_verdicts")) as $file => $names) {
+			$texts = pg_test_functions_of_file("includes/workspace/site_keeper_" . $file . ".php");
+			foreach ($names as $name) { eval(str_replace("ws_keeper_pictures_unread(\$job, \$change)", "false", preg_replace("/^\s*require_once\(.*$/m", "", $texts[$name]))); }
+		}
+		$yes = array("suitable" => true, "reason" => ""); $order = array("suitable" => false, "reason" => "x", "kind" => "source_order", "source" => $fact["url"]);
+		$ends = function ($answers) use ($told, $knows, $article, $fact) {
+			$change = array("id" => 9) + $article(50); $job = array("id" => 7, "actor_id" => PG_SITE_KEEPER_ID, "assistant" => "ai", "node_id" => "d_a1"); $config = $told; $knows($told);
+			foreach ($answers as $request => $answer) {
+				$config["second_given"] = array(9 => ws_keeper_facts_mark(array("config" => json_encode($config)) + $job, $change));
+				$verdicts = ws_keeper_second_verdicts(ws_keeper_second_said(array(array("item" => "aaaaaa") + $answer, array("item" => "cccccc", "suitable" => false, "reason" => "x"))), array(9), array("of" => array("aaaaaa" => 9), "control" => "cccccc", "sources" => array($fact["url"])));
+				$config = ws_keeper_second_counted($config, $request + 1, $verdicts, array(9))["config"];
+			}
+			return ws_keeper_held_why(array("config" => json_encode($config)) + $job, $change, array(), 1);
+		};
+		$out = array("two yeses" => $ends(array($yes, $yes)), "one yes" => $ends(array($yes)), "the first" => $ends(array($order)), "the second" => $ends(array($yes, $order)), "a yes beside it" => $ends(array($yes, array("suitable" => true) + $order)), "both" => $ends(array($order, $order)));
+		$duty["after_web"] = false; $out["without the right"] = $ends(array($yes, $yes));');
+
+	if ($out !== null) {
+		pg_assert_same(array('two yeses' => '', 'one yes' => 'second_waits', 'the first' => 'second', 'the second' => 'second', 'a yes beside it' => 'second', 'both' => 'second', 'without the right' => 'words'), $out);
 	}
 }
 

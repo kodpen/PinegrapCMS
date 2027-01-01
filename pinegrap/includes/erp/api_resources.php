@@ -189,7 +189,7 @@ function erp_api_account_contact_email_sql(array $scopes, array $owner)
         return 'NULL';
     }
 
-    return "(SELECT COALESCE(c.email_address, '') FROM contacts c WHERE c.id = a.contact_id"
+    return "(SELECT COALESCE(c.email_address, '') FROM contacts c WHERE c.id = a.contact_id AND c.erp_account_id = a.id"
         . (((int) ($owner['role'] ?? 9) < 3) ? '' : ' AND ' . pg_contact_owner_sql((int) ($owner['id'] ?? 0), 'c.id')) . ")";
 }
 
@@ -394,7 +394,7 @@ function erp_api_accounts_list_for($owner, $params)
     }
 
     if (isset($params['contact_id'])) {
-        $where[] = "a.contact_id = '" . (int) $params['contact_id'] . "'";
+        $where[] = 'a.id IN (' . implode(',', pg_contact_account_all((int) $params['contact_id']) ?: array(0)) . ')';
     }
 
     if (!empty($params['with_balance'])) {
@@ -565,7 +565,7 @@ function erp_api_accounts_create($params)
             api_fail_validation(lang('That customer could not be found.'), 'contact_id');
         }
 
-        $taken = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' ORDER BY id ASC LIMIT 1");
+        $taken = (int) (erp_account_contact_other($contact_id, 0)['id'] ?? 0);
 
         if ($taken > 0) {
             api_fail_validation(lang(array(
@@ -649,18 +649,14 @@ function erp_api_accounts_create($params)
         'opening_date' => ($opening !== 0) ? $opening_date : null,
     ));
 
-    $saved = erp_account_save($data);
+    // Both sides of the link with it, the way the account form writes it.
+    $saved = erp_account_save_linked($data);
 
     if (empty($saved['success'])) {
-        api_fail_validation((string) $saved['error']);
+        api_fail_validation((string) $saved['error'], ($saved['field'] !== '') ? $saved['field'] : null);
     }
 
     $account_id = (int) $saved['id'];
-
-    if ($contact_id > 0) {
-        // Both sides of the link, the way the account form writes it.
-        erp_account_link_contact($account_id, $contact_id);
-    }
 
     if (erp_account_discount_rate_parse($discount_rate) > 0) {
         $discounted = erp_account_discount_save($account_id, $discount_rate);
@@ -738,6 +734,12 @@ function erp_api_account_opening_new($account_id, $params)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_change.php');
 
     $entry = erp_opening_entry($account_id);
+
+    // The day of lines is changed for all of them together; their amounts are
+    // the lines' own.
+    if (!$entry && !isset($params['opening_balance']) && erp_opening_lines_rows(" AND t.account_id = '" . (int) $account_id . "'")) {
+        return array('all_lines' => true, 'doc_date' => erp_api_day($params['opening_date']));
+    }
 
     if (!$entry) {
         api_fail_validation(erp_opening_none_text($account_id), 'opening_balance');
@@ -884,6 +886,8 @@ function erp_api_accounts_update($params)
 
     $links_contact = array_key_exists('contact_id', $params);
     $contact_id = $links_contact ? (int) $params['contact_id'] : (int) $account['contact_id'];
+    // The number the account carries already, sent, says whose the account is.
+    $relinks = $links_contact && (($contact_id !== (int) $account['contact_id']) || !in_array(pg_contact_account_holder($account_id, $contact_id), array('', 'theirs'), true));
 
     if ($links_contact) {
         $changed[] = 'contact_id';
@@ -947,12 +951,12 @@ function erp_api_accounts_update($params)
         api_fail_validation(lang('That is not an e-mail address.'), 'email');
     }
 
-    if ($links_contact && ($contact_id > 0) && ($contact_id !== (int) $account['contact_id'])) {
+    if ($relinks && ($contact_id > 0)) {
         if ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . $contact_id . "'") === 0) {
             api_fail_validation(lang('That customer could not be found.'), 'contact_id');
         }
 
-        $taken = (int) db_value("SELECT id FROM erp_accounts WHERE contact_id = '" . $contact_id . "' AND id <> '" . $account_id . "' ORDER BY id ASC LIMIT 1");
+        $taken = (int) (erp_account_contact_other($contact_id, $account_id)['id'] ?? 0);
 
         if ($taken > 0) {
             api_fail_validation(lang(array(
@@ -986,7 +990,7 @@ function erp_api_accounts_update($params)
     ));
 
     // The link first, so a refused link changes nothing on the card.
-    if ($links_contact && ($contact_id !== (int) $account['contact_id'])) {
+    if ($relinks) {
         $linked = erp_account_link_contact($account_id, $contact_id);
 
         if (empty($linked['success'])) {

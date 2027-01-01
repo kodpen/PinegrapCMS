@@ -871,12 +871,11 @@ function api_design_pages_create($params) {
 
 	$page_id = (int)$saved['page_id'];
 
-	// A form inside a component of the copied page is shown here too.
-	if (($copy_from > 0) && function_exists('pg_cf_reconcile_page_form')) {
+	// A form inside a component of the copied page, or of the design's header
+	// or footer, is shown here too.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_widget_settle.php');
 
-		pg_cf_reconcile_page_form($page_id, (int)$owner['id']);
-
-	}
+	pg_form_page_settle($page_id, (int)$owner['id']);
 
 	pg_audit_record('create', 'page', $page_id);
 

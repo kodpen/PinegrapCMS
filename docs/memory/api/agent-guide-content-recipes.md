@@ -9,6 +9,9 @@ module: agent_guide_content_recipes
 - Under content, not beside the designer recipes: its tools are `files.*` and `translations.*`, which the Studio's built-in assistant, a reader of every designer recipe (`designer/assistant-recipes.md`), does not have.
 - Named by start, content (Files line), forms (the record's picture line) and the skill `blog-post`. The panel topic has no room for it (`agent-guide-panel.md`).
 
+## Where does it send a person to translate the words?
+- First to the canvas: "Languages", "Texts" on the language's row, "Save texts" (`core/picture-text-languages-texts.md`). Second the Translations screen ("Translate pending"). Tried (#23971).
+
 ## What can the tools not do?
 - Draw a language's picture or tell its state: no route does; the recipe gives the person `file.canvas_url`, where the Languages list shows it.
 - Put a picture on a page: `design_proposals_create` leaves a proposal a designer applies; `design_proposals_apply` takes word changes only.
@@ -25,9 +28,9 @@ module: agent_guide_content_recipes
 - Without the switch nothing is listed and no error is given (confirmed 1, 2026-12-30); the recipe says the same of the article's own texts, and the Translations screen names the form (`ui/translations-screen-records-left-out.md`).
 
 ## Were the steps carried out?
-- Yes, on a sandbox with the magazine template and Turkish as second language (2026-12-30): a page and an article in the panel, an article over the tools, a cover by a proposed change on a stored and on a new article; the visitor's `/tr/` page showed the `-tr` picture each time. "Draw the waiting pictures" is there only after the list is opened again; an open panel page had drawn by then.
+- Yes, on a sandbox with the magazine template and Turkish as second language (2026-12-30): a page and an article in the panel, an article over the tools, a cover by a proposed change on a stored and on a new article; the visitor's `/tr/` page showed the `-tr` picture each time.
 - Seen there: the structured data (JSON-LD `image`) of the `/tr/` page still names the source cover (confirmed 1, 2026-12-30).
 - A language row written straight into `site_languages` is not routed: the languages settings' save fills `config.translation_prefixes`.
 
 ## What holds the text to the code?
-- `tests/agent_guide_content_recipes_test.php`: tools offered, fields and groups the routes take, and every label in double quotes a text of the panel; so quote only screen and button names in it. A renamed button fails the test.
+- `tests/agent_guide_content_recipes_test.php`: tools offered, fields and groups the routes take, and every label in double quotes a text of the panel; quote only screen and button names in it.

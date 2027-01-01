@@ -4,7 +4,7 @@ description: Close the remainder: a few cents left on an ERP invoice given up, u
 ---
 
 ## How is a small remainder on an account closed?
-- "Close the remainder" under Outstanding on the invoice (`edit_erp_invoice.php`, `erp_remainder_close()` in `includes/erp/remainder.php`), for an issued invoice whose open amount is above 0 and at or under `erp_remainder_limit` of `config_text` (minor units of the base currency). No row, the default, shows no button. Nothing is closed by a job.
+- "Close the remainder" under Outstanding on the invoice (`edit_erp_invoice.php`, `erp_remainder_close()` in `includes/erp/remainder.php`), for an issued invoice whose open amount is above 0 and at or under `erp_remainder_limit` of `config_text` (minor units of the base currency). No row, the default, shows no button. By itself only one is closed: [[remainder-edoc-lowered]].
 - Before (#19118) 0.03 stayed in the balance, the aging report, the overdue list and the reminder e-mail for good.
 - Owner (2026-12-24, polls 428 and 431): a button with a limit the shop sets, not silence of the reminders alone.
 - The limit is no `config` column: `config-table-no-varchar.md`.
@@ -24,7 +24,7 @@ description: Close the remainder: a few cents left on an ERP invoice given up, u
 - "Take the closed remainder back" in the Settlement table: `erp_settlement_remove()` hands a `remainder` allocation to `erp_remainder_take_back()`, which writes the opposite entry (`doc_type = 'cancel'`, `reverses`) and opens the invoice. Removing the allocation alone would leave the credit on the account.
 - A closed period refuses both: closing by today's date, taking back by the date it was closed.
 - A return takes it back on its own when the money covers what is left (`erp_remainder_after_return()`): the account would else owe the customer cents never paid.
-- An invoice with a closed remainder is not cancelled until it is taken back, as with any allocation.
+- An invoice with a remainder a person closed is not cancelled until it is taken back.
 
 ## Who may, and what about two presses?
 - The ERP cash right, not the read-only accountant (`erp_can_record_receipt()`).

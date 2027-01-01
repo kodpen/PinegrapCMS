@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_home.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_save_pages.php');
 
 function test_page_home_value_is_yes_or_no()
 {
@@ -64,4 +65,26 @@ function test_page_home_writers_keep_one_home_page()
 	pg_assert_true(strpos($designer, "'yes' : ''") === false, 'the designer writes no for a page that is not the home page');
 
 	pg_assert_true(strpos($edit_page, 'pg_page_home_claimable(') !== false, 'Edit Page keeps a draft or a binned page from becoming the home page');
+}
+
+// Two pages saved together, the home page of before and the one just set as
+// the homepage: the new one stays the home page whatever the order of the
+// tabs. A page the save does not write takes no part.
+function test_page_home_new_home_wins_over_the_page_that_was()
+{
+	$new = array('page_id' => 5, 'page_home' => 1);
+	$old = array('page_id' => '6', 'page_home' => '1');
+	$homes = function ($pages, $stored, $left = array()) {
+		return array_map(function ($p) { return (int) $p['page_home']; }, pg_page_home_one_of_save($pages, $stored, $left));
+	};
+
+	pg_assert_same(array(1, 0), $homes(array($new, $old), array(6)), 'the old home page is written after it');
+	pg_assert_same(array(0, 1), $homes(array($old, $new), array(6)), 'and before it');
+	pg_assert_same(array(1, 1), $homes(array($new, $old), array(6), array(5 => true)), 'the new one was refused: the home page stays');
+	pg_assert_same(array(1, 1), $homes(array($new + array('unchanged' => 1), $old), array(6)), 'the new one waits for its own save');
+	pg_assert_same(array(0, 0, 1), $homes(array($new, $old, array('page_id' => 0, 'page_home' => 1)), array(6)), 'of two new ones the last, as they are written');
+	pg_assert_same(array(1), $homes(array($old), array(6)), 'the home page saved alone');
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_true(strpos($screen, '$pages = pg_page_home_one_of_save($pages,') !== false, 'the save of the visual designer asks it');
 }

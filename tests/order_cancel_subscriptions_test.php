@@ -264,9 +264,10 @@ function test_order_cancel_subscriptions_callers()
 function test_order_cancel_subscriptions_restore_says_so()
 {
 	pg_assert_false(strpos(pg_test_function_source('pg_order_restore_cancelled_locked'), 'pg_subscription') !== false, 'the restore moves none');
-	pg_assert_contains('is not started again', pg_order_view_restore_button('cancelled', 0, false, 1));
-	pg_assert_contains('are not started again', pg_order_view_restore_button('cancelled', 0, false, 2));
-	pg_assert_false(strpos(pg_order_view_restore_button('cancelled', 0, false, 0), 'started again') !== false, 'no subscription: nothing said');
+	pg_assert_contains('is not started again', pg_order_subscriptions_not_restarted_text(1));
+	pg_assert_contains('are not started again', pg_order_subscriptions_not_restarted_text(2));
+	pg_assert_same('', pg_order_subscriptions_not_restarted_text(0), 'no subscription: nothing said');
+	pg_assert_contains('pg_order_subscriptions_not_restarted_text(pg_order_subscriptions_stopped_count($order_id))', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_restore_said.php'));
 }
 
 function test_order_cancel_subscriptions_return_screen()

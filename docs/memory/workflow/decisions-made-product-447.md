@@ -16,4 +16,4 @@ description: Decisions made, product part 447 (2026-12-28): the installed panel 
 - One move for all subscriptions of a product (SS6) is in 2026.11.0 too, by the owner's word of 2026-12-30 on the open issues (`decisions-made-product-484.md`).
 - The shop gets no bell line for a customer's change: the subscription's own screen shows it and the renewal's order names the new goods.
 
-Related: docs/memory/plans/subscription-skip-change.md, docs/memory/platform/app-manifest-name-icon.md
+Related: docs/memory/commerce/subscriptions-change-shop.md, docs/memory/platform/app-manifest-name-icon.md

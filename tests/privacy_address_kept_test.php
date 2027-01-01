@@ -52,14 +52,14 @@ function test_privacy_address_kept_the_next_request_asks()
 		return;
 	}
 
-	pg_assert_same('2', $got['first']['line']['left'], 'the line says how many');
+	pg_assert_same('3', $got['first']['line']['left'], 'the line says how many');
 	pg_assert_same(array($got['tokens']['home']), $got['first']['line']['marks'], 'and marks the address');
 	pg_assert_same(false, strpos(json_encode($got['first']['line']), '@'), 'never the address');
 
 	foreach (array('asked' => array(), 'by_id' => array(2), 'invented' => array()) as $how => $contacts) {
 		pg_assert_same(array('Bora Kaya'), $got[$how]['names'], $how . ': who is left is listed');
 		pg_assert_true($got[$how]['choose'], $how . ': asked again');
-		pg_assert_same(array(1000, 2), array($got[$how]['at'], $got[$how]['was']), $how . ': the day and how many');
+		pg_assert_same(array(1000, 3), array($got[$how]['at'], $got[$how]['was']), $how . ': the day and how many, the other name among them');
 		pg_assert_same(array(), $got[$how]['orders'], $how . ': no record of the address');
 		pg_assert_same($contacts, $got[$how]['contacts'], $how . ': no more than what it started from');
 	}

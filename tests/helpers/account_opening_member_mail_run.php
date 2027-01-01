@@ -43,6 +43,7 @@ function pg_order_paid_access_waiting_lines($order_id) { return array(); }
 function pg_credit_points_order_refunded($order_id) { return array('returned' => array()); }
 function pg_order_folder_access_held(array $lines, array $returned) { return $lines; }
 function pg_order_rights_contact_id($user_id, $contact_id) { return ((int) $user_id === 75) ? 1 : (int) $contact_id; }
+function pg_contact_since_of($table, $id, $contact_id) { return (int) $contact_id; }
 function db_value($sql) { return 'M-7'; }
 function db_items($sql) { return array(array('order_item_id' => 5, 'membership_renewal' => 365, 'quantity' => 1)); }
 function db_item($sql) { return (preg_match("/FROM contacts WHERE id = '(\d+)'/", $sql, $found) === 1) ? state::$contacts[(int) $found[1]] : null; }

@@ -39,6 +39,23 @@ function test_return_refund_unsent_units_of_a_line()
 	pg_assert_same(null, pg_return_unsent_units(array(), 1, array()), 'the line is not in the order any more');
 }
 
+// One shirt of two was sent and comes back; the other one is given up. The
+// money of either may go back first.
+function test_return_refund_unsent_which_return_names_the_sent_units()
+{
+	$first = function ($status, $stamps, $waived, $received) {
+		return pg_return_unsent_names_sent($stamps + array('status' => $status, 'shipped_at' => 0, 'received_at' => 0, 'refunded_at' => 0), $waived, $received);
+	};
+
+	pg_assert_same(true, $first('refunded', array('refunded_at' => 5), false, true), 'refunded before');
+	pg_assert_same(true, $first('received', array('received_at' => 5), false, true), 'its goods are here');
+	pg_assert_same(true, $first('approved', array(), false, false), 'its goods are still to come, these are not wanted');
+	pg_assert_same(false, $first('approved', array(), false, true), 'these came back, those did not');
+	pg_assert_same(false, $first('approved', array(), true, false), 'neither is wanted');
+	pg_assert_same(false, $first('rejected', array(), false, false), 'a rejected return names nothing');
+	pg_assert_same(false, $first('given_back', array('received_at' => 5), false, false), 'the buyer has them again');
+}
+
 function test_return_refund_unsent_after_agrees_with_the_order()
 {
 	foreach (range(0, 4) as $sent) {
@@ -76,6 +93,9 @@ function _return_refund_unsent_stories()
 		'two came back, then the last one'      => array($five + array('returns' => array(array(array(0 => 5)), array(array(0 => 1)))), array(array(array(0), 0, 0), array(array(1), 1, 1)), array(0), array(11, 20), array(11, 20)),
 		'part of it sent, the goods came back'  => array(array('lines' => array(array(1, 6, 4, 6))) + $five + array('returns' => array(array(array(0 => 5)))), array(array(array(1), 0, 0)), array(1), array(10, 20), array(12, 20)),
 		'part of it sent, without the goods'    => array(array('lines' => array(array(1, 6, 4, 6))) + $five + array('returns' => array(array(array(0 => 5), array('received' => false)))), array(array(array(1), 1, 1)), array(1), array(11, 20), array(12, 20)),
+		'the sent one is still on its way back' => array($five + array('returns' => array(array(array(0 => 1), array('received' => false, 'open' => 5)))), array(array(array(1), 1, 1)), array(0), array(11, 20), array(11, 20)),
+		'the sent ones are here, not refunded'  => array($five + array('returns' => array(array(array(0 => 1), array('received' => false, 'open' => 5, 'arrived' => true)))), array(array(array(1), 1, 1)), array(0), array(11, 20), array(11, 20)),
+		'it came back, another is only asked'   => array($five + array('returns' => array(array(array(0 => 1), array('open' => 5)))), array(array(array(0), 0, 0)), array(1), array(10, 20), array(11, 20)),
 		'after a refund by lines'               => array($six + array('returns' => array(array(array(0 => 1), array('noted' => array(0 => 1))))), array(array(array(1), 1, 1)), array(4, 4), array(11, 20), array(16, 24)),
 		'recorded after a refund by lines'      => array($six + array('returns' => array(array(array(0 => 1), array('noted' => array(0 => 1), 'amount' => 0)))), array(array(array(1), 1, 1)), array(5, 4), array(11, 20), array(16, 24)),
 		'the same, in stock by that refund'     => array($six + array('returns' => array(array(array(0 => 1), array('noted' => array(0 => 1), 'noted_put' => true, 'amount' => 0)))), array(array(array(1), 0, 0)), array(5, 4), array(11, 20), array(16, 24)),

@@ -183,34 +183,6 @@ function pg_sms_twilio_message($fields)
 }
 
 /**
- * The contacts a mobile number belongs to, by the number as people typed it.
- *
- * @param string $number E.164 digits
- * @return int[]
- */
-function pg_sms_number_contacts($number)
-{
-    $variants = pg_sms_number_variants((string) $number);
-
-    if (!$variants) {
-        return array();
-    }
-
-    $rows = (array) db_items("SELECT id, mobile_phone, home_country, business_country FROM contacts
-        WHERE (mobile_phone <> '') AND (" . pg_sms_number_sql('mobile_phone') . " IN ('" . implode("', '", array_map('e', $variants)) . "'))
-        ORDER BY id");
-    $ids = array();
-
-    foreach ($rows as $row) {
-        if (pg_sms_number((string) $row['mobile_phone'], pg_sms_contact_countries($row)) === (string) $number) {
-            $ids[] = (int) $row['id'];
-        }
-    }
-
-    return $ids;
-}
-
-/**
  * Whether a stop word changes a contact's SMS marketing answer: not when the
  * last answer is a refusal already, nor when it was given after the message
  * was sent. A polled inbox hands the same message out on every ask for two
@@ -312,8 +284,8 @@ function pg_sms_incoming_receive($message, $now)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
         if (ws_enabled() && ws_mail_phone_ready()) {
-            $contacts = pg_sms_number_contacts($message['from']);
-            $ingested = ws_mail_phone_ingest(ws_mail_phone_box('sms'), $message + array('contact_id' => $contacts ? $contacts[0] : 0), $now);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_phone_held.php');
+            $ingested = ws_mail_phone_ingest(ws_mail_phone_box('sms'), $message + array('contact_id' => pg_phone_number_contact($message['from'])), $now);
             $out['status'] = (string) $ingested['status'];
         }
     }

@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_parse.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
@@ -65,4 +66,25 @@ function test_workspace_mail_send_hunt_box_switched_off_sends_nothing()
 	pg_assert_contains("if (!ws_mail_send_box_on(\$box)) {", $dispatch, 'Send later, Undo send and Send again leave only from an open mailbox');
 	$resend = substr($source, strpos($source, 'function ws_mail_resend('));
 	pg_assert_true(strpos($resend, "return \$refuse('box_off');") < strpos($resend, "SET send_state = 'queued'"), 'Send again is refused before the mail is queued again');
+}
+
+// The customer's address refused while a colleague in copy took the mail: the
+// row left for the job, and Send again, pass the colleague by.
+function test_workspace_mail_send_hunt_copy_that_arrived_is_not_sent_again()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/mail/recipients.php';
+
+	$properties = array('to' => array('customer@example.com'), 'cc' => array('colleague@example.com'));
+
+	pg_mail_last_delivered(array('colleague@example.com'));
+	$left = pg_mail_kept_with_delivered($properties);
+	pg_mail_last_delivered(array());
+
+	pg_assert_same($left, ws_mail_send_passing_by($properties, (string) pg_mail_properties_encode($left)), 'Send again reads who has it from the row before');
+	pg_assert_same($properties, ws_mail_send_passing_by($properties, (string) pg_mail_properties_encode($properties)), 'nobody has it');
+	pg_assert_same($properties, ws_mail_send_passing_by($properties, ''), 'no row before');
+
+	$dispatch = pg_test_function_source('ws_mail_send_dispatch');
+	pg_assert_contains('ws_mail_send_passing_by($properties,', $dispatch);
+	pg_assert_contains('$leave(pg_mail_kept_with_delivered($properties), pg_mail_now_failed_state(', $dispatch);
 }

@@ -4,7 +4,7 @@
  *
  * Workspace - the Site keeper's research pass in a run of a duty. The run
  * starts with the pass (site_keeper_research.php), one action a step of its
- * request; then each fact is checked once more in a call without tools
+ * request; then the facts are checked once more, a call without tools a page
  * (site_keeper_research_check.php). Its writer goes on in the request's own
  * conversation, which holds no word of the pass: it finds the sheet's
  * addresses beside its sources, and a read of one answers with the facts
@@ -97,13 +97,35 @@ function ws_keeper_research_step($row, $state, $steps)
     $before = $state['research'];
     $check = ($state['research']['phase'] === 'check');
     $off = false;
+    $kept = array();
 
     if ($check) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
-        $answer = $ways['turn'](ws_keeper_research_check_messages($state['research']['sheet']), array(), '', WS_KEEPER_RESEARCH_CHECK_TOKENS);
-        $problem = (string) $answer['problem'];
-        $sheet = ($problem === '') ? ws_keeper_research_check_kept($state['research']['sheet'], $answer['response']) : array();
+        // One page a call, so that one it cannot judge costs no other.
+        $sheet = $state['research']['sheet'];
+        $judged = (array) ($state['research']['judged'] ?? array());
+        $url = (string) ws_keeper_research_check_next($sheet, $judged);
+        $facts = ws_keeper_research_check_page($sheet, $url);
+        $asked = ws_keeper_research_check_messages($facts);
+        $answer = $asked ? $ways['turn']($asked, array(), '', WS_KEEPER_RESEARCH_CHECK_TOKENS) : array('problem' => '', 'response' => array());
+        $problem = ($answer['problem'] === 'format') ? '' : (string) $answer['problem'];
         $going = false;
+
+        if ($problem === '') {
+            $said = ($answer['problem'] === '') ? ws_keeper_research_check_answer($facts, $answer['response']) : null;
+
+            // An answer that says nothing is asked for once more; then the page alone is not used.
+            if (($said === null) && $asked && (($state['research']['again'] ?? '') !== $url)) {
+                $state['research']['again'] = $url;
+            } else {
+                $judged[$url] = (array) $said;
+            }
+
+            $state['research']['judged'] = $judged;
+            $going = (ws_keeper_research_check_next($sheet, $judged) !== null);
+            $kept = $going ? array() : ws_keeper_research_check_kept($sheet, $judged);
+            $sheet = $going ? $sheet : ($kept['sheet'] ?? null);
+        }
     } else {
         do {
             $done = array($state['research']['turn'], count($state['research']['searches']), count($state['research']['pages']));
@@ -151,18 +173,16 @@ function ws_keeper_research_step($row, $state, $steps)
     }
 
     ws_keeper_research_acts_log($job, $before, $state['research']);
+    ws_keeper_research_dropped_log($job, $kept['dropped'] ?? array(), $kept['left'] ?? array());
 
-    // An answer of the check that says nothing is asked for once more.
+    // The check judged no page at all.
     if ($sheet === null) {
-        if (!empty($state['research']['again'])) {
-            ws_ai_finish_fail($row, ws_keeper_research_failed(true, ws_ai_loop_sentence('unfinished')));
+        ws_ai_finish_fail($row, ws_keeper_research_failed(true, ws_ai_loop_sentence('unfinished')));
 
-            return 'done';
-        }
+        return 'done';
+    }
 
-        $state['research']['again'] = 1;
-        $going = true;
-    } elseif (!$check && !$going && (count($sheet) >= WS_KEEPER_RESEARCH_LEAST)) {
+    if (!$check && !$going && (count($sheet) >= WS_KEEPER_RESEARCH_LEAST)) {
         $state['research']['phase'] = 'check';
         $going = true;
     }
@@ -321,7 +341,7 @@ function ws_keeper_research_items($sheet, $address)
     }));
 
     return $of ? array(array('title' => '', 'url' => $of[0]['url'], 'time' => (string) $of[0]['time'], 'part' => 0, 'facts' => array_map(function ($fact) {
-        return array('fact' => (string) $fact['fact'], 'quote' => (string) $fact['quote']);
+        return array('fact' => (string) $fact['fact'], 'quote' => (string) $fact['quote']) + ws_keeper_sentence_kept($fact);
     }, $of))) : array();
 }
 

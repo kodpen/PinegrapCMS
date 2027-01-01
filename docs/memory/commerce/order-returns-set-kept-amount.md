@@ -10,7 +10,7 @@ module: returns_kept
 - Rounded once to the currency's smallest unit, then shared among the parts by largest remainder (`pg_return_kept_amounts()`), so the parts add up. All units kept takes off all of it.
 
 ## Who writes `kept_amount`?
-- `pg_return_stock_parts_write()` alone, with the kept units, in the same transaction; a figure put right writes it anew. It is the one figure the refund and the return invoice read: neither works it out again.
+- `pg_return_stock_parts_write()`, with the kept units; a figure put right writes it anew, but once the money went back never above what that refund left out (`pg_return_kept_after_refund()`, #23891). The cancel or restore of the return's exchange order too ([[order-returns-december-hunt]]). The refund and the return invoice read this figure alone.
 - Rows written before this existed hold 0 until the kept figure is saved again.
 
 ## Who reads it?
@@ -30,7 +30,7 @@ module: returns_kept
 - The hand-off carries `return_id` ([[erp-return-refund-hand-off]]). Opened without one, or through the API, the order's refunded returns, then the received ones, are laid over the units in order (`pg_return_kept_over()`).
 
 ## What if the kept figure changes after the paper?
-- The paper stands. It is cancelled and issued again, as every issued invoice ([[erp-return-documents]]). Money already given back is not touched either.
+- The paper stands. It is cancelled and issued again, as every issued invoice ([[erp-return-documents]]). Money already given back is not touched either: a set refunded whole and said to be kept in part afterwards takes nothing off, so its part gives nothing when it comes back later. Before #23891 the part's share was paid a second time.
 
 ## What does not change?
 - The customer's mails and My Account name the amount refunded, never the suggestion, and the parts kept ([[order-returns-set-kept-told]]).

@@ -52,7 +52,7 @@ function test_form_quiz_a_question_the_visitor_was_not_shown_is_not_scored()
 	pg_assert_same(50, pg_cf_quiz_score($fields, array('1' => 'Yes', '2' => '')), 'shown and left empty: wrong');
 
 	$form = _test_quiz_source('custom_form.php');
-	pg_assert_contains('pg_cf_quiz_score($fields, $quiz_values, $shown_when_hidden', $form, 'the form\'s own script scores through it');
+	pg_assert_contains('pg_cf_shown_when_hidden($page_fields, $shown_when_values), pg_cf_quiz_options($page_fields))', $form, 'the form\'s own script scores through it');
 }
 
 // "Save for Later" is no answer yet: it was scored on what was filled so far
@@ -157,7 +157,7 @@ function test_form_quiz_the_correct_choice_may_be_named_by_its_text()
 	$crossed = array(array('label' => '2', 'value' => '1'), array('label' => '1', 'value' => '2'));
 	pg_assert_same(false, pg_cf_quiz_right(_test_quiz_field(1, '1', 'radio button'), '2', $crossed), 'an answer that is a value names no text');
 
-	pg_assert_contains('$shown_when_hidden, pg_cf_quiz_options($fields))', _test_quiz_source('custom_form.php'), 'the site\'s form');
+	pg_assert_contains('pg_cf_quiz_options($page_fields))', _test_quiz_source('custom_form.php'), 'the site\'s form');
 }
 
 // Quiz Question ticked with Correct Answer left empty: leaving the question

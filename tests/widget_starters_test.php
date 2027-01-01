@@ -518,3 +518,16 @@ function test_widget_starters_data_rows()
 		pg_assert_same(array('__data_title', 'no_data_rows', '__data_more_rows'), $bound, $where . ': the title, the empty state and the rows left out');
 	}
 }
+
+// On a phone the amounts of My Invoices go under the document: the box takes
+// the line's width, so they stand at the row's end and not inside a box as
+// wide as the longest of them.
+function test_widget_starters_my_invoices_amounts_fill_a_wrapped_row()
+{
+	$source = widget_starters_test_default_case('account_invoices');
+
+	pg_assert_true((bool) preg_match("/cssClass: '([^']*)', customName: _sdT\\('Document'\\)/", $source, $row), 'the row is found');
+	pg_assert_true((bool) preg_match("/cssClass: '([^']*)', customName: _sdT\\('Amounts'\\)/", $source, $box), 'the amounts are found');
+	pg_assert_true(in_array('flex-wrap', explode(' ', $row[1]), true), 'the row wraps');
+	pg_assert_same(array(), array_diff(array('flex-grow-1', 'text-end'), explode(' ', $box[1])), 'the amounts fill the line and end with it');
+}

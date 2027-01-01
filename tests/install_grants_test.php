@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 // name => array(lines, database, state, missing[, server variables])
+require_once PG_FUNCTIONS_DIR . '/includes/fn/install_grants.php';
+
 function install_grants_test_cases()
 {
 	$to57 = " TO 'u'@'localhost'";
@@ -139,4 +141,21 @@ function test_install_grants_against_database_names()
 			pg_assert_same(array('state' => $case[2], 'missing' => $case[3]), isset($answers[$name]) ? $answers[$name] : null, $name);
 		}
 	}
+}
+
+// What the Database step says of a user that may not do what an installation does.
+function test_install_grants_refusal()
+{
+	$say = function (array $lines) {
+		return pg_install_grants_refusal(pg_install_grants_state($lines, 'shop', pg_install_grants_needed()), 'web', 'shop');
+	};
+
+	pg_assert_same('', $say(array("GRANT USAGE ON *.* TO `web`@`localhost`", "GRANT ALL PRIVILEGES ON `shop`.* TO `web`@`localhost`")));
+	pg_assert_same('', $say(array("GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, ALTER ON `shop`.* TO `web`@`localhost`")), 'an installation does without INDEX');
+	pg_assert_same('', $say(array('GRANT `role`@`%` TO `web`@`localhost`')), 'what cannot be told is not refused');
+
+	$text = $say(array("GRANT SELECT, INSERT, UPDATE, DELETE ON `shop`.* TO `web`@`localhost`"));
+	pg_assert_contains('CREATE, DROP, ALTER', $text);
+	pg_assert_contains('web', $text);
+	pg_assert_contains('shop', $text);
 }

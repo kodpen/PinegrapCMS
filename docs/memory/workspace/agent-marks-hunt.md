@@ -19,6 +19,6 @@ description: Bug hunt of the marks that tell an agent, an assistant or a model f
 
 ## What was left?
 - The lines of a removed agent are drawn as its application, round with letters: the registry row is gone (`agent-faces.md`, "Who has no hexagon?").
-- Read in code, not opened: the guest page, the dashboard's digest with a writer, conversations.
+- The guest page, the digest and conversations were opened later: `untried-december-hunt.md`.
 
 Related: docs/memory/workspace/agent-faces.md, docs/memory/ui/agent-marks-files.md, docs/memory/ui/agent-marks-drawn.md

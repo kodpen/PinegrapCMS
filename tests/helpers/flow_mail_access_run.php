@@ -71,6 +71,7 @@ function pg_order_legal_acceptance_read($json) { return array('language' => (str
 function pg_tr_served_languages() { return array('de'); }
 function pg_customer_rhythm_product_available() { return true; }
 function pg_customer_rhythm_link_url($lines) { return 'https://shop.example/reorder.php?p=' . $lines[0]['product_id']; }
+function pg_subscription_running_names($user_id, $product_ids) { return array(); }
 function get_absolute_time($p) { global $held; return date('Y-m-d', $p['timestamp']) . '/' . $held; }
 function pg_auto_campaign_translated() { return false; }
 function pg_tr_script_url($url) { return $url; }

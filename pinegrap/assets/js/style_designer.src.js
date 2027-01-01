@@ -2504,11 +2504,13 @@ const StyleDesigner = (function () {
 
     // Every custom_form widget on a page tree, as {sid, cfg, tree, owns}, in
     // page order: the ones inside the components it places too, eight deep,
-    // as the server reads them (_pg_cf_page_form_widgets()).
-    function _cfWidgetsOn(pageTree) {
+    // as the server reads them (_pg_cf_page_form_widgets()). `ref` is the
+    // node of the page itself that places the widget or what holds it; `page`
+    // is given for the tree of a page that is not the open one.
+    function _cfWidgetsOn(pageTree, page) {
         var out = [], seen = {};
-        var p = _pgActivePage();
-        (function walk(root, depth) {
+        var p = page || _pgActivePage();
+        (function walk(root, depth, ref) {
             (function find(n) {
                 if (!n) return;
                 if (n.type === 'shared_ref') {
@@ -2521,15 +2523,15 @@ const StyleDesigner = (function () {
                         if (cfg && cfg.regionType === 'custom_form') {
                             var owns = _cfWidgetOwnsPageForm(cfg) ||
                                        (p && p.page_id > 0 && parseInt(cfg.form_id || cfg.custom_form_page_id || 0, 10) === p.page_id);
-                            out.push({ sid: sid, cfg: cfg, tree: inside, owns: !!owns });
+                            out.push({ sid: sid, cfg: cfg, tree: inside, owns: !!owns, ref: ref || n._id });
                         }
-                        if (depth < 8) walk(inside, depth + 1);
+                        if (depth < 8) walk(inside, depth + 1, ref || n._id);
                     }
                     return;
                 }
                 if (Array.isArray(n.children)) n.children.forEach(find);
             })(root);
-        })(pageTree || tree, 1);
+        })(pageTree || tree, 1, '');
         return out;
     }
 
@@ -7746,6 +7748,11 @@ const StyleDesigner = (function () {
         return place ? place[1].toLowerCase() : '';
     }
 
+    // Ctrl+S / Cmd+S. AltGr types a letter of its own on some keyboards.
+    function _sdIsSaveKey(e) {
+        return !!(e.ctrlKey || e.metaKey) && !e.altKey && _sdKeyLetter(e) === 's';
+    }
+
     // Whether the key is typed into a field or a text being written, where
     // it keeps doing what the browser does.
     function _sdKeyTyped(e) {
@@ -7840,7 +7847,7 @@ const StyleDesigner = (function () {
             // Ctrl+S / Cmd+S in the canvas, in a text being written too: the
             // editor's document never sees a key pressed in the iframe, and
             // the browser would offer to save the canvas as a file.
-            if ((e.ctrlKey || e.metaKey) && !e.altKey && _sdKeyLetter(e) === 's') {
+            if (_sdIsSaveKey(e)) {
                 e.preventDefault();
                 _sdSaveShortcut();
                 return;
@@ -20629,9 +20636,10 @@ const StyleDesigner = (function () {
                 if (sel) { sel.removeAllRanges(); sel.addRange(range); }
             } catch (err) {}
         });
-        s.addEventListener('blur', function() {
+        // The typed words into the tree, one undo step, at the end of the
+        // edit and before a Ctrl+S; Escape goes back to what is there.
+        var _vtTake = function() {
             var t = _sdInlinePlainText(s.textContent);
-            s.removeAttribute('contenteditable');
             if (node.props.text !== t) {
                 saveState();
                 node.props.text = t;
@@ -20640,8 +20648,14 @@ const StyleDesigner = (function () {
                 try { renderHtmlTree(); } catch (e) {}
                 try { renderProperties(); } catch (e) {}
             }
+        };
+        s.addEventListener('blur', function() {
+            s.removeAttribute('contenteditable');
+            _vtTake();
         });
         var _vtKeydown = function(e) {
+            // Goes on to the canvas's one save (_sdShortcutKeydown()).
+            if (_sdIsSaveKey(e)) { _vtTake(); return; }
             if (e.key === 'Enter') { e.preventDefault(); s.blur(); }
             else if (e.key === 'Escape') { e.preventDefault(); s.textContent = node.props.text || ''; s.blur(); }
             // Native <button> ancestors activate on Space → swallows the keystroke
@@ -25076,6 +25090,23 @@ const StyleDesigner = (function () {
                     }
                 };
 
+                // Before a Ctrl+S: what is typed so far becomes the text this
+                // edit started from, with an undo step back to the one before
+                // it. Escape then returns to the words of the save, and what
+                // is typed after it is a step of its own.
+                var takeForSave = function () {
+                    var typedText = _sdInlineEditValue(item.el, isRichText, keepsMarkup);
+                    if (typedText === origText || typedText === origShown) {
+                        node.props[item.prop] = origText;
+                        return;
+                    }
+                    node.props[item.prop] = origText = origShown = typedText;
+                    _sdSharedMarkEdited(node);
+                    renderProperties();
+                    _sdTreeRefresh(node);
+                    saveState();
+                };
+
                 item.el.addEventListener('blur', commit, { once: true });
                 var _ieKeydown = function (ke) {
                     // The listener outlives the session: a link or button
@@ -25083,6 +25114,8 @@ const StyleDesigner = (function () {
                     // keys here would starve the canvas shortcuts (Ctrl+Z
                     // after the edit) and replay an old Escape.
                     if (isCommitted) return;
+                    // Goes on to the canvas's one save (_sdShortcutKeydown()).
+                    if (_sdIsSaveKey(ke)) { takeForSave(); return; }
                     if (ke.key === 'Escape') {
                         isCommitted = true; // Prevent blur commit
                         liveTextObs.disconnect(); // Stop watching — user cancelled
@@ -25094,9 +25127,10 @@ const StyleDesigner = (function () {
                         item.el.style.userSelect = '';
                         if (toolbar) toolbar.style.display = 'none';
                         // Restore the original text that we snapshotted on
-                        // entry. liveTextObs may have already mutated
-                        // node.props during the cancelled session, so reset
-                        // both the prop and the DOM. Then drop the
+                        // entry, or the words of the last Ctrl+S.
+                        // liveTextObs may have already mutated node.props
+                        // during the cancelled session, so reset both the
+                        // prop and the DOM. Then drop the
                         // pre-emptive saveState so the cancellation doesn't
                         // pollute the undo history.
                         node.props[item.prop] = origText;
@@ -87439,7 +87473,7 @@ const StyleDesigner = (function () {
                                 ])
                             ])
                         ]),
-                        createNode('semantic', { tag: 'div', cssClass: 'text-end', customName: _sdT('Amounts') }, [
+                        createNode('semantic', { tag: 'div', cssClass: 'flex-grow-1 text-end', customName: _sdT('Amounts') }, [
                             createNode('semantic', { tag: 'div', cssClass: 'fw-semibold', text: _sdT('$199'), customName: _sdT('Total'),
                                 _bindings: { text: '__invoice_total' } }),
                             createNode('semantic', { tag: 'div', cssClass: 'small text-muted', customName: _sdT('Still Owed'),
@@ -96224,7 +96258,7 @@ const StyleDesigner = (function () {
         };
         h.drawPage = function (p) {
             if (p.key === _activeKey) render();
-            else _pgTabsRender();
+            else { _sdEditableInvalidate(); _pgTabsRender(); }
         };
         return h;
     }
@@ -102950,7 +102984,8 @@ const StyleDesigner = (function () {
     function _pgDraftSaveTip(p, note) {
         var text = note ? _sdT('Saves the design.') + ' ' + note
                  : (_pgVariantRunning(p) ? _sdT('Saves the design. Visitors who get this variant see the change at once.')
-                                         : _sdT('Saves the design. This page stays a draft, off the site.'));
+                 : (_pgScheduleDue(p) ? _sdT('Saves the design. The publish time of this page has passed: it goes on the site with this save.')
+                                      : _sdT('Saves the design. This page stays a draft, off the site.')));
         return _pgDesignOnSite() ? text + ' ' + _sdT('Changed pages on the site wait for Publish; the design\'s styles go on the site at once.') : text;
     }
     // What a draft's save did: `pages` a page went on the site with it (one
@@ -107447,9 +107482,14 @@ const StyleDesigner = (function () {
     function _pgPageUnchanged(p, t, vr) {
         if (!(p.page_id > 0) || p.pickedPending) return false;
         if (vr && vr.orphaned && vr.orphaned.length) return false;
-        if (_pgPageDirty(p)) return false;
+        return !_pgPageDirty(p) && !_pgShowsChangedShared(t);
+    }
+
+    // Whether a tree shows a shared component waiting to be flushed, nested
+    // ones included.
+    function _pgShowsChangedShared(t) {
         var dirty = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; });
-        if (!dirty.length) return true;
+        if (!dirty.length) return false;
         var todo = {}, seen = {};
         collectSharedIds(t, todo);
         for (var guard = 0; guard < 16; guard++) {
@@ -107457,14 +107497,14 @@ const StyleDesigner = (function () {
             if (!ids.length) break;
             var next = {};
             for (var i = 0; i < ids.length; i++) {
-                if (_sharedDirty[ids[i]]) return false;
+                if (_sharedDirty[ids[i]]) return true;
                 seen[ids[i]] = true;
                 var c = _sharedCache[ids[i]];
                 if (c && c.tree) collectSharedIds(c.tree, next);
             }
             todo = next;
         }
-        return true;
+        return false;
     }
 
     // ── Serialise for save ────────────────────────────────────────────────
@@ -107578,7 +107618,7 @@ const StyleDesigner = (function () {
                 }
                 // The times as the server left them: one that had come was
                 // carried out by the save and cleared.
-                if (p && typeof m.publish_at !== 'undefined') {
+                if (p && typeof m.publish_at !== 'undefined' && !_pgSaveHold[p.key]) {
                     p.page_publish_at   = m.publish_at || '';
                     p.page_unpublish_at = m.unpublish_at || '';
                 }
@@ -108670,9 +108710,14 @@ const StyleDesigner = (function () {
                 onSuccess: function (data) {
                     var ok = applied(data);
                     var rest = marked.filter(function (r) { return ok.indexOf(r) < 0; });
-                    // Saved, so the page is clean again with the state the
-                    // site actually has.
-                    if (rest.length) unmark(rest, true);
+                    // Saved in another state: the page is clean again with
+                    // the one the site actually has. Refused: only the
+                    // state goes back, its changes are still unsaved.
+                    var refused = _pgSaveRefused(data, rest.map(function (r) { return r.key; }));
+                    var isRefused = function (r) { return refused.indexOf(r.key) !== -1; };
+                    var saved = rest.filter(function (r) { return !isRefused(r); });
+                    if (saved.length) unmark(saved, true);
+                    if (refused.length) unmark(rest.filter(isRefused), false);
                 },
                 onError: function () { unmark(marked, false); report(null); }
             });
@@ -108821,6 +108866,11 @@ const StyleDesigner = (function () {
     function _pgScheduleAhead(v) {
         return _pgScheduleReady() && typeof v === 'string' && v.length >= 16 && v.slice(0, 16) > _pgScheduleSiteNow();
     }
+    // A draft whose publish time has come: the save that writes it puts it
+    // on the site (pg_page_schedule_plan()).
+    function _pgScheduleDue(p) {
+        return _pgScheduleReady() && !!p.page_draft && !!p.page_publish_at && !_pgScheduleAhead(p.page_publish_at);
+    }
 
     // A time for a badge's title: the wall clock it names, in the site's date
     // order and clock.
@@ -108919,8 +108969,9 @@ const StyleDesigner = (function () {
                 key: p.key,
                 // A page whose draft switch was turned counts as one of the
                 // site either way: writing it takes it off or puts it on. A
-                // running experiment's variant is a draft visitors see.
-                live: changed && (!p.page_draft || !_pgStoredDraft(p) || _pgVariantRunning(p)),
+                // running experiment's variant is a draft visitors see, and
+                // a draft whose publish time has come is published by a save.
+                live: changed && (!p.page_draft || !_pgStoredDraft(p) || _pgVariantRunning(p) || _pgScheduleDue(p)),
                 stored: p.page_id > 0 && !p.pickedPending,
                 changed: changed,
                 locked: p.access === 'locked'
@@ -109130,9 +109181,14 @@ const StyleDesigner = (function () {
                 // Its visitors see a save at once: the sheet offers the
                 // change of a variant whose experiment runs.
                 running: state === 'held' && _pgVariantRunning(p),
+                // A save that writes this draft puts it on the site.
+                due: p.page_id > 0 && !p.pickedPending && _pgScheduleDue(p),
                 replaces: ver ? String(ver.live_name || '') : '',
                 replacesKey: ver ? 'p' + ver.live_page_id : '',
                 changed: changed,
+                // A shared component it shows changed: alone ('only') or
+                // beside changes of the page's own ('too').
+                shared: (p.page_id > 0 && _pgShowsChangedShared(t)) ? (_pgPageDirty(p) ? 'too' : 'only') : '',
                 // The switches of a form turned on it, named on the row.
                 switches: _swTurnedNames(p),
                 // Never saved: the sheet's chip says "New page".
@@ -109253,6 +109309,9 @@ const StyleDesigner = (function () {
         }
         var bridge = {
             rows: _pgPublishRows,
+            // Whether the design's styles or settings changed: they are
+            // saved with every Publish, whatever pages are ticked.
+            design: function () { return !!(_design && _design.styleId) && _styleBaseline !== null && _pgStyleJSON() !== _pgStyleStart(); },
             reopen: opts.reopen || '',
             publish: function (keys, hold, report, reasons, checks) {
                 // The reasons ride on the pages for this one save only: a
@@ -109378,6 +109437,9 @@ const StyleDesigner = (function () {
         if (p.undoStack.length > 50) p.undoStack.shift();
         p.redoStack = [];
         fn(p.tree);
+        // Changed in place: the kept "nothing to save" answer of the page
+        // (_pgDirtyMemo) no longer holds.
+        _sdEditableInvalidate();
         return true;
     }
 
@@ -116925,6 +116987,7 @@ const StyleDesigner = (function () {
             _cfFieldsOf: _cfFieldsOf,
             _cfIsFormControl: _cfIsFormControl,
             _cfRulesOf: _cfRulesOf,
+            _cfWidgetsOn: _cfWidgetsOn,
             _collab: _collab,
             _collabKey: _collabKey,
             _findNodeAnywhereById: _findNodeAnywhereById,
@@ -117017,8 +117080,10 @@ const StyleDesigner = (function () {
             _sdFxSpec: _sdFxSpec,
             _sdFxTakes: _sdFxTakes,
             _sdImgInRatio: _sdImgInRatio,
+            _sdInsertEditSpace: _sdInsertEditSpace,
             _sdIsContentLevel: _sdIsContentLevel,
             _sdIsFormStepBreak: _sdIsFormStepBreak,
+            _sdIsSaveKey: _sdIsSaveKey,
             _sdIsSentence: _sdIsSentence,
             _sdLegacyRegionForget: _sdLegacyRegionForget,
             _sdLineDiff: _sdLineDiff,

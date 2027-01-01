@@ -6,7 +6,7 @@ module: erp_make_list
 
 ## Which screens does a make have? (#22862)
 - "Make entries" (`erp_makes.php`), opened from the toolbar of Stock and cost: number, date, what went in, what came out, cost, note, status; filter Done / Undone, search, sort, Excel. Source: `pg_erp_make_list_source()` (`includes/fn/erp_make_list.php`), on the list table driver.
-- "New make" (`add_erp_make.php`): "What went in", "What came out", "Result", and beside them the date, the note and, under "Advanced", "Share the cost by". `?from=<id>` fills it from another make ("Enter it again" on an undone one); nothing is saved by that.
+- "New make" (`add_erp_make.php`): "What went in", "What came out", "Result", and beside them the date, the note and, under "Advanced", "Share the cost by". `?from=<id>` fills it from another make ("Enter it again" on an undone one); nothing is saved by that. A form filled so, or refused, shows each product's code under its name (`erp_make_form_codes()`).
 - One make (`erp_make.php?id=`): both lists with the cost of a unit, the summary, "Undo" with a reason. When the rules refuse the undoing the card gives the reason instead of the button.
 - After saving and after undoing the screen says which units went to orders already waiting (`arrived-goods-waiting-orders.md`). After undoing it also says how many made pieces were already sold: entered again, the stock would be too high by them, so it names Stock counts (#23187).
 - The lists of a make, the products in "Make entries" and "Stock movements" on Stock and cost give the product's code beside its name, and the search of Make entries finds it: three tins of one paint read as the same line three times (PR #23369).

@@ -7,8 +7,9 @@
  * start or were invoiced outside Pinegrap.
  *
  * Several orders are marked "Invoiced outside Pinegrap" at once here, and the
- * mark is taken back the same way. One order is invoiced from its own screen
- * or from Invoice an Order (add_erp_invoice.php).
+ * mark is taken back the same way. Several orders of one account get one
+ * invoice here (includes/fn/erp_orders_one_invoice.php); one order is
+ * invoiced from its own screen or from Invoice an Order (add_erp_invoice.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -25,24 +26,50 @@ if (!validate_erp_access($user)) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_order_invoice_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_orders_one_invoice.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_orders_to_invoice');
 $self_url = PATH . SOFTWARE_DIRECTORY . '/erp_orders_to_invoice.php';
 
 if ($_POST) {
 
-    // Marking writes; the read-only accountant only reads the list.
+    // Marking and invoicing write; the read-only accountant only reads the list.
     if (!validate_erp_access($user, 'write')) {
         exit();
     }
 
     validate_token_field();
-    pg_request_single_values(array('erp_action', 'selection', 'list_params', 'show'));
+    pg_request_single_values(array('erp_action', 'selection', 'list_params', 'show', 'orders'));
 
     $back_url = $self_url . '?show=' . pg_erp_order_invoice_list_group($_POST['show'] ?? '');
     $action = (string) ($_POST['erp_action'] ?? '');
 
-    if (!in_array($action, array('outside', 'outside_undo'), true)) {
+    // One invoice for the orders the window showed. The writer reads them
+    // again and names each one that can no longer stand on it.
+    if ($action === 'one_invoice') {
+        $order_ids = pg_erp_one_invoice_posted_ids($_POST['orders'] ?? null);
+
+        if ($order_ids === null) {
+            $liveform->add_error(h(lang('The selected orders could not be read.') . ' ' . lang('No invoice was written.')));
+            go($back_url);
+        }
+
+        // A closed window does not end the run half way through its messages.
+        pg_ignore_user_abort(true);
+        $result = erp_invoice_from_orders($order_ids, array('created_by' => (int) ($user['id'] ?? 0)));
+
+        if ($result['success']) {
+            log_activity(lang(array('string' => 'erp invoice ({var:1}) was created', 'vars' => array($result['full_number']))), $_SESSION['sessionusername']);
+        }
+
+        foreach (pg_erp_one_invoice_result($result) as $said) {
+            $liveform->{'add_' . $said['type']}($said['html']);
+        }
+
+        go($back_url);
+    }
+
+    if (!in_array($action, array('outside', 'outside_undo', 'one_invoice_review'), true)) {
         go($back_url);
     }
 
@@ -50,6 +77,16 @@ if ($_POST) {
 
     if ($order_ids === false) {
         output_error(lang('Query failed.'));
+    }
+
+    // The body of the window, asked with the selection. Nothing is written.
+    if ($action === 'one_invoice_review') {
+        echo pg_erp_one_invoice_dialog_body(
+            pg_erp_one_invoice_review($order_ids),
+            date('Y-m-d'),
+            defined('ERP_DEFAULT_SERIES') ? trim((string) ERP_DEFAULT_SERIES) : 'PGF'
+        );
+        exit();
     }
 
     if ($order_ids === null) {
@@ -122,11 +159,16 @@ if ($show === 'before') {
 // The read-only accountant sees the list without the mark's buttons.
 $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 $output_bulk_buttons = '';
+$one_invoice = !$readonly && ($show !== 'outside');
 
 if (!$readonly && erp_invoiced_outside_ready()) {
     $output_bulk_buttons = ($show === 'outside')
         ? '<button type="submit" name="erp_action" value="outside_undo" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang('Take the mark back? The selected orders wait for an invoice again.')) . '"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Take the mark back')) . '</button>'
         : '<button type="submit" name="erp_action" value="outside" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang('Mark the selected orders as invoiced outside Pinegrap? No invoice is issued; the mark can be taken back.')) . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>' . h(lang('Invoiced outside Pinegrap')) . '</button>';
+}
+
+if ($one_invoice) {
+    $output_bulk_buttons = pg_erp_one_invoice_button() . $output_bulk_buttons;
 }
 
 echo
@@ -167,6 +209,7 @@ pg_page_shell([
                     ' . pg_list_table_html($list_source, $list_page, lang('Orders without an Invoice'), $output_bulk_buttons) . '
                 </div>
             </form>
+            ' . ($one_invoice ? pg_erp_one_invoice_dialog($show) : '') . '
         </div>
     </div>
 </main>

@@ -32,6 +32,7 @@ class state { public static $pdo; public static $collect; public static $find; }
 // --- stand-ins ---------------------------------------------------------------
 
 function db_items($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH_ASSOC); }
+function pg_contact_since_list(array $contact_ids) { return array(); }
 function db_values($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH_COLUMN); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
@@ -64,10 +65,15 @@ $wanted = array(
 	'privacy_export.php' => array('pg_privacy_export_seed', 'pg_privacy_export_merge', 'pg_privacy_export_is_empty', 'pg_privacy_export_find', '_pg_privacy_export_users',
 		'_pg_privacy_export_in', '_pg_privacy_export_any', '_pg_privacy_export_ids', '_pg_privacy_export_column', '_pg_privacy_export_select'),
 	'privacy_people.php' => null,
+	'privacy_tied_records.php' => null,
 	'privacy_old_numbers.php' => null,
+	'privacy_merged.php' => null,
+	'contact_merged_into.php' => null,
 	'privacy_accounts.php' => null,
 	'person_marks.php' => null,
 );
+
+$declared = array();
 
 foreach ($wanted as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents($root . '/includes/fn/' . $file));
@@ -82,10 +88,14 @@ foreach ($wanted as $file => $names) {
 			// The files these name are read above; a function named as a
 			// string is looked for outside the namespace.
 			$code = preg_replace('/^\s*require_once\(.*$/m', '', $match[0]);
-			eval('namespace PgPrivacyPersonsChosen; ' . str_replace("array_map('pg_", "array_map(__NAMESPACE__ . '\\pg_", $code));
+			$declared[$name] = str_replace("array_map('pg_", "array_map(__NAMESPACE__ . '\\pg_", $code);
 		}
 	}
 }
+
+// In one piece: PHP 7.1 tells the closures of two evals on one line
+// apart by where their text lay in memory, and may run one for the other.
+eval('namespace PgPrivacyPersonsChosen; ' . implode("\n", $declared));
 
 // --- the tables --------------------------------------------------------------
 
@@ -117,7 +127,7 @@ foreach (array(
 		(33, 90, 9, 'A. K.', 'home@example.com'), (34, 90, 10, 'B. K.', 'home@example.com'),
 		(35, 21, 0, 'Dilan Su', 'dilan@example.com'), (36, 22, 0, 'Dilan Su', 'dilan@example.com'),
 		(37, 90, 0, '', 'home@example.com'),
-		(41, 90, 0, 'Cem Ak', 'solo@example.com'), (42, 90, 0, 'C.', 'solo@example.com'), (43, 90, 0, '', 'solo@example.com')",
+		(41, 90, 0, 'Cem Ak', 'solo@example.com'), (42, 90, 0, 'CEM  ak', 'solo@example.com'), (43, 90, 0, '', 'solo@example.com')",
 	// Ayla's by the contact, the firm of that contact, Bora's, Cem's; then,
 	// tied to no contact (99 is deleted): a firm, by title alone, by an
 	// address only Ayla has alone, one that says nothing, the walk-in
@@ -199,6 +209,21 @@ function accounts(array $input, array $billed, array $bill = array())
 	return pg_privacy_person_accounts($found, $found['person'] + array('meant' => $found['meant'] ?? null, 'order_ids' => $ids, 'audit_ids' => array()));
 }
 
+/** The accounts of Cem, whose number was given again after 64 was opened. */
+function held($card)
+{
+	state::$pdo->exec('UPDATE contacts SET erp_account_id = ' . $card . ' WHERE id = 3');
+	state::$pdo->exec("UPDATE erp_accounts SET email = '' WHERE id = 64");
+	$found = pg_privacy_export_find(array('email' => 'solo@example.com'));
+	$found['old'] = array('held' => array(3 => array('since' => 500, 'live' => true)), 'rows' => array('erp_accounts' => array()));
+	state::$pdo->exec('UPDATE contacts SET erp_account_id = 78 WHERE id = 3');
+
+	$own = pg_privacy_person_accounts($found, $found['person'] + array('meant' => null, 'order_ids' => array(), 'audit_ids' => array()))['own'];
+	state::$pdo->exec("UPDATE erp_accounts SET email = 'solo@example.com' WHERE id = 64");
+
+	return $own;
+}
+
 $home = array('email' => 'home@example.com');
 $billed = array(61, 62, 63, 64, 65, 66, 67, 68, 70);
 $guest = array('name' => 'Dora', 'email' => 'guest@example.com');
@@ -217,5 +242,6 @@ echo json_encode(array(
 		'guest'    => accounts(array('email' => 'guest@example.com'), array(80, 81), $guest),
 		'by_user'  => accounts(array('user_id' => 9), array(81), array('contact_id' => 0, 'user_id' => 9, 'name' => 'Ece', 'phone' => '05320000002')),
 		'solo'     => accounts(array('email' => 'solo@example.com'), array(61, 64, 65)),
+		'held'     => array(held(64), held(0)),
 	),
 ));

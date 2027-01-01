@@ -159,7 +159,10 @@ function ws_change_write_calendar_day($viewer, $action, $record, $values)
             : lang('The day could not be closed now. Look at it under Calendars, Close this day.'));
     }
 
-    return array('ok' => true, 'error' => '', 'id' => 0, 'notice' => ws_change_calendar_day_done_text($went['state']));
+    $notice = ws_change_calendar_day_done_text($went['state']);
+
+    // The dates of every calendar the person closed: for who opens them all.
+    return array('ok' => true, 'error' => '', 'id' => 0, 'notice' => $notice, 'kinds' => ws_change_said_kinds($notice, array('calendar_event' => 0)));
 }
 
 /**

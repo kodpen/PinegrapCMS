@@ -22,7 +22,8 @@ if (!defined('PG_ERP_ENTRY')) {
 
 /**
  * What hangs on a document, as erp_invoice_receipt_count() counts it: the gift
- * card allocation the invoice posted for itself is left out.
+ * card allocation the invoice posted for itself and what its e-document was
+ * issued lower for are left out.
  *
  * @param array $settlements  erp_invoice_settlements()
  * @return array  money: allocations that hold a cancel; remainder_only: all of
@@ -38,7 +39,7 @@ function erp_invoice_cancel_facts($settlements)
     foreach ((array) $settlements as $settlement) {
         $source = (string) ($settlement['source_type'] ?? '');
 
-        if ($source === 'gift_card') {
+        if (($source === 'gift_card') || (($source === 'remainder') && ((int) ($settlement['source_by'] ?? 1) === 0))) {
             continue;
         }
 

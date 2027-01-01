@@ -29,7 +29,7 @@ description: An order marked as paid (paid) or its refund given as store credit 
 ## What does the card say?
 - The order screen's own question for `paid` (`pg_order_payment_question()`, `fn/order_part_payment.php`, read by `view_order.php` too), and what takes it back (`ws_order_document_way_back()`).
 - That a mail goes, only when the write itself will send one (`ws_order_money_mails()`); no mail step is needed beside it.
-- A chain with store credit asks once more before it starts, with the amount (`ws_change_chain_money()`); a change of its own does not.
+- A chain with store credit asks once more before it starts, with the amount (`ws_change_chain_money()`, `assistant-chain-money-ahead.md`); a change of its own does not.
 
 ## Which functions can another action call?
 - `ws_order_money_plan()` (pure), `ws_order_money_read()` (the order now), `ws_order_money_write()` (the write, with the amounts shown), `ws_order_money_moved_text()`.

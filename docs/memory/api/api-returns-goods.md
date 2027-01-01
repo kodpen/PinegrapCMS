@@ -19,5 +19,6 @@ module: returns_stock
 
 ## What does the Workspace assistant propose?
 - The field `goods` of a return moved to received, one entry a line: `order_item_id fit=2 into=1 unfit_into=3 reason=cracked`, a set's part as `order_item_id/product_id fit=1 kept=1` (`ws_ai_store_return_goods()`). The card shows product and location names. It offers no correction.
+- An item or a set's part named twice is refused, equal entries too (`goods` is marked `'each'`, #23902). In one text a comma before a digit ends no entry: `12 fit=2, 13 fit=1` is two, `12 fit=2,13 fit=1` is refused. A reason keeps its comma only in a list, and one that holds another entry (`reason=wet,13 fit=2`) is refused.
 
 Related: docs/memory/api/api-returns.md, docs/memory/api/api-stock-location-closed.md

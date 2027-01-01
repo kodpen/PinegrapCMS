@@ -677,6 +677,7 @@ function pg_panel_shared_component($request, $action)
         // form settings by administrators and designers only, as the folder
         // list below.
         case 'fee_product_field':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
             $sc_fp_id = is_scalar($request['product_id'] ?? null) ? max(0, (int)$request['product_id']) : 0;
             $sc_fp_row = ($sc_fp_id > 0) ? db_item("SELECT price FROM products WHERE id = '" . e($sc_fp_id) . "'") : null;
             respond(array(
