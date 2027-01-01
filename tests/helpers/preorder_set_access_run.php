@@ -127,7 +127,7 @@ function db($sql)
 require PG_FUNCTIONS_DIR . '/includes/fn/preorder.php';
 
 $day = date('Y-m-d', strtotime('+20 day'));
-$GLOBALS['set_run']['line'] = array('order_id' => '3', 'order_item_id' => '5', 'quantity' => '1', 'product_id' => '81', 'id' => '81', 'name' => 'Print and e-book',
+$GLOBALS['set_run']['line'] = array('order_id' => '3', 'order_item_id' => '5', 'quantity' => '1', 'product_id' => '81', 'id' => '81', 'private_folder' => '5', 'name' => 'Print and e-book',
 	'sold_date' => $day, 'access_from' => null, 'preorder' => '0', 'preorder_date' => null, 'inventory' => '1', 'inventory_quantity' => '0',
 	'preorder_limit' => null, 'preorder_product_id' => '81', 'preorder_parts_date' => $day);
 

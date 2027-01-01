@@ -655,11 +655,11 @@ function pg_preorder_receipt_messages($order_id)
 /**
  * The account page's rows of what an account bought on pre-order and cannot
  * open yet, in the shape of pg_order_access_bought_rows() with the sentence
- * in 'opens'.
+ * in 'opens' and the folder it opens.
  *
  * @param  int    $user_id
  * @param  string $today
- * @return array rows: name, until, ended, opens
+ * @return array rows: name, until, ended, opens, folder
  */
 function pg_preorder_bought_rows($user_id, $today)
 {
@@ -673,6 +673,7 @@ function pg_preorder_bought_rows($user_id, $today)
             order_items.id AS order_item_id,
             order_items.quantity,
             products.id,
+            products.private_folder,
             " . pg_order_line_title_sql() . " AS name,
             products.inventory,
             " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', true) . "
@@ -703,7 +704,7 @@ function pg_preorder_bought_rows($user_id, $today)
             continue;
         }
 
-        $list[(int) $row['id']] = array('name' => (string) $row['name'], 'until' => '', 'ended' => false, 'opens' => pg_preorder_opens_text($row, $today));
+        $list[(int) $row['id']] = array('name' => (string) $row['name'], 'until' => '', 'ended' => false, 'opens' => pg_preorder_opens_text($row, $today), 'folder' => (int) $row['private_folder']);
     }
 
     return array_values($list);

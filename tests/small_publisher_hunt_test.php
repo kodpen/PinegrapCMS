@@ -127,3 +127,24 @@ function test_publisher_folder_added_to_a_set_later_opens_nothing_for_old_orders
 	pg_assert_same(1, count($run['closed by a save']), 'a save closes its own product\'s lines');
 	pg_assert_contains("(products.id = '12')", $run['closed by a save'][0]);
 }
+
+// Who ordered the book and waits for its day reads that day on its page, and
+// is not offered the book again.
+function test_publisher_reader_who_ordered_is_not_sent_to_buy_again()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+
+	$sales = array(array('name' => 'Novel', 'price' => '9.99', 'url' => '/shop/novel'));
+	$ordered = array(array('name' => 'Novel <1>', 'opens' => 'Opens on 1/20/2027', 'folder' => 5));
+	$text = h(lang('You have ordered this already, and it is not open yet.')) . ' Novel &lt;1&gt;: Opens on 1/20/2027.';
+
+	pg_assert_same($text, pg_order_access_refused_html($sales, $ordered), 'the page');
+	pg_assert_same($text, pg_order_access_came_for_html($sales, $ordered), 'My Account after signing in from it');
+	pg_assert_contains('/shop/novel', pg_order_access_refused_html($sales, array()), 'nothing ordered: the product');
+	pg_assert_same('', pg_order_access_ordered_html(array()));
+
+	pg_assert_contains('pg_order_access_ordered($folder_id, USER_ID)', pg_test_read_source(dirname(__DIR__) . '/pinegrap/get_page.php'));
+	pg_assert_contains('pg_order_access_ordered($folder_id, $user_id)', pg_test_function_source('pg_sign_in_landing'));
+	pg_assert_same(5, _small_publisher_set_run()['bought'][0]['folder'], 'the row names the folder it opens');
+}

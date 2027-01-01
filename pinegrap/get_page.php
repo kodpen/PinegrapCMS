@@ -533,7 +533,7 @@ case 'private':
 		{
 			log_activity(pg_log_lang(array('string'=>'access denied to private page ({var:1})','vars'=>$page_name)), $_SESSION['sessionusername']);
 			pg_sign_in_refused_page($folder_id);
-			output_error(pg_order_access_refused_html(pg_order_access_sales($folder_id)), 403);
+			output_error(pg_order_access_refused_html(pg_order_access_sales($folder_id), pg_order_access_ordered($folder_id, USER_ID)), 403);
 		}
 	}
 	break;
