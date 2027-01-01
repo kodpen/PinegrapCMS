@@ -199,6 +199,7 @@
 - assistant-chain-hint-turns.md: The hint that single cards belong in one chain is given however many calls the reading took: the calls it adds (chain_turns), where it is given, what is kept when no chain comes
 - assistant-chain-invoice.md: The invoice kind an assistant proposes (draft, issue, e-document, e-mail): its rights, what each action runs, what is refused, what the card says before the press
 - assistant-chain-many-orders.md: One job for many orders (invoice, delivery note, label, shipped) as one card of rows: limits, what it says first, a run cut off, one row corrected, functions to reuse
+- assistant-chain-money-ahead.md: The question "Apply the steps that give money back?" before a chain of changes: which sum it names for a step that cancels an order, who sends it, steps that move the same money
 - assistant-chain-money-hunt.md: Bug hunt of the assistant's changes that move money (payment, refund, return invoice, booking deposit, payment reminder): what was fixed, what read clean, what is left
 - assistant-chain-order-can-now.md: What can_now of an order tells an assistant beside its steps: after_cancelled (unbill or return_inv), warning, note and why_not, the shop's own gaps on an invoice, no e-document provider
 - assistant-chain-order-documents.md: An order's documents proposed by an assistant (order actions invoice, edocument, waybill, unbill, return_inv): rights, what each runs, what is refused, found documents, lifts, what the card says
@@ -1209,6 +1210,7 @@
 - timeline-hunt.md: Bug hunt of the Decision Timeline (timeline.php, workspace_timeline.php, startTimeline(), GET /workspace/decisions), 2026-12-08: one fault fixed, what read clean, what was left and why
 - undo-new-task-note-event.md: Undo of a new task, note or calendar event an assistant or the Site keeper made at once (change_made_undo.php), who worked on it since; the keeper's events on a calendar visitors see [decision: here]
 - unread-counts-hunt.md: Bug hunt of the Workspace's unread counts against what opening them shows (2026-12-17): messages deleted for oneself, a direct message with a deleted person; what read clean, what was left
+- untried-december-hunt.md: Bug hunt on a sandbox of what the Workspace hunts of 30 and 31 December 2026 only read: difference drawer, earlier talk, saved replies, long upload, count sentences; what read clean, what was left
 - visitor-chat-week-hunt.md: Bug hunt of a shop's visitor chat over a week (2026-12-28): a colleague's name, an answer closed unseen, later messages told, the reader's language; what read clean, what was left
 - voice-browser-to-text.md: "Convert to text" for a voice message by the browser's own model (pg_voice_text.js, owner request 2026-10-29): where it shows, Prompt API with audio input, pieces of 30 s, nothing sent or kept
 - watch-orders-waiting.md: read_watch's kind orders_waiting, the unpaid orders and those past their ship-by day a Site keeper's duty reads as one list, and ship_by of a single order in read_record
