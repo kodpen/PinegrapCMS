@@ -18,7 +18,7 @@ module: preorder, preorder_access, preorder_restore, translate
 - An e-book, a course seat, a set of seats and a set with an e-book in one order: one day on the product page, cart, checkout, order page, e-mail, My Account, View Order and the printed order; the files open on the day, one mail, the days of two purchases add up.
 - The last place bought by two people at once: one pays, the other's line is taken off in words. A set returned, one refunded by lines at the service, a cancel, a restore: sum, stock and places agree each time.
 - An ended folder and membership, bought again before and after the end, by transfer and by card; page and file say the same. A subscriber who buys the same folder reads that it adds nothing.
-- Returned as store credit, the credit spent with a card on an engraved pre-order with a proof, the order cancelled: 37.89 and 14.29 go back where they came from, and the folder's days with the return.
+- Returned as store credit, the credit spent with a card on an engraved pre-order with a proof, the order cancelled: 37.89 and 14.29 go back where they came from; the same with its proof approved first. The folder's days go with the return.
 - Two contacts merged with a part-returned order: the office's number stays, the entrance mails nothing for the other one, the account opens by it. "Reorder" of a returned order takes all its lines at today's price.
 - Thirty class orders in 50 seconds: stock right to the unit, one wave, the one short order named; packed, marked shipped; a cancel gives its shirts to the order that waits.
 - My Account on Bookshop and Hello, 1440 and 390, dark: pause, change, another delivery address saved with its new amount, in German too.
@@ -29,6 +29,6 @@ module: preorder, preorder_access, preorder_restore, translate
 
 ## What was left?
 - A pickup method moved to another place names the new place on old orders, also on those already fetched: known, needs a stored place (`stock-pickup-hunt.md`). The stock goes back to the place it was taken from.
-- Not tried: a proof approved before the cancel, MySQL, a real payment service, the closed page of other designs than Online Store.
+- Not tried: MySQL, a real payment service, the closed page of other designs than Online Store.
 
 Related: docs/memory/commerce/preorder-real-checkout-hunt.md, docs/memory/commerce/uniforms-ahead-and-by-class-hunt.md
