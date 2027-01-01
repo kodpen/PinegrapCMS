@@ -160,3 +160,13 @@ function test_form_parts_the_thanks_of_one_form_leave_the_other()
 	pg_assert_contains('pg_form_part_confirmation(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php'));
 	pg_assert_contains('!pg_form_part_other_confirmed($_GET', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'));
 }
+
+function test_form_parts_a_mail_lists_the_questions_of_the_form_that_was_sent()
+{
+	$rows = form_widget_parts_test_rows();
+	$list = "Name: ^^full_name^^\nE-mail: ^^e-mail^^\nNote: ^^note^^";
+	pg_assert_same("E-mail: ^^e-mail^^\nNote: ^^note^^", pg_form_part_mail_list($list, 7, 1, $rows, array(1 => true)), 'the second form was sent');
+	pg_assert_same($list, pg_form_part_mail_list($list, 7, 1, $rows, array()), 'a page with one form, or a record of no known form');
+	pg_assert_same("Hello ^^full_name^^, thank you.", pg_form_part_mail_list("Hello ^^full_name^^, thank you.", 7, 1, $rows, array(1 => true)), 'a text somebody wrote');
+	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php'), 'pg_form_part_mail_list('), 'the sender and the staff');
+}

@@ -284,3 +284,42 @@ function pg_form_part_not_asked($page_id, $form_id, $rows)
     return pg_form_part_left_out($pages[$page_id], $rows,
         (array) db_values("SELECT DISTINCT form_field_id FROM form_data WHERE form_id = '" . (int) $form_id . "'"));
 }
+
+/**
+ * The plain text body of a record's e-mail. An automatic list of the page's
+ * fields keeps the lines of the form the record was sent with: whoever wrote
+ * through the contact form in the footer reads nothing of the application
+ * form above it. A body somebody wrote stays as written.
+ *
+ * @param string     $body
+ * @param int        $page_id   the form's page
+ * @param int        $form_id   forms.id
+ * @param array|null $fields    form_fields rows: id, name; null to read them
+ * @param array|null $not_asked pg_form_part_not_asked(), null to read it
+ * @return string
+ */
+function pg_form_part_mail_list($body, $page_id, $form_id, $fields = null, $not_asked = null)
+{
+    if (!pg_cf_is_field_list($body)) {
+        return $body;
+    }
+
+    if ($fields === null) {
+        $fields = (array) db_items("SELECT id, name FROM form_fields WHERE (page_id = '" . (int) $page_id . "') AND (type != 'information') ORDER BY sort_order");
+    }
+
+    if ($not_asked === null) {
+        $not_asked = pg_form_part_not_asked($page_id, $form_id, $fields);
+    }
+
+    if (!$not_asked) {
+        return $body;
+    }
+
+    // pg_cf_sender_list() leaves out the lines of the fields marked so.
+    $left = pg_cf_sender_list($body, array_map(function ($field) use ($not_asked) {
+        return array('name' => $field['name'], 'office_use_only' => isset($not_asked[(int) $field['id']]));
+    }, $fields));
+
+    return (trim($left) !== '') ? $left : $body;
+}
