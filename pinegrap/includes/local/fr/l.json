@@ -264,7 +264,7 @@
     "Last purchase: {var:1}": "Dernier achat : {var:1}",
     "Last quarter": "Dernier quartier",
     "Last question": "Dernière question",
-    "Last ran at {var:1}": "Dernière exécution : {var:1}",
+    "Last ran at {var:1}": "Dernière exécution\\u00A0: {var:1}",
     "Last read": "Dernière lecture",
     "Last read {var:1}": "Dernière lecture {var:1}",
     "Last read {var:1} by {var:2}, from {var:3}": "Dernière lecture {var:1} par {var:2}, depuis {var:3}",
