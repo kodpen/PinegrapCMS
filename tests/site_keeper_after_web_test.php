@@ -380,6 +380,7 @@ function test_site_keeper_after_web_a_source_order_holds_an_article_of_its_own_s
 		function ws_keeper_second_hidden($change, $duty) { return false; }
 		function ws_keeper_second_assistant($own, $now) { return "ai"; }
 		function ws_keeper_model_stopped($model, $now) { return ""; }
+		function ws_keeper_own_words_why($job, $change) { return ""; }
 		function ws_keeper_held_until($act, $now) { return 0; }
 		function ws_keeper_news_alone_why($job, $change, $now) { return ""; }
 		function ws_keeper_own_rows($id) { return array("rows" => "as stored"); }

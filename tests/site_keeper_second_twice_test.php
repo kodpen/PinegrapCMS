@@ -97,6 +97,7 @@ function ws_keeper_mailed_already() { return false; }
 function ws_keeper_pictures_unread() { return false; }
 function ws_keeper_model_stopped() { return ''; }
 function ws_keeper_facts_why() { return ''; }
+function ws_keeper_own_words_why() { return ''; }
 function ws_keeper_news_alone_why() { return ''; }
 function ws_keeper_facts_mark($job, $change) { return $GLOBALS['marks'][(int) $change['id']] ?? 'text'; }
 function ws_keeper_held_until() { return 0; }
