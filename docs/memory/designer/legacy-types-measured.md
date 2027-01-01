@@ -25,7 +25,6 @@ module: legacy_to_designer_plan
 ## Why is no kind on the list?
 - The list names a kind, and a kind holds pages with their own layout file and pages on the stock layout. Login, forgot password, photo gallery and order preview were set to the stock layout and moved again: all changed, on both sites and widths.
 - Nearest, with their own file only: forgot password and photo gallery. Login looks the same but changes the sign-in address of other pages.
-- A listed kind would convert nothing yet: the starter check refuses all 24 starters (`legacy-types-step.md`).
 
 ## What counts as "the same"?
 - At most 3,000 pixels that differ by more than 24 of 255, a different height counted whole. Classic against itself gave up to 1,028 (the CAPTCHA question); a line one pixel lower gave 2,771 at most; the next value was 8,511. A sample of both verdicts was looked at.
