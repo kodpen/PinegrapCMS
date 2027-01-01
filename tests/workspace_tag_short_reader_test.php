@@ -81,6 +81,7 @@ function ws_form_ref_name($name, $code, $title) { return array($name, $code); }
 function ws_record_address($kind, $id, $base) { return $base . $kind; }
 function ws_rows_ahead_all($kind, $ids) { return null; }
 function pg_row_own_name($name, $id) { return $name; }
+function pg_trim_letters($text, $letters) { return trim($text, $letters); }
 function encode_url_path($path) { return $path; }
 function ws_refs_page_status() { return ''; }
 function pg_booking_agenda_time() { return ''; }
