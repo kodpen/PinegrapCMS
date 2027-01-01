@@ -14,6 +14,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/print_paper.php');
 
 $user = validate_user();
 validate_area_access($user, 'manager');

@@ -152,13 +152,21 @@ function pg_privacy_request_contact(array $request)
  * @param string[] $emails
  * @param int[]    $contact_ids  numbers not to look for: every record of them
  *                               is found by the number
+ * @param int[]|null $numbers    the numbers with a delete line
+ *                               (pg_contact_since_deleted()): their lines are
+ *                               read by the index on the record, which spares
+ *                               a long trail; null reads the trail
  * @return array[]  id, contact_id, at, email, first_name, last_name, merged
  *                  (its records went to the contact it was merged into, by
  *                  staff's word the same person)
  */
-function pg_privacy_old_lines(array $emails, array $contact_ids)
+function pg_privacy_old_lines(array $emails, array $contact_ids, $numbers = null)
 {
-    $where = _pg_privacy_export_in('label', $emails);
+    $where = ($numbers === array()) ? '' : _pg_privacy_export_in('label', $emails);
+
+    if (($where !== '') && $numbers) {
+        $where .= " AND (entity_id IN (" . implode(', ', array_map('intval', $numbers)) . "))";
+    }
 
     if (($where === '') || !pg_audit_ready()) {
         return array();

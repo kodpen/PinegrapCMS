@@ -112,6 +112,20 @@ function test_site_keeper_allow_a_publication_names_its_place()
 	pg_assert_false(strpos($html, 'whatever “Jobs') !== false, 'with no place named the switch does hold it');
 }
 
+// The person who gives the right reads whether pages nobody listed count too.
+function test_site_keeper_allow_after_the_web_names_the_pages_its_search_finds()
+{
+	eval('namespace PgKeeperAllowWebTest; function ws_ai_web_offered() { return $GLOBALS["site_keeper_allow_test_offered"]; } ' . pg_test_function_source('ws_keeper_allow_changes_html'));
+	$says = function ($search, $offered) {
+		$GLOBALS['site_keeper_allow_test_offered'] = $offered;
+
+		return strpos(\PgKeeperAllowWebTest\ws_keeper_allow_changes_html(site_keeper_allow_test_duty(array('after_web' => true, 'web_search' => $search))), 'or pages I found by searching the web') !== false;
+	};
+
+	pg_assert_same(array(true, false, false), array($says(true, true), $says(false, true), $says(true, false)), 'a duty that searches, where the site offers it');
+	unset($GLOBALS['site_keeper_allow_test_offered']);
+}
+
 // What it does after words from outside too stands under that switch, each
 // entry with its values and a switch that takes it away.
 function test_site_keeper_allow_shows_each_single_change_with_a_switch()

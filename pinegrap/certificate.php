@@ -32,6 +32,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/course_certificate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/print_paper.php');
 
 // A code in the address is not passed on as the referrer, kept by a proxy
 // or indexed.

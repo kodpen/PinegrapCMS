@@ -182,6 +182,8 @@ function pg_lead_touch_earlier($kind, $contact_id, $act, $ref_id)
         return true;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
     $account_ids = pg_schema_has('erp_accounts', 'contact_id') ? pg_contact_account_all($contact_id) : array();
 
     return $account_ids
@@ -439,6 +441,8 @@ function pg_lead_repair_rows(array $contact_ids)
     }
 
     if (pg_schema_has('erp_accounts', 'contact_id')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
+
         $accounts = array();
 
         foreach (pg_contact_accounts_all($contact_ids) as $number => $ids) {
@@ -541,6 +545,8 @@ function pg_lead_became_invoice($invoice_id)
     if (!function_exists('pg_lead_ready') || !pg_lead_ready() || !pg_schema_has('erp_accounts', 'contact_id')) {
         return 'not_ready';
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_account.php');
 
     $contact_id = pg_contact_of_account((int) db_value("SELECT account_id FROM erp_invoices
         WHERE id = '" . (int) $invoice_id . "' AND direction = 'sales' AND doc_type = 'invoice'"));

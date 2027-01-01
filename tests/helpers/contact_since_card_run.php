@@ -147,7 +147,8 @@ function _take($file, array $functions)
 }
 
 require(PG_FUNCTIONS_DIR . '/includes/fn/contact_number_since.php');
-_take('includes/fn/order_tax_number.php', array('pg_order_tax_ready', 'pg_order_tax_same', 'pg_order_tax_pair', 'pg_order_tax_own', 'pg_order_tax', 'pg_order_tax_fill_range'));
+_take('includes/fn/order_billing.php', array('pg_order_billing_name_key', 'pg_order_billing_from_contact'));
+_take('includes/fn/order_tax_number.php', array('pg_order_tax_ready', 'pg_order_tax_same', 'pg_order_tax_pair', 'pg_order_tax_own', 'pg_order_tax_names_other', 'pg_order_tax_of', 'pg_order_tax_card', 'pg_order_tax_row', 'pg_order_tax', 'pg_order_tax_fill_range'));
 _take('includes/workspace/flow_leave.php', array('ws_flow_leave_contact_of', 'ws_flow_leave_contacts_of'));
 _take('includes/fn/subscription_vat.php', array('pg_subscription_vat_rows_sql'));
 _take('includes/fn/form_account_mails.php', array('pg_form_account_gift_missing'));

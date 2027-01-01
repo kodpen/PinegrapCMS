@@ -130,6 +130,7 @@
 - erp-edoc-driver-layer.md: ERP e-document driver layer (4.61): registry gate, adding a provider, contract and capabilities, credentials, one active provider, no provider, endpoints never guessed. [decision: decisions-made-product-208.md]
 - erp-edoc-incoming-hunt.md: Bug hunt of ERP incoming e-invoices (2026-12-18): the zip reader, the DOCTYPE refusal, the XML size limit, set aside under the row lock; what read clean and what is left
 - erp-edoc-incoming-invoices.md: Incoming e-invoices (4.67): reading the provider's list into erp_edoc_inbox, the UBL reader, taking a document in as a purchase draft, what is refused, decisions a read never overwrites.
+- erp-edoc-lira-rate.md: The lira rate on a Paraşüt or İşbaşı invoice of a shop whose home currency is not the lira: where it comes from, its day, when the document is refused, what the record of the sending says [decision: here]
 - erp-edoc-overview.md: Start file of the ERP e-document notes (e-invoice through a provider, GİB): the driver layer, sending and cancelling, incoming invoices, account sync, settings, which note holds what
 - erp-edoc-registry-and-service.md: Shared e-document helpers in edoc/registry.php (settings, session, http, mask, log) and edoc/service.php, owner of the invoice's e-document columns, statuses and list views.
 - erp-edoc-send-and-cancel.md: How an ERP invoice goes through the e-document provider: the send gate, a send that stopped, create then hand to GİB (autosend, 4.63), status on request, taking a document back before the cancel.
@@ -235,7 +236,7 @@
 - erp-manual-invoice-hunt.md: The bug hunt of the ERP invoice typed by hand (PR #16167): a purchase order or late fee draft switched side, a due date left on the old account's term; what read clean, what was left [decision: here]
 - erp-manual-invoice-issue-checks.md: What issuing a typed ERP invoice draft checks again: the e-document buyer on the account card (not the draft's copy), a delivery note's account and side, the enabled currency.
 - erp-module-basics.md: ERP module switch and gate areas, the four permission columns, defensive constants, why tables always install, step names, menu slot 22 and titles, naming traps, where open ERP work is tracked.
-- erp-money-and-currency.md: ERP money storage (integer minor units), the single rounding point in money.php, tax-inclusive splits, home-currency rule, *_base columns, opt-in FX switch, rate history and the fx_diff ledger line.
+- erp-money-and-currency.md: ERP money storage (integer minor units), the single rounding point in money.php, tax-inclusive splits, home-currency rule, *_base columns, opt-in FX switch, rate history and the fx_diff ledger line. [decision: here]
 - erp-money-on-account.md: Money an ERP account holds that no document has taken: how it is measured per currency, when it stops the overdue reminder, where Aging and the invoice screen show it [decision: decisions-made-product-351.md]
 - erp-money-overflow.md: ERP amounts too large for an integer: the typed figure, the exchange rate bound and the home-currency total bound, checked where a document is saved or issued
 - erp-money-screens-hunt.md: The bug hunt of the ERP Expenses, Bank statements, Purchase orders and Quotes list screens (2026-12-10): three silent list limits fixed, what was read clean and what was left

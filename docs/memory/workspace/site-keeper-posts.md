@@ -16,6 +16,11 @@ description: The Site keeper's posts over more than one run (site_keeper_posts.p
 - `ws_keeper_marked_fields()` adds it where the change is stored (`ws_change_store_row()`), only to a new article of the keeper's: the longest text of 200 characters or more. The assistant is not asked to write it.
 - On by default; `ws_keeper_mark_save()` turns it off (administrators, row `ws_site_keeper_mark` of config_text) for the texts written from then on.
 
-Tests: `tests/site_keeper_posts_test.php`.
+## Why does the second check not read the mark?
+- No source holds the site's own sentence, so the check named it a claim without a source and a clean article waited for a person. `ws_keeper_unmarked_changes()` takes it out of what both questions of the check read: a new article or page, its publication, and a change to an article that carried it before. What is stored, the card and the marks a yes is kept with (made from the stored rows) stay as they are.
+- `ws_keeper_unmarked_texts()` takes it off only where `ws_keeper_marked_texts()` would put it back letter for letter. Any other sentence about AI, or this one at another place or with a word more, is weighed like every other. It does not ask whether the mark is on now.
+- A change that brings the line to an older article, or takes it away, is shown with it.
+
+Tests: `tests/site_keeper_posts_test.php`, `tests/site_keeper_second_own_line_test.php`.
 
 Related: docs/memory/workspace/site-keeper-articles.md, docs/memory/workspace/site-keeper-reads.md

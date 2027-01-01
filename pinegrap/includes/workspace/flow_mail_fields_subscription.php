@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
+
 /**
  * The order a subscription started with: whose record a run about it reads
  * when its customer has no contact. 0 when the subscription is gone.

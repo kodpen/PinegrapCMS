@@ -16,6 +16,7 @@ module: order_membership_back
 ## Which orders are left out?
 - Marketplace orders: their import completes no lines, so they gave no days. Neither taken, counted nor given again.
 - A walk-in sale without a contact.
+- An order that came with a contact merge, when the other contact's membership stayed: `order-cancel-merged-contact.md`.
 - A line whose recurring profile ended and expired the membership counts for nothing: not among the other orders, not in its own order's cancel or restore.
 
 ## What does a restore do?

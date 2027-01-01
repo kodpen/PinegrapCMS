@@ -386,15 +386,15 @@ function test_erp_order_names_other_person()
 		return array('billing_first_name' => $first, 'billing_last_name' => $last, 'billing_company' => $company);
 	};
 
-	pg_assert_true(erp_order_names_other($order('Jane', 'Doe'), $john));
-	pg_assert_true(erp_order_names_other($order('Jane', 'Doe', '  '), $john), 'a blank company is none');
-	pg_assert_true(erp_order_names_other($order('Jane', 'Smith'), $john), 'of one family');
-	pg_assert_same(false, erp_order_names_other($order('Jane', 'Doe', 'Doe Ltd'), $john), 'billed to a company');
-	pg_assert_same(false, erp_order_names_other($order('John', 'Smith'), $john));
-	pg_assert_same(false, erp_order_names_other($order(' JOHN ', "smith  "), $john), 'case and spaces');
-	pg_assert_same(false, erp_order_names_other($order('', ''), $john), 'an order that names nobody');
-	pg_assert_same(false, erp_order_names_other($order('Jane', 'Doe'), array('first_name' => ' ', 'last_name' => null)), 'a card that names nobody');
-	pg_assert_same(false, erp_order_names_other(array(), array()));
+	pg_assert_true(pg_order_tax_names_other($order('Jane', 'Doe'), $john));
+	pg_assert_true(pg_order_tax_names_other($order('Jane', 'Doe', '  '), $john), 'a blank company is none');
+	pg_assert_true(pg_order_tax_names_other($order('Jane', 'Smith'), $john), 'of one family');
+	pg_assert_same(false, pg_order_tax_names_other($order('Jane', 'Doe', 'Doe Ltd'), $john), 'billed to a company');
+	pg_assert_same(false, pg_order_tax_names_other($order('John', 'Smith'), $john));
+	pg_assert_same(false, pg_order_tax_names_other($order(' JOHN ', "smith  "), $john), 'case and spaces');
+	pg_assert_same(false, pg_order_tax_names_other($order('', ''), $john), 'an order that names nobody');
+	pg_assert_same(false, pg_order_tax_names_other($order('Jane', 'Doe'), array('first_name' => ' ', 'last_name' => null)), 'a card that names nobody');
+	pg_assert_same(false, pg_order_tax_names_other(array(), array()));
 }
 
 // Such an order waits, whichever moment the store chose, also where the
@@ -411,6 +411,60 @@ function test_erp_auto_invoice_other_person_holds()
 	pg_assert_same('other_person', erp_auto_invoice_decision('order_paid', 'order_paid', $paid, '', $only, '1234567890', false, true));
 	pg_assert_same('', erp_auto_invoice_decision('order_paid', 'order_paid', $paid, '', array(), '', false, false));
 	pg_assert_same('tax_number_differs', erp_auto_invoice_decision('order_paid', 'order_paid', $paid, '', array(), '', true, true), 'the number first');
+}
+
+// Such an order goes by no tax number. Where only buyers with a number are
+// invoiced it is still held and told, never left out without a word.
+function test_erp_auto_invoice_other_person_without_a_number_is_told()
+{
+	if (!function_exists('PgAutoInvoiceOther\\erp_auto_invoice_for_order')) {
+		$code = '';
+
+		foreach (array('erp_auto_invoice_for_order', 'erp_auto_invoice_buyer_tax_number', 'erp_order_tax_number_difference', 'erp_order_other_person', 'erp_sale_tax_number',
+			'pg_order_tax', 'pg_order_tax_own', 'pg_order_tax_row', 'pg_order_tax_card') as $function) {
+			$code .= pg_test_function_source($function) . "\n";
+		}
+
+		eval('namespace PgAutoInvoiceOther;
+			const ERP_AUTO_INVOICE_ON = "order_paid";
+			function defined($name) { return true; }
+			function pg_contact_since_of($table, $id, $contact_id) { return $contact_id; }
+			function pg_contact_since_holds($contact_id, $at) { return true; }
+			function pg_contact_account_of_order($order) { return array("id" => 0, "state" => "none"); }
+			function erp_order_invoice_account_id($order) { return $GLOBALS["auto_invoice_other"]["account"]; }
+			function erp_order_flow_invoice_row($order) { return null; }
+			function erp_auto_invoice_filters() { return array("tax_number_only" => true); }
+			function erp_order_flow_state($order_id) { return array("steps" => array()); }
+			function erp_auto_invoice_refuse($answer, $order) { return array("told" => true) + $answer; }
+			function db_item($sql) { preg_match("/FROM (\\w+)/", $sql, $at); return $GLOBALS["auto_invoice_other"][$at[1]]; }
+			function db_value($sql) { return db_item($sql)["tax_number"]; }
+			' . $code);
+	}
+
+	$order = erp_auto_invoice_test_order(array('id' => '5', 'contact_id' => '7', 'order_date' => '100', 'tax_number' => '', 'tax_office' => '', 'billing_first_name' => 'Jane',
+		'billing_last_name' => 'Doe', 'billing_company' => '', 'billing_country' => 'DE'));
+	$rows = array(
+		'orders' => $order,
+		'contacts' => array('first_name' => 'John', 'last_name' => 'Smith', 'business_country' => 'DE', 'tax_number' => '1234567890', 'tax_office' => ''),
+		'erp_accounts' => array('id' => '9', 'title' => 'ACME', 'contact_id' => '7', 'tax_number' => '1234567890'),
+	);
+
+	try {
+		foreach (array(0, 9) as $account) {
+			$GLOBALS['auto_invoice_other'] = array('account' => $account) + $rows;
+			pg_assert_same('', \PgAutoInvoiceOther\erp_sale_tax_number(7, $order), 'the order goes by none');
+			$answer = \PgAutoInvoiceOther\erp_auto_invoice_for_order(5, 'order_paid');
+			pg_assert_same(array('other_person', true), array($answer['skipped'], !empty($answer['told'])), 'account ' . $account);
+		}
+
+		// A buyer without a number in the customer's own name is filtered, as before.
+		$GLOBALS['auto_invoice_other'] = array('account' => 0, 'orders' => array('billing_first_name' => 'John', 'billing_last_name' => 'Smith') + $order,
+			'contacts' => array('tax_number' => '') + $rows['contacts']) + $rows;
+		$answer = \PgAutoInvoiceOther\erp_auto_invoice_for_order(5, 'order_paid');
+		pg_assert_same(array('no_tax_number', false), array($answer['skipped'], !empty($answer['told'])));
+	} finally {
+		unset($GLOBALS['auto_invoice_other']);
+	}
 }
 
 // Every other reason is said first.

@@ -26,7 +26,8 @@ function test_billing_information_widget_start_values()
 	pg_assert_same('Izmir', $v['billing_city'], 'else the contact');
 	pg_assert_same('web', $v['referral_source'], 'the referral source falls back to the lead source');
 	pg_assert_same('', $v['custom_field_1'], 'custom fields come only from the order');
-	pg_assert_same('123', $v['tax_number'], 'tax number from the contact');
+	pg_assert_same('', $v['tax_number'], 'no tax number from the contact of another person');
+	pg_assert_same('123', pg_bi_start_values(array('billing_first_name' => 'GRACE') + $order, $contact, false)['tax_number'], 'tax number from the contact');
 	pg_assert_same('1', $v['opt_in'], 'opt-in from the order');
 	pg_assert_same('', $v['tax_exempt'], 'not exempt');
 	pg_assert_same('1', $v['update_contact'], 'update my contact starts on');

@@ -2230,6 +2230,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         'document_mail_ids' => array(),
         'erp_audit_ids'    => array(),
         'booking_ids'      => array(),
+        'merged_booking_ids' => array(),
         'other_booking_ids' => array(),
         'booking_sms_ids'  => array(),
         'mail_ids'         => array(),
@@ -2369,12 +2370,17 @@ function pg_privacy_erase_scope(array $found, $listed = false)
     // number they went to, as well as by the contact.
     $scope['feedback_hashes'] = pg_feedback_person_hashes(array_merge($scope['emails'], $scope['phones']));
 
-    // Bookings made by phone for somebody without an e-mail address, and the
-    // text messages about any of the person's bookings.
+    // Bookings made by phone for somebody without an e-mail address, those
+    // with an address that went in a merge, and the text messages about any
+    // of the person's bookings.
     if (pg_booking_ready()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
 
-        $scope['booking_ids'] = pg_booking_ids_by_phone(array_values($found['contacts']));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_booking_addresses.php');
+
+        $merged = pg_contact_booking_of_found($found, $meant);
+        $scope['merged_booking_ids'] = $merged['all'];
+        $scope['booking_ids'] = _pg_privacy_export_ids(array_merge(pg_booking_ids_by_phone(array_values($found['contacts'])), $merged['own']));
         $scope['other_booking_ids'] = pg_booking_ids_of_others($scope['user_ids'], array_values($found['contacts']), $scope['emails'], pg_privacy_people_other_names($found));
         $where = pg_privacy_erase_where(array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'), $scope, 'bookings');
         $scope['booking_sms_ids'] = ($where !== '') ? pg_booking_sms_ids(_pg_privacy_export_ids(db_values("SELECT id FROM bookings WHERE " . $where))) : array();

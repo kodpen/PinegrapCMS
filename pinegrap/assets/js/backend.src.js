@@ -14962,6 +14962,18 @@ var pgSettingsFill = (function () {
 
 
     /**
+     * A chips box shows the value its hidden input was put back to, or the
+     * chip a fill made stands there and is never stored.
+     */
+    function redraw(control) {
+
+        if (control.pgChipsBox && window.pgFields) {
+            window.pgFields.refresh(control);
+        }
+    }
+
+
+    /**
      * The name the operator reads beside a control, for the notice that names
      * what was put back.
      */
@@ -14997,6 +15009,7 @@ var pgSettingsFill = (function () {
         owns: owns,
         latch: latch,
         unlatch: unlatch,
+        redraw: redraw,
         label: label,
         named: named
     };
@@ -16420,6 +16433,7 @@ var pgSettingsModal = (function () {
             entry[0].checked = (entry[1] === '1');
         } else {
             entry[0].value = entry[1];
+            pgSettingsFill.redraw(entry[0]);
         }
     }
 
@@ -19340,6 +19354,7 @@ window.pgSettingsRestore = function (form, data) {
             entry[0].checked = (entry[1] === '1');
         } else {
             entry[0].value = entry[1];
+            pgSettingsFill.redraw(entry[0]);
         }
     }
 

@@ -352,6 +352,8 @@ function pg_order_paid_access_line_open(array $line, array $buyer)
  */
 function pg_order_paid_access_lines($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
+
     $ended = "((order_items.recurring_profile_id <> '')
                 AND (order_items.recurring_profile_enabled = '0')
                 AND (products.recurring_profile_disabled_perform_actions = '1')

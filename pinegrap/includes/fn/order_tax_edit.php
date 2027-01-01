@@ -287,12 +287,12 @@ function pg_order_tax_edit_url($order_id)
  * closed.
  *
  * @param array $order orders row
- * @param array $card  tax_number, tax_office of the contact card
+ * @param array $card  tax_number, tax_office, first_name, last_name of the contact card
  * @return string HTML
  */
 function pg_order_tax_view_rows(array $order, array $card)
 {
-    $tax = pg_order_tax_pair($order, $card);
+    $tax = pg_order_tax_of($order, $card);
     $note = '';
     $link = '';
 
@@ -308,6 +308,8 @@ function pg_order_tax_view_rows(array $order, array $card)
 
         if (($tax['tax_number'] !== '') && (trim((string) ($order['tax_number'] ?? '')) === '')) {
             $note = trim(lang('From the contact card.') . ' ' . $note);
+        } elseif (($tax['tax_number'] === '') && (trim((string) ($card['tax_number'] ?? '')) !== '')) {
+            $note = lang('The order names another person than the contact card, so it does not take the card\'s tax number.');
         }
     }
 

@@ -401,12 +401,19 @@ function pg_privacy_people_with_numbers(array $found, array $input, array $said 
     }
 
     $kept = null;
+    // A record of a number tied to somebody else who still exists says that
+    // the number is or was theirs, whatever number they have now.
+    $signs = array_column(pg_privacy_tied_signs(array_map(function ($row) {
+        return array('value' => $row['number']) + $row;
+    }, array_filter($rows, function ($row) use ($mine, $live) {
+        return pg_privacy_row_is_tied($row, $mine, $live);
+    })), $mine['called']), 'value');
 
-    $sorted = pg_privacy_numbers_sort($rows, $mine, $live, function (array $asked, array $by_record) use ($found, $names, &$kept) {
+    $sorted = pg_privacy_numbers_sort($rows, $mine, $live, function (array $asked, array $by_record) use ($found, $names, $signs, &$kept) {
         $of = pg_privacy_numbers_shared($asked, $by_record, $found, $names);
         $kept = $of['kept'];
 
-        return $of['shared'];
+        return array_merge($of['shared'], array_intersect($signs, $asked));
     });
 
     $found['talks'] = pg_privacy_talks_found($rows, $mine, $live, $sorted, !empty($input['number_only']));

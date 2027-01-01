@@ -280,6 +280,7 @@
     "Has a price (1 or empty)": "Fiyatı var (1 veya boş)",
     "Has a product form, which is not filled in here.": "Ürün formu var; form burada doldurulmaz.",
     "Has a question": "Sorusu var",
+    "Has a record of this address": "Bu adresle bir kaydı var",
     "Has a return label to download (1 or empty)": "İndirilecek iade etiketi var (1 veya boş)",
     "Has a shipping cost (1 or empty)": "Kargo ücreti var (1 veya boş)",
     "Has access": "Erişimi var",

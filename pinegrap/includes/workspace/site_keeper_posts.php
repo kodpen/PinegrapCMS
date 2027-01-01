@@ -218,6 +218,25 @@ function ws_keeper_mark_save($viewer, $on)
 }
 
 /**
+ * The longest text, which is the one that carries the mark. Pure.
+ *
+ * @param array $texts name => text
+ * @return string|int|null its name, null where there is no text
+ */
+function ws_keeper_mark_place($texts)
+{
+    $body = null;
+
+    foreach ($texts as $name => $text) {
+        if (is_string($text) && (($body === null) || (strlen($text) > strlen($texts[$body])))) {
+            $body = $name;
+        }
+    }
+
+    return $body;
+}
+
+/**
  * A new article's texts with the mark at the end of its longest one, which is
  * the article itself: a paragraph of its own in HTML, a line in plain text.
  * Texts with no article among them are given back as they are. Pure.
@@ -228,13 +247,7 @@ function ws_keeper_mark_save($viewer, $on)
  */
 function ws_keeper_marked_texts($texts, $mark)
 {
-    $body = null;
-
-    foreach ($texts as $name => $text) {
-        if (is_string($text) && (($body === null) || (strlen($text) > strlen($texts[$body])))) {
-            $body = $name;
-        }
-    }
+    $body = ws_keeper_mark_place($texts);
 
     if (($body === null) || (mb_strlen(trim(strip_tags($texts[$body]))) < WS_KEEPER_MARK_CHARS)) {
         return $texts;
@@ -247,6 +260,93 @@ function ws_keeper_marked_texts($texts, $mark)
     }
 
     return $texts;
+}
+
+/**
+ * The texts as they were before ws_keeper_marked_texts(): without the mark
+ * where putting it on again gives these very texts, else as they are. So the
+ * same sentence at another place, or with a letter more, stays. Pure.
+ *
+ * @param array    $texts name => text
+ * @param callable $mark  as for ws_keeper_marked_texts()
+ * @return array
+ */
+function ws_keeper_unmarked_texts($texts, $mark)
+{
+    $body = ws_keeper_mark_place($texts);
+
+    foreach (($body === null) ? array() : array("\n<p><em>", "\n\n") as $start) {
+        $at = strrpos($texts[$body], $start);
+
+        if ($at) {
+            $without = $texts;
+            $without[$body] = substr($texts[$body], 0, $at);
+
+            if (ws_keeper_marked_texts($without, $mark) === $texts) {
+                return $without;
+            }
+        }
+    }
+
+    return $texts;
+}
+
+/**
+ * The changes as the second check reads them, without the mark: the site put
+ * it there, so no source holds it and the writer does not answer for it. Of a
+ * change to an article that is there, only where the text it changes carried
+ * the mark before: one the change brings or takes away is shown. Pure but for
+ * the mark's language.
+ *
+ * @param array[]  $changes id => ws_keeper_second_change(), an article beside it
+ * @param array[]  $rows    ws_ai_changes rows
+ * @param callable $mark    as for ws_keeper_marked_texts()
+ * @return array[] the changes
+ */
+function ws_keeper_unmarked_changes($changes, $rows, $mark = 'ws_keeper_mark_said')
+{
+    $names = array('record_new' => 'answers', 'page_new' => 'words', 'form' => 'answers', 'page_text' => 'words');
+
+    foreach ($rows as $row) {
+        $id = (int) $row['id'];
+        $name = $names[(string) $row['record_type']] ?? '';
+
+        if (is_array($changes[$id]['article'] ?? null)) {
+            $changes[$id]['article'] = ws_keeper_unmarked_texts($changes[$id]['article'], $mark);
+        }
+
+        if (($name === '') || !is_array($changes[$id]['fields'][$name]['after'] ?? null)) {
+            continue;
+        }
+
+        $field = $changes[$id]['fields'][$name];
+
+        if ((string) $row['action'] === 'create') {
+            $field['after'] = ws_keeper_unmarked_texts($field['after'], $mark);
+        } else {
+            $from = array_column((array) json_decode((string) $row['fields'], true), 'from', 'name')[$name] ?? null;
+            $from = is_array($from) ? $from : array();
+            $body = ws_keeper_mark_place($from);
+            $was = ws_keeper_unmarked_texts($from, $mark);
+
+            if (($was !== $from) && is_string($field['after'][$body] ?? null)) {
+                $text = array($body => $field['after'][$body]);
+                $is = ws_keeper_unmarked_texts($text, $mark);
+
+                if ($is !== $text) {
+                    $field['after'][$body] = $is[$body];
+
+                    if (isset($field['before'][$body]) && is_array($field['before'])) {
+                        $field['before'][$body] = $was[$body];
+                    }
+                }
+            }
+        }
+
+        $changes[$id]['fields'][$name] = $field;
+    }
+
+    return $changes;
 }
 
 /**
@@ -270,6 +370,22 @@ function ws_keeper_mark_language($language, $own, $served)
 }
 
 /**
+ * The mark for a text, in that text's language.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_keeper_mark_said($text)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
+    $language = pg_site_content_language(html_entity_decode(strip_tags(str_replace('<', ' <', $text)), ENT_QUOTES, 'UTF-8'));
+
+    return pg_tr_hold_language(ws_keeper_mark_language($language, pg_tr_source_language(), pg_tr_served_languages()), function () {
+        return lang('Written with the help of AI.');
+    });
+}
+
+/**
  * The fields of a change of the keeper's as they are stored: a new article
  * carries the mark. Every other change, and anybody else's, stays as it is.
  *
@@ -287,17 +403,9 @@ function ws_keeper_marked_fields($job_id, $row)
         return $fields;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
-
     foreach ($fields as $i => $field) {
         if ((($field['name'] ?? '') === $name) && is_array($field['to'] ?? null)) {
-            $fields[$i]['to'] = ws_keeper_marked_texts($field['to'], function ($text) {
-                $language = pg_site_content_language(html_entity_decode(strip_tags(str_replace('<', ' <', $text)), ENT_QUOTES, 'UTF-8'));
-
-                return pg_tr_hold_language(ws_keeper_mark_language($language, pg_tr_source_language(), pg_tr_served_languages()), function () {
-                    return lang('Written with the help of AI.');
-                });
-            });
+            $fields[$i]['to'] = ws_keeper_marked_texts($field['to'], 'ws_keeper_mark_said');
         }
     }
 

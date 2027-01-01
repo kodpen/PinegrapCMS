@@ -49,6 +49,7 @@ function pg_order_mail_address($id) { return "a@example.com"; }
 function pg_order_refund_amount_text($id) { return "Lines stay as they are."; }
 function pg_order_refund_cards_spent_texts($id) { return array(); }
 function pg_order_refund_told_failure($told) { return "The mail did not go: " . $told["error"]; }
+function pg_order_refund_short_text($done) { return ""; }
 function pg_booking_deposit_cancel_offer($id, $viewer, $now) { return $GLOBALS["booking"]; }
 function pg_booking_deposit_name($facts) { return "Massage"; }
 function pg_booking_deposit_cancel_line($offer, $now) { return ""; }

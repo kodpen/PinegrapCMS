@@ -588,6 +588,7 @@ function ws_keeper_link_keys($text)
  * @param array  $told figures, links, numbers (of the opened records),
  *                     names, own (record => its text's figures and links),
  *                     web (figures), sources (address => page | found),
+ *                     given, items, lists (ws_keeper_told_addresses()),
  *                     paths (addresses of the site in plain text)
  * @param string $text
  * @param bool   $whole
@@ -652,9 +653,11 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
             if (!$read) {
                 $told['sources'][WS_KEEPER_SOURCE_UNREAD] = 'found';
             }
+
+            $told = ws_keeper_told_addresses($told, (string) ($result['source'] ?? ''), (array) ($result['addresses'] ?? array()));
         }
 
-        return $told;
+        return ws_keeper_told_without($told, (array) ($result['refused'] ?? array()));
     }
 
     // What the run itself wrote is no reading.
@@ -698,6 +701,90 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
     }
 
     return $told;
+}
+
+/**
+ * Adds whose the addresses of a source read apart are. The site gives the
+ * address of each fact itself: where that is another than the one read, a
+ * list gave an entry its own, and the list is no source for it. Pure.
+ *
+ * @param array    $told
+ * @param string   $from  the address read
+ * @param string[] $given those of its facts, none for a source read whole
+ * @return array $told with given (key => address), items (keys of the entries' own), lists (keys of what named them)
+ */
+function ws_keeper_told_addresses($told, $from, $given)
+{
+    $from = ws_keeper_link_key($from);
+    $links = ws_keeper_links_in(implode("\n", array_filter($given, 'is_string')));
+
+    foreach ($links as $link) {
+        $key = ws_keeper_link_key($link);
+        $told['given'][$key] = $link;
+
+        if ($key !== $from) {
+            $told['items'][$key] = 1;
+        }
+    }
+
+    if ($links && !isset($told['given'][$from])) {
+        $told['lists'][$from] = 1;
+    }
+
+    return $told;
+}
+
+/**
+ * Takes the addresses the site left out after they were given from what an
+ * article may name. The figures read there stay. A source is still to be
+ * named where none is left: an entry no address opens stands for them. Pure.
+ *
+ * @param array    $told
+ * @param string[] $refused
+ * @return array $told
+ */
+function ws_keeper_told_without($told, $refused)
+{
+    foreach (array_filter($refused, 'is_string') as $link) {
+        $key = ws_keeper_link_key($link);
+
+        if (isset($told['sources'][$key])) {
+            $told['sources'][WS_KEEPER_SOURCE_UNREAD] = 'found';
+        }
+
+        unset($told['sources'][$key], $told['given'][$key], $told['items'][$key]);
+    }
+
+    return $told;
+}
+
+/**
+ * Is an address the one of a list whose entries, as far as the run read them,
+ * all have their own? Pure.
+ *
+ * @param string $key  ws_keeper_link_key()
+ * @param array  $told ws_keeper_told_by()
+ * @return bool
+ */
+function ws_keeper_source_lists($key, $told)
+{
+    return isset($told['lists'][$key]) && !isset($told['given'][$key]);
+}
+
+/**
+ * The addresses of the facts a run read, as the site has them: the entries'
+ * own first. One too long to be written whole is left out. Pure.
+ *
+ * @param array $told ws_keeper_told_by()
+ * @return string[]
+ */
+function ws_keeper_sources_own($told)
+{
+    $given = (array) ($told['given'] ?? array());
+
+    return array_slice(array_values(array_filter(array_intersect_key($given, (array) ($told['items'] ?? array())) + $given, function ($link) {
+        return mb_strlen((string) $link) <= 500;
+    })), 0, 50);
 }
 
 // ----------------------------------------------------------------------------
@@ -1173,7 +1260,7 @@ function ws_keeper_article_links_wrong($text, $own)
  * @param array    $told   what the run was told
  * @param string[] $opened kind:id
  * @param array    $change type, action, id, fields
- * @return array|null about (record | embed | link | number | amount | source | found), what
+ * @return array|null about (record | embed | link | number | amount | source | found), what; of a source the list named in its place
  */
 function ws_keeper_change_unread($job, $told, $opened, $change)
 {
@@ -1217,6 +1304,7 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
     }
 
     $sourced = (bool) array_intersect($listed, array_keys($told['sources']));
+    $article = in_array($type, array('page_new', 'page_text', 'record_new', 'form'), true);
 
     foreach (ws_keeper_links_in($text, $read) as $link) {
         $key = ws_keeper_link_key($link, $whole);
@@ -1224,6 +1312,10 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
         if (isset($told['sources'][$key])) {
             if (!in_array($key, $listed, true)) {
                 return array('about' => 'source', 'what' => '');
+            }
+
+            if ($article && !isset($own['links'][$key]) && ws_keeper_source_lists($key, $told)) {
+                return array('about' => 'source', 'what' => $link);
             }
         } elseif (!ws_keeper_link_stands($link, $told, $own['links'])) {
             return array('about' => 'link', 'what' => $link);
@@ -1247,7 +1339,6 @@ function ws_keeper_change_unread($job, $told, $opened, $change)
         return array('about' => 'number', 'what' => $number['text']);
     }
 
-    $article = in_array($type, array('page_new', 'page_text', 'record_new', 'form'), true);
     $wrong = $article ? ws_keeper_article_links_wrong($text, $own['links']) : null;
 
     if ($wrong) {
@@ -1336,6 +1427,7 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
 
         if ($unread) {
             ws_keeper_unread_log($job, $unread, $change['type']);
+            $addresses = implode(' , ', ws_keeper_sources_own((array) ($state['keeper_told'] ?? array())));
             $said = array(
                 'record' => 'the record <#' . $unread['what'] . '> was not opened. Open it with read_record first, or leave it out.',
                 'unlisted' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is no content a visitor finds on the site. Leave it out, or take one from read_site kind site_content or read_posts, where you have them.',
@@ -1344,7 +1436,9 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
                 'embed'  => 'the text holds ' . mb_substr($unread['what'], 0, 80) . ', which runs, asks a visitor for something or brings another page in. Write it without; put a picture in by its own field.',
                 'number' => 'the number ' . $unread['what'] . ' names a record you did not read. Leave it out, or open the record that has it.',
                 'amount' => 'the amount ' . $unread['what'] . ' stands in nothing you read. Leave it out, or read the record that has it.',
-                'source' => 'the text uses what you read on the web without its source. End it with "Sources" and the address you read.',
+                'source' => (($unread['what'] !== '') ? 'the address ' . mb_substr($unread['what'], 0, 200) . ' is the list the news stood in, and no source of news that has its own address. Take it out and name under "Sources" the address of each matter you wrote from.'
+                    : 'the text uses what you read on the web without its source. End it with "Sources" and the address you read.')
+                    . (($addresses !== '') ? ' The addresses of what you read: ' . $addresses : ''),
                 'found'  => 'the address ' . mb_substr($unread['what'], 0, 200) . ' was found by a search and not opened. Write beside it, on its line: ' . ws_keeper_found_words() . '.',
             );
 

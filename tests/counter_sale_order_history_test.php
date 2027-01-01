@@ -74,6 +74,7 @@ function db_items($sql) { return csoh_rows($sql); }
 function db_item($sql) { $rows = csoh_rows($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 function pg_schema_has($table, $column = '') { return true; }
+function pg_audit_ready() { return false; }
 function csoh_ids($user_id) {
 	return array_map('intval', array_column(csoh_rows("SELECT id FROM orders WHERE " . pg_order_rights_orders_sql($user_id) . " ORDER BY id"), 'id'));
 }

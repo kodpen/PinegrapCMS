@@ -263,6 +263,12 @@ function ws_order_refund_told($done, $followed, $order_id)
     $more = array();
     $told = array(lang(array('string' => '{var:1} was sent back through {var:2}.', 'vars' => array(pg_order_money($done['order'], (int) $done['cents']), pg_payment_provider_label((string) $done['driver'])))));
 
+    $short = pg_order_refund_short_text($done);
+
+    if ($short !== '') {
+        $told[] = $short;
+    }
+
     if (is_array($followed['told'])) {
         $told[] = $followed['told']['mailed'] ? lang('The buyer was told by e-mail.') : pg_order_refund_told_failure($followed['told']);
     }

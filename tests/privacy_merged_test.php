@@ -68,6 +68,36 @@ function test_privacy_merged_one_name_is_one_person()
 	pg_assert_same(array(true, true, true, false), array($got['same']['said'], $got['chain_same']['said'], $got['deleted_same']['said'], $got['same_kept']['said']), 'the screen says it where a merge led there');
 }
 
+// The address the merged contact had is the person's too: what carries only it
+// is found from the kept contact as well as from that address.
+function test_privacy_merged_old_address_of_the_same_person()
+{
+	if (($got = _privacy_merged_run()) === null) {
+		return;
+	}
+
+	foreach (array('old_address', 'old_address_typed', 'old_address_twice') as $how) {
+		pg_assert_same(array(array(31, 32, 33), array(31, 32, 33), array(81)), array($got[$how]['orders'], $got[$how]['copied'], $got[$how]['waiting_tickets']), $how);
+		pg_assert_same(array(false, 0), array($got[$how]['asked'], $got[$how]['left']), $how . ': nothing is asked, nothing left');
+	}
+
+	pg_assert_same(array(2, 6), $got['old_address_twice']['contacts'], 'with a second contact of theirs that has the address');
+}
+
+// Somebody else who has one of the addresses is asked about, and what names
+// nobody waits for the tick.
+function test_privacy_merged_old_address_somebody_else_has()
+{
+	if (($got = _privacy_merged_run()) === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, array('ADA ak', 'Deniz Er'), array()), array($got['old_address_given']['asked'], $got['old_address_given']['names'], $got['old_address_given']['waiting_tickets']));
+	pg_assert_same(array(array(32, 33), array(), 1), array($got['old_address_given_ada']['orders'], $got['old_address_given_ada']['waiting_tickets'], $got['old_address_given_ada']['left']), 'by the name alone, the other order is counted');
+	pg_assert_same(array(array(32), array(), 2), array($got['old_address_shared']['orders'], $got['old_address_shared']['waiting_tickets'], $got['old_address_shared']['left']), 'also when it is the kept address that is shared');
+	pg_assert_same(array(array(), array()), array($got['old_address_deniz']['orders'], $got['old_address_deniz']['waiting_tickets']), 'never by the other person');
+}
+
 function test_privacy_merged_another_name_asks()
 {
 	if (($got = _privacy_merged_run()) === null) {
