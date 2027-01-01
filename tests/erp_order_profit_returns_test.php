@@ -147,6 +147,25 @@ function test_erp_order_profit_all_money_back_leaves_no_revenue()
 	pg_assert_true($back['amount'] < 6260, 'what a gift card paid was not given back');
 }
 
+// A return paid back less than its goods are worth, and the return invoice credits
+// that much as a part of a unit: it is one sum, whichever of the two is a cent more.
+function test_erp_order_profit_refund_of_a_part_of_a_unit_counts_once()
+{
+	foreach (array(825, 824, 826) as $paid) {
+		$order = erp_order_profit_returns_test_order(array('refunded_amount' => $paid));
+		$returns = erp_order_profit_returns_test_returns(array(701 => 0.15), array(array('amount' => $paid, 'lines' => array(701 => 1), 'lump' => true)));
+		$back = erp_order_profit_given_back($order, $returns);
+
+		pg_assert_same(750 + (($paid > 825) ? 1 : 0), (int) $back['amount'], $paid . ' paid, 825 credited');
+	}
+
+	// More was paid than credited: the rest counts beside it.
+	$order = erp_order_profit_returns_test_order(array('refunded_amount' => 2750));
+	$returns = erp_order_profit_returns_test_returns(array(701 => 0.15), array(array('amount' => 2750, 'lines' => array(701 => 1), 'lump' => true)));
+	$back = erp_order_profit_given_back($order, $returns);
+	pg_assert_same(array(2500, 'both', true), array((int) $back['amount'], $back['used'], $back['once']));
+}
+
 function test_erp_order_profit_refund_by_lines_is_tied_to_the_return()
 {
 	$order = erp_order_profit_returns_test_order(array('refunded_amount' => 11000));

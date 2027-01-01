@@ -307,6 +307,32 @@ function test_erp_refund_cover_goods_back_on_account_wait_for_their_return_invoi
 	pg_assert_contains('erp_order_flow_credit_open($order_id, $returned)', pg_test_function_source('erp_order_flow_reverse_steps'));
 }
 
+// Nine wet bags of a pallet, credited on the account as a part of it: staff typed what the
+// customer is given, so nothing of that pallet waits. A second one that came back does.
+function test_erp_refund_cover_a_part_of_a_unit_credited_on_account_settles_it()
+{
+	$invoice = array('id' => 90, 'grand_total' => 15925);
+	$scene = function ($back, $credited, $refunded = 0) {
+		$given = erp_refund_cover_test_scene(array(1 => array(662, 10, 0), 2 => array(100, 5, 0)), array(array(1 => $credited)), array(array(101 => $back)), 0, 1,
+			array('unpaid' => array(array('id' => 1, 'status' => 'refunded', 'refund_method' => 'manual', 'refund_amount' => 0, 'refunded_at' => 1766966400))));
+		$GLOBALS['cover']['order'] = array('refunded_amount' => $refunded, 'erp_on_account' => 1) + $GLOBALS['cover']['order'];
+
+		return $given;
+	};
+
+	$given = $scene(1, 0.1364);
+	pg_assert_same(false, \PgRefundCover\erp_order_credit_open(7, $given), 'the card does not ask for the rest of the pallet');
+	pg_assert_same(array(), \PgRefundCover\erp_return_order_preset($invoice, 7), 'nor does the form offer it');
+
+	$given = $scene(2, 0.5);
+	pg_assert_same(true, \PgRefundCover\erp_order_credit_open(7, $given));
+	pg_assert_same(array(1 => 1.0), \PgRefundCover\erp_return_order_preset($invoice, 7), 'the second one alone');
+
+	// Money given back says by itself how much of the piece is meant.
+	$scene(1, 0.5, 662);
+	pg_assert_same(array(1 => 0.5), \PgRefundCover\erp_return_order_preset($invoice, 7));
+}
+
 // Units of a counter sale nobody paid, taken off it by a refund of 0.
 function test_erp_refund_cover_units_taken_off_an_unpaid_sale_wait_for_their_return_invoice()
 {

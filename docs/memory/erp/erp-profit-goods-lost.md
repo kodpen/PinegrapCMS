@@ -16,6 +16,7 @@ description: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php):
 - When its order was sent again at no price: `erp-profit-goods-sent-again.md`.
 - While the cost of goods still holds it: the sale is in the report (its invoice stands, or "Count orders without an invoice" is on) and no return invoice took the unit back. Counted as well, its cost came off the profit twice.
 - `erp_profit_goods_lost_held()`: units taken back by return invoices cover the oldest return first, a set by its parts. Returns received before the period are read too, for the orders something was taken back of: without them February's report gave January's unit to February's return. The row's part names both figures; the API gives `returns_in_cogs`.
+- A part of a unit (0.1364 of a pallet) is lost as that part, the rest stays in the cost of goods (`erp_profit_goods_lost_units()`, #24240). Before, whole units: not lost, or twice.
 
 - An order without an invoice holds no cost of a unit refunded before it was sent (`erp-profit-report-rows.md`), so such a unit that a return says is lost counts here: `erp_profit_goods_lost_unsent()`. The units that left are the first a return brings back. One refunded on the order screen without a return is no loss.
 
@@ -29,7 +30,7 @@ description: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php):
 - By product and By account leave it out: they say what was earned on what was sold, so their gross adds up to the report's plus the goods lost. An order's own profit does not change.
 
 ## How fast is it?
-- A year with 202,000 stock moves, 5,000 returns and 52 counts of 300 products: 0.33 s without the row, 0.9 s with it; a month 0.06 s and 0.2 s. No index was needed.
+- A year with 202,000 stock moves, 5,000 returns and 52 counts of 300 products: 0.33 s without the row, 0.9 s with it; a month 0.06 s and 0.2 s.
 
 Tests: `tests/erp_profit_goods_lost_test.php`.
 
