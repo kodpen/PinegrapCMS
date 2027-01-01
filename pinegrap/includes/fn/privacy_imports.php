@@ -374,6 +374,8 @@ function pg_privacy_import_files_kept()
  */
 function _pg_privacy_erase_apply_import_items($where, array $fields, array $scope, $name)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
+
     foreach (array_chunk($scope['import_item_ids'], 200) as $ids) {
         db("DELETE FROM import_items WHERE kind = 'user' AND " . _pg_privacy_export_in('id', $ids) . "
             AND import_id IN (SELECT id FROM imports WHERE finished_at > 0 AND finished_at < " . (time() - (PG_IMPORT_UNDO_DAYS * 86400)) . ")");
