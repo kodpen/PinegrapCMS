@@ -3818,6 +3818,7 @@
     "{var:1} · field #{var:2}": "{var:1} · alan #{var:2}",
     "{var:1} · jumps back": "{var:1} · geri atlıyor",
     "{var:1} · last row": "{var:1} · son satır",
+    "{var:1} · ready": "{var:1} · hazır",
     "{var:1} · row id {var:2}": "{var:1} · satır kimliği {var:2}",
     "{var:1} · row {var:2}": "{var:1} · satır {var:2}",
     "{var:1} · sketch page, not built yet": "{var:1} · taslak sayfa, henüz kurulmadı",

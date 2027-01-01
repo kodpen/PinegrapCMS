@@ -1631,6 +1631,7 @@
     "Model": "Modelo",
     "Model Card": "Tarjeta de modelo",
     "Model Header": "Cabecera del modelo",
+    "Model assistant": "Asistente de modelo",
     "Model code": "Código de modelo",
     "Model year": "Año del modelo",
     "Model {var}": "Modelo {var}",

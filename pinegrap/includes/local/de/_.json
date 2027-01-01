@@ -3810,6 +3810,7 @@
     "{var:1} · field #{var:2}": "{var:1} · Feld #{var:2}",
     "{var:1} · jumps back": "{var:1} · springt zurück",
     "{var:1} · last row": "{var:1} · letzte Zeile",
+    "{var:1} · ready": "{var:1} · bereit",
     "{var:1} · row id {var:2}": "{var:1} · Zeilen-ID {var:2}",
     "{var:1} · row {var:2}": "{var:1} · Zeile {var:2}",
     "{var:1} · sketch page, not built yet": "{var:1} · Skizzenseite, noch nicht gebaut",

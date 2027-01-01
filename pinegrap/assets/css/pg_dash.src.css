@@ -6031,103 +6031,140 @@
     color: var(--pgd-good);
   }
 
-  /* Not connected: a 44 px indigo icon, the offer, its two buttons and a
-     note. */
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off {
-    display: flex;
-    align-items: flex-start;
-    gap: .875rem;
-  }
-
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off-icon,
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-icon {
+  /* The header chip carries the face of the assistant it names. */
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-card-chip {
     display: inline-flex;
-    flex: 0 0 2.75rem;
     align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: .875rem;
-    background: rgba(99, 102, 241, .14);
-    color: #4f46e5;
-    font-size: 1.25rem;
-  }
-
-  html[data-bs-theme="dark"] :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off-icon,
-  html[data-bs-theme="dark"] :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-icon {
-    background: rgba(99, 102, 241, .16);
-    color: #a5b4fc;
-  }
-
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off-main {
+    gap: .375rem;
     min-width: 0;
   }
 
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off-title,
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-title {
-    margin: 0 0 .25rem;
-    font-size: .9375rem;
-    font-weight: 700;
-    color: var(--pgd-strong);
+  /* A long name is cut in the chip: the card's menu stays on the head's line. */
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-card-head {
+    flex-wrap: nowrap;
   }
 
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-off-text {
-    margin: 0 0 .75rem;
-    font-size: .8125rem;
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-card-title {
+    flex-shrink: 0;
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-card-chip > img {
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+  }
+
+  /* No assistant works on the site: a lead and four tiles of one weight. */
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-lead {
+    margin: 0;
     color: var(--pgd-soft);
   }
 
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-    margin-bottom: .625rem;
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-lead > strong {
+    display: block;
+    margin-bottom: .125rem;
+    font-size: 1rem;
+    color: var(--pgd-strong);
   }
 
-  /* Claude not connected while the card holds something else: one row, a
-     32 px plug tile, the state and what is missing, and a quiet small
-     Connect Claude at the right that drops under the text on a phone. */
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice {
+  /* Faces side by side, each over the one before it. */
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-faces {
+    display: inline-flex;
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-faces > img {
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-left: -.375rem;
+    padding: 2px;
+    border-radius: .5rem;
+    background: var(--pgd-card);
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-faces > img:first-child {
+    margin-left: 0;
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .625rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .25rem .75rem;
+    align-content: start;
+    padding: .875rem;
+    border: 1px solid var(--pgd-tile-line);
+    border-radius: .875rem;
+    background: var(--pgd-tile);
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-option > img,
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-option > .pg-dash-ai-faces {
+    grid-row: 1;
+    align-self: center;
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-option > img {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-option-name {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: .5rem .75rem;
-    padding: .625rem .75rem;
-    border: 1px solid var(--pgd-line);
-    border-radius: .75rem;
-    background: var(--pgd-fill);
+    gap: .375rem .5rem;
+    font-weight: 600;
+    color: var(--pgd-strong);
   }
 
-  /* The plug tile of the not connected card, small. */
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-icon {
-    flex-basis: 2rem;
-    width: 2rem;
-    height: 2rem;
-    border-radius: .625rem;
-    font-size: .9375rem;
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-option-text {
+    grid-column: 1 / -1;
+    margin: .25rem 0 .375rem;
+    font-size: .8125rem;
+    color: var(--pgd-muted);
   }
 
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-main {
-    flex: 1 1 14rem;
-    min-width: 0;
+  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-option > .pg-dash-btn-sm {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-title {
-    display: block;
-    margin: 0;
+  /* A link drawn as the small button keeps the button's colour and no line. */
+  .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-option > .pg-dash-btn-sm {
+    color: var(--pgd-fg);
+    text-decoration: none;
   }
 
-  :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice-text,
+  /* Narrow: the tiles stand in one column. */
+  @container pgdash (max-width: 37.99rem) {
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-options {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 639.98px) {
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-options {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* The chip drops its face, so the name and the card's menu stay on the head's line. */
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-card-chip > img {
+      display: none;
+    }
+  }
+
   :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-quiet-ask {
     margin: .125rem 0 0;
     font-size: .8125rem;
     color: var(--pgd-soft);
-  }
-
-  .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice > .pg-dash-btn-sm {
-    flex: 0 0 auto;
-    margin-left: auto;
-    text-decoration: none;
   }
 
   /* No application agent active: a grey block at the foot, its title, two
@@ -6418,7 +6455,7 @@
   @media (forced-colors: active) {
     :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-chip,
     :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-bubble,
-    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-notice { border-color: CanvasText; }
+    :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-option { border-color: CanvasText; }
     :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-agents { border: 1px solid CanvasText; }
     .pg-dash :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-send { border: 1px solid ButtonText; background: ButtonFace; color: ButtonText; box-shadow: none; }
   }

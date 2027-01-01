@@ -107,6 +107,7 @@
     "Waiting for the order": "Siparişi bekliyor",
     "Waiting for this task": "Bu görevi bekleyenler",
     "Waiting for you": "Sizi bekliyor",
+    "Waiting for you · {var:1}": "Sizi bekleyenler · {var:1}",
     "Waiting for you: {var:1}.": "Sizi bekleyenler: {var:1}.",
     "Waiting for your answer": "Yanıtınız bekleniyor",
     "Waiting for your approval": "Onayınızı bekliyor",
