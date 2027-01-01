@@ -305,7 +305,7 @@ function pg_local_order_customer_rows_told(array $rows)
     foreach ($rows as $key => $row) {
         if ($same[$row['label'] . "\n" . $row['sub']] > 1) {
             $told = ((string) $row['member'] !== '') ? lang('Member ID') . ': ' . $row['member'] : '#' . (int) $row['contact_id'];
-            $rows[$key]['sub'] = trim($row['sub'] . ' · ' . $told, ' ·');
+            $rows[$key]['sub'] = pg_trim_letters($row['sub'] . ' · ' . $told, ' ·');
         }
 
         unset($rows[$key]['member']);

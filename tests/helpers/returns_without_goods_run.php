@@ -131,7 +131,8 @@ function pg_return_refund_plan($return)
 
 	return ($second ? array('second' => true, 'paid_back' => db::$paid_back, 'given' => $given, 'rest' => max(0, (int) db::$worth - $given), 'remaining' => $left, 'credit_remaining' => $left, 'service_left' => $left) : array()) + array('order' => array('id' => 5, 'order_number' => '1042', 'status' => db_value("SELECT status FROM orders WHERE id = 5"), 'payment_method' => 'Card', 'charged_currency' => ''),
 		'refunded' => 0, 'remaining' => 5000, 'payment_waiting' => false, 'gift_card_owed' => 0, 'credit_remaining' => 5000, 'driver' => 'bank', 'driver_label' => 'Bank', 'erp' => array(),
-		'given' => 0, 'exchanged' => 0, 'rest' => 5000, 'service_left' => 5000 - db::$paid_back, 'paid_by_hand' => db::$paid_back);
+		'given' => 0, 'exchanged' => 0, 'rest' => 5000, 'service_left' => 5000 - db::$paid_back, 'paid_by_hand' => db::$paid_back,
+		'credit_left' => 5000 - db::$paid_back, 'credit_by_hand' => db::$paid_back);
 }
 // So none settled its return, and the buyer is told of none.
 function pg_return_exchange_settled($return)
@@ -161,6 +162,7 @@ function pg_return_exchange_order($return)
 
 // The exchange order it paid was cancelled: every one there is.
 function pg_order_return_paid_freed($order_id, $refunded_at) { return (int) $order_id > 0; }
+function pg_order_erp_paid_back_text($amount, $money) { return $money . ' was paid back from the ERP.'; }
 function pg_return_money_text($cents, $order = null) { return number_format($cents / 100, 2); }
 function pg_payment_refund_locks_take($names, $wait) { return db::$refund_locks = true; }
 function pg_payment_refund_locks_release($names) { db::$refund_locks = false; }
@@ -415,7 +417,7 @@ $out['given']['freed'] = (int) db_value("SELECT refund_amount FROM order_returns
 db::$paid_back = 1500;
 db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-9', 'error' => '', 'raw' => array());
 
-foreach (array('driver 3501', 'driver 3500', 'manual 5000') as $said) {
+foreach (array('driver 3501', 'driver 3500', 'manual 5000', 'credit 3501', 'credit 3500') as $said) {
 	list($method, $sum) = explode(' ', $said);
 	shop(array('status' => 'received', 'received_at' => 350));
 	db::$followed = array();

@@ -41583,6 +41583,104 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .switch:has(input:checked)::before {
     background-color: HighlightText;
   }
+  /* A settings card's and the report drawer's switch has a white knob of its
+     own, drawn by a heavier rule. */
+  :root :is(.pg-set-card, #report_settings) .switch {
+    outline: 1px solid CanvasText;
+  }
+  :root :is(.pg-set-card, #report_settings) .switch::before {
+    background-color: CanvasText;
+  }
+  :root :is(.pg-set-card, #report_settings) .switch:has(input:checked) {
+    background-image: none;
+  }
+  :root :is(.pg-set-card, #report_settings) .switch:has(input:checked)::before {
+    background-color: HighlightText;
+  }
+  :root :is(.pg-set-card, #report_settings) .switch:has(input:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  /* The look's own switch and box have no border, or one that goes when
+     ticked; the knob is a fill. Their own rules stand further down, so these
+     are one class heavier. */
+  :root .pg-switch {
+    border: 1px solid CanvasText;
+  }
+  :root .pg-switch::after {
+    forced-color-adjust: none;
+    top: 1px;
+    left: 1px;
+    background: CanvasText;
+  }
+  :root .pg-switch:checked::after {
+    left: 17px;
+    background: HighlightText;
+  }
+  :root .pg-switch:checked,
+  :root .pg-checkbox:checked {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+  }
+  :root .pg-checkbox:checked::after {
+    border-color: HighlightText;
+  }
+  :root .pg-switch:focus-visible,
+  :root .pg-checkbox:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  /* A floating surface filled with a gradient alone is see-through: the
+     gradient goes and no colour stands under it. */
+  :root .drawer,
+  :root .dialog,
+  :root .pg-assistant,
+  :root .pg-settings-modal.pg-sm,
+  :root .pg-sm-side {
+    background-color: Canvas;
+  }
+
+  /* A button is told from a word by its edge. It is an outline, so nothing
+     grows; the keyboard's ring takes its place. */
+  .pg-button:not(.pg-button-ghost, :focus-visible),
+  .btn-solid:not(:focus-visible),
+  .pg-icon-button-fill:not(:focus-visible) {
+    outline: 1px solid currentcolor;
+    outline-offset: -1px;
+  }
+
+  /* Choice cards: every card has an edge, the mark is a ring, and only the
+     chosen card's ring is filled and ticked. */
+  .pg-start-choice .form-field-card {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .pg-start-choice .form-field-card:has(:checked) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .pg-start-choice .form-field-card:has(.radio:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: 4px;
+  }
+  :root .pg-start-mark {
+    border: 1px solid CanvasText;
+  }
+  .pg-start-mark > .bi {
+    visibility: hidden;
+  }
+  .pg-start-choice .form-field-card:has(:checked) .pg-start-mark {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .pg-start-choice .form-field-card:has(:checked) .pg-start-mark > .bi {
+    visibility: visible;
+  }
+
   /* The X is a mask over currentcolor. */
   .btn-close {
     forced-color-adjust: none;
@@ -41617,6 +41715,25 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     .pg-sale-method[aria-pressed="true"],
     .ws-rich-tools .pg-icon-button[aria-pressed="true"],
     .ws-format-tool.active,
+    .pg-seg-item.is-active,
+    .pg-seg-item[aria-pressed="true"],
+    .pg-seg-item[aria-selected="true"],
+    .pg-seg-item[aria-current="true"],
+    .pg-seg-item:has(> input:checked),
+    .pg-campaign-kind[value="design"]:checked ~ .pg-campaign-grid label[for="body_kind_design"],
+    .pg-campaign-kind[value="html"]:checked ~ .pg-campaign-grid label[for="body_kind_html"],
+    .pg-campaign-kind[value="text"]:checked ~ .pg-campaign-grid label[for="body_kind_text"],
+    .pg-button-quiet[aria-pressed="true"],
+    .pg-icon-button.is-active,
+    .pg-icon-button.active,
+    .pg-icon-button[aria-pressed="true"],
+    .ws-channel-link.active,
+    .ws-side-cell.active,
+    .pg-sm-link.is-active,
+    .ws-cal-today .ws-cal-num,
+    .ws-react.ws-react-mine,
+    .ws-board-head.ws-today,
+    .pg-title-section[aria-current="date"],
     .btn-check:checked + .pg-role-card,
     .ws-status-choice.btn-check:has(input:checked)
   ) {
@@ -41643,12 +41760,67 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     .pg-sale-method[aria-pressed="true"],
     .ws-rich-tools .pg-icon-button[aria-pressed="true"],
     .ws-format-tool.active,
+    .pg-seg-item.is-active,
+    .pg-seg-item[aria-pressed="true"],
+    .pg-seg-item[aria-selected="true"],
+    .pg-seg-item[aria-current="true"],
+    .pg-campaign-kind[value="design"]:checked ~ .pg-campaign-grid label[for="body_kind_design"],
+    .pg-campaign-kind[value="html"]:checked ~ .pg-campaign-grid label[for="body_kind_html"],
+    .pg-campaign-kind[value="text"]:checked ~ .pg-campaign-grid label[for="body_kind_text"],
+    .pg-button-quiet[aria-pressed="true"],
+    .pg-icon-button.is-active,
+    .pg-icon-button.active,
+    .pg-icon-button[aria-pressed="true"],
+    .ws-channel-link.active,
+    .ws-side-cell.active,
+    .pg-sm-link.is-active,
+    .ws-cal-today .ws-cal-num,
+    .ws-react.ws-react-mine,
+    .ws-board-head.ws-today,
+    .pg-title-section[aria-current="date"],
     .btn-check:checked + .pg-role-card
   ) *,
+  .pg-seg-item > input:checked ~ *,
   .ws-status-choice.btn-check > i {
     color: inherit;
     background-color: transparent;
     border-color: currentcolor;
+  }
+
+  /* A dot is a fill and nothing else: unread, unsaved, a state beside its
+     word. Each is drawn in the text's colour; one that names a part of a bar
+     by its colour keeps that colour. */
+  :root .pg-unread-dot:not([class*="bg-"]),
+  :root .pg-state-dot,
+  :root .pg-health-dot,
+  :root .pg-site-unsaved-dot,
+  :root .pg-menu-unread::after,
+  :root .pg-menu-live::before,
+  :root .ws-side-dot,
+  :root .ws-status-dot,
+  :root .ws-agent-dot,
+  :root .ws-tab-dot {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+  .pg-unread-dot[class*="bg-"] {
+    forced-color-adjust: none;
+  }
+  /* Who is online is told by a full mark, who is not by an empty one. */
+  .avatar-status.status-online {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background-color: CanvasText;
+  }
+
+  /* A sample of a colour is its fill: the one thing here that keeps the
+     author's own. */
+  .ws-swatch,
+  .ws-look-dot,
+  .ws-hl-swatch,
+  .office-swatch,
+  .office-colour-bar {
+    forced-color-adjust: none;
   }
 
   /* Progress bars: the track gets a frame, the bar a fill. */

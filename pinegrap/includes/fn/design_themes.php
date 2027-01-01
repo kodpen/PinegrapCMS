@@ -563,6 +563,29 @@ function pg_design_print_link($theme_links)
     return '<link rel="stylesheet" id="pg-site-print" media="print" href="' . h($url) . '">';
 }
 
+// What a visitor's page needs where the browser paints in the system's own
+// colours (a Windows contrast theme, forced-colors: active): fills go there,
+// and with them every tick, chosen tab and pressed button that Bootstrap 5
+// draws by a fill alone. Ticked boxes and radios become the browser's own,
+// the rest takes the system's highlight; a cross and the menu's lines are
+// pictures in one colour, so they are drawn as masks. Printed in
+// the page, as no one stylesheet reaches every kind of design; the browser
+// reads it nowhere else. :root lifts each rule over Bootstrap's.
+function pg_design_contrast_style()
+{
+    $on = ':root :is(.btn-check:checked + .btn, .btn.active, .btn[aria-pressed="true"], .nav-link.active,'
+        . ' .list-group-item.active, .dropdown-item.active, .page-item.active > .page-link, .page-link.active)';
+    return '<style id="pg-contrast">@media (forced-colors: active) {'
+        . ' :root .form-check-input:is([type="checkbox"], [type="radio"]) { appearance: auto; background-image: none; }'
+        . ' ' . $on . ' { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }'
+        . ' ' . $on . ' * { color: inherit; }'
+        . ' :root .progress { border: 1px solid CanvasText; }'
+        . ' :root .progress-bar { forced-color-adjust: none; color: HighlightText; background: Highlight; }'
+        . ' :root .btn-close { forced-color-adjust: none; background: ButtonText; mask: var(--bs-btn-close-bg) center / 1em no-repeat; filter: none; }'
+        . ' :root .navbar-toggler-icon { forced-color-adjust: none; background: ButtonText; mask: var(--bs-navbar-toggler-icon-bg) center / 100% no-repeat; filter: none; }'
+        . ' }</style>';
+}
+
 // The page's markup and its stylesheets, array($content, $stylesheet), with
 // the readable inks of a dark page (themes/dark_text.css) linked right after
 // Bootstrap, wherever the design's assets have put it. Only for a Bootstrap

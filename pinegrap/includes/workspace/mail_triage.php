@@ -156,9 +156,7 @@ function ws_mail_triage_flush()
         return;
     }
 
-    if ((PHP_SAPI !== 'cli') && function_exists('fastcgi_finish_request')) {
-        @fastcgi_finish_request();
-    }
+    pg_finish_request();
 
     if (function_exists('ignore_user_abort')) {
         pg_ignore_user_abort(true);

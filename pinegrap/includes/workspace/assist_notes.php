@@ -801,9 +801,7 @@ function ws_assist_notes_ask_later($job)
     $job_id = (int) $job['id'];
 
     register_shutdown_function(function () use ($job_id) {
-        if ((PHP_SAPI !== 'cli') && function_exists('fastcgi_finish_request')) {
-            @fastcgi_finish_request();
-        }
+        pg_finish_request();
 
         if (function_exists('ignore_user_abort')) {
             pg_ignore_user_abort(true);

@@ -366,19 +366,36 @@ function pg_sw_order_steps_with_refunds(array $events, array $refunds)
     return array_merge($events, $refunds);
 }
 
+// What each of these addresses still waits for: ship_to_id => waits_to (the day
+// its goods on pre-order can leave, by the day their products have now) and
+// waits_all (nothing of it can leave before). Only addresses that wait. The
+// days kept at the sale do not follow a pre-order that is put off.
+function pg_sw_order_addresses_wait(array $ship_to_ids)
+{
+    $ship_to_ids = array_filter(array_map('intval', $ship_to_ids));
+    $waits = array();
+    if (!$ship_to_ids || !pg_preorder_address_ready()) return $waits;
+    foreach ((array)db_values("SELECT DISTINCT ship_to_id FROM order_items WHERE ship_to_id IN (" . implode(',', $ship_to_ids) . ") AND preorder_date IS NOT NULL") as $ship_to_id) {
+        $wait = pg_preorder_address_wait((int)$ship_to_id, pg_preorder_today());
+        if ($wait['day'] !== '') $waits[(int)$ship_to_id] = array('waits_to' => $wait['day'], 'waits_all' => $wait['all']);
+    }
+    return $waits;
+}
+
 // A recipient's ship_tos row with the days that are true now. While something
 // is on its way or left to ship ($address, as pg_shipment_timeline_steps()
 // takes one) arrival_date stays, "Estimated delivery date"; after that no
 // estimate is left. delivery_date, stored as the checkout's estimate, becomes
 // the day the last parcel arrived, "Delivered date", or ''. An address with
 // goods on back order ($address['back_order']) has no estimate: arrival_date
-// is '', and ship_date too until something was sent. Pure.
+// is '', and ship_date too until something was sent. So is a day before the
+// one its goods can leave, or left (pg_shipment_estimate_too_early()). Pure.
 function pg_sw_order_recipient_days($ship_to, $address)
 {
     $progress = pg_shipment_address_progress($address);
     $back_order = !empty($address['back_order']);
-    if (isset($ship_to['arrival_date']) && (!$progress['waits'] || $back_order)) $ship_to['arrival_date'] = '';
-    if (isset($ship_to['ship_date']) && $back_order && !$progress['shipped']) $ship_to['ship_date'] = '';
+    if (isset($ship_to['arrival_date']) && (!$progress['waits'] || $back_order || pg_shipment_estimate_too_early($ship_to['arrival_date'], $address))) $ship_to['arrival_date'] = '';
+    if (isset($ship_to['ship_date']) && !$progress['shipped'] && ($back_order || (!empty($address['waits_all']) && pg_shipment_estimate_too_early($ship_to['ship_date'], $address)))) $ship_to['ship_date'] = '';
     if (isset($ship_to['delivery_date'])) {
         $ship_to['delivery_date'] = (!$progress['waits'] && $progress['last'] > 0) ? date('Y-m-d', $progress['last']) : '';
     }

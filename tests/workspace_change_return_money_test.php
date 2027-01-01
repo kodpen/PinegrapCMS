@@ -47,6 +47,9 @@ function test_workspace_change_return_money_credit_says_what_the_screen_says()
 	pg_assert_same(pg_credit_refund_rate_error(), workspace_change_return_money_test_credit(5000, array('rate' => false, 'credit' => null)));
 	pg_assert_contains('greater than 0', workspace_change_return_money_test_credit(0));
 	pg_assert_contains('exceeds the remaining', workspace_change_return_money_test_credit(9000, array('credit' => null)), 'money given back another way leaves nothing to give');
+	$by_hand = array('credit_left' => 2000, 'credit_by_hand' => 3000, 'gift_card_owed' => 0);
+	pg_assert_same('', workspace_change_return_money_test_credit(2000, array(), array(), $by_hand));
+	pg_assert_contains('At most', workspace_change_return_money_test_credit(2001, array(), array(), $by_hand), 'paid back by hand from the ERP card');
 	pg_assert_contains('own screen', workspace_change_return_money_test_credit(5000, array('elsewhere' => 'It pays another invoice.')));
 	pg_assert_contains('not the amount of this change', workspace_change_return_money_test_credit(5000, array('credit' => 5000), array('credit' => 5500)), 'the bonus changed');
 }

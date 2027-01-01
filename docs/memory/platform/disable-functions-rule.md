@@ -23,6 +23,9 @@ $request['uname'] = function_exists('php_uname') ? php_uname() : PHP_OS;
 - No exceptions in the install/upgrade path (`install/index.php`, `includes/migrations/*`): it is the path that runs first on a new server.
 - In `runner.php`, `install_log()` wraps `error_log`; the preflight card is wrapped in `catch (Throwable)` so whatever breaks inside it, the upgrade is still offered.
 
+## How is the answer sent before the work after it?
+- `pg_finish_request()` in the same file, `pg_finish_request_works()` to ask first: `platform/answer-first-lsphp.md`.
+
 ## How is a PHP setting or a longer time asked for?
 - `pg_ini_set($name, $value)`, `pg_time_limit($seconds)`, `pg_ignore_user_abort()` (`includes/fn/ini_set.php`; loaded by `memory_limit.php` and `functions.php`, so by every request). A screen calls them after `include('init.php')`: before it they do not exist.
 - Where `ini_set()` is missing, `pg_ini_set()` uses `error_reporting()` and `set_time_limit()`, and keeps `session.*` for `pg_ini_session_options()`, which every `session_start()` is given: without that the cookie lost Secure, HttpOnly and SameSite. `pg_time_limit()` falls back to `max_execution_time`. Else the host's setting stays.

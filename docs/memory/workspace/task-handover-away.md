@@ -11,15 +11,15 @@ description: Who may hand a task to, or leave it with, somebody who is away (lea
 - The one the task has after the change. A task with no department has no lead: only the team board (a manager and above has it).
 
 ## When is nothing asked?
-- A closed task, and a change that leaves days, estimate, department and people as they were (`ws_assignment_told()`): its words, its hour, its column, its order. Handing part of it to a colleague is not refused for the one who stays on it.
+- A closed task, and a change that leaves days, estimate, department and people as they were (`ws_assignment_told()`): its words, hour, column, order. Handing part of it to a colleague is not refused for the one who stays on it.
 
 ## What does each place do with the answer?
 - The panel shows the clash and asks; without `may_override` it says why and offers no button. The answer "anyway" (`force`) is asked again on the server.
-- /assign, /postpone, /task, an assistant's proposal, draft and copy of a task, an action item of a meeting note: the sentence.
+- /assign, /postpone, /task, an assistant's proposal, draft and copy of a task, an action item of a meeting note: the sentence. A card names who is away (#24258).
 - A checklist item made a task (message or sub-task): the sentence; whoever may override is sent to /task, whose card shows the clash.
 - The API and MCP: 422 on `assignees` naming who is away and when, also for whoever may override, until `force` is sent.
 
-- A follow-up a person opens (Remind me on the customer card and on Hot Contacts, Make a task of Content review and of a prototype comment): the sentence. Its API route answers 422 on `due_date` (it names no person) until `force` is sent.
+- A follow-up a person opens (Remind me on the customer card and on Hot Contacts, Make a task of Content review and of a prototype comment): the sentence. Its API route: 422 on `due_date` (no person named) until `force`.
 - A due date moved in the person's own calendar: the move is refused and written back, and the bell says so (`workspace-calendar-read.md`).
 
 ## Does setting a repeat ask?
@@ -28,7 +28,7 @@ description: Who may hand a task to, or leave it with, somebody who is away (lea
 - The question stands in `ws_recurrence_save_check()`, so no caller forgets it. A copy moved with "this and the following" is not asked twice; one whose dates come off so is asked on `POST /workspace/tasks/{id}` (`ws_recurrence_moved_rule()`).
 
 ## What is no person's hand-over?
-- The next copy of a repeating task, a flow, a scheduled message and a follow-up a job opens (`$job` of `ws_followup_task_open()`): not asked.
+- The next copy of a repeat, a flow, a scheduled message and a follow-up a job opens (`$job` of `ws_followup_task_open()`): not asked.
 
 ## Which are left out on purpose?
 - Architect (2026-12-25): a template applied and a board imported make many tasks at once and are not asked. Their result says how many of the new tasks fall on days their person is away, with a link to the plan's Clashes list; nothing for 0.

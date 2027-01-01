@@ -1107,7 +1107,7 @@ function pg_supplier_feed_test_drawer_html($test, $pull_button, $feed_code, $hom
 
             $rows .= '<div class="pg-list-row is-read" data-pg-sf-test-row><div class="pg-list-row-main"><div class="pg-list-row-head"><span class="pg-list-row-title">' . h($row['code']) . '</span>'
                 . (!empty($row['floor']) ? '<span class="pg-pill pg-tone-amber" data-pg-sf-floor>' . h(lang('Floor')) . '</span>' : '') . '</div>'
-                . '<div class="pg-list-row-text">' . h(trim($row['name'] . ' · ' . $row['note'], ' ·')) . '</div>'
+                . '<div class="pg-list-row-text">' . h(pg_trim_letters($row['name'] . ' · ' . $row['note'], ' ·')) . '</div>'
                 . (($prices !== array()) ? '<div class="pg-list-row-text pg-tabular" data-pg-sf-prices>' . implode(' · ', $prices) . '</div>' : '')
                 . '</div></div>';
         }

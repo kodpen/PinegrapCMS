@@ -281,7 +281,7 @@ function test_workspace_flow_ai_box_run_wiring()
 	pg_assert_contains("register_shutdown_function('ws_step_ai_flush')", $queue);
 
 	$flush = workspace_flow_ai_box_test_source('ws_step_ai_flush');
-	pg_assert_contains('fastcgi_finish_request', $flush, 'the response goes first');
+	pg_assert_contains('pg_finish_request()', $flush, 'the response goes first');
 	pg_assert_contains('ignore_user_abort', $flush);
 
 	$call = workspace_flow_ai_box_test_source('ws_step_ai_call');

@@ -267,7 +267,8 @@ function ws_assist_words_renew($job_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
     $config = json_decode((string) $job['config'], true);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
-    $left = implode(' ', array_filter(array(ws_assist_rn_refused_said($config['record_refused'] ?? ''), ws_assist_rn_left_said($config['pictures_left'] ?? array()),
+    $refused = $config['record_refused'] ?? '';
+    $left = implode(' ', array_filter(array(ws_assist_rn_refused_said($refused, ws_assist_rn_made($job, $refused)), ws_assist_rn_left_said($config['pictures_left'] ?? array()),
         ws_assist_making_missing_said($said['undrawn'] ?? ''), ws_assist_making_logo_said($said['no_logo'] ?? false)), 'strlen'));
 
     if ($left !== '') {
