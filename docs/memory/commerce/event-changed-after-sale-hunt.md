@@ -18,6 +18,7 @@ module: calendar_event_changed
 
 ## Are the places left counted right?
 - Series with separate places: each reserved date has a row, so a new Initial Spots reached only the dates nobody had reserved, and a smaller hall was oversold. `pg_calendar_event_spots_follow()` moves every row by the difference, never below 0 and never above what the orders leave free. The open date keeps a Remaining Spots typed in the same save. Dates that gain places mail their waiting list.
+- Which orders have a place then: `event-places-resized.md`.
 - An event that does not repeat, or shares its places, still has Remaining Spots typed by staff on the same screen.
 
 ## What do staff read?
