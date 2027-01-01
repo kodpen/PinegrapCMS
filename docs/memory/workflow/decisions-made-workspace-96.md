@@ -14,7 +14,7 @@ description: Decisions made, workspace part 96 (2027-01-01): an application conn
 - A poll is written in the person's name with the name of the application that really asked. Seen: every poll of a connection carried the name of the site's one sign-in application.
 
 ## What did the architect add? (architect, 2027-01-01, agent channel message 14551)
-- No new column: the version history names the person alone, and the message names the application. The application's name on each version is a question of its own for the owner.
+- No new column. First the version history names the person alone and the message the application; the application's name then goes into the version document's `by` (channel message 14606).
 - Undoing an agent's edit stays the person's, never a tool of a connection.
 - Live pages stay with the channel's agents here; opening them to a connection is a step of its own.
 

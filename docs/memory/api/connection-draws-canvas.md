@@ -14,7 +14,7 @@ description: An application connected by sign-in (OAuth, MCP) draws and edits ca
 - A save into Files is a card at every tier (`ws_channel_agent_tier_of()` gives a connection tier 1).
 
 ## How are its versions kept and shown?
-- Source `agent` (the picture may wait for a browser), the document's `by` is `{"id":0,"kind":"person","handle":""}`: the API and the card's Versions name the person, `agent` null. No column holds the application's name on a version.
+- Source `agent` (the picture may wait for a browser), the document's `by` is `{"id":0,"kind":"person","handle":""}`: the API and the card's Versions name the person, `agent` null. The application's name is not on a version yet: it goes into the same `by`, with no column (architect, 2027-01-01, channel message 14606).
 - Under the picture: "Edited by a connected application" with Undo (`canvas_edit.handle` is ''). Undo needs the version before drawn, as for an agent: of several edits in a row before anybody opened the channel, on a server that draws nothing, the last cannot be undone.
 
 ## Which tools does its list leave out?
@@ -22,7 +22,7 @@ description: An application connected by sign-in (OAuth, MCP) draws and edits ca
 - Without `workspace:write` no canvas write is listed; a call says which permission and where it is ticked.
 
 ## Whose is its poll?
-- The person's message with the client beside the name, still an agent question (`workspace/poll-agent-question.md`). The same client changes, takes back and asks it again for the same person (`ws_api_poll_asked_by()`); a poll asked before, in the sign-in application's name, stays its person's.
+- The person's message with the client beside the name, still an agent question (`workspace/poll-agent-question.md`). The same client changes, takes back and asks it again for the same person (`ws_api_poll_asked_by()`); a poll asked before, in the sign-in application's name, likewise only for its own person (the state before was read in the code, not tried).
 
 ## What else showed the sign-in application's name?
 - A table's card, by `tables.create` and `tables.card` (`workspace/channel-table-card.md`), named nobody but the person; it now carries the client.
