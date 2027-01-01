@@ -7148,7 +7148,7 @@ function perf_monitor_init()
     }
 
     // Skip CLI / cron contexts: no useful URL, and they distort percentile views.
-    if (PHP_SAPI === 'cli') {
+    if (pg_command_line()) {
         return;
     }
 

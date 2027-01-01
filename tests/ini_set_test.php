@@ -253,3 +253,41 @@ function test_ini_set_finish_request_only_through_the_helper()
 
 	pg_assert_same(array(), array_values(array_unique($found)), 'use pg_finish_request()');
 }
+
+// lsphp says "litespeed" in a crontab line as in a web request. Only a run
+// that has the script as its argument and nothing of a request is the command
+// line: a request can bring arguments of its own in its query.
+function test_ini_set_command_line_told_apart_under_litespeed()
+{
+	$line = array('SCRIPT_FILENAME' => '/home/site/pinegrap/job.php', 'argv' => array('/home/site/pinegrap/job.php', '--now'));
+	$web = array('SCRIPT_FILENAME' => '/home/site/pinegrap/job.php', 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/pinegrap/job.php', 'REMOTE_ADDR' => '192.0.2.1');
+
+	pg_assert_true(pg_command_line('litespeed', $line), 'lsphp job.php');
+	pg_assert_false(pg_command_line('litespeed', $web), 'a request');
+	pg_assert_false(pg_command_line('litespeed', array('argv' => $line['argv']) + $web), 'a request with arguments');
+
+	foreach (array('REQUEST_METHOD', 'REQUEST_URI', 'REMOTE_ADDR') as $one) {
+		pg_assert_false(pg_command_line('litespeed', $line + array($one => $web[$one])), 'anything of a request: ' . $one);
+	}
+
+	pg_assert_false(pg_command_line('litespeed', array()), 'nothing known');
+	pg_assert_false(pg_command_line('litespeed', array('argv' => array()) + $line), 'no script named');
+	pg_assert_true(pg_command_line('cli', $web), 'PHP\'s own command line');
+	pg_assert_false(pg_command_line('fpm-fcgi', $line), 'never another server');
+}
+
+// The doors a crontab line comes in by ask the helper.
+function test_ini_set_scheduled_scripts_ask_for_the_command_line()
+{
+	foreach (array('job.php', 'seo_analyze_job.php', 'waf_unban.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$helper = strpos($source, "/includes/fn/ini_set.php');");
+		$asked = strpos($source, '!pg_command_line()');
+
+		pg_assert_true(($helper !== false) && ($asked !== false) && ($helper < $asked), $file);
+		pg_assert_false(strpos($source, 'PHP_SAPI !=='), $file . ' asks nothing else');
+	}
+
+	pg_assert_contains("return pg_command_line() || defined('PG_CRON_DISPATCH');", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cron.php'));
+	pg_assert_same(2, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'if (pg_command_line() && (isset($argv[1]))'), 'the upgrade and the installation');
+}

@@ -141,13 +141,13 @@ $install_autostart = false;
 // does, and its steps are printed as lines of text.
 $install_cli = false;
 
-if ((PHP_SAPI === 'cli') && (isset($argv[1])) && ($argv[1] == 'automated_upgrade')) {
+if (pg_command_line() && (isset($argv[1])) && ($argv[1] == 'automated_upgrade')) {
 
 	$automated_upgrade = true;
 
 	$automated_upgrade_via = 'cli';
 
-} elseif ((PHP_SAPI === 'cli') && (isset($argv[1])) && ($argv[1] == 'install')) {
+} elseif (pg_command_line() && (isset($argv[1])) && ($argv[1] == 'install')) {
 
 	$install_cli = true;
 
