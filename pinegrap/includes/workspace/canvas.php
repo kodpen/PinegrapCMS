@@ -405,6 +405,7 @@ function ws_canvas_js_strings()
         'canvas_sent'    => lang('The canvas was sent.'),
         'canvas_to_note' => lang('Add to the note'),
         'canvas_edited_by' => ws_js_template('Edited by @{var:1}', 1),
+        'canvas_edited_through' => lang('Edited by a connected application'),
         'canvas_undo'      => lang('Undo'),
         'canvas_undo_ask'  => lang('Put back the canvas as it was before this edit? The edit stays among the versions.'),
         'canvas_undone'    => lang('The canvas is back as it was.'),
@@ -477,7 +478,7 @@ function ws_canvas_picture_url($url, $newest)
  * query; null for a picture with no kept document.
  *
  * @param int $file_id
- * @return array|null version_no, pending, server, data, edited_by
+ * @return array|null version_no, pending, server, data, edited_by, edited_through
  */
 function ws_canvas_message_state($file_id)
 {
@@ -535,6 +536,8 @@ function ws_canvas_card_states($file_ids)
             // and, from two scenes on, shows the first with Present.
             'scenes'    => !empty($row['scened']),
             'edited_by' => (((string) $row['source'] === 'agent') && ((int) $row['earlier'] > 0)) ? ws_canvas_by_handle((string) $row['by_part']) : '',
+            // The person's own OAuth connection edited it.
+            'edited_through' => ((string) $row['source'] === 'agent') && ((int) $row['earlier'] > 0) && ws_canvas_by_person((string) $row['by_part']),
         );
     }
 
@@ -628,9 +631,22 @@ function ws_canvas_by_handle($part)
 }
 
 /**
+ * Whether the tail of a version's document that starts at its "by" member
+ * names the person their OAuth connection drew for
+ * (ws_api_canvas_person_by()). Pure.
+ *
+ * @param string $part
+ * @return bool
+ */
+function ws_canvas_by_person($part)
+{
+    return preg_match('/^"by":\{[^{}]*"kind":"person"/', (string) $part) === 1;
+}
+
+/**
  * The mark a person's canvas carries in the conversation while its newest
- * version is an agent's edit: the agent's handle, the version it made and
- * whether this reader may put back the version before (Undo: whoever may
+ * version is an agent's edit, or one of their own OAuth connection ('' as
+ * the handle): the agent's handle, the version it made and whether this reader may put back the version before (Undo: whoever may
  * edit the message, ws_canvas_undo()). Null otherwise. Pure.
  *
  * @param array|null $state       ws_canvas_message_state()
@@ -640,7 +656,7 @@ function ws_canvas_by_handle($part)
  */
 function ws_canvas_edit_mark($state, $sender_kind, $may_edit)
 {
-    if (!is_array($state) || ((string) ($state['edited_by'] ?? '') === '') || ((string) $sender_kind !== 'user')) {
+    if (!is_array($state) || (((string) ($state['edited_by'] ?? '') === '') && empty($state['edited_through'])) || ((string) $sender_kind !== 'user')) {
         return null;
     }
 

@@ -1348,6 +1348,7 @@
     "Only a cancelled or a fully refunded order takes a return invoice from here.": "Buradan yalnızca iptal edilmiş ya da parası tamamen iade edilmiş bir siparişe iade faturası kesilir.",
     "Only a cancelled purchase order is opened again.": "Yalnız iptal edilmiş satın alma siparişi yeniden açılır.",
     "Only a canvas saved with its layers can be a template.": "Yalnızca katmanlarıyla kaydedilmiş bir tuval şablon olabilir.",
+    "Only a canvas the person posted is changed for them. Read this one and post the changed copy as a new canvas that answers it (POST /workspace/channels/{id}/canvases with parent_id).": "Kişi adına yalnızca kendi gönderdiği tuval değiştirilir. Bu tuvali okuyup değiştirilmiş kopyasını ona yanıt veren yeni bir tuval olarak gönderin (parent_id ile POST /workspace/channels/{id}/canvases).",
     "Only a change applied to the saved page can be taken back here.": "Burada yalnız kayıtlı sayfaya uygulanmış bir değişiklik geri alınabilir.",
     "Only a channel's note is copied to your notes.": "Notlarınıza yalnızca bir kanalın notu kopyalanır.",
     "Only a channel's table has a card in the channel.": "Kanalda kartı yalnızca kanalın tablosunun olur.",

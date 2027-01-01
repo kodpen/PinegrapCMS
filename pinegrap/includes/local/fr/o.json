@@ -1348,6 +1348,7 @@
     "Only a cancelled or a fully refunded order takes a return invoice from here.": "Seule une commande annulée ou entièrement remboursée accepte une facture de retour d’ici.",
     "Only a cancelled purchase order is opened again.": "Seul un bon de commande annulé peut être rouvert.",
     "Only a canvas saved with its layers can be a template.": "Seul un canevas enregistré avec ses calques peut être un modèle.",
+    "Only a canvas the person posted is changed for them. Read this one and post the changed copy as a new canvas that answers it (POST /workspace/channels/{id}/canvases with parent_id).": "Seul un canevas publié par la personne est modifié pour elle. Lisez celui-ci et publiez la copie modifiée comme un nouveau canevas qui y répond (POST /workspace/channels/{id}/canvases avec parent_id).",
     "Only a change applied to the saved page can be taken back here.": "Seule une modification appliquée à la page enregistrée peut être annulée ici.",
     "Only a channel's note is copied to your notes.": "Seule la note d’un canal est copiée dans vos notes.",
     "Only a channel's table has a card in the channel.": "Seul le tableau d’un canal a une carte dans le canal.",

@@ -25,7 +25,7 @@ description: Live pages an agent makes (#8815): what one is for and is not, the 
 - MCP tools come from the rows (`workspace_channels_pages_create`, `workspace_messages_page_get`, `workspace_messages_page_edit`).
 
 ## Who may, and what are the limits?
-- As for canvases: `ws_api_canvas_agent($channel, $refused)` (Claude where Claude may be asked, else an application with an allowed row in the channel's agents), in a channel the owner may post in; a person's device 403.
+- As for canvases: `ws_api_canvas_agent($channel, $refused)` (Claude where Claude may be asked, else an application with an allowed row in the channel's agents), where the owner may post; a person's device or sign-in connection 403 (no tool of its list).
 - HTML: not empty, UTF-8, at most 500 KB (`PG_GUARDED_FRAME_MAX_BYTES`, the frame's own limit), else 422 on `html`.
 - Versions: the first and the newest 19, 20 in all (`ws_page_versions_keep()`, `ws_page_versions_pruned()`). Deleting the file takes them along (`pg_file_versions_delete_file()`, the daily sweep).
 

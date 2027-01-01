@@ -308,6 +308,12 @@ function ws_agent_question_lines_map($viewer, $rows)
     $pictures = $file_ids ? ws_poll_pictures_map($file_ids) : array();
     $refs = $tokens ? ws_refs_resolve($viewer, $tokens) : array();
     $out = array();
+    // Those asked through a person's OAuth connection: both are named.
+    $asked = array_column(array_filter($polls, function ($poll) {
+        return (string) $poll['sender_kind'] === 'user';
+    }), 'message_id');
+    $through = ($asked && ws_claude_sessions_ready()) ? array_column((array) db_items("SELECT id, sender_id, via_client_id FROM ws_messages
+        WHERE via_client_id > 0 AND id IN (" . implode(',', array_map('intval', $asked)) . ")"), null, 'id') : array();
 
     foreach ($polls as $poll) {
         $poll_options = $options[(int) $poll['id']] ?? array();
@@ -334,6 +340,10 @@ function ws_agent_question_lines_map($viewer, $rows)
                 'answered_at' => (int) $poll['closed_at'],
             ),
         );
+
+        if (isset($through[(int) $poll['message_id']])) {
+            $out[(int) $poll['result_message_id']]['card']['asker'] = array('name' => ws_message_person_writer($through[(int) $poll['message_id']]));
+        }
     }
 
     return $out;
@@ -570,6 +580,7 @@ function ws_question_stack_js_strings()
     return array(
         'qs_title'         => lang('Agent questions'),
         'qs_asks_you'      => ws_js_template('{var:1} asks you', 1),
+        'qs_via'           => ws_js_template('{var:1} via {var:2}', 2),
         'qs_thread'        => ws_js_template('Discussion: {var:1}', 1),
         'qs_wait_one'      => lang('1 question waits for you'),
         'qs_wait'          => ws_js_template('{var:1} questions wait for you', 1),

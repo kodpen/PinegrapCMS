@@ -777,6 +777,7 @@
     "Edited": "Modifié",
     "Edited and approved by {var:1}": "Modifié et approuvé par {var:1}",
     "Edited by @{var:1}": "Modifié par @{var:1}",
+    "Edited by a connected application": "Modifié par une application connectée",
     "Edited by hand": "Modifié à la main",
     "Edited in the Options panel": "Modifié dans le panneau Options",
     "Edited on the page": "Se modifie sur la page",

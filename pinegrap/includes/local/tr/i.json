@@ -803,6 +803,7 @@
     "In a box": "Kutuda",
     "In a building from the turn of the last century": "Geçen yüzyılın başından kalma bir binada",
     "In a call": "Görüşmede",
+    "In a channel the 3D drawing of a request is read only by an agent of the channel: draw the canvas with POST /workspace/channels/{id}/canvases.": "Kanalda bir isteğin 3B çizimini yalnızca kanalın bir ajanı okur: tuvali POST /workspace/channels/{id}/canvases ile çizin.",
     "In a channel the answer is posted in your name and nobody can edit it.": "Kanalda yanıt sizin adınıza gönderilir ve kimse onu düzenleyemez.",
     "In a channel the table is nobody's alone: the channel's managers decide about it from then on. Its columns, rows and shares stay.": "Kanalda tablo tek bir kişiye ait olmaz: bundan sonra tablo hakkında kanalın yöneticileri karar verir. Sütunları, satırları ve paylaşımları yerinde kalır.",
     "In a channel you are not in": "Üyesi olmadığınız bir kanalda",

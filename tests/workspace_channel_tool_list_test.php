@@ -260,10 +260,11 @@ function test_ws_channel_tools_agent_of_reach_rows()
 	pg_assert_same(null, ws_channel_tools_agent_of($rows, 0), 'no application');
 	pg_assert_same(null, ws_channel_tools_agent_of(array(), 31), 'no row reaches the channel');
 
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
-	$from = strpos($source, 'function ws_api_canvas_agent(');
-	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
-	pg_assert_contains('ws_channel_tools_agent_of(ws_agent_reach_rows($channel)', $body, 'the canvas and live page routes read the reaching rows');
+	foreach (array('api_canvas.php' => array('ws_api_canvas_agent', 'ws_api_reaching_agent($channel)'), 'api_caller.php' => array('ws_api_reaching_agent', 'ws_channel_tools_agent_of(ws_agent_reach_rows($channel)')) as $file => $case) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+		$from = strpos($source, 'function ' . $case[0] . '(');
+		pg_assert_contains($case[1], substr($source, $from, strpos($source, "\n}\n", $from) - $from), 'the canvas and live page routes read the reaching rows');
+	}
 }
 
 // Pinegrap AI's mail tools read what Claude and the channel agents read over

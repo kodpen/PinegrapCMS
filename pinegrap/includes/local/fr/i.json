@@ -803,6 +803,7 @@
     "In a box": "En boîte",
     "In a building from the turn of the last century": "Dans un bâtiment du tournant du siècle dernier",
     "In a call": "En appel",
+    "In a channel the 3D drawing of a request is read only by an agent of the channel: draw the canvas with POST /workspace/channels/{id}/canvases.": "Dans un canal, le dessin 3D d’une demande n’est lu que par un agent du canal : dessinez le canevas avec POST /workspace/channels/{id}/canvases.",
     "In a channel the answer is posted in your name and nobody can edit it.": "Dans un canal, la réponse est publiée en votre nom et personne ne peut la modifier.",
     "In a channel the table is nobody's alone: the channel's managers decide about it from then on. Its columns, rows and shares stay.": "Dans un canal, le tableau n’appartient plus à une seule personne : ce sont les gestionnaires du canal qui en décident dès lors. Ses colonnes, lignes et partages restent.",
     "In a channel you are not in": "Dans un canal dont vous n’êtes pas membre",
