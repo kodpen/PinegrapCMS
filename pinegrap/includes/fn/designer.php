@@ -453,8 +453,10 @@ function generate_style_code_from_tree($tree, $style_name, $additional_body_clas
 //   'error'        string  — human-readable message (when !ok)
 //   'warnings'     array   — non-blocking notices (e.g. orphan cleanup)
 //   'cleaned_json' string  — re-encoded JSON with orphans removed (use in place of original)
+// $widget_layout: the tree is a system widget's own layout, not a page. Its
+// record lists stand inside the widget; every other rule is a page's.
 //
-function _validate_and_clean_tree_json($json)
+function _validate_and_clean_tree_json($json, $widget_layout = false)
 {
     $valid_types    = array('root','container','area','row','col','component','content','region','semantic','shared_ref');
     $required_props = array(
@@ -499,7 +501,7 @@ function _validate_and_clean_tree_json($json)
     $warnings = array();
 
     // Recursive schema walk
-    _vt_walk($tree, 0, $valid_types, $required_props, $errors);
+    _vt_walk($tree, 0, $valid_types, $required_props, $errors, false, $widget_layout);
     if (!empty($errors)) {
         return array('ok' => false, 'error' => implode('; ', array_slice($errors, 0, 5)), 'warnings' => array(), 'cleaned_json' => '');
     }
@@ -546,8 +548,9 @@ function _validate_and_clean_tree_json($json)
 // the save shows the operator. A list (a sourced loop_area) is valid only
 // inside a part of a detail widget (props.partOf): its widget draws it
 // (widgets_parts_anywhere.php), and whether it draws the part at all stays
-// pg_sw_away_read_only()'s decision.
-function _vt_walk(&$node, $depth, $valid_types, $required_props, &$errors, $in_part = false)
+// pg_sw_away_read_only()'s decision. In a widget's own layout
+// ($widget_layout) a list outside such a part is the widget's.
+function _vt_walk(&$node, $depth, $valid_types, $required_props, &$errors, $in_part = false, $widget_layout = false)
 {
     if (!is_array($node)) return;
     $type = isset($node['type']) ? $node['type'] : '';
@@ -558,8 +561,10 @@ function _vt_walk(&$node, $depth, $valid_types, $required_props, &$errors, $in_p
             return;
         }
     } elseif ($type === 'loop_area') {
-        $errors[] = lang('A list of a widget\'s values stands outside its widget. Move it back into the widget or remove it, then save again.');
-        return;
+        if (!$widget_layout) {
+            $errors[] = lang('A list of a widget\'s values stands outside its widget. Move it back into the widget or remove it, then save again.');
+            return;
+        }
     } elseif (!is_string($type) || $type === '' || !in_array($type, $valid_types, true)) {
         $errors[] = lang(array('string' => 'The page holds an element the editor does not know ({var:1}). Remove it, then save again.', 'vars' => is_scalar($type) ? (string)$type : ''));
         return;
@@ -587,7 +592,7 @@ function _vt_walk(&$node, $depth, $valid_types, $required_props, &$errors, $in_p
     if ($depth > 60) { $errors[] = lang('The page is nested too deeply to be saved.'); return; }
     if (isset($node['children']) && is_array($node['children'])) {
         foreach ($node['children'] as &$child) {
-            _vt_walk($child, $depth + 1, $valid_types, $required_props, $errors, $in_part);
+            _vt_walk($child, $depth + 1, $valid_types, $required_props, $errors, $in_part, $widget_layout);
         }
         unset($child);
     }

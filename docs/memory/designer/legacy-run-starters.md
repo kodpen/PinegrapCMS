@@ -17,6 +17,12 @@ description: Where the legacy-editable run gets a widget's starter layout for a 
 - The editor script is loaded when Convert is pressed, not with the screen.
 - `StyleDesigner.starterTree()` is public API: never removed, its signature unchanged.
 
+## Which check does a posted starter pass?
+- The page save's own check, told that the tree is a widget's layout: `_validate_and_clean_tree_json($json, true)` in `pg_ltd_starters_keep()`. A starter is the inside of a widget, so its record list (`loop_area`) stands where it belongs.
+- Only the record-list rule reads that option. Known elements, required settings, depth and the shared components are checked and cleaned as on a page; a page's tree with a list outside its widget is refused as before.
+- The save of a widget's layout in the editor (`includes/panel/shared_component.php`, `create` and `update`) reads only the JSON and the loops of components, so there was no check of a widget's layout to call.
+- Before, every starter with a list was refused and its pages kept their System region.
+
 ## Tests?
 - Unit: a posted tree of an unlisted kind dropped, a missing kind leaving its page unconverted, the settings put into a posted tree. The browser part is checked on a sandbox by the step's PR.
 
