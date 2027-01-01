@@ -985,7 +985,7 @@ function pg_refund_attempt_send_again($attempt_id, $user_id, $log_user = '')
         $short = pg_order_refund_short_text(array('order' => $order, 'cents' => (int) $attempt['amount'], 'asked' => (int) $back['amount']));
 
         if ($short !== '') {
-            log_activity('#' . pg_order_log_number($order) . ': ' . $short, $log_user);
+            log_activity(lang(array('string' => 'Order #{var:1}', 'vars' => array(pg_order_log_number($order)))) . ': ' . $short, $log_user);
         }
     } finally {
         pg_payment_refund_locks_release(array($lock));

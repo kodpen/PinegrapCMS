@@ -7684,7 +7684,7 @@ function pg_return_refund_book(array $c)
     $short = pg_order_refund_short_text(array('order' => $plan['order'], 'cents' => $amount, 'asked' => (int) ($c['asked'] ?? $amount)));
 
     if ($short !== '') {
-        log_activity('#' . pg_order_log_number($plan['order']) . ': ' . $short, $log_user);
+        log_activity(lang(array('string' => 'Order #{var:1}', 'vars' => array(pg_order_log_number($plan['order'])))) . ': ' . $short, $log_user);
     }
 
     $options = $c['options'];
