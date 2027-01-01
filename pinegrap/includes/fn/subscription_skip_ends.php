@@ -73,7 +73,7 @@ function pg_subscription_skip_ends(array $rows, $now = null, $together = false)
         return implode(', ', array_unique(array_map('intval', $ids)));
     };
     $gives = !$charges ? array() : array_column((array) db_items("SELECT products.id, COALESCE(products.membership_renewal, 0) AS membership,
-            CASE WHEN (products.grant_private_access = 1) AND (products.private_days > 0) AND (folder.folder_access_control_type = 'private')
+            CASE WHEN (products.grant_private_access = 1) AND (folder.folder_access_control_type = 'private')
                 THEN products.private_folder ELSE 0 END AS folder
         FROM products
         LEFT JOIN folder ON folder.folder_id = products.private_folder

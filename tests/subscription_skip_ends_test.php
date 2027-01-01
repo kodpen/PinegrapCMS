@@ -83,6 +83,19 @@ function test_subscription_skip_ends_says_nothing_without_a_gap()
 		'bought_longer', 'longer_above', 'edit_right', 'staff', 'other_renews_in_time', 'other_above_renews_in_time', 'other_member_in_time', 'gateway_profile', 'not_skippable'), array()));
 }
 
+// Changed and then skipped, before the new product is charged: what a product
+// charged before gave ends as it does without a change.
+function test_subscription_skip_ends_after_a_change_to_a_product_that_gives_the_same()
+{
+	subscription_skip_ends_test_check(array(
+		'changed_same_folder' => array('access' => '2097-03-12'),
+		'changed_to_no_end'   => array('access' => '2097-03-12'),
+		'changed_from_no_end' => array(),
+		'changed_back'        => array('access' => '2097-03-12', 'membership' => '2097-03-14'),
+		'changed_and_charged' => array('access' => '2097-03-12', 'membership' => '2097-03-14'),
+	));
+}
+
 // While the skip stands, until the charge that opens them again.
 function test_subscription_skip_ends_stays_while_the_skip_stands()
 {
