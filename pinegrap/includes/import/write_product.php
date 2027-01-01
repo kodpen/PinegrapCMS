@@ -786,7 +786,7 @@ function pg_import_product_variant_set($data, $variants, $pairs, $parent_id, $im
  * @param array    $import
  * @param int[]    $related
  * @param string   $html
- * @param string[] $notes   grows by a note per picture that stays at its old address
+ * @param string[] $notes   grows by a note on the pictures that stay at their old address
  * @return string
  */
 function pg_import_product_html($import, $related, $html, &$notes)
@@ -800,7 +800,7 @@ function pg_import_product_html($import, $related, $html, &$notes)
 
         if (is_array($local)) {
             $html = (string) ($local['html'] ?? $html);
-            $notes = array_merge($notes, (array) ($local['notes'] ?? array()));
+            $notes = array_merge($notes, array_filter(array(pg_import_media_notes_line((array) ($local['notes'] ?? array())))));
         }
     }
 

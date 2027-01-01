@@ -53,6 +53,9 @@ const PG_IMPORT_UNDO_DAYS = 30;
 // Skipped and failed lines the report keeps in full; the rest are counted.
 const PG_IMPORT_REPORT_LINES = 2000;
 
+// The characters a report line's reason holds.
+const PG_IMPORT_REASON_LENGTH = 1000;
+
 // Days an upload that was checked but never started keeps its file; the
 // general job then removes the row and the file.
 const PG_IMPORT_UNSTARTED_DAYS = 7;
@@ -60,6 +63,17 @@ const PG_IMPORT_UNSTARTED_DAYS = 7;
 // The value of a folder row's choice that leaves its pages or files out; the
 // row's empty value imports them (pg_import_folder_row()).
 const PG_IMPORT_LEAVE_OUT = 'leave_out';
+
+/**
+ * Thrown while the pictures of a body are fetched, when the time of the step
+ * is up: nothing of the item is written yet, so the next step starts it again
+ * and finds the pictures fetched so far (pg_import_write()). It
+ * stands here and not in includes/import/media.php, as what catches it is
+ * loaded without that file.
+ */
+class PgImportPicturesGoOn extends Exception
+{
+}
 
 /**
  * The two tables come with the 2026.11.0 upgrade (11.0.156).
@@ -676,7 +690,7 @@ function pg_import_report_add($report, $result, $item, $reason)
         'kind'   => (string) ($item['kind'] ?? ''),
         'key'    => mb_substr((string) ($item['source_key'] ?? ''), 0, 191),
         'title'  => mb_substr((string) ($item['title'] ?? ''), 0, 200),
-        'reason' => mb_substr((string) $reason, 0, 500),
+        'reason' => mb_substr((string) $reason, 0, PG_IMPORT_REASON_LENGTH),
     );
 
     return $report;
@@ -1378,6 +1392,8 @@ function pg_import_skipped_answer($answer, $item, $import)
  * @param int[] $related
  * @param array $item
  * @return array{result:string,id:int,reason:string,seen?:bool,tax_exempt?:int,erased?:bool}
+ *         result 'again': nothing is written yet, the step's time went into
+ *         the item's pictures; the same item is to be given again
  */
 function pg_import_write($import, $related, $item)
 {
@@ -1413,7 +1429,7 @@ function pg_import_write($import, $related, $item)
 
         $answer = pg_import_skipped_answer($answer, $item, $import);
     } catch (\Throwable $error) {
-        $answer = array('result' => 'failed', 'id' => 0, 'reason' => $error->getMessage());
+        $answer = array('result' => ($error instanceof PgImportPicturesGoOn) ? 'again' : 'failed', 'id' => 0, 'reason' => $error->getMessage());
     }
 
     if ($answer['result'] === 'made') {
@@ -1525,6 +1541,7 @@ function pg_import_run($import_id, $budget)
     while (!isset($state['links']) && (microtime(true) < $stop)) {
 
         $cursor = $state['cursor'];
+        $before = $cursor;
         $item = $next($cursor);
         $state['cursor'] = (array) $cursor;
 
@@ -1540,8 +1557,18 @@ function pg_import_run($import_id, $budget)
             break;
         }
 
+        // A record and a page write nothing before their pictures are here, so
+        // one with many of them goes on in the next step. A product makes its
+        // categories and options first.
+        $steps = in_array($item['kind'] ?? '', array('record', 'page'), true) ? array('stop' => $stop) : array();
+        $result = pg_import_write($import + $steps, $related, (array) $item);
+
+        if ($result['result'] === 'again') {
+            $state['cursor'] = $before;
+            break;
+        }
+
         $state['position']++;
-        $result = pg_import_write($import, $related, (array) $item);
         $of = empty($result['erased']) ? pg_import_item_digests($item) : array();
         $item = empty($result['erased']) ? $item : pg_import_erased_item((array) $item);
         $lines = count($state['report']['lines']);

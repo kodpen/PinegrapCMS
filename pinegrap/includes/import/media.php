@@ -7,9 +7,9 @@
  * into the file library and the body's addresses are rewritten to the stored
  * file.
  *
- * - A fetch goes through pg_curl_run() into a temporary file with the cap of
- *   a single upload, the address checked and pinned (no address inside the
- *   network), https only: an http address is asked for over https.
+ * - A fetch goes through pg_curl_run() into a temporary file with a cap of
+ *   its own (PG_IMPORT_MEDIA_MAX), the address checked and pinned (no address
+ *   inside the network), https only: an http address is asked for over https.
  * - The file is stored by pg_file_store_upload(), so the name rules, the
  *   refused extensions and the picture size cap of an upload apply.
  * - Every fetched file is listed in import_items as kind file with the key
@@ -30,14 +30,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
 
-// The most pictures one item's body fetches; the rest keep their address.
+// The most pictures of one body asked for where the item cannot be taken up
+// again (a product), and the most that may fail where it can.
 const PG_IMPORT_MEDIA_PER_ITEM = 25;
 
 // Seconds one fetch may take.
 const PG_IMPORT_MEDIA_TIMEOUT = 20;
 
-// The cap when the server sets no upload limit.
-const PG_IMPORT_MEDIA_DEFAULT_MAX = 67108864;
+// The largest file fetched, in bytes. PHP's upload limits say nothing here:
+// no visitor sends the file, the server fetches it.
+const PG_IMPORT_MEDIA_MAX = 67108864;
 
 /**
  * An address as the import fetches and keys it: http(s) or
@@ -146,7 +148,7 @@ function pg_import_media_name($url, $content_type = '')
 function pg_import_media_refusal($answer, $max, $images_only)
 {
     if (!empty($answer['capped'])) {
-        return lang(array('string' => 'The file is larger than {var:1}, the biggest single file this server accepts.', 'vars' => array(convert_bytes_to_string((int) $max, 1))));
+        return lang(array('string' => 'The file is larger than {var:1}, the largest file that is fetched from another site.', 'vars' => array(convert_bytes_to_string((int) $max, 1))));
     }
 
     if (!empty($answer['write_failed'])) {
@@ -653,6 +655,28 @@ function pg_import_media_picture($temp, $name, $kinds = array())
 }
 
 /**
+ * Whether a fetched picture can be read whole, as the checks and the removal
+ * of its location do; memory_limit is raised for it where that is allowed.
+ * Running out would end the step at the same picture every time. A file that
+ * is no picture is not read.
+ *
+ * @param string $temp
+ * @param int    $size bytes
+ * @return bool
+ */
+function pg_import_media_memory($temp, $size)
+{
+    if (pg_import_media_kind((string) @file_get_contents($temp, false, null, 0, 4096)) === '') {
+        return true;
+    }
+
+    pg_photo_location_memory($size);
+    $limit = pg_ini_bytes(@ini_get('memory_limit'));
+
+    return ($limit === 0) || ($limit >= 2 * (int) $size + memory_get_usage(true));
+}
+
+/**
  * One address into the file library.
  *
  * @param array  $import
@@ -668,8 +692,13 @@ function pg_import_media_download($import, $url, $options)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
 
-    $limits = pg_upload_limits();
-    $max = ((int) $limits['file_max'] > 0) ? (int) $limits['file_max'] : PG_IMPORT_MEDIA_DEFAULT_MAX;
+    $max = PG_IMPORT_MEDIA_MAX;
+
+    // The temporary file and the stored one stand side by side for a moment.
+    if (!pg_explorer_disk_has_room($max)) {
+        return $fail(lang('There is not enough room on the server for this file.'), true);
+    }
+
     $temp = PG_FUNCTIONS_DIR . '/data/temp/import_' . (int) $import['id'] . '_media.tmp';
     $answer = pg_import_media_get($url, $temp, $max);
 
@@ -680,6 +709,10 @@ function pg_import_media_download($import, $url, $options)
     $refusal = pg_import_media_refusal($answer, $max, false);
     $again = ($refusal !== '') && pg_import_media_again($answer);
     $name = pg_import_media_name($url, (string) $answer['content_type']);
+
+    if (($refusal === '') && !pg_import_media_memory($temp, (int) $answer['received'])) {
+        $refusal = lang('The server has too little memory for a picture of this size.');
+    }
 
     if (($refusal === '') && !empty($options['images_only'])) {
         list($name, $refusal) = pg_import_media_picture($temp, $name, $options['kinds'] ?? array());
@@ -712,24 +745,56 @@ function pg_import_media_download($import, $url, $options)
 
 /**
  * A body with its pictures in the file library: each <img> address fetched
- * (at most PG_IMPORT_MEDIA_PER_ITEM) and rewritten to the stored file. A
- * picture that could not be fetched keeps its address and is named in the
- * notes.
+ * and rewritten to the stored file. A picture that could not be fetched keeps
+ * its address and is named in the notes.
+ *
+ * With $import['stop'] (pg_import_run()) the item can be taken up again: once
+ * that time is up and a picture was fetched, PgImportPicturesGoOn ends the
+ * step, so every picture gets its turn. Each step fetches one at least, so it
+ * comes to an end. Without it PG_IMPORT_MEDIA_PER_ITEM are asked for.
  *
  * @param array  $import
  * @param int[]  $related
  * @param string $html
- * @return array{html:string,notes:string[]}
+ * @return array{html:string,notes:array<string,string>} notes: why, by address
+ * @throws PgImportPicturesGoOn
  */
 function pg_import_media_localize($import, $related, $html)
 {
     $map = array();
     $notes = array();
-    $sources = pg_import_media_img_sources($html);
+    $ahead = array();
+    $behind = array();
+    $fetched = 0;
 
-    foreach ($sources as $index => $url) {
-        if ($index >= PG_IMPORT_MEDIA_PER_ITEM) {
-            $notes[] = lang(array('string' => '{var:1} more pictures keep their old address.', 'vars' => array(count($sources) - $index)));
+    foreach (pg_import_media_img_sources($html) as $url) {
+        $known = pg_import_media_known($related, pg_import_media_tries($url));
+
+        if ($known !== null) {
+            $map[$url] = OUTPUT_PATH . $known['name'];
+            $behind = array_merge($behind, $ahead);
+            $ahead = array();
+        } else {
+            $ahead[] = $url;
+        }
+    }
+
+    // One before a picture that is here failed in an earlier step, most
+    // likely: it is asked last, not first in every step.
+    $waiting = array_merge($ahead, $behind);
+    $stop = (float) ($import['stop'] ?? 0);
+    $left_out = pg_import_left_out($import, 'file_folder');
+
+    foreach ($waiting as $url) {
+        if (($stop > 0) && ($fetched > 0) && (microtime(true) >= $stop)) {
+            throw new PgImportPicturesGoOn();
+        }
+
+        if (!$left_out && ((($stop > 0) ? count($notes) : count($map) + count($notes)) >= PG_IMPORT_MEDIA_PER_ITEM)) {
+            $why = ($stop > 0)
+                ? lang(array('string' => 'Not asked for, because {var:1} pictures of this text failed before.', 'vars' => array(PG_IMPORT_MEDIA_PER_ITEM)))
+                : lang(array('string' => 'Not asked for, because one text fetches {var:1} pictures at most.', 'vars' => array(PG_IMPORT_MEDIA_PER_ITEM)));
+            $notes += array_fill_keys(array_slice($waiting, $fetched + count($notes)), $why);
             break;
         }
 
@@ -737,8 +802,9 @@ function pg_import_media_localize($import, $related, $html)
 
         if ($stored['ok']) {
             $map[$url] = OUTPUT_PATH . $stored['name'];
+            $fetched++;
         } else {
-            $notes[] = $url . ': ' . $stored['reason'];
+            $notes[$url] = $stored['reason'];
         }
     }
 
@@ -746,9 +812,12 @@ function pg_import_media_localize($import, $related, $html)
 }
 
 /**
- * The notes of a writer as one line for the report.
+ * The pictures a writer left at their old address as one line for the
+ * report: how many, what becomes of them, then each reason with its
+ * addresses, as many as a report line holds, each on a row of its own. Pure
+ * but for lang().
  *
- * @param string[] $notes
+ * @param array<string,string> $notes pg_import_media_localize()
  * @return string
  */
 function pg_import_media_notes_line($notes)
@@ -757,5 +826,33 @@ function pg_import_media_notes_line($notes)
         return '';
     }
 
-    return lang(array('string' => 'Kept at the old address: {var:1}', 'vars' => array(implode('; ', $notes))));
+    $line = lang(array(
+        'string' => 'Pictures that stay at the old address: {var:1}. They will be lost when the old site closes, and importing the file again does not fetch them.',
+        'vars'   => array(pg_format_number(count($notes), 0)),
+    ));
+    $by_reason = array();
+
+    foreach ($notes as $url => $reason) {
+        $by_reason[$reason][] = $url;
+    }
+
+    $named = 0;
+
+    foreach ($by_reason as $reason => $urls) {
+        $part = "\n" . $reason;
+
+        foreach ($urls as $url) {
+            $part .= "\n" . $url;
+
+            if (mb_strlen($line . $part) > PG_IMPORT_REASON_LENGTH - 60) {
+                return $line . "\n" . lang(array('string' => 'and {var:1} more.', 'vars' => array(pg_format_number(count($notes) - $named, 0))));
+            }
+
+            $line .= $part;
+            $part = '';
+            $named++;
+        }
+    }
+
+    return $line;
 }

@@ -809,7 +809,7 @@ function pg_supplier_feed_picture_fetch($feed, $url)
     require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
 
     $limits = pg_upload_limits();
-    $max = ((int) $limits['file_max'] > 0) ? (int) $limits['file_max'] : PG_IMPORT_MEDIA_DEFAULT_MAX;
+    $max = ((int) $limits['file_max'] > 0) ? (int) $limits['file_max'] : PG_IMPORT_MEDIA_MAX;
     $temp = PG_FUNCTIONS_DIR . '/data/temp/supplier_feed_' . (int) $feed['id'] . '_picture.tmp';
     $answer = pg_import_media_get($url, $temp, $max);
 

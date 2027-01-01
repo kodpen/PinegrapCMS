@@ -3841,6 +3841,8 @@
     "Not applied: {var:1}": "Non appliqué : {var:1}",
     "Not approved": "Non approuvé",
     "Not asked for": "Non demandé",
+    "Not asked for, because one text fetches {var:1} pictures at most.": "Non demandée, car un texte récupère au plus {var:1} images.",
+    "Not asked for, because {var:1} pictures of this text failed before.": "Non demandée, car {var:1} images de ce texte ont échoué auparavant.",
     "Not asked yet": "Pas encore demandé",
     "Not assigned": "Non attribué",
     "Not at all": "Pas du tout",

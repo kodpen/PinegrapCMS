@@ -790,7 +790,7 @@ if ($import === null) {
                 <td>' . h($line_results[$line['result'] ?? ''] ?? lang('Skipped')) . '</td>
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) (($line['title'] ?? '') !== '' ? $line['title'] : ($line['key'] ?? ''))) . '</td>
-                <td style="min-width:14rem;">' . h((string) ($line['reason'] ?? '')) . '</td>
+                <td class="text-break" style="min-width:14rem;white-space:pre-line;">' . h((string) ($line['reason'] ?? '')) . '</td>
             </tr>';
         }
 

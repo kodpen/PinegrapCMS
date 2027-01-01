@@ -1755,6 +1755,7 @@
     "Pictures sent as uploaded": "Las imágenes se envían como se subieron",
     "Pictures that could not be read": "Imágenes que no se pudieron leer",
     "Pictures that fit": "Imágenes que encajan",
+    "Pictures that stay at the old address: {var:1}. They will be lost when the old site closes, and importing the file again does not fetch them.": "Imágenes que se quedan en la dirección antigua: {var:1}. Se perderán cuando se cierre el sitio antiguo, y volver a importar el archivo no las descarga.",
     "Pictures with a story": "Imágenes con historia",
     "Pictures without alt text": "Imágenes sin texto alternativo",
     "Pictures, SVG, video or sound": "Imágenes, SVG, video o sonido",
