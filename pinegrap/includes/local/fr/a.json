@@ -753,7 +753,7 @@
     "A contact group is written to with a text of its own, not a page: remove the page.": "On écrit à un groupe de contacts avec un texte à soi, pas une page : retirez la page.",
     "A contact group named to be left out is written to all the same, because it is named to be included too: {var:1}.": "Un groupe de contacts à exclure reçoit quand même l’envoi, car il est aussi nommé à inclure : {var:1}.",
     "A contact group with the name {var:1} already exists (id {var:2}).": "Un groupe de contacts nommé {var:1} existe déjà (id {var:2}).",
-    "A contact has one member number. The number of the membership that runs longest stays with its end date, the others go:": "Un contact a un seul numéro de membre. Celui de l’adhésion qui dure le plus longtemps reste avec sa date de fin, les autres disparaissent :",
+    "A contact has one member number. The number of the contact made first stays, with the end date of the membership that runs longest. The others go:": "Un contact a un seul numéro de membre. Celui du contact créé en premier reste, avec la date de fin de l’adhésion qui dure le plus longtemps. Les autres disparaissent :",
     "A contact is changed": "Un contact est modifié",
     "A contact joins a contact group": "Un contact rejoint un groupe de contacts",
     "A contact sheet of proofs with the chosen frames ringed and marked, beside the steps for picking favourites and a client area button.": "Une planche contact d’épreuves avec les images retenues entourées et marquées, à côté des étapes pour choisir ses favorites et d’un bouton d’espace client.",

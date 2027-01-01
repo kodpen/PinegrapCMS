@@ -61,7 +61,7 @@ function order_cancel_merged_contact_same(array $expected)
 function test_order_cancel_merged_contact_takes_nothing_the_sale_did_not_give()
 {
 	order_cancel_merged_contact_same(array(
-		'line'    => array('merged_ids' => '2', 'merged_orders' => array('2' => array('5'))),
+		'line'    => array('member_id' => 'M-2', 'merged_ids' => '2', 'merged_orders' => array('2' => array('5')), 'membership_from' => '30'),
 		'box'     => array(0, 'none', false),
 		'cancel'  => array(500, 100, 90),
 		'restore' => array(500, 100, 90),
@@ -217,13 +217,63 @@ function test_order_rights_given_sql_and_which_sales_write()
 	pg_assert_same(true, pg_local_order_gives_rights(array(), 5));
 }
 
+// The member number and the dates come from different contacts: the days go
+// back to the membership whose dates stayed, and the number does not move.
+function test_order_cancel_merged_contact_number_of_one_dates_of_the_other()
+{
+	$run = order_cancel_merged_contact_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('card_kept', 'renewal_kept', 'renewal_kept_site', 'three') as $story) {
+		pg_assert_same(array('update', array(365, 'M103'), array(335, 'M103'), array(365, 'M103'), array(335, 'M103')), $run['card'][$story], $story . ': merged, cancelled, restored, refunded');
+	}
+
+	pg_assert_same(array('none', array(365, 'M103'), array(365, 'M103'), array(365, 'M103'), array(365, 'M103')), $run['card']['old_order'], 'an order of the card, whose days fell away');
+}
+
+function test_order_cancel_merged_contact_an_older_line_is_read_as_before()
+{
+	pg_assert_same(array(true, true, false), array_map(function ($after) {
+		return pg_contact_merge_membership_read(array('id' => 1, 'entity_id' => 30, 'created_at' => 1), $after)['dropped'];
+	}, array(array('member_id' => 'M9'), array('expiration_date' => '2027-05-01'), array('merged_ids' => '2'))));
+	pg_assert_same(array(false, true), array_map(function ($after) {
+		return pg_contact_merge_membership_read(array('id' => 1, 'entity_id' => 30, 'created_at' => 1), $after)['dropped'];
+	}, array(array('member_id' => 'M9', 'membership_from' => '30'), array('membership_from' => 2))));
+}
+
+// Merged twice: how old a number is, is told by the contact it came from.
+function test_contact_merge_number_from_an_earlier_merge()
+{
+	$run = order_cancel_merged_contact_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'brought'      => 3,
+		'twice'        => 3,
+		'own'          => 7,
+		'typed_since'  => 7,
+		'newer'        => 9,
+		'no_trail'     => 7,
+		'groups'       => array(3, null),
+		'one_number'   => null,
+	), $run['number_from']);
+}
+
 function test_order_cancel_merged_contact_whose_membership_stayed()
 {
-	pg_assert_same(false, pg_contact_merged_membership_stayed(array('merged_ids' => '2'), null), 'the line names no membership');
-	pg_assert_same(true, pg_contact_merged_membership_stayed(array('expiration_date' => '2027-05-01'), null));
-	pg_assert_same(false, pg_contact_merged_membership_stayed(array('expiration_date' => '2027-05-01'), array()), 'its card is not in the trail');
-	pg_assert_same(false, pg_contact_merged_membership_stayed(array('member_id' => 'A', 'expiration_date' => '2027-05-01'), array('member_id' => 'B', 'expiration_date' => '2027-05-01')));
-	pg_assert_same(true, pg_contact_merged_membership_stayed(array('member_id' => 'A'), array('member_id' => 'A', 'expiration_date' => '2027-05-01')));
+	pg_assert_same(false, pg_contact_merged_membership_stayed(array('merged_ids' => '2'), null, 2), 'the line names no membership');
+	pg_assert_same(true, pg_contact_merged_membership_stayed(array('expiration_date' => '2027-05-01'), null, 2));
+	pg_assert_same(false, pg_contact_merged_membership_stayed(array('expiration_date' => '2027-05-01'), array(), 2), 'its card is not in the trail');
+	pg_assert_same(false, pg_contact_merged_membership_stayed(array('member_id' => 'A', 'expiration_date' => '2027-05-01'), array('member_id' => 'B', 'expiration_date' => '2027-05-01'), 2));
+	pg_assert_same(true, pg_contact_merged_membership_stayed(array('member_id' => 'A'), array('member_id' => 'A', 'expiration_date' => '2027-05-01'), 2));
+	pg_assert_same(true, pg_contact_merged_membership_stayed(array('membership_from' => 2), array(), 2), 'the line names it, no column changed');
+	pg_assert_same(false, pg_contact_merged_membership_stayed(array('membership_from' => 3, 'member_id' => 'A', 'expiration_date' => '2027-05-01'), null, 2), 'its number stayed, its dates did not');
 }
 
 function test_order_cancel_merged_contact_a_line_opened_after_the_merge()

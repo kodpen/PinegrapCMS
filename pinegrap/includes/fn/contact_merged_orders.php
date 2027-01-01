@@ -11,9 +11,12 @@
  * The audit trail knows it: the merge line of the contact that stays names
  * the orders moved to it in merged_orders, by the contact they came from
  * (pg_contact_merge_audit()), and the orders that stood cancelled at the merge
- * in cancelled_orders. The days the contact that stays had bought itself fell
- * away when its membership is the one that went. A merge whose line names none, or whose line
- * the trail no longer keeps, is not known here. A sale whose own line says
+ * in cancelled_orders, and in membership_from the contact whose membership,
+ * that is its end date, stayed: the member number may be another one's
+ * (pg_contact_merge_membership()). The days the contact that stays had bought
+ * itself fell away when its membership is the one that went. A merge whose
+ * line names none, or whose line the trail no longer keeps, is not known
+ * here. A sale whose own line says
  * whom it gave its points and folder to (includes/fn/order_rights_given.php)
  * is read by that line; its membership days are read here all the same.
  *
@@ -100,9 +103,33 @@ function pg_contact_merge_cancelled_orders(array $contact_ids, $named = 0)
 }
 
 /**
- * What a merge line says of the membership of the contact that stays. Pure.
+ * The contact whose membership a merge keeps, by its dates; the member number
+ * may be another one's. The merge line names it. Pure.
  *
- * @param array $line  audit_log id and created_at
+ * @param array $keep
+ * @param array $merged  in the order of the merge
+ * @return int 0 when none of them has a membership
+ */
+function pg_contact_merge_membership_from(array $keep, array $merged)
+{
+    $best = $keep;
+
+    foreach ($merged as $row) {
+        if (pg_contact_merge_membership_reach($row) > pg_contact_merge_membership_reach($best)) {
+            $best = $row;
+        }
+    }
+
+    return (pg_contact_merge_membership_reach($best) > 0) ? (int) $best['id'] : 0;
+}
+
+/**
+ * What a merge line says of the membership of the contact that stays. A line
+ * that does not name whose membership stayed is of a time when the member
+ * number and the dates came from one contact: a change of either tells it.
+ * Pure.
+ *
+ * @param array $line  audit_log id, entity_id and created_at
  * @param array $after its after side
  * @return array line (its id), at (Unix time), day (Y-m-d), dropped (whether
  *               the contact's own membership is the one that went), cancelled
@@ -114,7 +141,8 @@ function pg_contact_merge_membership_read(array $line, array $after)
         'line'      => (int) $line['id'],
         'at'        => (int) $line['created_at'],
         'day'       => date('Y-m-d', (int) $line['created_at']),
-        'dropped'   => (bool) array_intersect_key($after, array('member_id' => 1, 'expiration_date' => 1)),
+        'dropped'   => isset($after['membership_from']) ? ((int) $after['membership_from'] !== (int) $line['entity_id'])
+            : (bool) array_intersect_key($after, array('member_id' => 1, 'expiration_date' => 1)),
         'cancelled' => array_flip(array_map('intval', array_filter(explode(',', (string) ($after['cancelled_orders'] ?? ''))))),
     );
 }
@@ -134,7 +162,7 @@ function pg_contact_membership_dropped($contact_id, $before = 0)
         return $merges;
     }
 
-    $lines = db_items("SELECT id, created_at, after_json FROM audit_log
+    $lines = db_items("SELECT id, entity_id, created_at, after_json FROM audit_log
         WHERE (entity_type = 'contact') AND (entity_id = '" . (int) $contact_id . "') AND (action = 'merge')" . (($before > 0) ? " AND (id < '" . (int) $before . "')" : '') . "
         ORDER BY id");
 
@@ -193,17 +221,22 @@ function pg_contact_orders_dropped($contact_id, array $order_ids, $before)
 
 /**
  * Whether the membership a merged contact had is the one that stayed. The
- * merge line holds what changed on the contact that stays, so a membership
- * it does not name is that contact's own. Of several merged contacts the one
- * whose card had that membership is meant. Pure.
+ * merge line names whose it is. An older one holds only what changed on the
+ * contact that stays, so a membership it does not name is that contact's own,
+ * and of several merged contacts the one whose card had it is meant. Pure.
  *
  * @param array      $after the merge line's after side
  * @param array|null $card  the merged contact's card as it was; null when it
  *                          was the only one merged
+ * @param int        $contact_id the merged contact
  * @return bool false also when it cannot be told
  */
-function pg_contact_merged_membership_stayed(array $after, $card)
+function pg_contact_merged_membership_stayed(array $after, $card, $contact_id)
 {
+    if (isset($after['membership_from'])) {
+        return (int) $after['membership_from'] === (int) $contact_id;
+    }
+
     $taken = array_intersect_key($after, array('member_id' => 1, 'expiration_date' => 1));
 
     if ($card === null) {
@@ -280,7 +313,7 @@ function pg_contact_merged_orders(array $contact_ids, $before = 0, $steps = 0)
         $earlier = pg_contact_merged_orders(array_keys($after['merged_orders']), (int) $line['id'], $steps + 1);
 
         foreach ($after['merged_orders'] as $contact_id => $order_ids) {
-            $stayed = pg_contact_merged_membership_stayed($after, $several ? ($cards[(int) $contact_id] ?? array()) : null);
+            $stayed = pg_contact_merged_membership_stayed($after, $several ? ($cards[(int) $contact_id] ?? array()) : null, $contact_id);
             $dropped = pg_contact_orders_dropped($contact_id, array_diff((array) $order_ids, array_keys($earlier)), (int) $line['id']);
 
             foreach ((array) $order_ids as $order_id) {

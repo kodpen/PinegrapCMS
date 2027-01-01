@@ -148,15 +148,16 @@ function test_contact_merge_carries_an_sms_yes_only_for_the_numbers_it_was_about
 
 function test_contact_merge_never_shortens_a_membership()
 {
-	$row = function ($member_id, $end, $warned = '0000-00-00') {
-		return array('member_id' => $member_id, 'expiration_date' => $end, 'warning_expiration_date' => $warned);
+	$row = function ($id, $member_id, $end, $warned = '0000-00-00') {
+		return array('id' => $id, 'member_id' => $member_id, 'expiration_date' => $end, 'warning_expiration_date' => $warned);
 	};
 
-	pg_assert_same(array(), pg_contact_merge_columns($row('M1', '0000-00-00'), array($row('M9', '2020-01-01', '2020-01-01')), array()), 'a lifetime member gets no end date');
-	pg_assert_same($row('M9', '2027-05-01', '2027-05-01'), pg_contact_merge_columns($row('M1', '2024-01-01'), array($row('M9', '2027-05-01', '2027-05-01')), array()), 'the longer membership comes whole');
-	pg_assert_same(array(), pg_contact_merge_columns($row('M1', '2027-05-01'), array($row('M9', '2027-05-01')), array()), 'a tie keeps the own member id');
-	pg_assert_same(array('member_id' => 'M9', 'expiration_date' => '0000-00-00'), pg_contact_merge_columns($row('', '2020-01-01'), array($row('M9', '0000-00-00')), array()), 'a date without a member id is no membership');
-	pg_assert_same(array('member_id' => 'M3', 'expiration_date' => '2028-01-01'), pg_contact_merge_columns($row('', '0000-00-00'), array($row('M2', '2026-01-01'), $row('M3', '2028-01-01')), array()), 'the longest of three');
+	pg_assert_same(array(), pg_contact_merge_columns($row('1', 'M1', '0000-00-00'), array($row('9', 'M9', '2020-01-01', '2020-01-01')), array()), 'a lifetime member gets no end date');
+	pg_assert_same(array('expiration_date' => '2027-05-01', 'warning_expiration_date' => '2027-05-01'), pg_contact_merge_columns($row('1', 'M1', '2024-01-01'), array($row('9', 'M9', '2027-05-01', '2027-05-01')), array()), 'the longer end comes with its warning date, the number stays');
+	pg_assert_same(array('member_id' => 'M1'), pg_contact_merge_columns($row('9', 'M9', '2027-05-01', '2027-04-01'), array($row('1', 'M1', '2024-01-01', '2023-12-01')), array()), 'the older number comes without its dates');
+	pg_assert_same(array(), pg_contact_merge_columns($row('1', 'M1', '2027-05-01'), array($row('9', 'M9', '2027-05-01')), array()), 'a tie changes no date');
+	pg_assert_same(array('member_id' => 'M9', 'expiration_date' => '0000-00-00'), pg_contact_merge_columns($row('1', '', '2020-01-01'), array($row('9', 'M9', '0000-00-00')), array()), 'a date without a member id is no membership');
+	pg_assert_same(array('member_id' => 'M2', 'expiration_date' => '2028-01-01'), pg_contact_merge_columns($row('1', '', '0000-00-00'), array($row('3', 'M3', '2028-01-01'), $row('2', 'M2', '2026-01-01')), array()), 'the first number and the longest end of three');
 }
 
 function test_contact_merge_never_mixes_two_addresses()
