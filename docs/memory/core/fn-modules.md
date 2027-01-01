@@ -1314,7 +1314,7 @@ description: Generated from the module field of the memory files: each includes/
 - `subscription_renewal_left`: [[subscriptions-renewal-not-sent]], [[subscriptions-service-unwell-hunt]]
 - `subscription_renewal_settle`: [[subscriptions-held-card-mails]], [[subscriptions-held-settled-in-panel]]
 - `subscription_renewal_shop_off`: [[shop-off-renewals-wait]]
-- `subscription_skip`: [[subscriptions-skip]]
+- `subscription_skip`: [[subscriptions-skip]], [[subscriptions-skip-then-cancel]]
 - `subscription_skip_ends`: [[subscriber-months-hunt]], [[subscription-change-closes-folder]], [[subscriptions-skip-ends-access]]
 - `subscription_vat`: [[days-ahead-by-calendar]], [[subscriptions-renewal-other-person]], [[subscriptions-renewal-vat-id]]
 - `subscriptions`: [[base-currency-amounts-past-shop]], [[payment-provider-changed-hunt]], [[subscriptions]], [[subscriptions-completion-paths]], [[subscriptions-confirm-link]], [[subscriptions-hunt]], [[subscriptions-iyzico]], [[subscriptions-later-start]], [[subscriptions-market-currency]], [[subscriptions-no-renewal-after-charge]], [[subscriptions-overview]], [[subscriptions-provider-keys]], [[subscriptions-resume-charge-date]], [[subscriptions-save-card]], [[subscriptions-save-card-hunt]], [[subscriptions-save-card-iyzico]], [[subscriptions-save-card-stripe]], [[subscriptions-start-day-midnight]], [[subscriptions-stripe]]
