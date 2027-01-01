@@ -7,6 +7,7 @@ module: subscriptions
 ## Why does subscription_events have an index on order_id?
 - A renewal order is marked only by `subscription_events.order_id` (`subscriptions.md`), so "which subscription does this order renew" starts from the order. Without the index each such question read every event of the shop, and the hourly opening of pre-orders asks it once an order (#24158).
 - `idx_order (order_id)` is in the `CREATE TABLE` of step 11.0.128 and in `baseline.sql`; step 11.0.470 adds it where the table was created without it.
+- Owner (2027-01-01): the index is added before the version is out (poll 14443). Reason: subscriptions first ship with 2026.11.0, so no installed site has old rows and now is the cheapest moment (`workflow/decisions-made-schema-147.md`).
 
 ## Which questions use it?
 - `pg_subscription_folder_access_ended_lines()` (opening a pre-order, completing, cancelling), `pg_order_receipt_charged_no_renewal()`, `pg_subscription_answers_left()`, `pg_review_request_subscription_asked()` and `pg_order_review_due_key()`. `EXPLAIN` names `idx_order` in each on MySQL 5.7 and 8.0 and MariaDB 10.2 and 10.11.
