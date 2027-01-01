@@ -1,0 +1,138 @@
+{
+"slug": "system",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "When an update is available, the <strong>Software Updater</strong> screen shows <strong>A new Update has been found!</strong> and an <strong>Update</strong> button.",
+"new": "When an update is available, the <strong>Software Updater</strong> screen shows <strong>A new update has been found!</strong>, the version you have and the version you will get, and an <strong>Update</strong> button."
+},
+{
+"op": "text",
+"old": "If a step fails, the error is shown and the button changes to <strong>Retry Update</strong>. A failed download is never unpacked, and unpacking does not start while a file on disk cannot be replaced.",
+"new": "If a step fails, the screen tries it again by itself a few times and then shows the error. What was done is kept: press <strong>Update</strong> again and it goes on where it stopped. A failed download is never unpacked, and unpacking does not start while a file on disk cannot be replaced."
+},
+{
+"op": "text",
+"old": "an administrator uses <strong>Repair Software</strong> in the <strong>Jobs</strong> group of Site Settings",
+"new": "an administrator uses <strong>Repair Software</strong> in <strong>System tools</strong>, under <strong>Jobs</strong>"
+},
+{
+"op": "text",
+"old": "Open Site Settings, click <strong>System tools ›</strong> and open Repair Software (Administrators only).",
+"new": "In the main menu open <strong>System tools</strong> and choose <strong>Repair Software</strong> under <strong>Jobs</strong> (Administrators only)."
+},
+{
+"op": "section-intro",
+"arg": [
+"system-status"
+],
+"html": "<p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span></p><p>The <strong>System Status</strong> card on the <a href=\"/introduction#welcome\">dashboard</a> gives the installation one health score and names what needs attention. Two links stand in its head: <strong>Tools</strong> opens the <a href=\"/system#system-status-tools\">maintenance tools</a>, and <strong>Changes</strong> opens the release notes of every version.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"system-status-checks"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"system-status-checks\">Checks</h3><p>The card shows the checks with a problem by name. The last chip, for example <strong>+22 more · 6 warnings</strong>, opens the rest. Hover over a chip or tap it for the full title, the explanation and, where there is one, the button that leads to the screen or repairs the fault. Someone who still works on the classic dashboard sees every check as a tile instead.</p><p>Most checks appear only where they apply: a site without a shop sees none of the shop checks.</p><p><strong>Security</strong></p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Check</th><th scope=\"col\">What it reports</th></tr></thead><tbody><tr><td data-cell=\"Check\"><span><strong>Directory File Integrity</strong></span></td><td data-cell=\"What it reports\"><span>Whether the software files match the official release. When files are missing or changed, it leads to <a href=\"/site-settings#repair-software\">Repair Software</a>. See <a href=\"/system#file-integrity\">File Integrity</a>.</span></td></tr><tr><td data-cell=\"Check\"><span><strong>SSL Status</strong></span></td><td data-cell=\"What it reports\">Whether the site is served over HTTPS, and whether Secure Mode is on while a certificate is present.</td></tr><tr><td data-cell=\"Check\"><span><strong>Certificate Chain</strong></span></td><td data-cell=\"What it reports\">Whether a certificate authority in the site's chain still uses a short P-256 key.</td></tr><tr><td data-cell=\"Check\"><span><strong>CA Store</strong></span></td><td data-cell=\"What it reports\"><span>Which list of trusted roots outbound calls are checked against: <strong>Server store</strong>, <strong>Bundled file</strong> or <strong>Override</strong>. Red with <strong>File missing</strong> or <strong>No store</strong>: updates, Pinegrap AI, payments and webhooks then fail. <strong>Not probed</strong> means the server could not reach anything to test with.</span></td></tr><tr><td data-cell=\"Check\"><span><strong>CA Certificate Bundle</strong></span></td><td data-cell=\"What it reports\"><span>The age of the trusted root list in <code>data/cacert.pem</code>. Yellow after a year, red after two.</span></td></tr><tr><td data-cell=\"Check\"><span><strong>Password Hint</strong>, <strong>Strong Password</strong>, <strong>CAPTCHA Protection</strong></span></td><td data-cell=\"What it reports\"><span>The matching options of <strong>Site Settings › Accounts and sign-in</strong> (see <a href=\"/security#login-protection\">Sign-in Protection</a>).</span></td></tr><tr><td data-cell=\"Check\"><span><strong>Web Application Firewall</strong>, <strong>Unknown Bot Filtering</strong></span></td><td data-cell=\"What it reports\"><span>The firewall is green in Block mode, yellow in Monitor mode and red when off (see <a href=\"/security#firewall\">Firewall</a>). Bots are filtered only while the firewall blocks.</span></td></tr><tr><td data-cell=\"Check\"><span><strong>Unlisted Proxy</strong></span></td><td data-cell=\"What it reports\">Signed-in staff arrive through a proxy that is not listed under Trusted Proxies, so every visitor behind it looks like one address.</td></tr><tr><td data-cell=\"Check\"><span><strong>Encryption Key</strong></span></td><td data-cell=\"What it reports\">The key that protects stored secrets is missing or wrong.</td></tr><tr><td data-cell=\"Check\"><span><strong>Card Data</strong></span></td><td data-cell=\"What it reports\">Orders that still keep more of a card than they need. The list it opens lets you remove it.</td></tr></tbody></table></div><p><strong>Server and software</strong></p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Check</th><th scope=\"col\">What it reports</th></tr></thead><tbody><tr><td data-cell=\"Check\"><span><strong>PHP Version</strong></span></td><td data-cell=\"What it reports\">Red below PHP 7.1, the oldest version the software runs on; yellow below 8.3; green from 8.3.</td></tr><tr><td data-cell=\"Check\"><span><strong>PHP Security Fixes</strong></span></td><td data-cell=\"What it reports\">Whether the server's PHP has the fixes for known serious flaws, and which release to update to.</td></tr><tr><td data-cell=\"Check\"><span><strong>PHP Extensions</strong>, <strong>PHP Directives</strong>, <strong>PHP Memory</strong></span></td><td data-cell=\"What it reports\"><span>Missing required extensions (Imagick is optional and never costs points), settings in <code>php.ini</code>, and a memory limit that is too low.</span></td></tr><tr><td data-cell=\"Check\"><span><strong>Database Health</strong>, <strong>Database Answer Time</strong></span></td><td data-cell=\"What it reports\">Tables that report errors or were repaired, and a database server that answers slowly for hours.</td></tr><tr><td data-cell=\"Check\"><span><strong>Storage Engine</strong></span></td><td data-cell=\"What it reports\"><span>Tables still on MyISAM, with their number and size. Leads to the <a href=\"/system#database-engine\">Database Engine</a> screen and does not count towards the score.</span></td></tr><tr><td data-cell=\"Check\"><span><strong>Visitor Records</strong>, <strong>Visitor Summary</strong></span></td><td data-cell=\"What it reports\">The size of the visitor records, and a daily summary that has fallen behind.</td></tr><tr><td data-cell=\"Check\"><span><strong>Web Server Rules</strong>, <strong>CORS Preflight</strong></span></td><td data-cell=\"What it reports\"><span>Whether the <code>.htaccess</code> or <code>web.config</code> file in the web root holds every rule this version expects, including the ones that keep private folders from being downloaded; and whether the web server lets browser-based MCP clients through. On nginx, which reads no file from the web root, a sample to paste is written instead (see <a href=\"/installation#web-server\">Web Server</a>).</span></td></tr><tr><td data-cell=\"Check\"><span><strong>Write Permissions</strong></span></td><td data-cell=\"What it reports\"><span>Whether the web server can write to every folder and file of the software (see <a href=\"/system#write-permissions\">Write Permissions</a>).</span></td></tr><tr><td data-cell=\"Check\"><span><strong>Session Storage</strong></span></td><td data-cell=\"What it reports\">The server could not keep a visitor's session, so nobody can sign in or send a form.</td></tr><tr><td data-cell=\"Check\"><span><strong>Last Backup</strong></span></td><td data-cell=\"What it reports\"><span>The age of the newest backup. Yellow after two days, red after a week or when there is none; grey instead of red when automatic backup is turned off with <code>SOFTWARE_AUTO_BACKUP</code>. A remote copy that could not be sent shows here too (see <a href=\"/site-settings#backups-remote\">Remote copy</a>).</span></td></tr><tr><td data-cell=\"Check\"><span><strong>Software Update</strong></span></td><td data-cell=\"What it reports\">Up to date, a new version is waiting, the last check failed or is more than a week old, or checks are turned off.</td></tr><tr><td data-cell=\"Check\"><span><strong>Scheduled Tasks</strong></span></td><td data-cell=\"What it reports\"><span>Jobs that used to finish and have stopped (see <a href=\"/system#cron\">Scheduled Jobs</a>).</span></td></tr><tr><td data-cell=\"Check\"><span><strong>Webhooks</strong>, <strong>Object Storage</strong>, <strong>Incoming E-mail</strong></span></td><td data-cell=\"What it reports\"><span>Whether events reach your integrations (see <a href=\"/api\">API</a>), the object storage answers, and the mailboxes are read.</span></td></tr><tr><td data-cell=\"Check\"><span><strong>Operations Alerts</strong>, <strong>Maintenance Mode</strong></span></td><td data-cell=\"What it reports\">Alerts sent in the last seven days, and a closed site.</td></tr></tbody></table></div><p><strong>Site and content</strong></p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Check</th><th scope=\"col\">What it reports</th></tr></thead><tbody><tr><td data-cell=\"Check\"><span><strong>IndexNow</strong></span></td><td data-cell=\"What it reports\"><span>Whether an IndexNow key and its verification file are in place (see <a href=\"/seo\">SEO</a>).</span></td></tr><tr><td data-cell=\"Check\"><span><strong>WebP At Own Address</strong>, <strong>Canvas Drawing</strong></span></td><td data-cell=\"What it reports\">Whether browsers get the lighter WebP copy of a picture, and whether this server can draw Artifact Canvas pictures by itself.</td></tr><tr><td data-cell=\"Check\"><span><strong>Form Choices</strong>, <strong>Detail Date Filters</strong>, <strong>Regions of Closed Pages</strong></span></td><td data-cell=\"What it reports\">A required field that offers visitors nothing, a detail page without the date filter its list has, and regions that stay empty because their page is not open to everyone.</td></tr><tr><td data-cell=\"Check\"><span><strong>Automatic E-mails</strong></span></td><td data-cell=\"What it reports\">Automatic e-mails are on, but the campaign job that sends them is off or has not run for a day.</td></tr><tr><td data-cell=\"Check\"><span><strong>Workspace Memory</strong>, <strong>Site Keeper</strong></span></td><td data-cell=\"What it reports\"><span>Memory records that look like a password or a card number, and a <a href=\"/site-keeper\">Site keeper</a> with no address for its reports.</span></td></tr></tbody></table></div><p><strong>Shop</strong></p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Check</th><th scope=\"col\">What it reports</th></tr></thead><tbody><tr><td data-cell=\"Check\"><span><strong>Payment Mode</strong></span></td><td data-cell=\"What it reports\">A payment way that is switched on is still in test mode, so nobody can pay for real.</td></tr><tr><td data-cell=\"Check\"><span><strong>Shop Prices</strong></span></td><td data-cell=\"What it reports\">The shop is moving to another base currency and takes no order until the prices are converted.</td></tr><tr><td data-cell=\"Check\"><span><strong>Tax Zone</strong>, <strong>Taxed Gift Cards</strong></span></td><td data-cell=\"What it reports\">The shop's own country or state is missing from the tax zones; a gift card product carries tax.</td></tr><tr><td data-cell=\"Check\"><span><strong>Unpaid Transfers</strong></span></td><td data-cell=\"What it reports\">Unpaid bank transfer orders that are about to be cancelled, with the time left to enter the transfers that came in.</td></tr><tr><td data-cell=\"Check\"><span><strong>Card Orders</strong></span></td><td data-cell=\"What it reports\">Orders placed by card that hold neither a card nor a payment.</td></tr><tr><td data-cell=\"Check\"><span><strong>Product Feeds</strong>, <strong>Google Merchant Center</strong>, <strong>Marketplace Prices</strong></span></td><td data-cell=\"What it reports\">A feed that could not be built, products Google turned down, and prices sent to marketplaces.</td></tr><tr><td data-cell=\"Check\"><span><strong>Return Period</strong>, <strong>Withdrawal Online</strong></span></td><td data-cell=\"What it reports\">Settings a shop that sells to consumers should look at, such as the online withdrawal EU law asks for.</td></tr><tr><td data-cell=\"Check\"><span><strong>e-Fatura Threshold</strong></span></td><td data-cell=\"What it reports\">Sales that reached, or are near, the amount from which a Turkish store must issue e-Fatura.</td></tr></tbody></table></div><p><strong>Post-Quantum Key Exchange.</strong> This check tells you whether your server offers visitors a key exchange that a future quantum computer can't break, so traffic recorded today stays unreadable later. It isn't scored, since it is set on the web server or by your host and not in Pinegrap: <em>Not offered</em> is no fault, only something to ask your host about.</p>",
+"ids": [
+"system-status-checks"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"system-status-tools"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"system-status-tools\">Maintenance and tools</h3><p>The maintenance jobs have one place: the <strong>Tools</strong> row of <strong>Site Settings › Maintenance scan</strong>. The <strong>Tools</strong> link on the System Status card opens it. Each job shows its state while it runs and its result when it is done.</p><ul><li><span><strong>Database table scan</strong> (<strong>Run</strong>): a full check of every table. This can take several minutes on a large database.</span></li><li><span><strong>Server caches</strong> (<strong>Clear</strong>): clears OPcache and the file caches (see <a href=\"/system#caches\">Purge Cache</a>).</span></li><li><span><strong>CA certificate bundle</strong> (<strong>Update</strong>): shows the file, its Mozilla date, the number of root certificates and the download source, and whether it is in use. <strong>Update</strong> downloads the current list and replaces <code>data/cacert.pem</code> after checking it. Administrators only. The download source can be changed with <code>CA_BUNDLE_SOURCE_URL</code> (an https address).</span></li><li><span><strong>Clean Up</strong> (<strong>Show the list</strong>): see <a href=\"/system#caches-clean-up\">Clean Up</a>.</span></li><li><span><strong>Storage</strong>: how much the database, the file library, the WebP copies and the backup folder hold.</span></li><li><span><strong>Notifications on this device</strong> (<strong>Turn on</strong>): subscribes this browser to device notifications (see <a href=\"/system#notifications\">Notifications</a>).</span></li></ul><p>Above it, the <strong>Problems</strong> row lists everything that is wrong on the site and repairs what it can. How the scan works, and how to run it on a schedule, is under <a href=\"/site-settings#maintenance-scan\">Maintenance Scan</a>.</p><p>Two findings can be repaired on the spot with <strong>Fix</strong>, for administrators only:</p><ul><li><span><strong>Web Server Rules</strong>: adds the missing rules to the web server configuration file in the web root. Nothing already in the file is changed, and a copy of the current file is kept first. A <code>web.config</code> that is not valid XML is never touched; repair it by hand.</span></li><li><span><strong>Write Permissions</strong>: see <a href=\"/system#write-permissions\">Write Permissions</a>.</span></li></ul>",
+"ids": [
+"system-status-tools"
+]
+},
+{
+"op": "text",
+"old": "<strong>Delete this target</strong> removes a target you no longer need.",
+"new": "<strong>Delete</strong> removes a target you no longer need."
+},
+{
+"op": "text",
+"old": "workspace reminders and scheduled actions,",
+"new": "workspace reminders and <a href=\"/flows\">flows</a>,"
+},
+{
+"op": "text",
+"old": "SEO scores and structure analysis,",
+"new": "SEO scores and the check of each page's HTML structure,"
+},
+{
+"op": "text",
+"old": "in the card and schedule it every minute (<strong>Recommended Schedule: Every Minute</strong>) in your hosting control panel",
+"new": "in the card and schedule it every minute in your hosting control panel"
+},
+{
+"op": "text",
+"old": "it sends the due task reminders of the <a href=\"/workspace\">Workspace</a> and carries out its scheduled actions whose time has come. With the general job scheduled every minute, an action runs within a minute of its time, even when nobody has the workspace open.",
+"new": "it sends the due task reminders of the <a href=\"/workspace\">Workspace</a> and runs the <a href=\"/flows\">flows</a> whose time has come. With the general job scheduled every minute, a flow runs within a minute of its time, even when nobody has the Workspace open."
+},
+{
+"op": "text",
+"old": "the list marks them <strong>on every run of the general job</strong>, and shows the interval of every other job. Jobs disabled in <code>data/config.php</code> (for example the e-mail campaign job without <code>EMAIL_CAMPAIGN_JOB</code>) are marked <strong>disabled in config.php</strong> in the list and skipped.",
+"new": "the list says <strong>With every run of the general job</strong> beside them, and gives the recommended interval of every other job. A job that is switched off elsewhere, such as the campaign job while <strong>Enable Email Campaign Job</strong> is off under <strong>E-mail › Campaign mail</strong>, says so in the list and is skipped."
+},
+{
+"op": "text",
+"old": "The long jobs, <strong>Auto backup</strong>, <strong>SEO scores</strong>, <strong>SEO structure</strong> and <strong>Search index</strong>, share one lane;",
+"new": "The long jobs, such as <strong>Auto backup</strong>, <strong>SEO scores</strong>, <strong>HTML structure</strong> and <strong>Search index</strong>, share one lane;"
+},
+{
+"op": "text",
+"old": "or says <strong>No scheduled task has run yet.</strong> when none has ever run.",
+"new": "or says that no scheduled task has run yet when none ever has."
+},
+{
+"op": "part-replace",
+"arg": [
+"performance-log-filters"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"performance-log-filters\">Filters and summary</h3><ul><li><span><strong>Period</strong>: <strong>Last 24 hours</strong>, <strong>Last 7 days</strong> (default) or <strong>Last 30 days</strong>.</span></li><li><span><strong>Area</strong>: <strong>All areas</strong>, <strong>Backend</strong> (the control panel) or <strong>Frontend</strong> (the public site).</span></li><li><span><strong>Search</strong>: filters by page.</span></li></ul><p>Summary cards show <strong>Total Requests</strong>, <strong>Average Duration</strong> (with the number of slow requests and the longest one), <strong>Average Peak Memory</strong> (with the peak) and <strong>Average CPU Time</strong> (user and system).</p>",
+"ids": [
+"performance-log-filters"
+]
+},
+{
+"op": "text",
+"old": "The trash button (<strong>Clear all performance log data</strong>) deletes every record after a confirmation;",
+"new": "<strong>Clear Log</strong>, in the <strong>More</strong> menu at the top, deletes every record after a confirmation;"
+},
+{
+"op": "part-replace",
+"arg": [
+"caches-purge"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"caches-purge\">Purge Cache</h3><p><strong>Purge Cache</strong> in <strong>System tools</strong>, under <strong>Jobs</strong>, or <strong>Clear</strong> next to <strong>Server caches</strong> in the Maintenance scan, clears the server-side caches after a confirmation: the PHP bytecode cache (OPcache), the APCu cache, the LiteSpeed page cache when the server is LiteSpeed, and the software's own temporary caches (including the cached System Status results). It also refreshes the system stylesheets and scripts of the panel and the site, so browsers load the current version. A message lists what was actually cleared, and the purge is written to the <a href=\"/introduction#site-log\">Site Log</a>. Use it after you changed files on the server by hand.</p><p>The file integrity reference is kept, so a purge never weakens the <a href=\"/system#file-integrity\">file integrity check</a>.</p>",
+"ids": [
+"caches-purge"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"caches-clean-up"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"caches-clean-up\">Clean Up</h3><p><strong>Clean Up</strong> removes leftovers inside the software folder. It has no screen of its own:</p><ol><li><span>Open <strong>Site Settings › Maintenance scan</strong> and the <strong>Tools</strong> row.</span></li><li><span>Press <strong>Show the list</strong> beside <strong>Clean Up</strong>. Nothing is deleted yet.</span></li><li>Read the list. It holds files and folders of earlier versions that the software no longer uses, files in the upload folder that the file library does not know, forgotten temporary files, and expired 3-D Secure payment records older than 30 days.</li><li>Press the delete button under the list and confirm.</li></ol><p>The result says how much was deleted, and the list is written to the Site Log. With nothing to remove, the row says <strong>Nothing to clean up.</strong></p>",
+"ids": [
+"caches-clean-up"
+]
+},
+{
+"op": "section-replace",
+"arg": [
+"private-label"
+],
+"id": "private-label",
+"title": "Private Label Branding",
+"html": "<section id=\"private-label\" class=\"mb-12 nx-off\"><h2 class=\"text-3xl mb-5\">Private Label Branding</h2><p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span></p><p>Private label lets you present the control panel under your own brand, for example when you build sites for clients. Open <strong>Site Settings › Appearance</strong> and the <strong>Private label branding</strong> row, and switch on <strong>Use your own branding</strong>.</p><p>Once it is on:</p><ul><li>the product logo and version in the top bar are replaced by your logo;</li><li>the product name disappears from page titles, the loading screen and the footer;</li><li><span>the <strong>Help</strong>, <strong>Feedback</strong> and <strong>Developer Customer Support</strong> entries leave the account menu, and your own links stand there instead;</span></li><li>your logo is used as the icon of the panel's browser tab;</li><li>the panel no longer offers itself as an installable app.</li></ul><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>Use your own branding</strong></span></td><td data-cell=\"Description\">Switches private label on. The other fields open with it.</td></tr><tr><td data-cell=\"Field\"><span><strong>Logo address</strong></span></td><td data-cell=\"Description\">Address of the logo shown in the top bar. Left blank, the default product logo is used.</td></tr><tr><td data-cell=\"Field\"><span><strong>Panel stylesheet address</strong></span></td><td data-cell=\"Description\">Address of your own stylesheet for the control panel. Left blank, the standard one is used.</td></tr><tr><td data-cell=\"Field\"><span><strong>Footer links</strong></span></td><td data-cell=\"Description\"><span>Up to five links of your own, each with a <strong>Label</strong> and an <strong>Address</strong>. They are listed in the account menu.</span></td></tr></tbody></table></div><p>For a few small changes you don't need a whole stylesheet: the <strong>Panel CSS</strong> box in the <strong>Panel look</strong> row of the same screen adds your rules to the standard look.</p><p><strong>Save</strong> applies the change. The switch is stored in the database; the logo, the stylesheet and the links are written to <code>data/config.php</code> as <code>LOGO_URL</code>, <code>CONTROL_PANEL_STYLESHEET_URL</code> and <code>FOOTER_LINK_1_LABEL</code> to <code>FOOTER_LINK_5_URL</code>, so the web server must be able to write that file.</p></section>"
+}
+]
+}
