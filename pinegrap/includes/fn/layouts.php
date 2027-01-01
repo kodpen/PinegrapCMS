@@ -722,6 +722,12 @@ function pg_layout_widget_seed($page_type, array $row, array $field_names = arra
             $cfg['address_type'] = ($int('address_type') === 1);
             break;
 
+        case 'my account profile':
+            // The devices signed in, two-step verification and passkeys the
+            // classic page prints after its form.
+            $cfg['security_section'] = true;
+            break;
+
         case 'form list view':
             $cfg['form_page_id'] = $int('custom_form_page_id');
             $cfg['detail_page_id'] = $int('form_item_view_page_id');

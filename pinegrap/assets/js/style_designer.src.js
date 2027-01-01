@@ -51509,6 +51509,14 @@ const StyleDesigner = (function () {
                         '<input type="text" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="not_logged_in_message" value="' + esc(_cfg.not_logged_in_message || '') + '" maxlength="255">' +
                         _acHint(esc(_sdT('When nobody is signed in, elements bound to "{var}" show this message.', _swBindLabel(_regionType, '__not_logged_in')))));
                 }
+                if (_regionType === 'account_profile') {
+                    _acRows += row(_sdT('Sign-in and devices'),
+                        '<label class="sd-prop-switch">' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="security_section" data-sw-cfg-kind="bool"' + (_cfg.security_section ? ' checked' : '') + '>' +
+                            '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                        '</label>' +
+                        _acHint(esc(_sdT('While on, the classic page\'s part with the signed-in devices, two-step verification and passkeys follows the form. An Account Security widget does the same work in elements you can design.'))));
+                }
                 if (_regionType === 'address_book') {
                     _acRows += row(_sdT('Address type'),
                         '<label class="sd-prop-switch">' +
