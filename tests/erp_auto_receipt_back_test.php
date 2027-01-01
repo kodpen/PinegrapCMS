@@ -113,6 +113,7 @@ function pg_order_log_number($order) { return $order['order_number']; }
 function pg_payment_refund_driver($order) { return $GLOBALS['driver']; }
 function erp_overdue_column_exists() { return true; }
 function erp_base_currency() { return 'GBP'; }
+function erp_rate_same($a, $b) { return abs((float) $a - (float) $b) < 0.000001; }
 function erp_fx_enabled() { return true; }
 function erp_fx_rate_for($code, $date) { return $GLOBALS['rate']; }
 function erp_fx_open_day($date) { return $date; }
@@ -127,6 +128,14 @@ function erp_post_receipt($d) {
 	$q->execute(array($d['cash_account_id'], $d['account_id'], $d['order_id'], $d['doc_date'], $d['amount'], (int) round($d['amount'] * ($d['exchange_rate'] ?? 1)), $d['currency'], $d['exchange_rate'] ?? 1, $d['payment_method'], $d['description'], $d['created_by']));
 	return array('success' => true, 'cash_id' => (int) $GLOBALS['pdo']->lastInsertId(), 'error' => '');
 }
+require $pg_dir . '/includes/fn/order_currency.php';
+$fx = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/erp/fx.php'));
+$texts = '';
+foreach (array('erp_fx_units_of_home', 'erp_fx_day_rate', 'erp_fx_money_sum') as $name) {
+	$from = strpos($fx, "\nfunction " . $name . '(');
+	$texts .= substr($fx, $from, strpos($fx, "\n}\n", $from) + 3 - $from);
+}
+eval($texts);
 foreach (array('auto_receipt_writer.php', 'auto_receipt_back.php') as $file) {
 	eval('?>' . preg_replace('/^\s*require_once\(.*?\);$/m', '', file_get_contents($pg_dir . '/includes/erp/' . $file)));
 }
@@ -211,6 +220,28 @@ function test_erp_auto_receipt_back_in_the_receipts_currency()
 		$out = array_map(function ($r) { return implode("|", $r); }, db_items("SELECT amount, currency, amount_base FROM erp_cash_transactions WHERE direction = \'out\'"));',
 		array('3000|EUR|2550', '1000|EUR|900'),
 		'the receipt\'s rate, or the one recorded for the day');
+}
+
+// Staff gave the whole order back from a till in the home currency, on a day
+// with another rate than the receipt's: nothing is left to take out.
+function test_erp_auto_receipt_back_counts_another_till_at_its_days_rate()
+{
+	$case = function ($code, $base, $was, $now, $paid) {
+		return '
+			$charged = "' . $code . '";
+			$pdo->exec("UPDATE orders SET status = \'cancelled\', refund_status = \'refunded\', total = 330000");
+			$pdo->exec("UPDATE erp_cash_transactions SET currency = \'' . $code . '\', amount = 330000, amount_base = ' . $base . ', exchange_rate = \'' . $was . '\', exchange_rate_source = \'order\'");
+			$pdo->exec("UPDATE erp_account_transactions SET amount = 330000");
+			$pdo->exec("INSERT INTO erp_cash_transactions (cash_account_id, account_id, order_id, direction, doc_type, doc_date, amount, amount_base, currency, created_by) VALUES (2, 40, 9, \'out\', \'payment\', \'2026-12-20\', ' . $paid . ', ' . $paid . ', \'GBP\', 3)");
+			$rate = array("rate" => "' . $now . '", "rate_date" => "2026-12-20", "source" => "ecb");
+			$out = array(erp_auto_receipt_back_missing(db_item("SELECT * FROM orders"))["amount"] ?? 0, erp_auto_receipt_back_for_order(9)["skipped"] ?? "", count($out_rows()));';
+	};
+
+	erp_auto_receipt_back_test_check($case('EUR', 280500, '0.85', '0.80', 264000), array(0, 'nothing', 1), 'the euro fell');
+	erp_auto_receipt_back_test_check($case('EUR', 280500, '0.85', '0.90', 297000), array(0, 'nothing', 1), 'the euro rose');
+	erp_auto_receipt_back_test_check($case('JPY', 1749, '0.0053', '0.0051', 1683), array(0, 'nothing', 1), 'yen');
+	erp_auto_receipt_back_test_check($case('JPY', 1749, '0.0053', '0.005123', 1690), array(0, 'nothing', 1), 'a penny cannot name the last yen');
+	erp_auto_receipt_back_test_check($case('EUR', 280500, '0.85', '0.80', 132000), array(165000, '', 2), 'half of it leaves half');
 }
 
 function test_erp_auto_receipt_back_card_words_each_reason()
