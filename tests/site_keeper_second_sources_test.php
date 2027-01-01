@@ -217,8 +217,8 @@ function test_site_keeper_second_sources_an_article_without_them()
 		list($one, $two, , $note, $news) = $case;
 		$was = '<p>' . $one . '</p><p>' . $two . '</p>';
 		$is = '<p>' . $one . '</p><p>' . $news . '</p><p>' . $two . '</p>';
-		pg_assert_same(array('stood' => array($one), 'fresh' => array($news, $two)), site_keeper_second_sources_test_split($was, $is, $note));
-		pg_assert_same(array('stood' => array($one, $two), 'fresh' => array($news)), site_keeper_second_sources_test_split($was, $was . '<p>' . $news . '</p>', $note));
+		pg_assert_same(array('stood' => array($one), 'linked' => array(), 'fresh' => array($news, $two)), site_keeper_second_sources_test_split($was, $is, $note));
+		pg_assert_same(array('stood' => array($one, $two), 'linked' => array(), 'fresh' => array($news)), site_keeper_second_sources_test_split($was, $was . '<p>' . $news . '</p>', $note));
 		pg_assert_same(array(), ws_keeper_sources_of(array('body' => $was), array('body' => $is), 'kept'));
 		pg_assert_same(array(), ws_keeper_sources_of(array('body' => $was), array('body' => $is), 'gone'));
 	}

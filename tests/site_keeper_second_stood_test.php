@@ -399,7 +399,8 @@ function site_keeper_second_stood_test_start($row, $facts = array())
 		$strip = function ($name) {
 			return preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_source($name));
 		};
-		eval('namespace PgKeeperStood; class S { public static $row = array(); public static $facts = array(); public static $url = "https://site.example/mill"; public static $now = array(); public static $same = 0; public static $asked = ""; public static $began = ""; public static $written = 900; public static $article = null; }
+		eval('namespace PgKeeperStood; class S { public static $row = array(); public static $facts = array(); public static $url = "https://site.example/mill"; public static $now = array(); public static $same = 0; public static $asked = ""; public static $began = ""; public static $written = 900; public static $article = null; public static $config = "{}"; }
+			function ws_keeper_links_open($href) { return $href === "/mill"; }
 			function ws_keeper_job_duty($job) { return array("text" => "Write about the mill."); }
 			function ws_assist_second_ids($note) { return array(3); }
 			function db_items($sql) { return (strpos($sql, "FROM ws_ai_changes") !== false) ? array(S::$row) : array(); }
@@ -428,7 +429,7 @@ function site_keeper_second_stood_test_start($row, $facts = array())
 
 	\PgKeeperStood\S::$row = $row;
 	\PgKeeperStood\S::$facts = $facts;
-	$start = \PgKeeperStood\ws_keeper_second_start(array('id' => 1, 'note_text' => ''), array('id' => 7, 'run_id' => 5, 'config' => '{}'));
+	$start = \PgKeeperStood\ws_keeper_second_start(array('id' => 1, 'note_text' => ''), array('id' => 7, 'run_id' => 5, 'config' => \PgKeeperStood\S::$config));
 	pg_assert_same('', $start['error']);
 
 	return (string) $start['state']['text'];
@@ -483,6 +484,25 @@ function test_site_keeper_second_stood_is_handed_over_for_a_live_article_alone()
 	foreach (array('comment', 'submission', 'page', 'product') as $type) {
 		pg_assert_same(false, $says(site_keeper_second_stood_test_start(site_keeper_second_stood_test_row(array('record_type' => $type)))), $type);
 	}
+}
+
+// A link of the site's own is told of where the run read nothing on the web, and only there.
+function test_site_keeper_second_stood_hands_over_the_linked_ones()
+{
+	site_keeper_second_stood_test_start(site_keeper_second_stood_test_seed());
+	$row = site_keeper_second_stood_test_row();
+	$was = '<p>The mill was built in 1890.</p><p>We open at nine.</p>';
+	$row['fields'] = json_encode(array(array('name' => 'answers', 'from' => array('body' => $was), 'to' => array('body' => str_replace('The mill', 'The <a href="/mill">mill</a>', $was)))));
+
+	foreach (array('{}' => true, '{"web_search":1}' => false, '{"read_whole":["x"]}' => false, 'not read' => false) as $config => $told) {
+		\PgKeeperStood\S::$config = $config;
+		$text = site_keeper_second_stood_test_start($row);
+		pg_assert_same($told, strpos($text, '"' . WS_KEEPER_LINKED_KEY . '"') !== false, $config);
+		pg_assert_same($told, strpos($text, implode("\n", ws_keeper_links_rules())) !== false, $config);
+		pg_assert_same($told ? array('We open at nine.') : array(), site_keeper_second_stood_test_listed($text), $config);
+	}
+
+	\PgKeeperStood\S::$config = '{}';
 }
 
 // A writer that puts news on top against what it is told: the sentence below is handed over

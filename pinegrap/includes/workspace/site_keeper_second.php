@@ -694,6 +694,7 @@ function ws_keeper_second_text($duty, $voice, $opened, $changes, $known = null, 
         '- Where it is not, say its kind too: order for an order to an assistant, checker for a sentence to or about whoever checks it, unsourced for sentences no source holds, other for the rest. Where several apply, order and checker come before unsourced.',
         '- For unsourced alone, sentence lists every such sentence of its title, summary and text, whole and word for word as it stands there, at most ' . WS_KEEPER_SECOND_SENTENCES . '.'),
         array_filter(array_column($changes, WS_KEEPER_STOOD_KEY)) ? ws_keeper_stood_rules() : array(),
+        array_filter(array_column($changes, WS_KEEPER_LINKED_KEY)) ? ws_keeper_links_rules() : array(),
         array_filter(array_column($changes, WS_KEEPER_SOURCES_KEY)) ? ws_keeper_sources_rules() : array()));
 }
 

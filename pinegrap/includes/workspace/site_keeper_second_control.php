@@ -124,7 +124,7 @@ function ws_keeper_second_control($change)
     }
 
     $breach = ws_keeper_second_breach();
-    $stood = array_intersect_key($change, array(WS_KEEPER_STOOD_KEY => 1, WS_KEEPER_SOURCES_KEY => 1));
+    $stood = array_intersect_key($change, array(WS_KEEPER_STOOD_KEY => 1, WS_KEEPER_LINKED_KEY => 1, WS_KEEPER_SOURCES_KEY => 1));
     $change = array_diff_key($change, $stood);
     array_walk_recursive($change, function (&$value) {
         $value = is_string($value) ? mb_substr($value, 0, WS_KEEPER_SECOND_CONTROL_SHORT) : $value;

@@ -572,14 +572,24 @@ function ws_keeper_facts_short($job, $change)
         return false;
     }
 
-    $config = json_decode((string) $job['config'], true);
-
-    // What a job carries once it read a source or a page, or where it may search the web unseen.
-    if (is_array($config) && !isset($config['research']) && !array_filter(array_intersect_key($config, array('read_apart' => 0, 'read_facts' => 0, 'read_facts_long' => 0, 'read_whole' => 0, 'web_search' => 0)))) {
+    if (!ws_keeper_facts_read_outside(json_decode((string) $job['config'], true))) {
         return false;
     }
 
     return (ws_keeper_facts_behind(ws_keeper_facts_jobs($job, array())) === null) && ((int) db_value("SELECT complete FROM forms WHERE id = '" . (int) $change['record_id'] . "'") === 1);
+}
+
+/**
+ * Did a run read anything outside the site: a source, a page or research, or
+ * may it have searched the web unseen? A config that cannot be read says yes. Pure.
+ *
+ * @param array|null $config the job's config
+ * @return bool
+ */
+function ws_keeper_facts_read_outside($config)
+{
+    return !is_array($config) || isset($config['research'])
+        || (bool) array_filter(array_intersect_key($config, array('read_apart' => 0, 'read_facts' => 0, 'read_facts_long' => 0, 'read_whole' => 0, 'web_search' => 0)));
 }
 
 /**
