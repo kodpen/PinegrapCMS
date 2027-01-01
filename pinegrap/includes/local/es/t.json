@@ -8280,6 +8280,7 @@
     "The order has no e-mail address, so the buyer gets no mail: show the proof another way and approve it for them here.": "El pedido no tiene correo electrónico, así que el comprador no recibe ninguno: muéstrele la prueba por otra vía y apruébela aquí en su nombre.",
     "The order has no e-mail address: the buyer is told by text message.": "El pedido no tiene correo electrónico: se avisa al comprador por mensaje de texto.",
     "The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order's document card.": "El pedido aún no tiene factura. Una vez facturado, emita una factura de devolución para estas líneas desde la ficha de documentos del pedido.",
+    "The order has no invoice yet. Once it is invoiced, someone who uses the ERP must issue a return invoice for these lines.": "El pedido aún no tiene factura. Una vez facturado, alguien que use el ERP debe emitir una factura de devolución para estas líneas.",
     "The order has no issued invoice to take back.": "El pedido no tiene ninguna factura emitida que retirar.",
     "The order has no number to name the customs invoice.": "El pedido no tiene número con el que nombrar la factura de aduana.",
     "The order has not been cancelled yet.": "El pedido aún no se ha cancelado.",

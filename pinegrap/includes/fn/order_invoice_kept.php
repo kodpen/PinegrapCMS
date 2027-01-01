@@ -5,7 +5,8 @@
  * The invoice an order keeps after its refund or its cancel, for a person who
  * may not issue one: the order's document card, which offers the next step, is
  * drawn for the ERP's people alone, so View Order's refund and cancel windows
- * say who has to take the invoice back. View Order loads this file.
+ * say who has to take the invoice back. Loaded by View Order and by
+ * pg_return_erp_hand_off().
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

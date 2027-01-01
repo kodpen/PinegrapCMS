@@ -240,7 +240,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // An issued invoice gets its return invoice for the same lines next,
-        // filled in; whoever may use the ERP checks it and saves. Nothing is
+        // filled in; whoever may write in the ERP checks it and saves. Nothing is
         // issued without them.
         $erp = $refunded['erp'];
 
@@ -935,8 +935,8 @@ if ($refund_plan !== null) {
                                 : lang('The payment of this order cannot be refunded from here. Give the money back another way (a bank transfer, for example), then record it here.'))) . '</p>';
     }
 
-    // The return invoice opens after the refund only for whoever may use the
-    // ERP (the redirect above); anyone else is told it still has to be issued.
+    // The return invoice opens after the refund only for whoever may write in
+    // the ERP (the redirect above); anyone else is told it still has to be issued.
     $output_erp_note = '';
 
     if ((int) $refund_plan['erp']['invoice_id'] > 0) {
