@@ -84,7 +84,8 @@ function get_page_type_url($type) { return '/my-order'; }
 function prepare_form_data_for_output($data) { return $data; }
 function pg_folder_private_access($folder_id, $user_id, $role) {
 	$until = pg_order_access_ended_until($folder_id, $user_id);
-	return array('expired' => ($until !== '') && ($until < '2026-12-24'));
+	$expired = ($until !== '') && ($until < '2026-12-24');
+	return array('access' => !$expired, 'expired' => $expired);
 }
 // functions.php loads it for a page or a mail, a file request goes without.
 if (!$file_request) { require_once PG_FUNCTIONS_DIR . '/includes/fn/preorder.php'; }
@@ -119,6 +120,28 @@ function test_counter_sale_buyer_access_is_listed_for_the_buyer()
 		$out = array();
 		foreach (array("buyer" => 2, "cashier" => 1, "other" => 5, "nobody" => 0) as $who => $user_id) {
 			$out[$who] = pg_order_access_bought($user_id, "2026-12-24");
+		}
+		echo json_encode($out);');
+}
+
+// Folder 7 lies in folder 6: a longer access to that one keeps it open.
+function test_counter_sale_buyer_access_names_the_day_of_a_folder_above()
+{
+	$row = function ($until, $ended) { return array(array('name' => 'Archive', 'until' => $until, 'ended' => $ended)); };
+
+	_csba_same(array(
+		'longer'  => $row('2027-03-01', false),
+		'shorter' => $row('2026-12-01', true),
+		'endless' => $row('', false),
+		'editor'  => $row('', false),
+		'taken'   => $row('2026-12-01', true),
+	), '
+		$pdo->exec("UPDATE folder SET folder_parent = 6 WHERE folder_id = 7");
+		$out = array();
+		foreach (array("longer" => "1, \'2027-03-01\'", "shorter" => "1, \'2026-11-01\'", "endless" => "1, \'0000-00-00\'", "editor" => "2, \'0000-00-00\'", "taken" => "0, \'2027-03-01\'") as $what => $right) {
+			$pdo->exec("DELETE FROM aclfolder WHERE aclfolder_folder = 6");
+			$pdo->exec("INSERT INTO aclfolder VALUES (2, 6, " . $right . ")");
+			$out[$what] = pg_order_access_bought(2, "2026-12-24");
 		}
 		echo json_encode($out);');
 }

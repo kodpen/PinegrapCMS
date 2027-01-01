@@ -40,6 +40,6 @@ description: One invoice for several orders, start file: what it is, the decisio
 - A read that cannot be right for several orders (a paper for one order alone) refuses with a sentence and never picks the first order.
 
 ## Which page of the user documentation tells it?
-- `/erp`, invoices (`workflow/user-docs-pages.md`).
+- `/erp#order-flow-one-invoice` (`workflow/user-docs-pages.md`).
 
 Related: docs/memory/erp/invoice-several-orders.md, docs/memory/erp/invoice-several-orders-door.md, docs/memory/erp/invoice-several-orders-edoc.md, docs/memory/erp/remainder-edoc-lowered.md

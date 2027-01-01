@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/bookings.php');
 
 // Paid, owed, or no deposit order at all.
@@ -146,7 +148,9 @@ function test_booking_deposit_pay_api_fields()
 	pg_assert_same(null, $none['order_number']);
 	pg_assert_same(null, $none['paid_at']);
 
+	api_current_scopes(array('orders:read'));
 	$paid = api_booking_present($row + array('order_id' => '31', 'paid_at' => '1793440000', 'order_number' => '1042'), array(), array());
+	api_current_scopes(array());
 	pg_assert_same(31, $paid['order_id']);
 	pg_assert_same('1042', $paid['order_number']);
 	pg_assert_same('2026-10-31T09:46:40Z', $paid['paid_at']);

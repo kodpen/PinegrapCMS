@@ -156,3 +156,29 @@ function test_receipt_email_recurring_charges_fit_a_phone()
 	pg_assert_same(2, substr_count($template, '<?php if (empty($email)): ?>'), 'its heading and its cell');
 	pg_assert_same(3, substr_count($template, "h(lang(\$payment_period['name']))"), 'the totals name the period in the site\'s language');
 }
+
+// The buyer's printed summary said "Total" alone of an order part of whose
+// money had gone back, while the order page beside it named the net total.
+function test_order_page_refund_on_the_printed_summary()
+{
+	$told = pg_order_print_refund(array('status' => 'complete', 'total' => '5000', 'refunded_amount' => '2000', 'refund_status' => ''), 2000);
+	pg_assert_same(lang('Partially refunded'), $told['words']);
+	pg_assert_same(array(
+		array('label' => lang('Total Refunded'), 'amount' => 2000, 'negative' => true, 'grand' => false),
+		array('label' => lang('Net Total'), 'amount' => 3000, 'negative' => false, 'grand' => true),
+	), $told['rows'], 'a refund of a part');
+
+	$told = pg_order_print_refund(array('status' => 'complete', 'total' => '5000', 'refunded_amount' => '500'), 2000);
+	pg_assert_same(array(500, 1500, 3000), array_column($told['rows'], 'amount'), 'goods credited beyond the refund have a row of their own');
+	pg_assert_same(lang('Credited on return invoices'), $told['rows'][1]['label']);
+
+	$told = pg_order_print_refund(array('status' => 'cancelled', 'total' => '5000', 'refunded_amount' => '0', 'refund_status' => 'refunded'), 0);
+	pg_assert_same(array('words' => lang('Refunded'), 'rows' => array()), $told, 'a void writes no amount');
+
+	pg_assert_same(array('words' => '', 'rows' => array()), pg_order_print_refund(array('status' => 'complete', 'total' => '5000'), 0), 'nothing went back');
+
+	$sheet = order_page_facts_test_source('order_invoice_print.php');
+	pg_assert_contains('pg_order_print_refund(pg_order_print_refund_row($order_id) + $order)', $sheet, 'the sheet asks it');
+	pg_assert_contains("\$order_refund['words']", $sheet);
+	pg_assert_contains("\$order_refund['rows']", $sheet);
+}

@@ -637,7 +637,8 @@ function pg_privacy_contact_lines_where(array $found)
     $lines = array(_pg_privacy_export_in('entity_id', pg_privacy_scope_contact_numbers(array('contact_ids' => $found['person']['contact_ids']) + pg_privacy_old_scope($found))));
 
     foreach ($held as $number => $since) {
-        $lines[] = $since['live'] ? "((entity_id = " . (int) $number . ") AND (id > " . (int) $since['line'] . "))" : '';
+        // Of a merged contact that is not theirs only records are.
+        $lines[] = ($since['live'] && in_array($number, $found['person']['contact_ids'], true)) ? "((entity_id = " . (int) $number . ") AND (id > " . (int) $since['line'] . "))" : '';
     }
 
     $where = _pg_privacy_export_any($lines);

@@ -332,7 +332,8 @@ function ws_timeline_hidden($viewer, $filters)
 
 /**
  * The record changes an assistant or an application proposed that became
- * these decisions, by the decision's message id.
+ * these decisions, by the decision's message id. The change of a scheduled
+ * action was proposed by nobody (change_said_line.php).
  *
  * @param int[] $message_ids
  * @return array[] id => type, type_label, action, record_id, agent (ai or
@@ -359,7 +360,8 @@ function ws_timeline_claude_changes($message_ids)
     foreach ((array) db_items("SELECT c.decision_message_id, c.message_id, c.channel_id, c.record_type, c.action, c.record_id,
             IF(c.record_type IN ('" . implode("','", ws_change_decision_kinds_alone()) . "'), c.fields, '') AS fields" . ($agent ? ", r.agent" : '') . ($server ? ", r.mcp_server_id" : '') . " FROM ws_ai_changes c
         " . ($agent ? "LEFT JOIN ws_ai_requests r ON r.id = c.request_id" : '') . "
-        WHERE c.decision_message_id IN (" . implode(',', $message_ids) . ") AND c.status = 'applied'") as $row) {
+        WHERE c.decision_message_id IN (" . implode(',', $message_ids) . ") AND c.status = 'applied'
+            AND (c.request_id > 0 OR c.message_id > 0)") as $row) {
 
         $out[(int) $row['decision_message_id']] = array(
             'type'       => (string) $row['record_type'],

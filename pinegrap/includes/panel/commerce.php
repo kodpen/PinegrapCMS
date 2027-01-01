@@ -355,7 +355,7 @@ function pg_panel_erp_refund_preview($request, $action)
     $user = validate_user();
     validate_ecommerce_access($user);
 
-    if (!empty($request['till'])) {
+    if (!empty($request['till']) || !defined('ERP_ENABLED') || !ERP_ENABLED) {
         pg_panel_till_refund_preview($request, $user);
     }
 
@@ -400,15 +400,16 @@ function pg_panel_erp_refund_preview($request, $action)
     respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'], 'back' => $back['texts'], 'stock' => $stock, 'refusal' => $back['refusal'])));
 }
 
-// pg_panel_erp_refund_preview() of money given from the till: the refund's own
-// plan, which also says who may record it.
+// pg_panel_erp_refund_preview() of money given from the till, and of every
+// refund with the ERP off: the refund's own plan, which also says who may
+// record it.
 function pg_panel_till_refund_preview($request, $user)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 
     $order_id = (int) ($request['order_id'] ?? 0);
     $plan = pg_order_refund_plan($order_id, array(
-        'till'       => true,
+        'till'       => !empty($request['till']),
         'quantities' => is_array($request['quantities'] ?? null) ? $request['quantities'] : array(),
         'user'       => $user,
     ));
@@ -419,11 +420,15 @@ function pg_panel_till_refund_preview($request, $user)
     }
 
     $back = pg_order_refund_back_texts($order_id, $plan['source'], (array) $plan['by_lines']['quantities']);
+    $worth = (int) $plan['by_lines']['amount'];
+    $order = $plan['order'];
 
     respond(array('status' => 'success', 'data' => array(
-        'amount'  => (int) $plan['by_lines']['amount'],
+        'amount'  => $worth,
         'given'   => (int) $plan['cents'],
-        'notes'   => pg_order_refund_till_texts($plan['order'], $plan['till'], (int) $plan['by_lines']['amount']),
+        'given_box'  => pg_money_box((int) $plan['cents'], pg_order_amount_currency($order, BASE_CURRENCY_CODE)),
+        'lines_text' => (object) array_map(function ($cents) use ($order) { return pg_order_money($order, (int) $cents); }, $plan['by_lines']['lines']),
+        'notes'   => pg_order_refund_lines_texts($plan),
         'lines'   => $plan['by_lines']['lines'],
         'back'    => $back['texts'],
         'stock'   => pg_order_refund_stock_texts(pg_order_refund_stock_offer($plan), pg_order_refund_cancels($plan['order'], (int) $plan['order']['refunded_amount'] + $plan['cents'])),

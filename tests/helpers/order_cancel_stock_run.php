@@ -73,6 +73,7 @@ function pg_schema_has($table, $column = '')
 function pg_product_stock_changed($product_id) {}
 // No other order waits here (tests/stock_waiting_test.php).
 function pg_stock_give_waiting($product_id, $before) { return 0; }
+function pg_stock_waiting_leaving() { return 0; }
 // The lines of standing orders that took fewer units than they asked, and
 // what one product's stock gives them.
 function pg_stock_waiting_lines(array $product_ids)

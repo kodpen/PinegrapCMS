@@ -386,12 +386,12 @@ function ws_order_money_mails($action, $order, $values = array())
  * @param array  $viewer
  * @return string '' when nothing would be written
  */
-function ws_order_money_warning($action, $read, $viewer = array())
+function ws_order_money_warning($action, $read, $viewer = array(), $values = array())
 {
     if ($action === 'refund') {
         ws_order_refund_load();
 
-        return ws_order_refund_warning($viewer, $read);
+        return ws_order_refund_warning($viewer, $read, $values);
     }
 
     $order = $read['state']['order'];

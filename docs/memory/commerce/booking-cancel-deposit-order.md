@@ -20,7 +20,7 @@ module: booking_cancel_order
 - One already cancelled: the order's own cancel that takes its booking along ends nothing twice.
 
 ## What do staff see?
-- Edit Booking, under "Reason for cancelling": the switch "Also cancel the unpaid order", on at first; for an order that stays, the line that says why. A refused save keeps the switch as it was left. The closing message and the log name both numbers.
+- Edit Booking, under "Reason for cancelling": the switch "Also cancel the unpaid order", on at first; for an order that stays, the line that says why. A refused save keeps the switch as it was left. The order is named by the reader's right ([[workspace-change-warning-by-right]]); the log names both numbers.
 - An order waiting for an offline payment goes too; the switch's line says the money may already be on its way.
 - An order that stays carries the pill "Booking cancelled" in Orders, a contact's orders and Orders without an invoice (`pg_booking_cancel_order_marks()`, one query a page).
 - The API and the assistant have no such switch: the order goes, and the assistant's card says so before.

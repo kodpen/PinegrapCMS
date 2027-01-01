@@ -47,6 +47,7 @@ function pg_refund_attempts_ready() { return true; }
 function pg_refund_attempt_open($id) { return $GLOBALS['attempt'] ?? null; }
 function pg_refund_attempt_held_text($order, $attempt) { return 'Attempt ' . $attempt['id'] . ' got no clear answer: settle it first.'; }
 function pg_order_cancel_refund_owed($order) { return $GLOBALS['owed'] + array('payment' => 0, 'gift_card' => 0); }
+function pg_credit_refund_cancel_owed($order, $owed) { $sent = min((int) $owed['payment'], (int) ($GLOBALS['sent'] ?? 0)); return array('payment' => $owed['payment'] - $sent, 'gift_card' => $owed['gift_card'], 'total' => 0, 'sent' => $sent); }
 function pg_order_cancel_nothing_left($order) { return $GLOBALS['moved'] ?? false; }
 function pg_order_cancel_parts_of($order) { return array('gift_card' => $GLOBALS['owed']['gift_card'], 'store_credit' => 0, 'closed' => 0, 'provider' => 0); }
 function pg_order_refund_way(array $order) { return empty($order['booking_deposit']) ? (string) ($order['payment_method'] ?? '') : ''; }
@@ -201,4 +202,21 @@ function test_order_money_notice_of_a_refund_without_a_cancel()
 	pg_assert_same(array('refunded', ''), array($out[1]['state'], $out[1]['mark']));
 	pg_assert_same(array(), $out[2]['lines'], 'nothing without an outcome');
 	pg_assert_same(null, $out[3]);
+}
+
+// A till had paid 33.00 of 121.00 back for a return before the cancel, and the
+// card asked staff to send the whole 121.00.
+function test_order_money_left_leaves_out_what_a_till_paid_back()
+{
+	$left = _wcom_run('$GLOBALS["owed"]["payment"] = 12100; $GLOBALS["sent"] = 3300; return ws_order_money_left(array("payment_method" => "Offline Payment") + $GLOBALS["order"]);');
+	pg_assert_same('$88.00 to give back by hand', $left['mark']);
+	pg_assert_contains('To give back by hand: $88.00.', $left['lines'][0]);
+	pg_assert_same('$33.00 was paid back already, as the ERP records.', $left['lines'][1]);
+
+	$left = _wcom_run('$GLOBALS["owed"]["payment"] = 12100; $GLOBALS["sent"] = 12100; return ws_order_money_left($GLOBALS["order"]);');
+	pg_assert_same(array('by_hand', 'Refund Pending'), array($left['state'], $left['mark']), 'the refund is still to be marked as processed');
+	pg_assert_same(array('$121.00 was paid back already, as the ERP records. Mark the refund as processed on the order\'s screen.'), $left['lines'], 'nobody is told to send it again');
+
+	$left = _wcom_run('$GLOBALS["owed"] = array("payment" => 12100, "gift_card" => 2500); $GLOBALS["sent"] = 12100; return ws_order_money_left($GLOBALS["order"]);');
+	pg_assert_same('$25.00 to give back by hand', $left['mark'], 'the cards\' part is still owed');
 }
