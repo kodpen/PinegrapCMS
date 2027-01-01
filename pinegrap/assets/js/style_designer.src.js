@@ -23576,6 +23576,7 @@ const StyleDesigner = (function () {
             __gift_card_email: _sdT('recipient@example.com'), __gift_card_from_name: bill[0] + ' ' + bill[1],
             __gift_card_message_html: _sdT('Happy birthday!'), __gift_card_message: _sdT('Happy birthday!'),
             __gift_card_delivery: day, __gift_card_delivery_date: day, __gift_card_field: 'recipient_email_address',
+            __gift_card_delivery_invalid: '', __gift_card_delivery_error: '',
             // A recurring line's schedule (cart.item_schedule).
             __schedule_item: '1', __schedule_period: _sdT('Monthly'), __schedule_payments: '12', __schedule_start: day,
             __schedule_payments_required: '', __schedule_payments_help: _sdT('leave it empty for unlimited'),
@@ -81468,7 +81469,9 @@ const StyleDesigner = (function () {
                 ['__gift_card_email',         _sdT('Recipient Email')],
                 ['__gift_card_from_name',     _sdT('From Name')],
                 ['__gift_card_message',       _sdT('Message')],
-                ['__gift_card_delivery_date', _sdT('Delivery Date')]
+                ['__gift_card_delivery_date', _sdT('Delivery Date')],
+                ['__gift_card_delivery_invalid', _sdT('Error class of the delivery date')],
+                ['__gift_card_delivery_error', _sdT('Message of the last save')]
             ]
         },
         'cart.item_schedule': {

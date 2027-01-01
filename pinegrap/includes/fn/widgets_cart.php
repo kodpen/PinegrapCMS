@@ -781,6 +781,7 @@ function _apply_shopping_cart_bindings(&$node, $context)
         }
         unset($child);
         pg_sw_cart_gift_card_label_for($node);
+        pg_sw_cart_gift_card_date_error($node);
         pg_sw_form_label_for($node, array_keys(pg_sw_cart_form_control_tags()));
     }
 }
@@ -1505,6 +1506,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                                  . ($help !== '' ? '<div class="form-text">' . h($help) . '</div>' : '')
                                  . '</div>';
                         };
+                        // Why the last save refused the delivery date.
+                        $_gc_date_error = (string)($_pg_cart_lf_snapshot->field_errors()[$_fp . 'delivery_date'] ?? '');
                         // The same values for the gift card part's list
                         // (cart.item_gift_cards, widgets_lists_cart.php).
                         $gift_cards[] = array(
@@ -1513,6 +1516,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                             'from_name'     => $_gcv('from_name'),
                             'message'       => $_gcv('message'),
                             'delivery_date' => $_gcv('delivery_date'),
+                            'delivery_error' => $_gc_date_error,
                         );
                         $_gc_rows_html .=
                             '<fieldset class="pg-cart-gc-set border rounded p-3 mb-3" data-pg-gc-set="' . $_qn . '">' . $_gc_legend
@@ -1529,9 +1533,10 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                               . ' id="' . h($_fp) . 'message" name="' . h($_fp) . 'message"'
                               . ' maxlength="500">' . h($_gcv('message')) . '</textarea>')
                           . $_gc_field('delivery_date', lang('Delivery Date'),
-                                '<input type="date" class="form-control"' . $_pg_cart_form_attr
+                                '<input type="date" class="form-control' . ($_gc_date_error !== '' ? ' is-invalid' : '') . '"' . $_pg_cart_form_attr
                               . ' id="' . h($_fp) . 'delivery_date" name="' . h($_fp) . 'delivery_date"'
-                              . ' value="' . h($_gcv('delivery_date')) . '">', false,
+                              . ' value="' . h($_gcv('delivery_date')) . '">'
+                              . ($_gc_date_error !== '' ? '<div class="invalid-feedback d-block">' . h($_gc_date_error) . '</div>' : ''), false,
                                 lang('Leave blank to send immediately.'))
                           . '</fieldset>';
                     }
