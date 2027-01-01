@@ -4,48 +4,16 @@
 "ops": [
 {
 "op": "text",
-"old": "Its <strong>Other</strong> entry holds the classic page designer and Ads.",
-"new": "Its <strong>Other</strong> entry holds the classic design screens (page styles, themes, menus, regions and design files) and Ads."
+"old": "Assistant (a daily summary and proposals)",
+"new": "Assistant (a daily summary, a box to write to an assistant, and waiting proposals)"
 },
 {
-"op": "text",
-"old": "Every list has <strong>Export this view to Excel</strong> in its menu.",
-"new": "Every list has <strong>Export this view to Excel</strong> above its rows."
-},
-{
-"op": "text",
-"old": "and the rows you ticked or the whole list.",
-"new": "and the rows you selected or the whole list. A list of more than 100,000 rows is refused with a message, never cut short."
-},
-{
-"op": "part-after",
+"op": "part-append",
 "arg": [
-"control-panel-shortcuts"
+"welcome-new-dashboard"
 ],
-"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"control-panel-lists\">Working with lists</h3><p>Pages, contacts, products, orders: every list in the panel works the same way, so you learn it once.</p><p><strong>Open a record.</strong> Click its name, or double-click anywhere on the row. With the keyboard, move with the arrow keys and press <code>Enter</code>.</p><p><strong>Select rows.</strong> There are no check boxes. Click a row to select it, hold <code>Ctrl</code> to add or take out single rows, and hold <code>Shift</code> to take everything between two rows. <strong>Select all</strong>, or <code>Ctrl</code> + <code>A</code>, takes every row that matches your search and filter, including the ones you have not scrolled to; <code>Ctrl</code> + click then leaves single rows out. The bar above the rows counts what you have and shows what you can do with it, such as <strong>Delete Selected</strong>. If a stray click drops a long selection, <strong>Undo the previous selection</strong> brings it back for ten seconds.</p><p>There are no pages to turn either. More rows load as you scroll.</p><p>The right end of the same bar holds four tools:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Tool</th><th scope=\"col\">What it does</th></tr></thead><tbody><tr><td data-cell=\"Tool\"><span><strong>Quick edit</strong> (<code>F2</code>)</span></td><td data-cell=\"What it does\"><span>Turns the cells you may change into fields; see <a href=\"/introduction#control-panel-quick-edit\">Quick edit on lists</a>.</span></td></tr><tr><td data-cell=\"Tool\"><span><strong>Export this view to Excel</strong></span></td><td data-cell=\"What it does\">Saves the list as you see it. With rows selected, only those.</td></tr><tr><td data-cell=\"Tool\"><span><strong>Columns</strong></span></td><td data-cell=\"What it does\"><span>Shows, hides and reorders the columns. <strong>Reset</strong> brings back the original order.</span></td></tr><tr><td data-cell=\"Tool\"><span><strong>Details</strong></span></td><td data-cell=\"What it does\">Opens a panel beside the list with all the values of the row you click, also those whose column is hidden.</td></tr></tbody></table></div><p>Your columns and the Details switch are remembered in the browser you use, separately for each list. On a phone each row becomes a card with the name and up to four values, and <strong>Details</strong> under it shows the rest.</p>",
-"ids": [
-"control-panel-lists"
-]
-},
-{
-"op": "part-replace",
-"arg": [
-"control-panel-sorting"
-],
-"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"control-panel-sorting\">Sorting lists by several columns</h3><p>Click a column heading to sort by it, and click it again to turn the order around. To add a second level, <code>Shift</code> + click another heading; once more reverses that level, and a third time removes it. A click without <code>Shift</code> goes back to one column. Numbers beside the headings show which level comes first.</p><p><strong>Sort by</strong> in the toolbar does the same by touch or keyboard: <strong>Then sort by</strong> adds a level, <strong>Reverse the direction</strong> and <strong>Remove this sort level</strong> change one, and <strong>Reset the sort order</strong> goes back to the default. Your order is kept when you come back to the list.</p>",
-"ids": [
-"control-panel-sorting"
-]
-},
-{
-"op": "part-replace",
-"arg": [
-"control-panel-quick-edit"
-],
-"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"control-panel-quick-edit\">Quick edit on lists</h3><p>Some values change often enough that opening the record every time slows you down. Press <code>F2</code> in a list, or the pencil button above its rows, and every cell you may change becomes a field. Press it again when you are done.</p><ul><li>A change is saved as soon as you leave the field. There is no Save button to remember.</li><li><span><code>Enter</code> saves and goes to the same column on the next row, so you can work down a column quickly. <code>Shift</code> + <code>Enter</code> goes up.</span></li><li><span><code>Escape</code> puts the stored value back.</span></li><li><span><strong>Undo the last change</strong> takes back what you saved last.</span></li><li><span>To give many rows the same value, select them first, then change one. <strong>Apply to … selected rows</strong> writes the value to the others on screen.</span></li></ul><p>What you can change depends on the list. On Products it is nearly every column, from price and stock to weight and tax. Pages lets you change the name, folder, page type and style, Contacts the names, phone numbers, e-mail address, opt-in and groups. Users, offers, gift cards, key codes, shipping methods and zones, currencies, menus, short links, comments and submitted forms have it too. On the Orders list only the status moves, between <strong>Complete</strong> and <strong>Exported</strong>. Calculated values, such as view counts and dates of change, always stay text.</p><p>Each change is checked with the same rules as the full form, and only people who may edit that screen can use it. When a value is not accepted, what you typed stays in the field, marked red with the reason under it, and nothing is saved. A cell that stays text while quick edit is on cannot be changed there; the stock of a product that does not track stock is one example.</p><p>A quick edit has the same effect as saving the record's own form. When stock reaches 0, the product is marked out of stock. Disabling a product takes it off the site. Connected marketplaces are told about price, stock and status changes, and every change is written to the Site Log.</p><p>Moving an order back to <strong>Complete</strong> lets the next export pick it up again. Workspace automations and webhooks hear of it like any other status change, and the customer is not e-mailed. Cancelling stays in the row's menu, where it asks for confirmation; a cancelled order is brought back with <strong>Restore Order</strong> on the order screen.</p><p>Gift card balances can be changed here as well. If somebody has spent from the card since you opened the list, the change is refused instead of writing over it. Store credit is changed only on its own screen.</p>",
-"ids": [
-"control-panel-quick-edit"
-]
+"html": "<p>The Assistant card has one writing box with two uses. Leave it on Just ask for a question about the site. Switch to Give a job when something has to be done, and choose who does it: Pinegrap AI, Claude, a model assistant or an agent of yours. A job goes to a Workspace channel, the one you last asked that assistant in. The line under the box names it before you send, and the answer comes there.</p>",
+"ids": []
 }
 ]
 }

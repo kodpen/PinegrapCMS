@@ -4,8 +4,8 @@
 "ops": [
 {
 "op": "text",
-"old": "if the site has a speech service (<a href=\"/workspace#workspace-settings\">Voice messages</a>).",
-"new": "if the site has a speech service, which an administrator connects in <a href=\"/site-settings#assistants-and-agents-tools\">Site Settings</a>."
+"old": "lets you apply one row alone or leave one out.",
+"new": "lets you apply one row alone or leave one out. When a change reaches hundreds of records, the card says how many, and how many of them write over something already there. Press Compare and you see every record with its old and new value."
 }
 ]
 }

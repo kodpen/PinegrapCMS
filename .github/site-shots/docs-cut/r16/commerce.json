@@ -3,29 +3,12 @@
 "meta": "",
 "ops": [
 {
-"op": "text",
-"old": "Tick rows, or press <strong>Select all</strong>, and the bar at the foot offers",
-"new": "Click a row to select it (<code>Ctrl</code> adds one, <code>Shift</code> a whole range), or press <strong>Select all</strong>, and the bar above the rows offers"
-},
-{
-"op": "text",
-"old": "or tick several and click <strong>Approve Selected</strong>.",
-"new": "or select several and click <strong>Approve Selected</strong>."
-},
-{
-"op": "text",
-"old": "has <strong>Export this view to Excel</strong> in its menu beside the CSV export.",
-"new": "has <strong>Export this view to Excel</strong> above its rows, beside <strong>Columns</strong>."
-},
-{
-"op": "text",
-"old": "and either the rows you ticked or the whole list.",
-"new": "and either the rows you selected or the whole list."
-},
-{
-"op": "text",
-"old": "The list shows 100 profiles per page, with page links below the table.",
-"new": "More rows load as you scroll."
+"op": "part-append",
+"arg": [
+"create-edit-product-preorder"
+],
+"html": "<p>If the date slips, change Ships From. Orders still waiting for the product take the new day: customers see it on their order page, and the Shipping Report counts the units under it. Lines you already sent keep their own date.</p>",
+"ids": []
 }
 ]
 }

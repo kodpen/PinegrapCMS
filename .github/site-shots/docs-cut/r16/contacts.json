@@ -4,98 +4,21 @@
 "ops": [
 {
 "op": "text",
-"old": "Click the pencil button in a row to edit the contact.",
-"new": "Click the pencil in a row to edit the contact, or double-click the row."
+"old": "site chats, closed privacy requests and volunteers who left.",
+"new": "site chats, customer conversations in the team mailbox, closed privacy requests and volunteers who left. A store connected to Amazon or TikTok Shop has one more rule for the buyers of those orders, which counts from delivery."
 },
 {
 "op": "text",
-"old": "the <strong>Year</strong>, <strong>Month</strong>, <strong>Week</strong> and <strong>Day</strong> buttons limit the list to contacts last modified in the current period; the arrows beside them step to the previous or next period. The active range is shown below the buttons.",
-"new": "the calendar menu limits the list to contacts last modified <strong>Today</strong>, <strong>This week</strong>, <strong>This month</strong> or <strong>This year</strong>, and the arrows on both sides of it step to the period before or after. The range in use stands beside them."
+"old": "No rule removes invoices, accounting records or order documents, nor anyone with an open order or return, a gift card or store credit balance, a booking ahead or a panel role. Every run is recorded in the audit trail.",
+"new": "No rule removes invoices, accounting records, order documents or an order that still waits for its invoice. Nobody with an open order or return, a running subscription, a gift card or store credit balance, a booking ahead or a panel role is touched either."
 },
 {
-"op": "text",
-"old": "Click <strong>Create</strong> in the button bar (or <strong>Create Contact</strong> in the menu) to add one contact;",
-"new": "Click <strong>Create</strong> to add one contact;"
-},
-{
-"op": "text",
-"old": "Tick the switch at the start of one or more rows (or the switch in the heading to select the whole page). The buttons at the bottom of the list then become active:",
-"new": "Click a row to select it, hold <code>Ctrl</code> to add single rows or <code>Shift</code> to take a whole range, or press <strong>Select all</strong>. The bar above the rows then offers:"
-},
-{
-"op": "text",
-"old": "sets the contacts' global opt-in status, which decides whether they can receive commercial email campaigns.",
-"new": "sets the contacts' global opt-in status, which decides whether they can receive commercial email campaigns. Other contacts with the same e-mail address get the same status."
-},
-{
-"op": "text",
-"old": "If a deleted contact was connected to a user account, the user keeps its account but loses its contact details, membership and affiliate status. Check the",
-"new": "Some contacts are never deleted this way: one that a user account or an ERP account is connected to, and, while accounting is on, one whose finished order still waits for its invoice. They are skipped, and a warning says how many and why. To see the connected ones first, open the"
-},
-{
-"op": "text",
-"old": "view before deleting.",
-"new": "view."
-},
-{
-"op": "text",
-"old": "the button bar also shows <strong>Delete All Contacts</strong>.",
-"new": "the top of the list also shows <strong>Delete All Contacts</strong>."
-},
-{
-"op": "text",
-"old": "It deletes every contact that matches the current view and filters, including those on other result pages.",
-"new": "It deletes every contact that matches the current view and filters, also the ones you have not scrolled to yet. The same contacts are skipped as with <strong>Delete Selected</strong>."
-},
-{
-"op": "text",
-"old": "open <strong>My Campaigns</strong> in the menu and create a campaign",
-"new": "open <strong>Communication</strong> in the menu and create a campaign"
-},
-{
-"op": "text",
-"old": "<strong>Delete</strong> on the edit screen removes the contact permanently.",
-"new": "<strong>Delete</strong> on the edit screen removes the contact permanently; a contact with a user account, an ERP account or an order still to be invoiced has to be freed first, and the screen says what holds it."
-},
-{
-"op": "text",
-"old": "to list every order of that contact, with <strong>Order Number</strong>, <strong>Total</strong> and <strong>Order Date</strong>. Click the pencil button to open the order;",
-"new": "to list every order of that contact, with <strong>Order Number</strong>, <strong>Total</strong>, <strong>Status</strong> and <strong>Order Date</strong>. Open carts are left out. Click the order number to open the order;"
-},
-{
-"op": "text",
-"old": "click <strong>Merge</strong> in the button bar to merge every set that shares an e-mail address,",
-"new": "click <strong>Merge</strong> above the list to merge every set that shares an e-mail address,"
-},
-{
-"op": "text",
-"old": "because a family or an office often has one number between them; select those yourself.",
-"new": "because a family or an office often has one number between them; select those yourself. The same goes for an address whose contacts have different first names. Before anything is merged, a question names what you are about to join."
-},
-{
-"op": "text",
-"old": "that contact is kept and its fields are not changed with data from the others. It gets all their contact groups,",
-"new": "that contact is kept. Its own values stay, only its empty fields are filled from the others, and it gets all their contact groups,"
-},
-{
-"op": "text",
-"old": "they are not merged with each other. Look at them yourself; usually their user accounts have different email addresses.",
-"new": "they are not merged with each other. Look at them yourself. Two contacts that each have an ERP account, or each an affiliate code of their own, are left alone too, and the notice after the merge says why."
-},
-{
-"op": "text",
-"old": "In every case, if any merged contact was opted out, the remaining contact is opted out too, globally and per contact group.",
-"new": "In every case, if any merged contact was opted out, the remaining contact is opted out too, globally and per contact group. Different notes are all kept, one under the other. Where two member IDs meet, the one of the contact that was made first stays, with the end date of the membership that runs longest."
-},
-{
-"op": "text",
-"old": "The list shows <strong>Name</strong>, <strong>Subscription</strong> (a check mark when email subscription is enabled),",
-"new": "The list shows <strong>Name</strong>, <strong>Membership</strong> (<strong>By hand</strong> or <strong>By rule</strong>), <strong>Members</strong>, <strong>Subscription</strong> (a check mark when email subscription is enabled),"
-},
-{
-"op": "text",
-"old": "To change or delete a group, click its pencil button.",
-"new": "To change or delete a group, click its name."
+"op": "part-append",
+"arg": [
+"privacy-centre-retention-rules"
+],
+"html": "<p>Anything still running is left alone, and a later run takes it once it has ended. That covers an event still to come, goods on their way, an open return period, a membership or access, reward points, a commission to be paid, and a quote or approval nobody has answered. A newsletter or marketing consent in force keeps the person however old it is. Records your site lists stay, and so does an application that is being judged.</p><p>The orders rule looks at each order alone: somebody who buys every two months still has their old orders anonymised. The dry run shows how many records each of these reasons holds back, and every run is recorded in the audit trail.</p>",
+"ids": []
 }
 ]
 }
