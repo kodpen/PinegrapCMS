@@ -1883,6 +1883,7 @@
     "It could not be applied.": "Application impossible.",
     "It could not be changed.": "Impossible de le modifier.",
     "It could not be checked as a visitor sees it: {var:1}.": "Impossible de vérifier comment un visiteur la voit : {var:1}.",
+    "It could not be checked whether something on the site shows it, so it stays.": "Il n’a pas été possible de vérifier si quelque chose sur le site l’affiche, il reste donc.",
     "It could not be dismissed.": "Impossible d’ignorer cet élément.",
     "It could not be loaded.": "Chargement impossible.",
     "It could not be published:": "Publication impossible :",

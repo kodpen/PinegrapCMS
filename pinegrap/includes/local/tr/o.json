@@ -376,6 +376,7 @@
     "Old Town and Riverside": "Tarihi Yarımada ve Sahil",
     "Old Town bus stop": "Eski Şehir otobüs durağı",
     "Old Vines Red": "Yaşlı Asmalar Kırmızı",
+    "Old addresses of files, pictures aside, that now send visitors to the file here (301): {var:1}": "Dosyaların, resimler dışında, ziyaretçiyi artık buradaki dosyaya gönderen eski adresleri (301): {var:1}",
     "Old automatic backup {var:1} was deleted from the remote copy.": "Eski otomatik yedek {var:1} uzak kopyadan silindi.",
     "Old automatic backup {var:1} was deleted.": "Eski otomatik yedek {var:1} silindi.",
     "Old automatic backups could not be deleted from the remote copy: {var:1}": "Eski otomatik yedekler uzak kopyadan silinemedi: {var:1}",

@@ -1510,6 +1510,7 @@
     "Links bound to \"{var}\" on the cart rows go to this detail page. Format: <code>/&lt;detail-page&gt;/&lt;product-slug&gt;</code>. When empty, the first page carrying a Catalog Detail widget is used, or else the site's catalog detail page.": "Sepet satırlarında \"{var}\" alanına bağlanan linkler bu detay sayfasına gider. Biçim: <code>/&lt;detay-sayfası&gt;/&lt;ürün-slug&gt;</code>. Boşsa Katalog Detay widget'ı taşıyan ilk sayfa, o da yoksa sitenin katalog detay sayfası kullanılır.",
     "Links bound to \"{var}\" open the page chosen here.": "\"{var}\" alanına bağlanan linkler burada seçilen sayfayı açar.",
     "Links in": "Gelen bağlantılar",
+    "Links in the imported texts that now lead to the files brought in: {var:1}": "İçe aktarılan metinlerde artık buraya getirilen dosyalara giden bağlantılar: {var:1}",
     "Links in the text": "Metindeki bağlantılar",
     "Links inside paragraphs and headings are edited in the visual page editor, and every admin screen opens its documentation.": "Paragraf ve başlıklardaki bağlantılar görsel sayfa düzenleyicisinde düzenlenir, her yönetim ekranı kendi belgesini açar.",
     "Links not followed": "Bağlantılar izlenmez",

@@ -1509,6 +1509,7 @@
     "Links bound to \"{var}\" on the cart rows go to this detail page. Format: <code>/&lt;detail-page&gt;/&lt;product-slug&gt;</code>. When empty, the first page carrying a Catalog Detail widget is used, or else the site's catalog detail page.": "Les liens liés à « {var} » sur les lignes du panier mènent à cette page de détail. Format : <code>/&lt;detail-page&gt;/&lt;product-slug&gt;</code>. Si vide, la première page portant un widget Détail du catalogue est utilisée, sinon la page de détail du catalogue du site.",
     "Links bound to \"{var}\" open the page chosen here.": "Les liens liés à « {var} » ouvrent la page choisie ici.",
     "Links in": "Liens entrants",
+    "Links in the imported texts that now lead to the files brought in: {var:1}": "Liens des textes importés qui mènent désormais aux fichiers rapatriés : {var:1}",
     "Links in the text": "Liens dans le texte",
     "Links inside paragraphs and headings are edited in the visual page editor, and every admin screen opens its documentation.": "Les liens des paragraphes et des titres se modifient dans l’éditeur visuel de pages, et chaque écran d’administration ouvre sa documentation.",
     "Links not followed": "Liens non suivis",

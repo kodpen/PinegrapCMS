@@ -376,6 +376,7 @@
     "Old Town and Riverside": "Vieille ville et Riverside",
     "Old Town bus stop": "Arrêt de bus de la vieille ville",
     "Old Vines Red": "Rouge vieilles vignes",
+    "Old addresses of files, pictures aside, that now send visitors to the file here (301): {var:1}": "Anciennes adresses de fichiers, hors images, qui envoient désormais les visiteurs vers le fichier d’ici (301) : {var:1}",
     "Old automatic backup {var:1} was deleted from the remote copy.": "L’ancienne sauvegarde automatique {var:1} a été supprimée de la copie distante.",
     "Old automatic backup {var:1} was deleted.": "L’ancienne sauvegarde automatique {var:1} a été supprimée.",
     "Old automatic backups could not be deleted from the remote copy: {var:1}": "Impossible de supprimer les anciennes sauvegardes automatiques de la copie distante : {var:1}",

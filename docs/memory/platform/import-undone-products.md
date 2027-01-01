@@ -11,7 +11,7 @@ module: importers
 ## Can the same file be imported again after Undo?
 - Yes. The undo marks its Recycle Bin records (`recycle_bin.item_data` = `{"import_undone":<import id>}`, `pg_import_undone_mark()`). A product with that mark does not count as a holder of its SKU (`pg_import_product_holder()`), in the check and in the run, for every source that uses the product writer and for each variation of a set.
 - Before the new product is written the old one is renamed (`pg_import_undone_release()`): SKU and address get `-undone-<id>`, and a barcode the new item brings is taken off it. A product group the undo binned gives its name and address the same way (`pg_import_undone_group_release()`).
-- The old product stays in the Recycle Bin with its orders and history. Restored, it comes back under the SKU with the suffix. The report counts how many gave way.
+- The old product stays in the Recycle Bin with its orders and history. Restored, it comes back under the SKU with the suffix and without its pictures, which the undo deletes unless something else shows them (`import-file-links.md`). The report counts how many gave way.
 - It is matched by the SKU alone, so a WooCommerce product undone and then brought from Shopify is made too.
 - Why not taken out of the bin and written over: an update path for groups, pictures, options and prices would be a second product writer, and what somebody changed on the product before the undo would be lost.
 
