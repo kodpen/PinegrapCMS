@@ -4,7 +4,7 @@ description: propose_change on a form record by the form's own field name: where
 ---
 
 ## Why is a call turned?
-- A form record takes its words in the field `answers`, a JSON object of field name => answer. A writer names the form's field instead: `field: body`, `fields: {"body": …}`, or an object in `value` with no field. The Site keeper was then told that "body" is not given to it, though it had read the article, and proposed the change in 1 of 12 runs (#24109).
+- A form record takes its words in the field `answers`, a JSON object of field name => answer. A writer names the form's field instead: `field: body`, `fields: {"body": …}`, or an object in `value` with no field. The Site keeper was then told that "body" is not given to it, though it had read the article, and proposed the change in 1 of 12 runs (#24112).
 - The tool's description names the field `answers` too, in a few words: it is sent with every call.
 
 ## Where is it turned?
@@ -27,5 +27,5 @@ description: propose_change on a form record by the form's own field name: where
 ## Two calls for one record?
 - A field by its own name adds to the answers proposed before for that record; `answers` itself takes their place, as ever.
 
-Tests: `tests/workspace_ai_form_answers_test.php`.
+Tests: `tests/workspace_ai_form_answers_test.php`, and a whole turn in `workspace_ai_chain_apart_test.php`.
 Related: docs/memory/workspace/site-keeper-shown.md
