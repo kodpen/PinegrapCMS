@@ -11,6 +11,8 @@ module: ecommerce, order_view, order_cancel_parts, payment_provider
 - No line, and no question where no other step gives money back: nothing came in, all of it went back before, the order is cancelled already, or its money pays another invoice (the step is refused then).
 - While a refund attempt has no clear answer, that attempt's sentence stands in place of a sum.
 
+- Tried on a sandbox: for seven kinds of order, USD and EUR, the sum before the cancel and the one on the card after it were the same (confirmed 1, 2026-12-31).
+
 ## Which symptom did it fix?
 - An unpaid bank transfer of $121.00 was asked about as "$121.00 – Back the way it was paid, where the payment service can send it."; so was a transfer with $50.00 in, and a counter sale to be paid later. The window took `total - refunded_amount` (#23992).
 
