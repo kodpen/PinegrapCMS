@@ -12,7 +12,7 @@ description: Screens of plans/assistant-card-redraw.md in words: the Assistant c
 - `pg_dashboard_v2_ai_notice()` with its texts and the `pg-dash-ai-notice*` rules go (board 1, pin 2); so does the pitch, `pg_dashboard_v2_ai_offline()`: the tiles replace it.
 
 ## ASC1: what does the header chip say? (pins 1, 5, 18, 25)
-- Ready: "{name} · ready", tone good, with the 16 px face (`ws_agent_face_of_key()`) of the digest's writer when it is ready, else the first ready: Pinegrap AI, Claude, models, agents. Under 640 px no face. Not ready: `assistant-card-redraw-not-ready.md`.
+- Ready: "{name} · ready", tone good, the 16 px face (`ws_agent_face_of_key()`) of the digest's writer when it is ready, else the first ready: Pinegrap AI, Claude, models, agents. Under 640 px no face. Not ready: `assistant-card-redraw-not-ready.md`.
 - No assistant: "No assistant", no tone, no face.
 
 ## ASC1: how is "Sizi bekleyenler" put together? (pins 3, 7, 8)
