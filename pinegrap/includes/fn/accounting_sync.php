@@ -803,6 +803,11 @@ function pg_accounting_sync_waiting_tax_rates(array $target)
     $exchanges = array();
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
+        if ($row['local_table'] === PG_ACCOUNTING_SYNC_CANCELLED) {
+            $row['local_table'] = 'orders';
+            $row['kind'] = 'sale';
+        }
+
         if (isset($ids[$row['local_table']])) {
             $ids[$row['local_table']][(int) $row['local_id']] = (int) $row['local_id'];
         }

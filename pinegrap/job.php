@@ -1875,10 +1875,11 @@ pg_ad_conversion_dispatch(10);
 pg_job_part('accounting_sync');
 try {
 // The accounting service the site books into (includes/fn/accounting_sync.php):
-// refund rows from order_refunds first, then the due rows at the service's
-// pace. Its own budget, so a slow service holds back nothing else.
+// refund rows from order_refunds first, then the orders whose money changed
+// since they were sent, then the due rows at the service's pace. Its own budget, so a slow service holds back nothing else.
 require_once(dirname(__FILE__) . '/includes/fn/accounting_sync.php');
 pg_accounting_sync_queue_refunds();
+pg_accounting_sync_queue_orders();
 pg_accounting_sync_dispatch(10);
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);

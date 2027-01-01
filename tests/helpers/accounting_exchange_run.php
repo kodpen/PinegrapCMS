@@ -220,6 +220,7 @@ function settle($receipt_id, array $settlements)
 	}
 }
 
+$read_to = sys_get_temp_dir() . '/pg_books_' . getmypid() . '_accounting_sync_orders.txt';
 $out = array();
 
 foreach (json_decode((string) $argv[2], true) as $step) {
@@ -359,7 +360,10 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 			db_q("UPDATE orders SET paid_at = 0, last_modified_timestamp = last_modified_timestamp + 1 WHERE id = ?", array($id));
 			break;
 		case 'orders':
+			// Every order is read, whenever it changed.
+			file_put_contents($read_to, '0:0');
 			pg_accounting_sync_queue_orders();
+			unlink($read_to);
 			break;
 		case 'retry':
 			db_q("UPDATE accounting_sync SET status = 'waiting', attempts = 0, last_error = '', updated_at = created_at + 60 WHERE status = 'failed' AND local_table = 'erp_cash_transactions' AND local_id = ?", array($id));
