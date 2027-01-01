@@ -555,7 +555,8 @@ function ws_api_mail_present($item, $files = array(), $text_max = 0, $html = fal
         'automatic'      => ws_mail_item_is_auto_reply($item),
         'bounce'         => ws_mail_item_is_bounce($item),
         'refused_files'  => array_values(array_filter(explode("\n", (string) $item['refused_files']), 'strlen')),
-        'sent_at'        => api_time($item['sent_at']),
+        // Not of one that reads failed, which may keep when it may have left (ws_mail_refused()).
+        'sent_at'        => api_time(($out && (ws_mail_send_state($item) === 'failed')) ? 0 : $item['sent_at']),
         'created_at'     => api_time($item['created_at']),
         // An outgoing mail's state in the mail queue (ws_mail_send_state()):
         // sent, queued or failed with the reason its card shows this reader
@@ -1026,7 +1027,7 @@ function ws_api_mail_conversations_list($params)
         $where .= ' AND ' . ws_mail_unread_sql((int) $viewer['id'], ws_mail_read_floor((int) $viewer['id']));
     }
 
-    $last = 'GREATEST(last_in_at, last_out_at)';
+    $last = ws_mail_last_at_sql();
 
     if ($cursor !== null) {
         $where .= " AND (" . $last . " < '" . (int) $cursor['v'] . "' OR (" . $last . " = '" . (int) $cursor['v'] . "' AND id < '" . (int) $cursor['i'] . "'))";

@@ -1252,7 +1252,9 @@ function ws_mail_phone_resend($viewer, $item)
         return $refuse($target['error']);
     }
 
-    db("UPDATE ws_mail_items SET send_state = 'queued', send_error = ''
+    // Whoever sends it again does not count a first try whose outcome nobody
+    // knows: its time may not stand for this one (ws_mail_refused()).
+    db("UPDATE ws_mail_items SET send_state = 'queued', send_error = '', sent_at = 0
         WHERE id = '" . (int) $item['id'] . "' AND send_state = 'failed' AND outbox_id = '" . (int) $item['outbox_id'] . "'");
 
     if (mysqli_affected_rows(db::$con) <= 0) {
@@ -1264,6 +1266,10 @@ function ws_mail_phone_resend($viewer, $item)
     }
 
     $item['send_state'] = 'queued';
+    $item['sent_at'] = 0;
+
+    // The customer is answered now, not when it was written.
+    ws_mail_answer_leaves($item, $now);
 
     return array('ok' => true, 'error' => '', 'detail' => '',
         'state' => ws_mail_phone_dispatch($item, $target['conversation'], (int) $item['outbox_id'], $now, $again['send']));

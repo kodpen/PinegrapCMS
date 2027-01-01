@@ -335,7 +335,7 @@ function ws_mail_list($viewer, $filters, $now, $page = WS_MAIL_LIST_PAGE)
     }
 
     $rows = (array) db_items("SELECT * FROM ws_mail_conversations WHERE " . $where . "
-        ORDER BY GREATEST(last_in_at, last_out_at) DESC, id DESC LIMIT " . ($page + 1));
+        ORDER BY " . ws_mail_last_at_sql() . " DESC, id DESC LIMIT " . ($page + 1));
 
     // The rows' channels and holders, one query each for the page.
     $channels = ws_channels_by_ids(array_column($rows, 'channel_id'));
@@ -373,7 +373,7 @@ function ws_mail_list($viewer, $filters, $now, $page = WS_MAIL_LIST_PAGE)
 
     return array(
         'rows' => ws_mail_list_mails((int) $viewer['id'], $out),
-        'next' => ($more && $seen) ? max((int) $seen['last_in_at'], (int) $seen['last_out_at']) . '-' . (int) $seen['id'] : '',
+        'next' => ($more && $seen) ? ws_mail_last_at($seen) . '-' . (int) $seen['id'] : '',
     );
 }
 
@@ -503,7 +503,7 @@ function ws_mail_list_row_names($row)
         'who'       => (trim((string) $row['customer_name']) !== '') ? (string) $row['customer_name'] : (((string) $row['customer_email'] !== '') ? (string) $row['customer_email'] : $number),
         'subject'   => (trim((string) $row['subject']) !== '') ? (string) $row['subject'] : ($phone ? '' : lang('(no subject)')),
         'transport' => $transport,
-        'last'      => max((int) $row['last_in_at'], (int) $row['last_out_at']),
+        'last'      => ws_mail_last_at($row),
     );
 }
 

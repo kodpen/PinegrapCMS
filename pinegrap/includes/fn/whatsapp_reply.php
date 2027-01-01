@@ -494,11 +494,38 @@ function pg_whatsapp_reply_outcome_row($outbox_id, $previous)
 }
 
 /**
+ * What an outcome changes on an answer's item: the e-mail answer's rules
+ * (ws_mail_send_outcome_change()). One whose outcome is unknown keeps when it
+ * may have left in sent_at, which a refused one never has
+ * (ws_mail_refused()). Pure.
+ *
+ * @param array|null $item      ws_mail_items row
+ * @param int        $outbox_id
+ * @param int        $previous  pg_whatsapp_reply_ref_parse()'s previous
+ * @param string     $status    sent | failed | uncertain
+ * @param string     $error
+ * @param int        $now
+ * @return array|null ws_mail_send_outcome_change()'s
+ */
+function pg_whatsapp_reply_outcome_change($item, $outbox_id, $previous, $status, $error, $now)
+{
+    $change = ws_mail_send_outcome_change($item, pg_whatsapp_reply_outcome_row($outbox_id, $previous), $previous,
+        ($status === 'sent') ? 'sent' : 'failed', (string) $error, $now);
+
+    if ($change && ($status === 'uncertain')) {
+        $change['set']['sent_at'] = (int) $now;
+    }
+
+    return $change;
+}
+
+/**
  * The queue's outcome of an answer, written on its Workspace item: sent, or
  * not sent with the reason (its writer is told), by the e-mail answer's own
  * rules (ws_mail_send_outcome_change()). A message whose outcome is unknown
  * reads as not sent with the reason saying it may have arrived; it is sent
- * again only when someone presses Send again.
+ * again only when someone presses Send again. The conversation follows
+ * (ws_mail_answer_outcome()).
  *
  * @param int    $outbox_id
  * @param string $ref    pg_whatsapp_reply_ref()
@@ -520,8 +547,7 @@ function pg_whatsapp_reply_outcome($outbox_id, $ref, $status, $error)
     }
 
     $item = db_item("SELECT * FROM ws_mail_items WHERE id = '" . $parsed['item'] . "'");
-    $change = ws_mail_send_outcome_change(is_array($item) ? $item : null, pg_whatsapp_reply_outcome_row($outbox_id, $parsed['previous']), $parsed['previous'],
-        ($status === 'sent') ? 'sent' : 'failed', (string) $error, time());
+    $change = pg_whatsapp_reply_outcome_change(is_array($item) ? $item : null, $outbox_id, $parsed['previous'], $status, $error, time());
 
     if (!$change) {
         return;
@@ -550,6 +576,8 @@ function pg_whatsapp_reply_outcome($outbox_id, $ref, $status, $error)
     if ((int) $item['message_id'] > 0) {
         ws_message_touch((int) $item['message_id']);
     }
+
+    ws_mail_answer_outcome($item, $change['set'], time());
 
     if ($change['notify'] && ((int) $item['user_id'] > 0) && ((int) $item['message_id'] > 0)) {
         $channel_id = (int) db_value("SELECT channel_id FROM ws_messages WHERE id = '" . (int) $item['message_id'] . "'");
