@@ -109,6 +109,9 @@ function ws_change_order_now($asker, $order_id, $scopes)
         $action = ($readonly !== '') ? '' : (string) ($step['action'] ?? '');
         $propose = ($readonly !== '') ? '' : ws_order_document_action_of((string) $key, $action, erp_order_flow_return_offered($state) && (erp_order_flow_return_refusal($state) === ''));
 
+        // A reason that names people has words without them.
+        $step = (isset($step['told']) ? array('reason' => $step['told']) : array()) + $step;
+
         // What Paraşüt writes is offered in a row of its own.
         if (($propose !== '') && (ws_order_document_road($propose) !== 'erp')) {
             $propose = $action = '';

@@ -311,6 +311,12 @@ function erp_order_flow_state($order_id)
         // number does not follow the card.
         $difference = erp_order_tax_number_difference($order);
 
+        // Read in the background (a Workspace assistant) there is no viewer,
+        // and asking who is signed in would end the run.
+        $contact_opens = function ($contact_id) {
+            return !empty($_SESSION['sessionuserid']) && pg_can_open_contact(null, (int) $contact_id);
+        };
+
         if (!empty($difference)) {
             $text = erp_order_tax_number_difference_text($difference,
                 defined('ERP_AUTO_INVOICE_ON') && in_array((string) ERP_AUTO_INVOICE_ON, array('order_paid', 'order_shipped'), true));
@@ -334,10 +340,18 @@ function erp_order_flow_state($order_id)
                 $step['links'][] = array('label' => lang('Correct the tax number'), 'url' => pg_order_tax_edit_url((int) $order['id']));
             }
 
-            if (!empty($difference['own']) && empty($difference['on_order']) && pg_can_open_contact(null, (int) $difference['contact_id'])) {
+            if (!empty($difference['own']) && empty($difference['on_order']) && $contact_opens($difference['contact_id'])) {
                 $step['links'][] = array('label' => lang('Edit Contact'), 'url' => 'edit_contact.php?id=' . (int) $difference['contact_id']);
             }
         }
+
+        // Another person named on the order than on its customer's card holds
+        // the automatic invoice too, and is said the same way.
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_other_person.php');
+        $other = erp_order_other_person($order);
+        $step = erp_order_other_person_step($step, $other,
+            defined('ERP_AUTO_INVOICE_ON') && in_array((string) ERP_AUTO_INVOICE_ON, array('order_paid', 'order_shipped'), true),
+            !empty($other) && $contact_opens($other['contact_id']));
 
         // The seller's own gaps: the issued PDF is kept as it was, so they
         // are said while the button is still there.
@@ -1502,7 +1516,7 @@ function erp_order_flow_outside_step($step, $outside)
     $step['state'] = 'unavailable';
     $step['title'] = lang('Invoiced outside Pinegrap');
     $step['reason'] = lang('Its invoice was written outside Pinegrap, so it is not waiting for one here.');
-    unset($step['warn']);
+    unset($step['warn'], $step['told']);
     $step['choices'] = array(array(
         'action' => 'invoice_outside_undo',
         'label' => lang('Take the mark back'),
