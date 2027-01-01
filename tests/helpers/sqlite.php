@@ -32,6 +32,9 @@ function pg_test_sqlite($functions = array(), $file = '')
 	$pdo = new $class('sqlite:' . (($file !== '') ? $file : ':memory:'));
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
+	// Locks by name, had at once; a caller's own take their place.
+	$functions += array('GET_LOCK' => function () { return 1; }, 'RELEASE_LOCK' => function () { return 1; });
+
 	foreach ($functions as $name => $does) {
 		pg_test_sqlite_function($pdo, $name, $does);
 	}

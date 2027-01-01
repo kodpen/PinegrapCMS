@@ -273,7 +273,7 @@ real_functions('store_credit_points', array('pg_credit_points_order_lines', 'pg_
 	'pg_credit_points_lines_refunded', 'pg_credit_points_erp_quantities', 'pg_credit_points_marker'));
 real_functions('order_completion', array('pg_order_extended_until', 'pg_order_folder_access_closed', 'pg_order_folder_access_revoked', 'pg_order_folder_access_lines', 'pg_order_folder_access_held',
 	'pg_order_folder_access_bought_until', 'pg_order_folder_access_left', 'pg_order_folder_access_bought_lines', 'pg_order_folder_access_by_day', 'pg_order_folder_access_back', 'pg_order_folder_access_back_from',
-	'pg_order_folder_access_take_back', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_return_lines', 'pg_order_folder_access_lines_refunded',
+	'pg_order_folder_access_take_back', 'pg_order_folder_access_take_back_in_turn', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_return_lines', 'pg_order_folder_access_lines_refunded',
 	'pg_order_rights_contact_account_sql', 'pg_order_rights_user_id', 'pg_order_rights_contact_id', 'pg_order_account_orders_sql', 'pg_order_given_orders_sql', 'pg_order_membership_lifetime'));
 
 // Nothing here is sold on pre-order, waits for its payment or repeats.
@@ -298,6 +298,9 @@ function pg_order_cancel_lock($order_id)
 }
 function pg_order_cancel_unlock($order_id) {}
 function pg_order_cancel_busy_message() { return 'busy'; }
+
+// Nobody else moves the buyer's access in these stories.
+function pg_order_access_in_turn($what, $whose, $work) { return $work(); }
 
 // The lock a cancellation and a refund take their steps under.
 function pg_order_rights_lock($order_id)

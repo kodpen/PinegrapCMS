@@ -407,6 +407,21 @@ function pg_order_membership_take_back($order_id, $quantities = null)
         return $plan['action'];
     }
 
+    return pg_order_access_in_turn('member', $plan['member_id'], function () use ($order_id, $quantities) {
+        return pg_order_membership_take_back_in_turn($order_id, $quantities);
+    });
+}
+
+// pg_order_membership_take_back()'s work, once there is something to take:
+// planned again, as another order of the member may have moved the end.
+function pg_order_membership_take_back_in_turn($order_id, $quantities)
+{
+    $plan = pg_order_membership_back($order_id, $quantities);
+
+    if (!in_array($plan['action'], array('update', 'close'), true)) {
+        return $plan['action'];
+    }
+
     $contact_ids = db_values("SELECT id FROM contacts WHERE (member_id = '" . e($plan['member_id']) . "') AND (expiration_date = '" . e($plan['end']) . "')");
 
     pg_order_membership_write_end($contact_ids, $plan['member_id'], $plan['expiration_date'], $plan['action'] === 'close');

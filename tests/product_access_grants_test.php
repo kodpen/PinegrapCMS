@@ -52,7 +52,7 @@ function test_product_access_membership_goes_to_the_account_s_contact()
 // buyer among the private users of the Users list.
 function test_product_access_without_a_folder_writes_no_row()
 {
-	$source = pg_test_access_grants_function('pg_order_complete_line_folder_access');
+	$source = pg_test_access_grants_function('pg_order_complete_line_folder_access_in_turn');
 
 	pg_assert_contains("if ((\$private_folder > 0) && pg_order_folder_access_extends(\$rights, \$expiration_date) && !pg_order_folder_access_closed(\$private_folder)) {", $source);
 	pg_assert_true(strpos($source, "if (\$line['send_to_page'])") > strpos($source, 'INSERT INTO aclfolder'), 'the start page is still set');
@@ -66,7 +66,7 @@ function test_product_access_taken_away_adds_no_days_to_a_new_purchase()
 	pg_assert_same('', pg_order_folder_access_running_end('', ''), 'no row yet');
 	pg_assert_same('2027-03-01', pg_order_folder_access_running_end('1', '2027-03-01'), 'access that runs');
 	pg_assert_same('2027-01-21', pg_order_extended_until(pg_order_folder_access_running_end('0', '2027-03-01'), 30, 1, '2026-12-22'), 'thirty days from today');
-	pg_assert_contains('pg_order_extended_until(pg_order_folder_access_running_end($rights, $expiration_date),', pg_test_access_grants_function('pg_order_complete_line_folder_access'));
+	pg_assert_contains('pg_order_extended_until(pg_order_folder_access_running_end($rights, $expiration_date),', pg_test_access_grants_function('pg_order_complete_line_folder_access_in_turn'));
 }
 
 // The product screen takes seven digits of days, so "9999999" for "as good as
@@ -88,7 +88,7 @@ function test_product_access_renewal_never_shortens_another_contact()
 	pg_assert_same(array('sql' => " OR (expiration_date <> '0000-00-00' AND expiration_date < ?)", 'params' => array('2027-01-21')),
 		pg_order_membership_others_sql('2027-01-21'), 'only the ends that come sooner');
 	pg_assert_same(array('sql' => ' OR 1 = 1', 'params' => array()), pg_order_membership_others_sql('0000-00-00'), 'a lifetime renewal reaches everyone');
-	pg_assert_contains('WHERE member_id = ? AND (id = ?" . $others[\'sql\'] . ")"', pg_test_access_grants_function('pg_order_complete_line_membership'));
+	pg_assert_contains('WHERE member_id = ? AND (id = ?" . $others[\'sql\'] . ")"', pg_test_access_grants_function('pg_order_complete_line_membership_in_turn'));
 }
 
 // A recurring profile that ended took the folder from its buyer though
@@ -96,7 +96,7 @@ function test_product_access_renewal_never_shortens_another_contact()
 function test_product_access_ended_profile_leaves_what_other_orders_give()
 {
 	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
-	$ended = pg_test_access_grants_function('pg_order_folder_access_profile_ended');
+	$ended = pg_test_access_grants_function('pg_order_folder_access_profile_ended_in_turn');
 	$bought = pg_test_access_grants_function('pg_order_folder_access_bought_lines');
 
 	pg_assert_contains("if (pg_order_folder_access_profile_ended(\$recurring_profile['user_id'], \$recurring_profile['private_folder'], \$recurring_profile['order_id'])) {", $job);
@@ -111,9 +111,9 @@ function test_product_access_ended_profile_leaves_what_other_orders_give()
 function test_product_access_ended_profile_leaves_what_the_same_order_gives()
 {
 	$source = str_replace(
-		array('function pg_order_folder_access_profile_ended', 'pg_order_folder_access_bought_lines(', 'pg_order_folder_access_closed(', 'pg_preorder_access_open_sql()', 'db_item(', 'db("', 'mysqli_affected_rows(db::$con)'),
+		array('function pg_order_folder_access_profile_ended_in_turn', 'pg_order_folder_access_bought_lines(', 'pg_order_folder_access_closed(', 'pg_preorder_access_open_sql()', 'db_item(', 'db("', 'mysqli_affected_rows(db::$con)'),
 		array('function pg_test_profile_ended', 'pg_test_profile_ended_lines(', 'pg_test_profile_ended_closed(', "''", 'pg_test_profile_ended_row(', 'pg_test_profile_ended_write("', '1'),
-		pg_test_access_grants_function('pg_order_folder_access_profile_ended'));
+		pg_test_access_grants_function('pg_order_folder_access_profile_ended_in_turn'));
 
 	eval($source . "\n}\n"
 		. 'function pg_test_profile_ended_closed($folder) { return false; }'
