@@ -64,12 +64,16 @@ function pg_form_record_link_open($user_id, $token)
     pg_link_request_forget('email_confirmations', $row['id']);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
     $given = 0;
 
     foreach ((array) ($row['data']['records'] ?? array()) as $form_id => $stored) {
-        $result = db_q("UPDATE forms SET user_id = ? WHERE (id = ?) AND (user_id = ?)", array((int) $user_id, (int) $form_id, (int) $stored));
+        $claim = function () use ($user_id, $form_id, $stored) {
+            return (db_q("UPDATE forms SET user_id = ? WHERE (id = ?) AND (user_id = ?)", array((int) $user_id, (int) $form_id, (int) $stored)) !== false)
+                && (mysqli_affected_rows(db::$con) === 1);
+        };
 
-        if (($result === false) || (mysqli_affected_rows(db::$con) !== 1)) {
+        if (!pg_record_give_claimed($form_id, $claim)) {
             continue;
         }
 

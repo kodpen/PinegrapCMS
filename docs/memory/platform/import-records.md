@@ -14,6 +14,7 @@ module: importers
 
 ## How is the body prepared?
 - Pictures through `pg_import_media_localize()` first, then `pg_sanitize_rich_text($html, 'staff')`: the visitor profile drops a picture outside the site, and one that could not be fetched keeps its old address with a note (`import-media.md`).
+- On the site: `designer/rich-text-team-record.md`.
 
 ## Whose record is it?
 - `forms.user_id`: the author's account an import of this export made (`<site>:author:<login>`, `import-wordpress.md`), else 0. Never an existing account matched by address (#6244 review): registration does not verify addresses, and a crafted export could name the administrator.
@@ -23,7 +24,7 @@ module: importers
 - Private and password-protected posts (`pg_import_record_withheld()`, reader fields `wp_status`, `protected`): skipped with a reason. `complete = 0` hides nothing by itself: the classic list and item views, the pretty-URL lookup and the designed item widget show it; only the designed list filters `complete = 1`. Pending and future posts come in as incomplete drafts.
 
 ## What if the featured image comes after its post?
-- The file item may come later in the export. The record then gets an `import_items` row kind `record` keyed `picture-wait:<attachment key>`; `write_file.php` calls `pg_import_record_attach_picture()` after a fetch, which adds the file row when the picture field is still empty and drops the wait row. A wait left behind (fetch failed) makes the undo call the record's delete twice, which is harmless.
+- The record then gets an `import_items` row kind `record` keyed `picture-wait:<attachment key>`; `write_file.php` calls `pg_import_record_attach_picture()` after a fetch, which adds the file row when the picture field is still empty and drops the wait row. A wait left behind (fetch failed) makes the undo call the record's delete twice, which is harmless.
 
 ## Where does a comment go?
 - On a record: page = the form's first `form_item_view_pages` row (`collection = 'a'`), `item_type = 'submitted_form'`; none is skipped with a reason. On a page: the page, item `''` / 0. Comments on files are skipped.

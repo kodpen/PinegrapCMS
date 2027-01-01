@@ -44,13 +44,14 @@ function test_rich_text_profiles_style()
 	pg_assert_same('<span>x</span>', pg_sanitize_rich_text('<span style="color:red;background:url(javascript:a())">x</span>'), 'unsafe style as a whole');
 }
 
-// Visitor links are marked as user content whatever rel they brought.
+// Visitor links that lead out are marked as user content whatever rel they
+// brought; one inside the site is not (rich_text_record_test.php).
 function test_rich_text_profiles_links()
 {
 	$out = pg_sanitize_rich_text('<a href="https://example.com/" rel="author" target="_blank">x</a>');
 	pg_assert_same('<a href="https://example.com/" target="_blank" rel="nofollow ugc noopener">x</a>', $out);
 	pg_assert_same('<a href="https://example.com/" rel="author">x</a>', pg_sanitize_rich_text('<a href="https://example.com/" rel="author">x</a>', 'staff'));
-	pg_assert_same('<a href="{path}a" rel="nofollow ugc noopener">x</a>', pg_sanitize_rich_text('<a href="{path}a">x</a>'));
+	pg_assert_same('<a href="{path}a">x</a>', pg_sanitize_rich_text('<a href="{path}a">x</a>'));
 }
 
 // A visitor image stays only on a relative address or on the site's host.

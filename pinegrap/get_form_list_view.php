@@ -3031,6 +3031,8 @@ function get_form_list_view($properties) {
             " . $sql_order_by . "
             " . $sql_limit);
         
+        $rich_text_profiles = null;
+
         // loop through submitted forms, in order to prepare content.
         foreach ($forms as $key => $form) {
 
@@ -3274,10 +3276,17 @@ function get_form_list_view($properties) {
                             $data = $form['field_' . $field_id] ?? '';
 
                             // if this field is a WYSIWYG field, then do not prepare for HTML;
-                            // the markup was typed by the submitter, so it is filtered instead
+                            // the markup is filtered instead, by who wrote the record
                             if ($field_wysiwyg == 1) {
                                 $prepare_for_html = FALSE;
-                                $data = pg_sanitize_rich_text($data);
+
+                                // Read once for all the records of the list.
+                                if ($rich_text_profiles === null) {
+                                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_record.php');
+                                    $rich_text_profiles = pg_record_rich_text_profiles(array_column($forms, 'id'));
+                                }
+
+                                $data = pg_sanitize_rich_text($data, $rich_text_profiles[(int) $form['id']] ?? 'visitor');
                             }
 
                             break;
