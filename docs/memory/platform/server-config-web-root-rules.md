@@ -13,6 +13,7 @@ description: includes/server_config.php: why web-root web.config/.htaccess rules
 - Add a block to `pg_server_config_blocks($server)`: `key` (stable id), `label`, `why` (one sentence: what is exposed without it), `level` (`core` / `required` / `recommended`), `detect` (regex searched in the file), `snippet`, `anchor`.
 - Server-specific branch only; IIS and Apache variants written separately. Then also put it into the file skeleton in `pg_server_config_default()`.
 - **Invariant: the default must pass its own `detect`.** Otherwise a fresh install declares itself "missing" on day one. When adding a block, generate the defaults of all three servers and run every `detect` over them.
+- The extensions of the leftovers rule (`hidden`) come from `pg_server_config_refused_extensions()`, which the File Manager asks too (`file-manager-address-refused.md`).
 - If the rule carries the folder name, add it to `pg_server_config_retarget()` too.
 - Apache's last matching section answers: a block that opens what another closes takes an anchor below it (`well-known` is `before-rewrite`, `hidden` is `top`).
 - A header PHP sends and some pages replace (`Referrer-Policy`) never goes into a server rule, and `X-Content-Type-Options` from IIS makes PHP skip its copy: docs/memory/waf/waf-security-headers-hsts.md.

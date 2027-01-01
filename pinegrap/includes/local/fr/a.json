@@ -1314,6 +1314,7 @@
     "A file answers now": "Un fichier répond désormais",
     "A file cannot be sent later. Send it now, or take it out of the message first.": "Un fichier ne peut pas être envoyé plus tard. Envoyez-le maintenant, ou retirez-le d’abord du message.",
     "A file did not load: {var:1}": "Un fichier ne s’est pas chargé : {var:1}",
+    "A file ending in {var:1} cannot be opened or downloaded at its own address. To share it, upload it as .zip or .txt.": "Un fichier se terminant par {var:1} ne peut être ni ouvert ni téléchargé à sa propre adresse. Pour le partager, envoyez-le en .zip ou .txt.",
     "A file exported from this screen, with its translation column filled in. Rows are matched by the hash column; a row whose source text has since changed is skipped.": "Un fichier exporté depuis cet écran, sa colonne de traduction remplie. Les lignes sont associées par la colonne hash ; une ligne dont le texte source a changé depuis est ignorée.",
     "A file from this computer": "Un fichier de cet ordinateur",
     "A file goes to the Recycle Bin by being deleted, not moved.": "Un fichier va à la corbeille en étant supprimé, pas déplacé.",

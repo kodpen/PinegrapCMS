@@ -206,6 +206,76 @@ function pg_server_config_software_dir()
     return basename(dirname(dirname(__FILE__)));
 }
 
+/**
+ * The extensions the leftovers rule refuses, in the order it writes them.
+ *
+ * The one list: the rule of all three servers is written from it, and the
+ * file manager asks it which uploaded files do not open at their own address.
+ * The rule looks at the address alone, so it refuses an uploaded file as well
+ * as a dump left in the web root.
+ *
+ * @param string $server 'apache' | 'iis' | 'nginx' | 'unknown', or '' for the server in use
+ * @return array lower-case extensions without the dot
+ */
+function pg_server_config_refused_extensions($server = '')
+{
+    if ($server === '') {
+        $server = pg_server_config_detect_server();
+    }
+
+    if ($server === 'iis') {
+        return array('sql', 'bak', 'log', 'env');
+    }
+
+    return array('sql', 'bak', 'log', 'env', 'ini', 'swp', 'dist', 'orig', 'rej');
+}
+
+/**
+ * Whether the leftovers rule refuses an extension in capitals too.
+ *
+ * IIS compares without case. Apache and nginx compare with case ("notes.LOG"
+ * reaches the router) unless they run on Windows, whose file names have none.
+ *
+ * @param string $server  as above
+ * @param bool   $windows null for the machine in use
+ * @return bool
+ */
+function pg_server_config_refuses_any_case($server = '', $windows = null)
+{
+    if ($server === '') {
+        $server = pg_server_config_detect_server();
+    }
+
+    if ($windows === null) {
+        $windows = (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN');
+    }
+
+    return ($server === 'iis') || $windows;
+}
+
+/**
+ * The extension for which the web server refuses a name's address before the
+ * software is asked, as the name writes it; '' when the address opens.
+ *
+ * @param string $name    a file's stored name
+ * @param string $server  as above
+ * @param bool   $windows as above
+ * @return string
+ */
+function pg_server_config_refused_extension($name, $server = '', $windows = null)
+{
+    $dot = strrpos((string) $name, '.');
+
+    if ($dot === false) {
+        return '';
+    }
+
+    $extension = (string) substr($name, $dot + 1);
+    $asked = pg_server_config_refuses_any_case($server, $windows) ? strtolower($extension) : $extension;
+
+    return in_array($asked, pg_server_config_refused_extensions($server), true) ? $extension : '';
+}
+
 
 /**
  * The blocks, for the server in use.
@@ -312,11 +382,9 @@ function pg_server_config_blocks($server = '')
                     <add segment="node_modules" />
                 </hiddenSegments>
                 <fileExtensions allowUnlisted="true">
-                    <add fileExtension=".sql" allowed="false" />
-                    <add fileExtension=".bak" allowed="false" />
-                    <add fileExtension=".log" allowed="false" />
-                    <add fileExtension=".env" allowed="false" />
-                </fileExtensions>',
+' . implode('', array_map(function ($extension) {
+                    return '                    <add fileExtension=".' . $extension . '" allowed="false" />' . "\n";
+                }, pg_server_config_refused_extensions('iis'))) . '                </fileExtensions>',
             ),
 
             array(
@@ -545,7 +613,7 @@ RewriteRule ^(' . $dir . '/)?includes/ - [F,L]',
             'snippet' =>
 '# pg-block-hidden
 # Version control folders, environment files, dumps and editor leftovers.
-<FilesMatch "(^\\.|\\.(sql|bak|log|env|ini|swp|dist|orig|rej)$)">
+<FilesMatch "(^\\.|\\.(' . implode('|', pg_server_config_refused_extensions('apache')) . ')$)">
 ' . $deny . '
 </FilesMatch>
 RewriteRule (^|/)\\.(git|svn|hg|env)(/|$) - [F,L]',
@@ -723,7 +791,7 @@ location ~ (^|/)\.(git|svn|hg|env)(/|$) {
     deny all;
     return 403;
 }
-location ~ \.(sql|bak|log|env|ini|swp|dist|orig|rej)$ {
+location ~ \.(' . implode('|', pg_server_config_refused_extensions('nginx')) . ')$ {
     deny all;
     return 403;
 }

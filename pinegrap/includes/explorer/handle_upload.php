@@ -385,5 +385,11 @@ function pg_explorer_upload_store($type, $request, $user)
         $answer['warning'] = $codec_warning;
     }
 
+    $address_warning = pg_explorer_address_refused_message($name);
+
+    if ($address_warning !== '') {
+        $answer['warning'] = $address_warning;
+    }
+
     return $answer;
 }
