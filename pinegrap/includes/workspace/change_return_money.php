@@ -57,9 +57,11 @@ function ws_return_credit_refusal($plan, $amount, $facts, $values)
         return $fraction;
     }
 
-    if (((int) $plan['exchanged'] > 0 || $plan['given'] > 0) && ($amount > (int) $plan['rest'])) {
-        return lang(array('string' => 'This return paid an exchange order or was refunded in part already: at most {var:1} can be given back.',
-            'vars' => array(pg_return_money_text((int) $plan['rest'], $plan['order']))));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+    $rest = pg_return_rest_refusal($plan, $amount);
+
+    if ($rest !== '') {
+        return $rest;
     }
 
     if ($facts['credit'] === null) {
@@ -473,7 +475,7 @@ function ws_return_money_now($return, $viewer)
     $say = function ($why) {
         return array('possible' => ($why === '')) + (($why !== '') ? array('why_not' => $why) : array());
     };
-    $credit = !pg_return_can_refund($return) ? pg_return_not_refundable_text()
+    $credit = !pg_return_can_refund($return) ? pg_return_not_refundable_text($return)
         : (pg_credit_refund_possible(pg_return_customer_id((int) $return['order_id'])) ? '' : lang('This order has no customer account to give store credit to.'));
 
     return array('store_credit' => $say($credit)) + (is_array($viewer) ? array('return_invoice' => $say(ws_return_invoice_read($viewer, $return)['why'])) : array());

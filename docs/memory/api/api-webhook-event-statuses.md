@@ -13,7 +13,7 @@ description: Which status each webhook event can carry (subscription.failed is p
 - Yes: when the paid charge was the last of a fixed number of payments. Otherwise `active`.
 
 ## What do the other events carry?
-- `order.status_changed`: `complete` or `exported`; `previous` may be `cancelled` (a restore). A cancellation is `order.cancelled` only.
+- `order.status_changed`: `complete` or `exported`; `previous` may be `cancelled` (a restore). A cancellation is `order.cancelled` only. The exports (the orders list's, ShipWorks) mark many orders at once and announce nothing; the catalogue says so.
 - `order.cancelled`: `refund_status` is empty, `refunded` or `manual_required`. The column's `pending` and `failed` are written by no path.
 - `cart_quote.*`: `status` is `open`, `ordered` or `cancelled`; `expired` is only ever the computed `state`. From `cart_quote.applied` on, `order_id` is the cart the lines went into.
 - `booking.*`: `requested`, `confirmed`, `cancelled` or `done`; a no-show is not announced.

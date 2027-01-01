@@ -5568,6 +5568,7 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
     $waits = '';
     $today = pg_preorder_today();
     $ships_from = pg_preorder_active_date(pg_preorder_product_row($product_id), $today);
+    $file_waits = false;
 
     $items = pg_bundle_items($product_id);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
@@ -5597,11 +5598,18 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
             $refused .= '<div class="alert theme-warning" role="alert">' . h($label) . ': ' . h($ticket_note) . '</div>';
         }
 
+        $part_day = pg_preorder_active_date(pg_preorder_product_row($item['product_id']), $today);
+        $file_waits = $file_waits || ($part_day !== '');
+
         // The product the bundle waits for.
-        if (($ships_from !== '') && ($waits === '') && (pg_preorder_active_date(pg_preorder_product_row($item['product_id']), $today) === $ships_from)) {
+        if (($ships_from !== '') && ($waits === '') && ($part_day === $ships_from)) {
             $waits = '<div class="alert theme-info" role="status">' . lang(array('string' => 'The bundle ships from {var:1}: {var:2} is on pre-order until then.', 'vars' => array(h(pg_preorder_date_text($ships_from)), h($label)))) . '</div>';
         }
     }
+
+    // The file it gives has no day of its own.
+    $file_note = pg_bundle_file_note($values, $file_waits);
+    $waits .= ($file_note !== '') ? '<div class="alert theme-info" role="status">' . $file_note . '</div>' : '';
 
     // This product as a part of other bundles.
     $part_note = pg_bundle_part_note($product_id);

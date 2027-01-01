@@ -272,6 +272,8 @@ function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts, $counter = 
             ORDER BY order_items.id";
     }
 
+    // A subscription is found by its order, which has an index, and then by its
+    // line, which has none: by the line alone all of them are read a line.
     $subscriptions = pg_subscriptions_ready();
     $packs = pg_pick_waves_ready();
 
@@ -279,9 +281,9 @@ function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts, $counter = 
             order_items.price, order_items.recurring_payment_period, order_items.recurring_start_date, orders.order_date,
             " . (pg_schema_has('orders', 'stock_location_id') ? 'orders.stock_location_id' : '0') . " AS stock_location_id,
             " . ($packs ? "EXISTS (SELECT 1 FROM order_packs WHERE order_packs.ship_to_id = order_items.ship_to_id AND order_packs.status = '" . PG_PACK_PACKED . "' AND order_packs.missing IS NULL)" : '0') . " AS packed,
-            " . ($subscriptions ? "EXISTS (SELECT 1 FROM subscriptions WHERE subscriptions.order_item_id = order_items.id)" : '0') . " AS subscribed,
+            " . ($subscriptions ? "EXISTS (SELECT 1 FROM subscriptions WHERE subscriptions.order_id = order_items.order_id AND subscriptions.order_item_id = order_items.id)" : '0') . " AS subscribed,
             " . ($subscriptions ? "EXISTS (SELECT 1 FROM subscriptions INNER JOIN subscription_events ON subscription_events.subscription_id = subscriptions.id AND subscription_events.kind = 'renewed'
-                WHERE subscriptions.order_item_id = order_items.id)" : '0') . " AS charged
+                WHERE subscriptions.order_id = order_items.order_id AND subscriptions.order_item_id = order_items.id)" : '0') . " AS charged
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
         LEFT JOIN products ON products.id = order_items.product_id

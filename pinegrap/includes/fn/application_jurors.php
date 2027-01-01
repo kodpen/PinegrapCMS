@@ -476,8 +476,8 @@ function pg_application_fix_input(array $fields, array $post)
 /**
  * Why an upload of the correction page is refused, before it is placed: a
  * name the web server would run or read as its settings
- * (pg_upload_name_blocked()), or a file PHP did not accept (too big, cut
- * short).
+ * (pg_upload_name_blocked()), a file PHP did not accept (too big, cut
+ * short), or one of no bytes.
  *
  * @param array|null $upload   one $_FILES entry
  * @param int        $file_max bytes, the largest single file the server takes
@@ -493,7 +493,10 @@ function pg_application_fix_upload_refusal($upload, $file_max)
         return pg_upload_blocked_message(pg_basename($upload['name']));
     }
 
-    return pg_upload_file_refusal($upload, $file_max);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_empty.php');
+    $refusal = pg_upload_file_refusal($upload, $file_max);
+
+    return ($refusal !== '') ? $refusal : pg_form_upload_empty_refusal($upload);
 }
 
 /**

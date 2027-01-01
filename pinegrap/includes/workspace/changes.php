@@ -4945,8 +4945,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     }
                 }
 
-                // What the record already holds is not a change.
-                if (($field[3] !== '') && ($from === $to)) {
+                // What the record already holds is not a change; the second
+                // refund of a return that gave less is.
+                if (($field[3] !== '') && ($from === $to) && !(($type === 'return') && ($name === 'status') && ($to === 'refunded'))) {
                     continue;
                 }
 

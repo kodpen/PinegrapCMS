@@ -70,3 +70,20 @@ function test_return_refund_less_counts_what_a_gift_card_paid()
 	pg_assert_same(3598, pg_return_refund_less_worth(array('rest' => 4799, 'remaining' => 3598, 'suggested' => 3598, 'credit_remaining' => 3598)), 'no more than the order holds');
 	pg_assert_same(0, pg_return_refund_less_worth(array()));
 }
+
+// What is left to give after a refund for less: cents the rounding of pieces
+// leaves are none, and no door gives more than the rest.
+function test_return_rest_is_counted_and_held()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+
+	pg_assert_same(array(2165, 0, 3, 0, 300), array(pg_return_rest_counted(2165, 1), pg_return_rest_counted(2, 1), pg_return_rest_counted(3, 1),
+		pg_return_rest_counted(200, 1, 100), pg_return_rest_counted(300, 1, 100)));
+
+	$plan = array('order' => array('charged_currency' => ''), 'exchanged' => 0, 'given' => 2165, 'rest' => 2165, 'credit_remaining' => 7165, 'second' => true);
+	pg_assert_same('', pg_return_rest_refusal($plan, 2165));
+	pg_assert_true(pg_return_rest_refusal($plan, 2166) !== '');
+	pg_assert_true(pg_return_rest_refusal($plan, 0) !== '', 'nothing is no second refund');
+	pg_assert_same('', pg_return_rest_refusal(array('second' => false, 'given' => 0) + $plan, 9000), 'a first refund may hold the shipping too');
+	pg_assert_same('', pg_return_rest_refusal(array(), 9000));
+}

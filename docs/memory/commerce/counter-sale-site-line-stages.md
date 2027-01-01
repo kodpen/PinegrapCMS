@@ -14,6 +14,7 @@ description: A counter sale (Create Order, POST /orders) runs the site checkout'
 - The buyer contact's `email_address` stands for the billing address of the e-mailed page and the reward e-mail; nothing is e-mailed when there is none (both stages skip an empty address).
 - Taking back follows the same account: `pg_order_folder_access_cancelled()`, `_restored()`, `_lines_refunded()`, `pg_credit_points_order_cancelled()`, `pg_credit_points_lines_refunded()`. Before, cancelling a counter sale took points and folder access back from the operator.
 - `pg_order_folder_access_other_order_holds()` counts the account's site orders and the counter sales to its contact (`pg_order_rights_orders_sql()`).
+- The sale writes in the audit trail whom it gave them to, and its cancel, refund and restore go by that: `counter-sale-rights-given.md`.
 - A counter sale completed before this change gave no rights; cancelling one now takes its lines' points and access back from the buyer all the same.
 
 ## Why is a gift card refused at the counter?

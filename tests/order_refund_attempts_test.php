@@ -424,6 +424,10 @@ function test_refund_sent_again_that_gives_the_last_money_back_cancels_the_order
 		pg_assert_same(array(9000, 'cancelled', 1), array($run[$how]['refunded'], $run[$how]['status'], count($run[$how]['cancels'])), $how . ': as every refund of all that is left');
 	}
 
+	foreach (array('again_cards_goods' => array(200, 'complete', 0), 'again_cards_empty' => array(1000, 'cancelled', 1)) as $how => $left) {
+		pg_assert_same($left, array($run[$how]['refunded'], $run[$how]['status'], count($run[$how]['cancels'])), $how . ': its row names the lines, as the first time');
+	}
+
 	pg_assert_same(array(7000, 'complete'), array($run['again_last_short']['refunded'], $run['again_last_short']['status']), 'money is left');
 	pg_assert_same(array(), $run['again']['cancels'], 'a part sent again cancels nothing');
 }

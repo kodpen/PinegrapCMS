@@ -515,7 +515,12 @@ foreach ($fields as $field_key => $field) {
             && (isset($_FILES[$field['id']]) == true)
             && ($_FILES[$field['id']]['name'] != '')
         ) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_upload_empty.php');
             $upload_refusal = pg_upload_file_refusal($_FILES[$field['id']], pg_upload_limits()['file_max']);
+
+            if ($upload_refusal === '') {
+                $upload_refusal = pg_form_upload_empty_refusal($_FILES[$field['id']]);
+            }
 
             if ($upload_refusal !== '') {
                 $liveform->mark_error($field['id'], htmlspecialchars($upload_refusal, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
@@ -730,7 +735,7 @@ if ($form_protected && ($liveform->check_form_errors() == false)) {
     $form_client_ip = waf_client_ip();
     $form_ip_subject = (pg_cf_visitor_address_counted($form_client_ip) && !waf_ip_is_infrastructure($form_client_ip)) ? waf_ip_subject($form_client_ip) : '';
 
-    $form_throttle_rows = pg_cf_throttle_subjects($form_throttle_email, $form_ip_subject, pg_cf_throttle_limits());
+    $form_throttle_rows = pg_cf_throttle_subjects($form_throttle_email, $form_ip_subject, pg_cf_throttle_limits_for($form_throttle_email, USER_ID));
 
     // Counted and tested in one step, before the hook code, so parallel
     // requests cannot all pass and a hook that ends the request is counted.

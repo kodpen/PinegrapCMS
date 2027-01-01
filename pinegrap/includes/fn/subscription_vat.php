@@ -318,7 +318,8 @@ function pg_subscription_notice_reason($today, $charged, array $notices, $date)
 
 /**
  * The sentence that tells the customer why the amount moves, and what they
- * can do.
+ * can do. A subscription is asked through pg_subscription_notice_reason_of():
+ * not every one goes by the number in the profile.
  *
  * @param string $reason pg_subscription_notice_parts()
  * @param string $vat_id
@@ -382,20 +383,20 @@ function pg_subscription_notice_reason_code($reason)
  */
 function pg_subscription_vat_rows_sql()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
+
+    $cards = pg_subscription_vat_cards_sql();
+
     return "SELECT s.id, s.next_charge_at, o.tax_exempt, o.vat_id, o.vat_checked_at, o.vat_request_id, o.billing_country,
             " . (pg_schema_has('orders', 'tax_number') ? 'o.tax_number' : "''") . " AS order_tax_number,
-            o.billing_first_name, o.billing_last_name, o.billing_company,
-            uc.tax_number AS account_tax_number, uc.first_name AS account_first_name, uc.last_name AS account_last_name,
-            oc.tax_number AS contact_tax_number, oc.first_name AS contact_first_name, oc.last_name AS contact_last_name,
+            " . $cards['columns'] . ",
             (SELECT e.detail FROM subscription_events AS e
                 WHERE (e.subscription_id = s.id) AND (e.kind = 'vat_check')
                 ORDER BY e.id DESC LIMIT 1) AS vat_detail
         FROM subscriptions AS s
         INNER JOIN orders AS o ON o.id = s.order_id
         INNER JOIN products AS p ON p.id = s.product_id
-        LEFT JOIN user AS u ON (u.user_id = s.user_id) AND (s.user_id > 0)
-        LEFT JOIN contacts AS uc ON (uc.id = u.user_contact) AND (u.user_contact > 0)
-        LEFT JOIN contacts AS oc ON (oc.id = o.contact_id) AND (o.contact_id > 0)" . pg_contact_since_sql('orders', null, 'o') . "
+        " . $cards['joins'] . "
         WHERE s.status IN ('active', 'past_due') AND (s.next_charge_at > 0) AND (s.next_charge_at <= ?)
             AND (o.tax_exempt = 1) AND (o.vat_id NOT IN ('', '" . PG_VAT_ID_ERASED . "')) AND (p.selection_type <> 'donation')
         ORDER BY s.next_charge_at ASC, s.id ASC";

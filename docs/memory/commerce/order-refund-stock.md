@@ -13,7 +13,7 @@ module: order_refund_stock
 - `includes/fn/order_refund_stock.php`: `pg_order_refund_stock_rows()` compares the line in `pg_units_to_send()` with and without the refund (the `$more` argument of `pg_orders_units_to_send()`), then `pg_stock_put_back_parts()` as the cancel does. The box and a dry run ask before the refund is noted, the write after it (`$noted`).
 - The write is `pg_order_refund_stock_back()`, from `pg_order_refund_book()`, so an unclear refund settled later does it too (the attempt's details keep `put_stock_back`). It runs under the order's cancel lock; a cancel at the same moment gives everything back itself.
 - It lowers `stock_taken` and raises `stock_returned` (`order-stock-taken.md`), so nothing goes back twice. Waiting orders take the units first (`$serves` of `pg_stock_put_back_units()`), and the log gets the cancel's line.
-- A refund that leaves nothing (`pg_order_refund_cancels()`) cancels the order: the cancel puts the stock back, with the same choice.
+- A refund that cancels the order (`pg_order_refund_cancels()`, [[order-refund-cancels]]): the cancel puts the stock back, with the same choice.
 
 ## What does the box show?
 - The switch "Put back into stock", on, only while the chosen lines hold such units (`erp_refund_preview`, `data.stock`: units and the sentence for on and off). Not drawn, `put_stock_back_shown` is not posted and the default holds.

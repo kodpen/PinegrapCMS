@@ -357,6 +357,10 @@ if (!$_POST) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
     $output_marketplace_banner .= pg_order_group_left_html($id, $user, $_GET['send_to'] ?? '');
 
+    // The member already on file whose membership this order did not renew.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_member_on_file.php');
+    $output_marketplace_banner .= pg_order_member_on_file_html($id, $user);
+
     // The Delete button's question, with the "Put the stock back" switch while
     // the order still holds units; a hidden field tells that it was drawn.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
@@ -807,7 +811,7 @@ if (!$_POST) {
         . pg_order_view_kv(lang('Fax'), h($billing_fax_number))
         . ((($username != '') && !$order_is_local) ? pg_order_view_kv(lang('User'), $output_order_user) : '')
         . pg_order_view_kv(lang('User'), $output_sale_account)
-        . pg_order_view_kv(MEMBER_ID_LABEL, h($member_id))
+        . pg_order_view_kv(pg_member_id_label(MEMBER_ID_LABEL), h($member_id))
         // Nobody is asked at the counter, and the address is the till's.
         . ($order_is_local ? '' : pg_order_view_kv(lang('Opt-In'), $opt_in) . pg_order_view_kv(lang('IP Address'), h($ip_address)));
 
@@ -2337,6 +2341,11 @@ if (!$_POST) {
             : null;
     }
 
+    // The same invoice for a person who issues none: both windows then say who
+    // takes it back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_invoice_kept.php');
+    $invoice_kept = pg_order_invoice_kept((int) $id, $user);
+
     // Build the refund modal (separate form, placed outside the main form).
     // The CANCEL modal is built further down and is gateway-independent.
     $output_payment_refund_modal = '';
@@ -2375,18 +2384,20 @@ if (!$_POST) {
 
         $refund_typed_message = $refund_refused ? $liveform->get_field_value('refund_message') : '';
         $refund_mail_to = pg_order_mail_address((int) $id);
+        $refund_cards_text = pg_order_refund_cards_text($head_order);
         $output_refund_mail_fields = pg_order_refund_mail_fields(
             $refund_mail_to,
             pg_order_refund_mail_refusal($head_order, $refund_mail_to),
             !$refund_refused || ((string) $liveform->get_field_value('refund_tell_buyer') === '1'),
             is_scalar($refund_typed_message) ? (string) $refund_typed_message : '',
-            $liveform->check_field_error('refund_message')
+            $liveform->check_field_error('refund_message'),
+            $refund_cards_text !== ''
         );
 
         // The booking whose deposit is refunded: only the whole amount cancels
         // the order, and the booking with it.
         $output_refund_booking = pg_booking_deposit_cancel_html(pg_booking_deposit_cancel_offer($id, $user, time()), 'payment_refund', time(),
-            lang('Only when the whole amount goes back, which cancels the order.'),
+            ($refund_cards_text !== '') ? lang('Only when the refund cancels the order.') : lang('Only when the whole amount goes back, which cancels the order.'),
             !$refund_refused || ((string) $liveform->get_field_value('cancel_booking') === '1'));
 
         // What the modal asks for: an amount, or - with the ERP - the lines
@@ -2432,7 +2443,9 @@ if (!$_POST) {
         // An amount names no line, so what the lines gave stays; what was
         // spent from a gift card stays spent whichever amount goes back.
         $refund_stays_text = ($erp_refund_dialog === '') ? pg_order_refund_amount_text($id) : '';
-        $output_refund_sum_texts = ($refund_stays_text !== '') ? '<p class="small fg-secondary mt-3 mb-0">' . h($refund_stays_text) . '</p>' : '';
+        $output_refund_sum_texts = (($erp_refund_dialog === '') && ($refund_cards_text !== '')) ? '<p class="small fg-emphasis-warning mt-3 mb-0">' . h($refund_cards_text) . '</p>' : '';
+        $output_refund_sum_texts .= ($refund_stays_text !== '') ? '<p class="small fg-secondary mt-3 mb-0">' . h($refund_stays_text) . '</p>' : '';
+        $output_refund_sum_texts .= ($erp_refund_dialog === '') ? pg_order_invoice_kept_refund_html($invoice_kept) : '';
         foreach (($erp_refund_dialog === '') ? pg_order_refund_cards_spent_texts($id) : array() as $refund_card_spent) {
             $output_refund_sum_texts .= '<p class="small fg-emphasis-warning mt-3 mb-0">' . h(lang($refund_card_spent)) . '</p>';
         }
@@ -2809,6 +2822,7 @@ if (!$_POST) {
             'invoice' => (is_array($erp_refund_invoice) && ((string) $erp_refund_invoice['status'] !== 'draft')) ? h((string) $erp_refund_invoice['full_number']) : '',
             'invoice_shared' => is_array($erp_refund_invoice) && (erp_order_shared_invoice($id) !== null),
         ));
+        $cancel_effects = pg_order_invoice_kept_cancel_effects($cancel_effects, $invoice_kept);
 
         $cancel_effects = pg_payment_provider_cancel_effects($cancel_effects, $cancel_payment_plan, h(pg_payment_provider_name($head_order)),
             $order_amount($cancel_payment_plan['refunded'] / 100), $order_amount($cancel_payment_plan['remaining'] / 100));
@@ -3302,6 +3316,9 @@ if (!$_POST) {
         . (($order_net['credited'] > 0) ? pg_order_view_kv(lang('Credited on return invoices'), '<span class="fg-danger">-' . $order_amount($order_net['credited'] / 100) . '</span>') : '')
         . (($order_net['refunded'] + $order_net['credited'] > 0) ? pg_order_view_kv(lang('Net Total'), '<strong class="pg-tabular">' . $order_amount($order_net['net'] / 100) . '</strong>') : '');
 
+    $order_stands_text = pg_order_refund_stands_text($head_order);
+    $output_order_stands = ($order_stands_text !== '') ? '<p class="pg-text-meta mt-3 mb-0">' . h($order_stands_text) . '</p>' : '';
+
     foreach (pg_refund_attempts_came_back_rows($head_order) as $came_back) {
         $output_payment_sum .= pg_order_view_kv(lang('Refund Sent'), '<span class="pg-tabular">' . h($came_back['money']) . '</span><span class="pg-kv-note">' . h($came_back['note']) . '</span>');
     }
@@ -3312,6 +3329,18 @@ if (!$_POST) {
         $output_payment_sum .= pg_order_view_kv(lang('Invoice at Paraşüt'), '<span class="pg-tabular">' . $order_cents($order_lower['total'] - $order_lower['left']) . '</span>'
             . '<span class="pg-kv-note">' . h(lang(array('string' => '{var:1} below the total: with Paraşüt\'s VAT no amount comes to it.', 'vars' => erp_money_out_currency($order_lower['left'], pg_order_amount_currency($head_order, BASE_CURRENCY_CODE))))) . '</span>');
     }
+
+    // Money paid back from the order's ERP card moves no refunded_amount. The
+    // Refund Pending banner names that sum itself, and a refund recorded as
+    // processed covers it.
+    $output_erp_paid_back = '';
+    if (($refund_state !== 'refunded')
+        && (($output_refund_banner === '') || ($refund_credit_owed['sent'] <= 0) || !in_array($refund_state, array('manual_required', 'failed', 'pending'), true))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_erp_paid_back.php');
+        $erp_paid_back = pg_order_erp_paid_back(array('id' => (int) $id) + $head_order);
+        $erp_paid_back_text = pg_order_erp_paid_back_text($erp_paid_back, $order_cents($erp_paid_back));
+        $output_erp_paid_back = ($erp_paid_back_text !== '') ? '<p class="pg-text-meta mt-5 mb-0">' . $erp_paid_back_text . '</p>' : '';
+    }
     $output_payment_card =
         '<div class="card pg-card">
             <div class="card-header bg-reset border-0 d-flex flex-wrap align-items-center gap-3">
@@ -3319,10 +3348,10 @@ if (!$_POST) {
             </div>
             <div class="card-body">
                 <div class="pg-order-pay">
-                    ' . $output_payment_method . '
+                    ' . (($output_erp_paid_back !== '') ? '<div>' . $output_payment_method . $output_erp_paid_back . '</div>' : $output_payment_method) . '
                     <div>
                         <dl class="pg-kv">' . $output_payment_totals . '</dl>
-                        <dl class="pg-kv pg-kv-rule">' . $output_payment_sum . '</dl>
+                        <dl class="pg-kv pg-kv-rule">' . $output_payment_sum . '</dl>' . $output_order_stands . '
                     </div>
                 </div>
             </div>

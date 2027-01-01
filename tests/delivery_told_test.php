@@ -188,6 +188,10 @@ function test_delivery_told_two_parcels_on_the_road()
 	pg_assert_false($out[2]['answer']['open'], 'nobody recorded its arrival for months');
 	pg_assert_same('order.delivered 2026-12-05', $out[3]['said'][0], 'the day of the last arrival');
 	pg_assert_same(array(), $out[4]['said'], 'told once');
+
+	// GET /orders?modified_since= lists an order again once its parcel moved.
+	pg_assert_true($out[0]['moved'][0] > 0, 'the first parcel\'s arrival, which announces nothing');
+	pg_assert_true($out[3]['moved'][0] > $out[2]['moved'][0], 'the last parcel\'s');
 }
 
 function test_delivery_told_once_of_two_at_the_same_moment()

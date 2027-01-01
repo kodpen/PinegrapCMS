@@ -89,3 +89,13 @@ function test_customer_order_switches_no_reader_of_the_constants()
 	pg_assert_contains('pg_customer_cancel_on()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/cancel_order.php'), 'the cancel asks the switch');
 	pg_assert_contains('!$shop_off && pg_customer_cancel_on()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'), 'the order page asks it too');
 }
+
+// The switch is in Site Settings, which open from the manager role up: the
+// store right alone reads who turns it on.
+function test_customer_order_switches_the_returns_list_links_only_who_may_switch()
+{
+	$screen = preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_returns.php'));
+
+	pg_assert_contains("((int) \$user['role'] < 3) ? '<a href=\"#settings/commerce/pgset-store\">'", $screen);
+	pg_assert_contains("h(lang('A manager can turn it on.'))", $screen);
+}

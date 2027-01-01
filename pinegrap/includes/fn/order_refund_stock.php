@@ -20,20 +20,149 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * Whether a refund leaves nothing of the order, so that the order is
- * cancelled with it (pg_order_refund_follow()). The cancel then puts the
- * stock back, not the refund. An order of 0 stays: units taken off it leave
- * the others. Pure.
+ * Whether all of an open order's payment money is back. An order of 0 is
+ * none: units taken off it leave the others. Pure.
  *
- * @param array $order          orders row before the refund: status, total
- * @param int   $refunded_total refunded_amount after it, minor units
+ * @param array $order          orders row: status, total
+ * @param int   $refunded_total refunded_amount, minor units
  * @return bool
  */
-function pg_order_refund_cancels(array $order, $refunded_total)
+function pg_order_refund_all_back(array $order, $refunded_total)
 {
     $total = (int) ($order['total'] ?? 0);
 
     return ((string) ($order['status'] ?? '') !== 'cancelled') && ($total > 0) && ((int) $refunded_total >= $total);
+}
+
+/**
+ * Whether a refund cancels its order (pg_order_refund_follow()); the cancel
+ * then puts the stock back, not the refund. All of the payment money does,
+ * but not by lines while gift cards or store credit still pay for goods that
+ * nobody gave back: the lines say what goes. The one answer behind the window,
+ * the API's dry run, an assistant's card and the refund itself, which keep it
+ * as cancels of the plan.
+ *
+ * @param array $plan  order (orders row), cents, by_lines (null for an
+ *                     amount) and units of pg_order_refund_plan(); with
+ *                     $noted refunded_total in place of cents
+ * @param bool  $noted the refund is in order_refunds already
+ * @return bool
+ */
+function pg_order_refund_cancels(array $plan, $noted = false)
+{
+    $order = (array) $plan['order'];
+    $refunded = $noted ? (int) $plan['refunded_total'] : (int) ($order['refunded_amount'] ?? 0) + (int) $plan['cents'];
+
+    return pg_order_refund_all_back($order, $refunded)
+        && (!is_array($plan['by_lines'] ?? null) || (pg_order_gift_card_owed((int) $order['id']) <= 0) || !pg_order_refund_goods_left($plan, $noted));
+}
+
+/**
+ * Whether goods the buyer paid for stay on an order after a refund by lines.
+ * Shipping, tax and a surcharge are no goods, nor is a free line, which no
+ * card pays for.
+ *
+ * @param array $plan  as for pg_order_refund_cancels()
+ * @param bool  $noted
+ * @return bool
+ */
+function pg_order_refund_goods_left(array $plan, $noted = false)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_lines.php');
+
+    $order_id = (int) $plan['order']['id'];
+    $chosen = $noted ? array() : (array) ($plan['by_lines']['quantities'] ?? array());
+    $source = pg_order_refund_lines($order_id);
+    $open = array_filter(is_array($source) ? $source['lines'] : array(), function ($line) use ($chosen) {
+        return ((int) $line['line_total'] > 0) && ((float) $line['remaining_qty'] - (float) ($chosen[(int) $line['id']] ?? 0) > 0.00001);
+    });
+
+    // Lines of an invoice that do not match the order's name no units of it.
+    if (!$open) {
+        return false;
+    }
+
+    $counts = pg_credit_points_lines_counted($order_id);
+
+    foreach ($noted ? array() : (array) ($plan['units'] ?? array()) as $item_id => $units) {
+        $counts[(int) $item_id]['screen'] = (int) ($counts[(int) $item_id]['screen'] ?? 0) + (int) $units;
+    }
+
+    return pg_order_refund_units_kept((array) (pg_order_refund_lines_read($order_id)['charged'] ?? array()), pg_credit_points_units_back($counts)) > 0;
+}
+
+/**
+ * The units of an order's priced lines that nobody gave back. Pure.
+ *
+ * @param array $items order_items rows: id, price, quantity
+ * @param array $back  order item id => units given back
+ * @return int
+ */
+function pg_order_refund_units_kept(array $items, array $back)
+{
+    $kept = 0;
+
+    foreach ($items as $item) {
+        if ((int) $item['price'] > 0) {
+            $kept += max(0, (int) $item['quantity'] - (int) ($back[(int) $item['id']] ?? 0));
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * What the chosen lines do to an order that gift cards or store credit paid
+ * in part, once they take all of its payment money. Plain text.
+ *
+ * @param array $plan pg_order_refund_plan() with cancels
+ * @return string[] none for every other refund
+ */
+function pg_order_refund_end_texts(array $plan)
+{
+    $order = (array) $plan['order'];
+
+    if (!is_array($plan['by_lines'] ?? null) || !pg_order_refund_all_back($order, (int) ($order['refunded_amount'] ?? 0) + (int) $plan['cents'])
+        || (pg_order_gift_card_owed((int) $order['id']) <= 0)) {
+        return array();
+    }
+
+    return array(!empty($plan['cancels'])
+        ? lang('No goods are left on the order, so it is cancelled too. What gift cards or store credit paid is then still to be returned.')
+        : lang('All of the payment goes back, but the order stays: gift cards or store credit still pay for what is left of it. To end the rest later, record a return or cancel the order.'));
+}
+
+/**
+ * What an amount that names no line does to an order gift cards or store
+ * credit paid in part. Plain text.
+ *
+ * @param array $order orders row
+ * @return string '' for an order without such a part
+ */
+function pg_order_refund_cards_text(array $order)
+{
+    $owed = pg_order_gift_card_owed((int) $order['id']);
+
+    return ($owed > 0)
+        ? lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. Refunding the whole amount cancels the order, and the lines they paid for go too.', 'vars' => array(pg_order_money($order, $owed))))
+        : '';
+}
+
+/**
+ * What View Order says under the totals of an open order whose payment money
+ * is all back while gift cards or store credit paid a part that is not: no
+ * refund is offered there any more. Plain text.
+ *
+ * @param array $order orders row with gift_card_owed
+ * @return string '' for every other order
+ */
+function pg_order_refund_stands_text(array $order)
+{
+    $owed = (int) ($order['gift_card_owed'] ?? 0);
+
+    return (($owed > 0) && ((string) $order['status'] !== 'incomplete') && pg_order_refund_all_back($order, (int) ($order['refunded_amount'] ?? 0)))
+        ? lang(array('string' => 'All of the payment was given back and the order stays: gift cards or store credit paid {var:1} that is not returned. To end the order, record a return or cancel it.', 'vars' => array(pg_order_money($order, $owed))))
+        : '';
 }
 
 /**
@@ -107,8 +236,8 @@ function pg_order_refund_stock_rows($order_id, array $units, $noted = false)
  * dialog's switch and a dry run say. A refund that cancels the order gives
  * what the cancel gives.
  *
- * @param array $plan order (orders row), cents, units (order item id =>
- *                    units) of pg_order_refund_plan()
+ * @param array $plan order (orders row), units (order item id => units) and
+ *                    cancels of pg_order_refund_plan()
  * @return int
  */
 function pg_order_refund_stock_offer(array $plan)
@@ -119,7 +248,7 @@ function pg_order_refund_stock_offer(array $plan)
         return 0;
     }
 
-    if (pg_order_refund_cancels($order, (int) ($order['refunded_amount'] ?? 0) + (int) $plan['cents'])) {
+    if (!empty($plan['cancels'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_stock.php');
 
         return pg_order_cancel_stock_offer((int) $order['id'])['here'];
@@ -133,7 +262,7 @@ function pg_order_refund_stock_offer(array $plan)
  * Pure.
  *
  * @param int  $units   pg_order_refund_stock_offer()
- * @param bool $cancels the refund leaves nothing, so the order is cancelled
+ * @param bool $cancels pg_order_refund_cancels()
  * @return array units, on, off (plain text)
  */
 function pg_order_refund_stock_texts($units, $cancels)

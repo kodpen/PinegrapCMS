@@ -267,6 +267,46 @@ function test_renewal_vat_id_which_card_answers()
 	pg_assert_same('', pg_subscription_vat_card_number(array()), 'no card');
 }
 
+// A number in the profile changes nothing for an order that names another
+// person: the notice does not send the customer there.
+function test_renewal_vat_id_notice_of_another_persons_order()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
+
+	$row = array('billing_first_name' => 'Jane', 'billing_last_name' => 'Doe', 'billing_company' => '', 'account_card' => '7', 'contact_card' => '7',
+		'account_first_name' => 'John', 'account_last_name' => 'Smith', 'contact_first_name' => 'John', 'contact_last_name' => 'Smith');
+	$both = array('profile' => true, 'cards' => true);
+	$none = array('profile' => false, 'cards' => false);
+
+	pg_assert_same($both, pg_subscription_vat_idle_numbers($row));
+	pg_assert_same($none, pg_subscription_vat_idle_numbers(array('billing_company' => 'Doe SARL') + $row), 'a company');
+	pg_assert_same($none, pg_subscription_vat_idle_numbers(array('billing_first_name' => 'john', 'billing_last_name' => 'Smith') + $row), 'the customer');
+	pg_assert_same(array('profile' => true, 'cards' => false), pg_subscription_vat_idle_numbers(array('contact_first_name' => 'Jane', 'contact_last_name' => 'Doe') + $row), 'the order\'s own card counts');
+	pg_assert_same($both, pg_subscription_vat_idle_numbers(array('account_card' => null, 'account_first_name' => null, 'account_last_name' => null) + $row), 'no card of the account');
+	pg_assert_same($none, pg_subscription_vat_idle_numbers(array('account_first_name' => null, 'account_last_name' => null, 'contact_card' => null) + $row), 'a card that names nobody');
+	pg_assert_same($none, pg_subscription_vat_idle_numbers(array('billing_first_name' => 'Jane')), 'no card');
+
+	$notice = array('amount' => '12000', 'detail' => '2027-02-01 vat_ended');
+	$mail = array('currency' => 'EUR', 'vat_id' => 'FR40303265045');
+	$idle = pg_subscription_price_mail_fields($mail + array('vat_profile_idle' => true), $notice)[2]['data'];
+	pg_assert_contains('FR40303265045', $idle);
+	pg_assert_contains('please write to us', $idle);
+	pg_assert_same(false, strpos($idle, 'profile'));
+	pg_assert_same(false, strpos($idle, 'without VAT'));
+
+	$usual = pg_subscription_notice_reason_text('vat_ended', 'FR40303265045');
+	pg_assert_contains('profile', $usual);
+	pg_assert_same($usual, pg_subscription_price_mail_fields($mail + array('vat_profile_idle' => false), $notice)[2]['data']);
+
+	foreach (array('vat_confirmed', 'exemption_ended', 'exemption_valid', '') as $reason) {
+		pg_assert_same(pg_subscription_notice_reason_text($reason, 'FR1'), pg_subscription_notice_reason_of(array('vat_id' => 'FR1', 'vat_profile_idle' => true), $reason), $reason);
+	}
+
+	pg_assert_contains('"Correct the tax number"', pg_subscription_vat_ways_text('Correct the tax number'));
+	pg_assert_same(false, strpos(pg_subscription_vat_ways_text(''), 'first order'), 'closed by a document');
+	pg_assert_contains('cancel this subscription', pg_subscription_vat_ways_text(''));
+}
+
 // A told decrease that comes before the tax is charged without tax, and a
 // price that moves again on the way to the tax keeps the tax inside.
 function test_renewal_vat_id_ended_beside_a_price_change()

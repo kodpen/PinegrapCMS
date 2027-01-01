@@ -500,9 +500,9 @@ function api_return_action_check($row, $params, $context = array()) {
 
 	}
 
-	if (($to === 'refunded') && ($status === 'approved') && !pg_return_can_refund($row)) {
+	if (($to === 'refunded') && (($status === 'approved') || ((int)($row['refunded_at'] ?? 0) > 0)) && !pg_return_can_refund($row)) {
 
-		return $refuse(409, 'return_not_movable', pg_return_not_refundable_text(), 'action');
+		return $refuse(409, 'return_not_movable', pg_return_not_refundable_text($row), 'action');
 
 	}
 
@@ -670,6 +670,17 @@ function api_return_action_check($row, $params, $context = array()) {
 			if ($fraction !== '') {
 
 				return $refuse(422, 'validation_failed', $fraction, 'amount');
+
+			}
+
+			// What the return gave already, or its exchange order has of it.
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+
+			$rest = pg_return_rest_refusal($plan, $amount);
+
+			if ($rest !== '') {
+
+				return $refuse(422, 'validation_failed', $rest, 'amount');
 
 			}
 
@@ -892,14 +903,14 @@ function api_returns_update($params) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_unsent.php');
 
-		$put_back['stock_put_back'] = ((($checked['options']['put_stock_back'] ?? true) === false) || pg_return_exchange_freed($row)) ? 0 : pg_return_unsent_stock_offer($row, $checked['options']['amount'] > 0);
+		$put_back['stock_put_back'] = ((($checked['options']['put_stock_back'] ?? true) === false) || ((int)$row['refunded_at'] > 0)) ? 0 : pg_return_unsent_stock_offer($row, $checked['options']['amount'] > 0);
 
 	}
 
 	api_dry_run_stop('updated', 'order_return', array(
 		'id'              => (int)$row['id'],
 		'action'          => $action,
-		'status'          => in_array($checked['to'], array('stock', 'not_sent'), true) ? (string)$row['status'] : (($checked['to'] === 'without_goods') ? 'approved' : $checked['to']),
+		'status'          => in_array($checked['to'], array('stock', 'not_sent'), true) ? (string)$row['status'] : (($checked['to'] === 'without_goods') ? 'approved' : (((int)$row['refunded_at'] > 0) && ($checked['to'] === 'refunded') ? (string)$row['status'] : $checked['to'])),
 		'previous_status' => (string)$row['status']
 	) + (isset($context['goods']) ? array('stock_moves' => api_return_stock_moves_present($context['goods']['changes'])) : array())
 		+ (isset($context['plan']['suggested']) ? array('refund_suggested' => (int)$context['plan']['suggested']) : array()) + $put_back);

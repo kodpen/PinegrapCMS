@@ -15543,9 +15543,26 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
         return array('status' => 'busy', 'message' => pg_order_cancel_busy_message(), 'refund_status' => '', 'order_id' => $order_id);
     }
 
+    // A customer may cancel only while nothing was handed over. Whoever marks
+    // the order shipped at this moment ends first, and the answer is read after.
+    $ship_locked = false;
+
     try {
+        if (!$is_admin) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+            $ship_locked = pg_order_ship_mark_lock($order_id);
+
+            if (!$ship_locked) {
+                return array('status' => 'busy', 'message' => pg_order_cancel_busy_message(), 'refund_status' => '', 'order_id' => $order_id);
+            }
+        }
+
         return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere, $cancel_booking, $ask);
     } finally {
+        if ($ship_locked) {
+            pg_order_ship_mark_unlock($order_id);
+        }
+
         pg_order_cancel_unlock($order_id);
     }
 }
@@ -15685,6 +15702,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // cancelled_at, so both must come from the same instant (a read on each
     // side of midnight would set the cards one day off).
     $now = time();
+    // A return's refund booked at this moment takes back what its lines gave
+    // before the status moves, or leaves it to this cancellation.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_rights_waiting.php');
+    $unlock_rights = pg_order_rights_lock($order_id);
     db(
         "UPDATE orders SET
             status              = 'cancelled',
@@ -15696,6 +15717,8 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
            AND status NOT IN ('cancelled', 'incomplete')" . ((!empty($ask['unpaid_only']) && pg_schema_has('orders', 'paid_at')) ? " AND paid_at = 0" : '')
     );
     if (mysqli_affected_rows(db::$con) < 1) {
+        $unlock_rights();
+
         if (!empty($ask['unpaid_only']) && ((string) db_value("SELECT status FROM orders WHERE id = '" . e($order_id) . "'") !== 'cancelled')) {
             return array('status' => 'paid', 'message' => lang('This order is not awaiting payment.'), 'refund_status' => '', 'order_id' => $order_id);
         }
@@ -15795,6 +15818,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // ── Give the order's event places back ─────────────────────────────
     // Only with tickets on; those waiting for a freed date are mailed.
     pg_order_event_places_cancelled($order_id);
+    $unlock_rights();
 
     // ── Free the order's one-use key code ──────────────────────────────
     // A restore uses it again.

@@ -193,6 +193,21 @@ function test_storefront_cart_says_which_line_is_a_pre_order()
 	pg_assert_same(2, substr_count($source, 'api_storefront_cart_preorder_messages('), 'asked where the cart is brought up to date');
 }
 
+// The website's cart says that twenty memberships in one line are one
+// account's twenty years; an app shows what the answer tells it.
+function test_storefront_cart_says_whose_several_pieces_of_access_are()
+{
+	$line = array('id' => '7', 'name' => 'M20', 'short_description' => 'One Year & More', 'quantity' => '20', 'membership_renewal' => '365',
+		'grant_private_access' => '0', 'private_folder' => '0', 'private_days' => '0');
+
+	pg_assert_same(array(array('type' => 'info', 'code' => 'access_adds_up', 'message' => lang(array('string' => '{var:1}: {var:2} × {var:3} days of membership for one account', 'vars' => array('One Year & More', '20', '365'))), 'path' => 'lines.7')),
+		api_storefront_cart_access_messages(array($line)));
+	pg_assert_same(array(), api_storefront_cart_access_messages(array(array('quantity' => '1') + $line)), 'one piece says nothing');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/storefront_cart.php');
+	pg_assert_contains('api_storefront_cart_access_messages(pg_order_access_quantity_lines($order_id))', $source, 'asked where the cart is brought up to date');
+}
+
 // The rules of one customer ask pg_buyer(): one that read the constants
 // would price an API cart as the visitor's, who is nobody there.
 function test_storefront_cart_rules_ask_who_is_buying()

@@ -505,9 +505,10 @@ function erp_auto_receipt_field_html($row, $till_id, $tills, $base)
  * @param array  $rows     erp_auto_receipt_rows()
  * @param string $base     erp_base_currency()
  * @param bool   $fx_on    erp_fx_enabled()
+ * @param bool|null $can_open Whether the reader may open a till; null asks
  * @return string HTML
  */
-function erp_auto_receipts_card_html($settings, $tills, $rows, $base, $fx_on)
+function erp_auto_receipts_card_html($settings, $tills, $rows, $base, $fx_on, $can_open = null)
 {
     $groups = array();
 
@@ -531,7 +532,7 @@ function erp_auto_receipts_card_html($settings, $tills, $rows, $base, $fx_on)
             $missing = '<p class="form-text mt-0 mb-5">' . h(lang(array('string' => 'No active till or bank account is kept in {var:1}. Switch foreign currencies on in the accounting settings to open one.', 'vars' => array($currency)))) . '</p>';
         } else {
             $missing = '<p class="form-text mt-0 mb-5">' . h(lang(array('string' => 'No active till or bank account is kept in {var:1}.', 'vars' => array($currency))))
-                . ' <a href="add_erp_till.php" class="pg-link-body-emphasis">' . h(lang('Open a Till')) . '</a></p>';
+                . erp_till_open_way('add_erp_till.php', $can_open) . '</p>';
         }
 
         // Fields with nothing to choose are not drawn; a save keeps what has

@@ -333,7 +333,8 @@ function pg_form_finish_check($liveform, array $record, array $fields, array $ke
     // The limits of the visitor and the domain guard a form anybody can
     // send; the finish is a signed-in person's, so the address's own counts.
     $full = array();
-    pg_cf_throttle_take(pg_cf_throttle_subjects(pg_cf_submitter_address_guess($fields, $values, (string) USER_EMAIL_ADDRESS), '', array('domain_hour' => 0) + pg_cf_throttle_limits()), null, $full);
+    $address = pg_cf_submitter_address_guess($fields, $values, (string) USER_EMAIL_ADDRESS);
+    pg_cf_throttle_take(pg_cf_throttle_subjects($address, '', array('domain_hour' => 0) + pg_cf_throttle_limits_for($address, $record['user_id'])), null, $full);
 
     if ($full) {
         // How the fee is paid is chosen later: one that may be paid offline

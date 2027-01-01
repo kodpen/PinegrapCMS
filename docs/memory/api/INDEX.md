@@ -354,6 +354,7 @@
 - design-proposal-apply.md: POST /design/proposals/{id}/apply: an application applies its own words-only proposal; which ones, the 409 codes, the dry run, the activity line, taking it back
 - design-proposals-reader.md: Who reads a page proposal over the Site API and MCP (design.proposals.list, .get, .apply, pending_proposals): the application that sent it and who may read where it was left
 - design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps [decision: here]
+- event-fields-second-permission.md: Event fields that need a permission beside the event's own (the name in credit.issued, credit.used, credit.expired): the one map, empty when queued and when sent, the flows unchanged [decision: here]
 - event-subscription-permissions-in-force.md: An application's event subscriptions are never sent more than its own calls may read: asked at queueing and at sending, the Events tab line, the bell line [decision: here]
 - external-api-authorization.md: External API authorization: app scopes x owner scopes, write implies read, where a new scope goes, what failed sign-ins do, the removed apps.php model; role-3 rows in api-user-role-rows
 - external-api-iis-environment.md: What IIS and the WAF impose on the external API: path-based API detection, rate buckets outside the sensitive limit, no PATCH/DELETE, POST twins, older deletes on a plain POST, first-match routing [decision: decisions-made-product-13.md]
@@ -369,6 +370,7 @@
 - forms-api-mcp-hunt.md: Bug hunt of the forms API and the MCP form tools (2026-12-02): five faults fixed (kind choices, update checks, removed, consent line), what read clean, the screens opened, what was left
 - forms-api-request-checks.md: get_forms / get_form panel actions refuse a malformed limit, offset, fields, filter or sort value with a JSON error before any query
 - ga4-mp-facts.md: GA4 Measurement Protocol as Google's own documents say it (read 2026-11-20): addresses, secret, body, client id, consent, 72-hour limit, user data hashing, validation endpoint, answers
+- gift-card-code-shown.md: What GET /gift-cards, the single card and a change answer as code and code_display: whole for a gift card, the last four digits for a store credit card; how a search by code finds each [decision: here]
 - github-channel-links-hunt.md: Bug hunt of GitHub channel links and github_webhook.php: a left-behind hook no longer bans GitHub's addresses, ending the account names the hooks GitHub kept; what read clean
 - github-link-disabled-maker.md: A GitHub repository link whose maker's account is disabled writes nothing in the channel: the delivery answers 500, the card says to link the repository again, enabling the account brings it back
 - google-analytics-card.md: GA4 dashboard card (widget 32, #3275): purpose google_analytics, property pick on its Connections page, batchRunReports cached by an hourly job, state in a sealed service entry [decision: decisions-made-product-5.md]
@@ -401,6 +403,7 @@
 - oauth-client-automation-platforms.md: Whether one OAuth client could serve an automation platform on every site (read 2026-11-17): the client metadata document a site reads, what Zapier, Make, Pabbly and n8n allow, why it is not used [decision: here]
 - oauth-connected-accounts-hunt.md: The bug hunt of OAuth and connected accounts (2026-11-24, area 42): the two faults fixed, what was read clean
 - one-piece-item-rule.md: One rule for QuickBooks and Xero on a product's second item, the one of its lines sent as one: its two names, which line is on it, the sold line of a return; why Paraşüt keeps its own
+- outside-system-follows-hunt.md: Bug hunt (2027-01-01): a warehouse or bookkeeping program that keeps its copy of the shop from the webhooks and reads the API where an event tells it to; steps walked, fixed, clean, left
 - quickbooks-connection.md: QuickBooks Online connected (AS6): the site's own Intuit app, environment, discovery addresses, realmId kept from the return, the company read, accounts and tax codes chosen, one service at a time [decision: decisions-made-product-250.md]
 - quickbooks-hunt.md: Bug hunt of the QuickBooks connection and sync driver (2026-12-19): a 200 with a Fault, names with a colon, an inactive item's name; what read clean, what was left
 - quickbooks-one-piece-item.md: A line QuickBooks is sent as one instead of its quantity goes on a second NonInventory item of the product, "<SKU> (pg-<id>-sum)": which lines, its name, its pairing, returns

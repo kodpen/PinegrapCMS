@@ -23,6 +23,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipts.php');
 
@@ -178,7 +179,10 @@ function test_erp_auto_receipts_card_without_a_till_in_a_currency()
 	$rows = erp_auto_receipts_test_rows();
 	$off = array('on' => false, 'tills' => array());
 
-	pg_assert_contains('add_erp_till.php', erp_auto_receipts_card_html($off, $tills, $rows, 'GBP', true), 'it leads to Open a Till');
+	pg_assert_contains('add_erp_till.php', erp_auto_receipts_card_html($off, $tills, $rows, 'GBP', true, true), 'it leads to Open a Till');
+	$closed = erp_auto_receipts_card_html($off, $tills, $rows, 'GBP', true, false);
+	pg_assert_false(strpos($closed, 'add_erp_till.php') !== false, 'not for a person that screen refuses');
+	pg_assert_contains(h(lang('A manager can open one, or somebody who may change the ERP and has the right "See cash and bank".')), $closed, 'who reads who can open one');
 	$html = erp_auto_receipts_card_html($off, $tills, $rows, 'GBP', false);
 	pg_assert_contains(h(lang(array('string' => 'No active till or bank account is kept in {var:1}. Switch foreign currencies on in the accounting settings to open one.', 'vars' => array('EUR')))), $html, 'or says what stands in the way');
 	pg_assert_false(strpos($html, '_eur"') !== false, 'with nothing to choose no field is drawn');

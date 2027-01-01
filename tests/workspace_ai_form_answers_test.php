@@ -353,7 +353,7 @@ function test_ai_form_answers_the_keepers_gate_reads_answers()
 	// And it stands behind the doors: in the tool of a job they lead to.
 	$job = pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tool_run');
 	pg_assert_same(1, substr_count($job, 'ws_keeper_call_refused($job, $state, $name, $args)'));
-	pg_assert_contains('return ws_keeper_unread_refused($job, $state, $name, $args);', pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_call_refused'));
+	pg_assert_contains('$unread = ws_keeper_unread_refused($job, $state, $name, $args);', pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_call_refused'));
 }
 
 // Each door turns the call before its first check, and runs what was turned.

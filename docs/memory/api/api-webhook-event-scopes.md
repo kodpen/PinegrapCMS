@@ -12,6 +12,9 @@ description: Webhook events follow the read scope of their data: the event → s
 ## What must a new event bring?
 - Its line in the map of its catalogue (core or module). `tests/webhook_event_scopes_test.php` refuses a catalogue event without one, a map entry outside the catalogue, and a scope that is not in a scope group. An event with no site data (`webhook.test`) is not in the catalogue and needs none.
 
+## What if one field needs more than the event?
+- A line in `api_webhook_event_field_scopes()`: `event-fields-second-permission.md`.
+
 ## What is refused?
 - `POST /webhooks` and the panel's New subscription (`api_webhook_create_check(..., $granted)`), `PATCH /webhooks/{id}` with `events`, `POST /webhooks/{id}/test` with `event` and Send a sample (`api_webhook_test_refusal(..., $granted)`).
 - The answer: 403 `insufficient_scope`, field `events`, "The application lacks {scope}, which reads the data of {events}. Give it that permission first." (`api_webhook_scope_refusal()`). Both callers pass the permissions in force ([[event-subscription-permissions-in-force]]).

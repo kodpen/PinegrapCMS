@@ -27,7 +27,7 @@ module: preorder, preorder_access, order_access_sale
 - The author's share after a part return, a payout, another currency and a changed rate; the next invoice paid from a credit; the series as a subscription; the evening moved; the old edition's address led on by a short link. Their own hunts tried them.
 
 ## What was left?
-- #24116: the file's own address still offers the book to who ordered it. #24117: the e-book of a set waits for the print, and opens early when the print arrives before the day; needs a decision.
+- The file's own address offered the book to who had ordered it: fixed in #24157. #24117: the e-book of a set waits for the print, and opens early when the print arrives before the day; needs a decision.
 - On the day itself the page opens with the hourly job or a visit to My Account or the order.
 - One order carries one affiliate code: two authors of a book share by hand.
 - A press copy counts as a unit sold in best sellers and on the Performance card (read in code).

@@ -69,6 +69,52 @@ function test_form_address_limit_script_stores_no_more()
 	pg_assert_same(array('many' => 10, 'one' => 10), $stored);
 }
 
+// Somebody signed in who sends a form with the confirmed address of their own
+// account is not counted by the address's day; anybody else is, and the
+// visitor's and the domain's limits stay for all.
+function test_form_address_limit_own_confirmed_address_is_not_counted()
+{
+	if (!function_exists('PgFormOwnAddress\\pg_cf_throttle_limits_for')) {
+		eval('namespace PgFormOwnAddress;
+			function pg_cf_throttle_limits() { return $GLOBALS["_own_address"]["limits"]; }
+			function pg_email_account_proven($user_id) { return (int) $user_id === 8; }
+			function db_value($sql) { $GLOBALS["_own_address"]["asked"]++; return "Marie.Dupont@Example.fr"; }
+			' . pg_test_function_source('pg_email_address_proven_by') . pg_test_function_source('pg_cf_throttle_limits_for'));
+	}
+
+	$limits = array('ip_hour' => 10, 'recipient_day' => 3, 'domain_hour' => 30);
+	$GLOBALS['_own_address'] = array('limits' => $limits, 'asked' => 0);
+	$for = 'PgFormOwnAddress\\pg_cf_throttle_limits_for';
+
+	pg_assert_same(array('recipient_day' => 0) + $limits, array('recipient_day' => 0) + $for('Marie.Dupont@Example.fr', 8), 'the other limits stay');
+	pg_assert_same(0, $for('Marie.Dupont@Example.fr', '8')['recipient_day'], 'her own address');
+	pg_assert_same(0, $for(' marie.dupont@example.FR ', 8)['recipient_day'], 'letter case is the same mailbox');
+
+	foreach (array('mariedupont@example.fr', 'marie.dupont+a@example.fr', 'marie.dupont@example.fr,a@b.example', 'paul@example.fr', '') as $email) {
+		pg_assert_same($limits, $for($email, 8), 'another address: ' . $email);
+	}
+
+	pg_assert_same($limits, $for('marie.dupont@example.fr', 9), 'an account that has not confirmed it');
+
+	$GLOBALS['_own_address']['asked'] = 0;
+	pg_assert_same($limits, $for('marie.dupont@example.fr', ''), 'not signed in');
+	pg_assert_same(0, $GLOBALS['_own_address']['asked'], 'and nothing is looked up');
+
+	$rows = pg_cf_throttle_subjects('marie.dupont@example.fr', '203.0.113.7', $for('marie.dupont@example.fr', 8));
+	pg_assert_same(array('cfi', 'cfd'), array_column($rows, 'scope'), 'neither held nor counted');
+}
+
+// Every door that counts an address's day asks the same rule.
+function test_form_address_limit_every_door_asks_who_sends()
+{
+	foreach (array('custom_form.php' => '$form_throttle_email, USER_ID', 'includes/fn/form_finish.php' => '$address, $record[\'user_id\']') as $file => $arguments) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains('pg_cf_throttle_limits_for(' . $arguments . ')', $source, $file);
+		pg_assert_false(strpos($source, 'pg_cf_throttle_limits()'), $file . ' asks no second rule');
+	}
+}
+
 function test_form_address_limit_outcome()
 {
 	$full = array('scope' => 'cfr', 'limit' => 3);

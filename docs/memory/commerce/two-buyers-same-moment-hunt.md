@@ -19,7 +19,7 @@ module: order_ship_mark, walk_in_queue_tickets
 - Stock (last unit, six of ten), gift card balance, key code, store credit: given once; the others are told.
 - Cancel, restore, Payment Received; a return approved, received or refunded by three staff: one goes through, stock and money move once.
 - A booking time asked for by four: one gets it, three read taken (`pg_booking_insert()`; the function was run, not the page).
-- Cancel and ship mark together can both go through, as one after the other does: staff may cancel a shipped order.
+- Cancel and ship mark together can both go through when staff cancel, as one after the other does: staff may cancel a shipped order. A customer's cancel waits for the mark (`order-save-ship-lock.md`).
 
 ## What was left?
 - An event's last place is sold to every order being placed at that moment; the count stops at 0. Decided: the order stands and the team is told (`workflow/decisions-made-product-292.md`); the bell is #18222.

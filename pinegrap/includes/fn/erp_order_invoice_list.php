@@ -90,13 +90,30 @@ function pg_erp_order_invoice_list_default_sort()
 }
 
 /**
+ * The line over the waiting orders while no day is set for the books to
+ * start: the day is a setting only the manager role and above may change, so
+ * somebody else reads who sets it. Pure but for lang().
+ *
+ * @param array $user role
+ * @return string plain text
+ */
+function pg_erp_order_invoice_list_no_start_line(array $user)
+{
+    return ((int) ($user['role'] ?? 3) < 3)
+        ? lang('If you started accounting here after you had been selling for a while, set the day the books start in Site Settings › Accounting › Web orders: older orders then leave this list.')
+        : lang('If accounting started here after the shop had been selling for a while, a manager can set the day the books start: older orders then leave this list.');
+}
+
+/**
  * The rows of a batch.
  *
  * @param array  $records records of pg_erp_order_invoice_list_source()'s read
  * @param string $back    the list's address, for the way back
+ * @param bool   $opens   whether the reader may open View Order, which asks
+ *                        for the store right; without it the number is text
  * @return array list of array('id', 'class', 'cells')
  */
-function pg_erp_order_invoice_list_rows(array $records, $back)
+function pg_erp_order_invoice_list_rows(array $records, $back, $opens)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
 
@@ -107,6 +124,7 @@ function pg_erp_order_invoice_list_rows(array $records, $back)
         $id = (int) $order['id'];
         $day = date('Y-m-d', (int) $order['order_date']);
         $home = (erp_order_invoice_currency($order, erp_base_currency())['source'] === 'base');
+        $number = '#' . h($order['order_number']);
         $total = pg_list_cell(h($home ? erp_money_out((int) $order['total']) : erp_order_amount_out((int) $order['total'], $order)), 'align-middle text-nowrap');
 
         // The file writes a number only in the site's own currency; another
@@ -119,7 +137,7 @@ function pg_erp_order_invoice_list_rows(array $records, $back)
             'id' => $id,
             'class' => '',
             'cells' => array(
-                'order' => pg_list_cell('<a href="' . h('view_order.php?id=' . $id . '&send_to=' . urlencode($back)) . '" class="pg-link-body-emphasis" data-pg-open>#' . h($order['order_number']) . '</a>', 'align-middle text-nowrap'),
+                'order' => pg_list_cell($opens ? '<a href="' . h('view_order.php?id=' . $id . '&send_to=' . urlencode($back)) . '" class="pg-link-body-emphasis" data-pg-open>' . $number . '</a>' : $number, 'align-middle text-nowrap'),
                 'date' => pg_list_cell_export(pg_list_cell(h(prepare_form_data_for_output($day, 'date', false)), 'align-middle text-nowrap'), 'date', $day),
                 'customer' => pg_list_cell(h(erp_order_buyer_name($order))),
                 'total' => $total,
@@ -173,6 +191,7 @@ function pg_erp_order_invoice_list_source($user, $params)
     $columns = pg_erp_order_invoice_list_columns();
     $state = pg_list_state('erp_orders_to_invoice', pg_list_table_sort_columns(pg_list_table_columns($columns)), pg_erp_order_invoice_list_default_sort());
     $back = PATH . SOFTWARE_DIRECTORY . '/erp_orders_to_invoice.php?show=' . $group;
+    $opens = ((int) $user['role'] < 3) || !empty($user['manage_ecommerce']);
 
     return pg_list_table_source(array(
         'list' => 'erp_orders_to_invoice',
@@ -191,8 +210,8 @@ function pg_erp_order_invoice_list_source($user, $params)
         'search' => array('columns' => array('orders.order_number', pg_erp_order_invoice_list_customer_sql(), 'orders.billing_email_address')),
         'levels' => $state['sorts'],
         'created' => 'orders.order_date',
-        'rows' => function ($records) use ($back) {
-            return pg_erp_order_invoice_list_rows($records, $back);
+        'rows' => function ($records) use ($back, $opens) {
+            return pg_erp_order_invoice_list_rows($records, $back, $opens);
         },
         'params_out' => array('show' => $group),
     ));

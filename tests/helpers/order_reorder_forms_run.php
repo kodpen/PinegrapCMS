@@ -90,7 +90,7 @@ function source($path)
 	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path));
 }
 
-foreach (array('product_form_uploads', 'product_form_pieces', 'cart_form_reads', 'order_reorder_forms') as $module) {
+foreach (array('form_upload_empty', 'product_form_uploads', 'product_form_pieces', 'cart_form_reads', 'order_reorder_forms') as $module) {
 	eval('namespace PgOrderReorderForms; ' . preg_replace(array('/^<\?php/', '/^\s*require_once.*$/m'), '', source('includes/fn/' . $module . '.php')));
 }
 

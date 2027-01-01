@@ -43,6 +43,22 @@ function test_order_cancel_lock_name()
 	pg_assert_true($name !== pg_payment_refund_lock_name(42, 'shop@localhost'), 'not the refund lock');
 }
 
+// The customer's cancel waits for a shipment being marked at the same moment:
+// without it the goods were handed over, the money given back and the units put
+// back into the stock. Staff may cancel an order that left.
+function test_order_cancel_by_the_customer_waits_for_the_ship_mark()
+{
+	$code = pg_test_order_lock_code('process_order_cancellation');
+	$asked = strpos($code, 'if (!$is_admin)');
+	$ship = strpos($code, 'pg_order_ship_mark_lock($order_id)');
+	$work = strpos($code, 'process_order_cancellation_locked(');
+	$finally = strpos($code, 'finally');
+
+	pg_assert_true(($asked !== false) && ($ship !== false), 'the customer alone takes the lock');
+	pg_assert_true((strpos($code, 'pg_order_cancel_lock($order_id)') < $asked) && ($asked < $ship) && ($ship < $work), 'the cancel lock is the outermost one');
+	pg_assert_contains('pg_order_ship_mark_unlock($order_id);', substr($code, (int) $finally), 'let go on every way out');
+}
+
 // What a restore does, by the status read again under the lock.
 function test_order_restore_decision()
 {

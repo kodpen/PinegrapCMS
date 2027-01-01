@@ -8555,6 +8555,32 @@ function pg_cf_throttle_limits()
 }
 
 /**
+ * The limits one submission is held against. The address's limit for the day
+ * keeps strangers from filling somebody's inbox: a person signed in with an
+ * account that has confirmed this very address writes to themselves (a parent
+ * who sends a form for each child), so it neither holds nor counts them. The
+ * visitor's and the domain's limits stay.
+ *
+ * @param string     $email   The address the form writes to, or ''
+ * @param int|string $user_id The signed-in account, 0 or '' for none
+ * @return array pg_cf_throttle_limits()
+ */
+function pg_cf_throttle_limits_for($email, $user_id)
+{
+    $limits = pg_cf_throttle_limits();
+
+    if (($limits['recipient_day'] > 0) && ((int) $user_id > 0) && ((string) $email !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+        if (pg_email_address_proven_by($user_id, $email)) {
+            $limits['recipient_day'] = 0;
+        }
+    }
+
+    return $limits;
+}
+
+/**
  * The counters one submission is held against, in waf_rate:
  *
  *   cfi  the visitor's address (its /64 for IPv6), per hour
@@ -8568,7 +8594,7 @@ function pg_cf_throttle_limits()
  *
  * @param string $email      The address the form writes to, or ''
  * @param string $ip_subject waf_ip_subject() of the visitor, or ''
- * @param array  $limits     pg_cf_throttle_limits()
+ * @param array  $limits     pg_cf_throttle_limits_for()
  * @return array Rows of subject, scope, window (seconds) and limit
  */
 function pg_cf_throttle_subjects($email, $ip_subject, $limits)

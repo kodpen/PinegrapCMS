@@ -20,10 +20,10 @@ module: order_view, order_cancel_box
 
 ## What does the invoice line say of an invoice of several orders?
 - That the invoice also stands for other orders, that cancelling this order does not change it, and that a return invoice takes this order's lines back. Its document card never offers to cancel such an invoice (`erp/invoice-several-orders-returns.md`).
-- An order alone on its invoice keeps the sentence that offers the cancel (#23953).
+- An order alone on its invoice keeps the sentence that offers the cancel. Staff who issue no invoice read who does: `order-invoice-kept.md`.
 
 ## Where is it built?
-- `pg_order_cancel_effects($facts)` (includes/fn/order_view.php), pure; view_order.php reads the counts and prints each line with its icon and tone. Each line is a `lang()` argument with a `key` (`payment`, `card_part`, `credit_offer`, `label`, `mail`, `gift_cards`, `gift_card_spent`, `commissions`, `folder`, `membership`, `event_places`, `invoice`): a new effect is one more fact and one more block.
+- `pg_order_cancel_effects($facts)` (order_view.php), pure; view_order.php prints each line. Each line is a `lang()` argument with a `key` (`payment`, `card_part`, `credit_offer`, `label`, `mail`, `gift_cards`, `gift_card_spent`, `commissions`, `folder`, `membership`, `event_places`, `invoice`): a new effect is one more fact and one more block.
 - Values put into a line (service name, amounts in the order's currency, invoice number) are HTML escaped by the caller.
 - Only the order screen reads it. The box's foot: "Close" (`pg-button-quiet`) and "Cancel Order" (`pg-button-danger`).
 - Tests: `tests/order_cancel_effects_test.php`; `tests/refund_amounts_currency_test.php` checks the amounts use `$order_amount(`.

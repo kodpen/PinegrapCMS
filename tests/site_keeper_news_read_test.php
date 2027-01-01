@@ -229,7 +229,7 @@ $duty = array('key' => 'a', 'ready' => 'news', 'web' => array('https://paper.exa
 $run = function ($answer) use (&$read, &$duty) { return ws_keeper_source_read(array('id' => 5, 'assistant' => 'ai'), $duty, $read, function ($messages) use ($answer) { $said = site_keeper_check_says($messages); if ($said) { return $said; } $GLOBALS['asked'] = $messages; return $answer; }); };
 $items = function ($facts) { return array('ok' => true, 'text' => json_encode(array('items' => array(array('part' => 1, 'title' => 'Storm', 'facts' => $facts))))); };
 $out['fields'] = $run($items(array(array('fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.'))));
-$out['kept addresses'] = $config['read_addresses']; $out['kept facts'] = $config['read_facts']; $out['counted'] = $config['source_given'] === ws_ai_answer_length($out['fields']); unset($config['read_addresses'], $config['read_facts'], $config['source_given']);
+$out['kept addresses'] = $config['read_addresses']; $out['kept facts'] = $config['read_facts']; $out['counted'] = $config['source_given'] === ws_ai_answer_length($out['fields']); unset($config['read_addresses'], $config["read_titles"], $config['read_facts'], $config['source_given']);
 $out['asked'] = array(count($asked), array_unique(array_map('count', $asked)), substr_count($asked[1]['content'], '<<<end source text>>>'), $config);
 $out['nothing proved'] = $run($items(array(array('fact' => 'Prices are 1.', 'quote' => 'all prices are now one'))));
 $out['no answer'] = $run(array('ok' => false, 'error' => 'busy'));

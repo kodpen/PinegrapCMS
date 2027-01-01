@@ -372,15 +372,24 @@ function erp_order_profit_refund_notes($order_ids)
 {
     $refunds = array();
     $requests = array();
+    $firsts = array();
     $noted_invoices = array();
 
     if (pg_schema_has('order_refunds', 'notes')) {
         foreach ((array) db_items("SELECT order_id, amount_cents, refund_type, notes FROM order_refunds
             WHERE order_id IN (" . implode(',', $order_ids) . ") AND refund_type <> 'return_gift_card' ORDER BY id") as $refund) {
             $refund['request'] = erp_order_profit_refund_request($refund);
+
+            // The rest a return gave later is money for the same units.
+            if (isset($firsts[$refund['request']])) {
+                $refunds[(int) $refund['order_id']][$firsts[$refund['request']]]['amount_cents'] += (int) $refund['amount_cents'];
+                continue;
+            }
+
             $refunds[(int) $refund['order_id']][] = $refund;
 
             if ($refund['request'] > 0) {
+                $firsts[$refund['request']] = count($refunds[(int) $refund['order_id']]) - 1;
                 $requests[$refund['request']] = array();
             }
 

@@ -190,18 +190,35 @@ function test_volunteer_person_links_open_their_own_contact_alone()
 {
 	$person = array('contact_id' => 7, 'card_id' => 7, 'form_id' => 12);
 
-	pg_assert_contains('href="edit_contact.php?id=7"', pg_volunteer_person_links($person, true));
-	pg_assert_contains('href="edit_submitted_form.php?id=12"', pg_volunteer_person_links($person, true));
+	pg_assert_contains('href="edit_contact.php?id=7"', pg_volunteer_person_links($person, true, true));
+	pg_assert_contains('href="edit_submitted_form.php?id=12"', pg_volunteer_person_links($person, true, true));
 
 	foreach (array(array(array('card_id' => null) + $person, true), array($person, false)) as $case) {
-		$links = pg_volunteer_person_links($case[0], $case[1]);
+		$links = pg_volunteer_person_links($case[0], $case[1], true);
 		pg_assert_false(strpos($links, 'edit_contact.php'));
 		pg_assert_same(0, strpos($links, '<a class="pg-link" href="edit_submitted_form.php?id=12"'), 'the application stays');
 	}
 
-	pg_assert_same('', pg_volunteer_person_links(array('card_id' => null, 'form_id' => 0) + $person, true));
+	pg_assert_same('', pg_volunteer_person_links(array('card_id' => null, 'form_id' => 0) + $person, true, true));
 	pg_assert_contains('contacts.id AS card_id', pg_test_function_source('pg_volunteer_people'), 'the contact of the join, which asks for the day');
 	pg_assert_contains("pg_can_open_contact(\$user, (int) \$vp_person['card_id'])", pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_volunteer_programme.php'));
+}
+
+// A coordinator runs a programme without the right to manage forms: the
+// application's link, which Edit Submitted Form would refuse, is not drawn.
+function test_volunteer_person_links_leave_out_an_application_the_reader_may_not_open()
+{
+	$person = array('contact_id' => 7, 'card_id' => 7, 'form_id' => 12);
+
+	$links = pg_volunteer_person_links($person, true, false);
+	pg_assert_contains('href="edit_contact.php?id=7"', $links);
+	pg_assert_false(strpos($links, 'edit_submitted_form.php'));
+	pg_assert_same('', pg_volunteer_person_links($person, false, false), 'neither: no row in the drawer');
+
+	pg_assert_true(pg_volunteer_application_opens(array('role' => 2), 12), 'a manager opens every submission');
+	pg_assert_false(pg_volunteer_application_opens(array('role' => 3, 'manage_forms' => false), 12), 'without the right to manage forms');
+	pg_assert_false(pg_volunteer_application_opens(array('role' => 3, 'manage_forms' => true), 0), 'no application');
+	pg_assert_contains("pg_volunteer_application_opens(\$user, (int) \$vp_person['form_id'])", pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_volunteer_programme.php'));
 }
 
 function test_volunteer_roles_live_drops_deleted_courses_from_trainings()

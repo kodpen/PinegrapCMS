@@ -387,7 +387,7 @@ function list_view_export_rows_erp_orders_to_invoice()
 		'payment_method' => 'Credit/Debit Card', 'transaction_id' => '', 'paid_at' => (string) list_view_export_rows_time(), 'gift_card_short' => '0', 'billing_company' => 'Yıldız Ltd',
 	);
 
-	return array('columns' => pg_erp_order_invoice_list_columns(), 'cells' => pg_erp_order_invoice_list_rows(array($order), '/erp_orders_to_invoice.php')[0]['cells']);
+	return array('columns' => pg_erp_order_invoice_list_columns(), 'cells' => pg_erp_order_invoice_list_rows(array($order), '/erp_orders_to_invoice.php', true)[0]['cells']);
 }
 
 function list_view_export_rows_not_found()
