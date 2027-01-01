@@ -7248,20 +7248,21 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail($refusal, 'amount_exceeds');
     }
 
-    $plan = pg_return_refund_plan_for($plan, $method);
+    // What is left for this way of giving it back.
+    $by_method = pg_return_refund_plan_for($plan, $method);
 
-    $split = pg_return_refund_split($method, $amount, $plan['remaining'], $plan['gift_card_owed']);
+    $split = pg_return_refund_split($method, $amount, $by_method['remaining'], $plan['gift_card_owed']);
 
     if ($split === null) {
         $release();
 
         // A payment service cannot give back what gift cards or store credit
         // paid: say so when the amount would fit as store credit.
-        if (($method === 'driver') && ($amount <= (int) $plan['credit_remaining'])) {
-            return $fail(lang(array('string' => 'The payment service can give back at most {var:1}; the rest was paid with gift cards or store credit. Give it as store credit or record it.', 'vars' => array(pg_return_money_text((int) $plan['remaining'], $plan['order'])))), 'amount_exceeds');
+        if (($method === 'driver') && ($amount <= (int) $by_method['credit_remaining'])) {
+            return $fail(lang(array('string' => 'The payment service can give back at most {var:1}; the rest was paid with gift cards or store credit. Give it as store credit or record it.', 'vars' => array(pg_return_money_text((int) $by_method['remaining'], $plan['order'])))), 'amount_exceeds');
         }
 
-        return $fail(($plan['payment_waiting'] || ($plan['part'] !== null)) ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
+        return $fail(($plan['payment_waiting'] || ($plan['part'] !== null)) ? pg_return_refund_waiting_text($by_method) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
     }
 
     // Money a return freed can pay a later invoice by now: given back as
@@ -7507,7 +7508,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             $amount = pg_order_refund_given($asked, $answer['amount'] ?? null, pg_order_money_step((int) $return['order_id']));
 
             if ($amount < $asked) {
-                $split = pg_return_refund_split($method, $amount, $plan['remaining'], $plan['gift_card_owed']);
+                $split = pg_return_refund_split($method, $amount, $by_method['remaining'], $plan['gift_card_owed']);
                 $elsewhere = pg_refund_elsewhere((int) $return['order_id'], (int) $split['payment']);
             }
 
@@ -7521,7 +7522,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         'return'    => $return,
         'moved'     => $moved['return'],
         'before'    => $before,
-        'plan'      => $plan,
+        'plan'      => $by_method,
         'split'     => $split,
         'amount'    => $amount,
         'asked'     => $asked,
