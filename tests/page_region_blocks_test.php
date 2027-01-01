@@ -56,6 +56,21 @@ function test_page_region_blocks_php_stays_text()
 	}
 }
 
+// A page region tag inside a row takes the next row, as the page fills its
+// tags from the top: the region after it gets what is left.
+function test_page_region_blocks_tag_in_a_row()
+{
+	$r = pg_di_page_region_blocks(array('<p>A</p><div>x <pregion></pregion></div>', '<p>B</p>', '<p>C</p>'), 2, null);
+	$json = array(json_encode($r['blocks'][0]), json_encode($r['blocks'][1]));
+	pg_assert_contains('"B"', $json[0], 'the second row stands in the first');
+	pg_assert_same(array(), $r['blocks'][1]['children']);
+	pg_assert_false(strpos(implode('', $json), '"region"') !== false, 'no region node is left');
+	pg_assert_false(strpos(implode('', $json), '"C"') !== false, 'two tags, two rows');
+
+	$one = pg_di_page_region_blocks(array('<div>x <pregion></pregion> y</div>'), 1, null);
+	pg_assert_false(strpos(json_encode($one['blocks']), 'region') !== false, 'one tag, one row: the inner one stays empty');
+}
+
 // The two functions that read the rows ask for no PHP.
 function test_region_rows_are_converted_as_content()
 {

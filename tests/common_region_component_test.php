@@ -88,8 +88,8 @@ function test_common_region_tree_page_markers_stay_comments()
 		list(, $html) = common_region_drawn($content);
 		pg_assert_false(stripos($html, '<!--pg-') !== false, 'inert: ' . $html);
 	}
-	$r = pg_di_common_region_tree('<!--pg-comments-block-->', null);
-	pg_assert_same('comments_block', $r['tree']['children'][0]['children'][0]['props']['regionType'], 'the comments block stays a region');
+	list(, $html) = common_region_drawn('<!--pg-comments-block-->');
+	pg_assert_false(strpos($html, '<!--pg-') !== false, 'the comments block is not drawn from the content');
 }
 
 function test_content_region_text()
@@ -97,23 +97,41 @@ function test_content_region_text()
 	pg_assert_same('<p>a</p>', pg_di_content_region_text('<p>a</p>'));
 	pg_assert_same('a <!--?php if ($a -->1) ?> b', pg_di_content_region_text('a <?php if ($a >1) ?> b'), 'it ends where the browser ends it');
 	pg_assert_same('<script>"\u003C?php"</script>', pg_di_content_region_text('<script>"<?php"</script>'), 'a script reads the same characters');
+	pg_assert_same('<ul>a</ul><span>b</span>', pg_di_content_region_text('<menu>a</menu><cregion>b</cregion>'), 'drawn as the browser draws the tag');
+	pg_assert_same('<adx>a</adx><system-x>b</system-x>', pg_di_content_region_text('<adx>a</adx><system-x>b</system-x>'), 'only the page\'s own tags');
 	pg_assert_same('<a title="&lt;?= 1 > 0 ?>">', pg_di_content_region_text('<a title="<?= 1 > 0 ?>">'));
 }
 
-function test_common_region_tree_placeholders_stay_regions()
+// The classic page fills no placeholder written in the content but a page
+// region's: the others show their name.
+function test_common_region_tree_placeholders_stay_text()
 {
-	$lookup = function ($name) { return array('regionType' => ($name === 'D') ? 'designer' : 'common'); };
-	$r = pg_di_common_region_tree('<div><cregion>D</cregion><cregion>C</cregion></div>', $lookup, array('php' => true));
-	$types = array();
-	$walk = function ($nodes) use (&$walk, &$types) {
-		foreach ($nodes as $n) {
-			if ($n['type'] === 'region') $types[$n['props']['regionName']] = $n['props']['regionType'];
-			if ($n['type'] === 'shared_ref') $types['ref'] = true;
-			if (!empty($n['children'])) $walk($n['children']);
+	$tags = array(
+		'<cregion>N1</cregion>', '<dregion "x">N1</dregion>', '<menu>N1</menu><div style="clear: both"></div>', '<menu_sequence>N1</menu_sequence>',
+		'<system>N1</system>', '<login>N1</login>', '<ad>N1</ad>', '<tcloud>N1</tcloud>', '<cart></cart>', '<system></system>',
+		'<mobile_switch></mobile_switch>', '<pdf></pdf>', '<if view>N1</if><else>N2</else>',
+	);
+	$live = '~<(dregion|(cregion|menu|menu_sequence|system|login|ad|tcloud|cart|mobile_switch|pdf|if|else)[\s>])~i';
+	foreach ($tags as $tag) {
+		$around = array('<div>a ' . $tag . ' z</div>', '<p>a ' . $tag . ' z</p>', '<pre>' . $tag . '</pre>', '<!-- ' . $tag . ' -->',
+			'<table><tr><td>' . $tag . '</td></tr></table>', '<script>var a = \'' . $tag . '\';</script>',
+			'<p>x <b title="' . h($tag) . '">b</b></p>');
+		foreach ($around as $content) {
+			list($r, $html) = common_region_drawn($content);
+			pg_assert_false((bool) preg_match($live, $html), 'no live tag: ' . $html);
+			pg_assert_false(strpos(json_encode($r['tree']), '"type":"region"') !== false, 'no region node: ' . $content);
 		}
-	};
-	$walk($r['tree']['children']);
-	pg_assert_same(array('D' => 'designer', 'C' => 'common'), $types, 'no nested component is made');
+		if (strpos($tag, 'N1') !== false) {
+			pg_assert_contains('N1', common_region_drawn($around[0])[1], 'its name stays on the page');
+		}
+	}
+}
+
+function test_common_region_tree_page_region_stays_a_region()
+{
+	$r = pg_di_common_region_tree('<div><pregion></pregion></div>', null);
+	$node = $r['tree']['children'][0]['children'][0]['children'][0];
+	pg_assert_same('page', $node['props']['regionType'], 'the classic page fills this one');
 }
 
 function test_common_region_component_category()

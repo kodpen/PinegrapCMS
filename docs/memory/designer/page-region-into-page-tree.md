@@ -8,12 +8,14 @@ description: A page's own regions (pregion) moved into its designer tree: one _e
 - Server: `designer` sub-action `page_regions_import` (page_id, count; role 0-1; page cache clean, it writes nothing) answers `pg_page_region_blocks()` (`includes/designer_region_import.php`).
 
 ## How is the content converted?
-- `pg_di_page_region_blocks()`: each row as a common region is (`pg_di_common_region_tree()`): one `semantic` div marked `_editable`, placeholders inside kept as region nodes. Warnings are prefixed "Page region N".
+- `pg_di_page_region_blocks()`: each row as a common region is (`pg_di_common_region_tree()`): one `semantic` div marked `_editable`. Warnings are prefixed "Page region N".
 - Rows are read as `get_page_content.php` fills `<pregion>` tags: the collection of the page's style, `ORDER BY pregion_order`, the Nth tag the Nth row. A node with no row gets an empty block; a row no node drew stays out.
 
-## What becomes of PHP written in the content?
-- PHP written in a page region or a common region stays text when the region is converted, as on the classic page, whatever `PHP_REGIONS` says. No Custom PHP element is made of it; that is for designer regions only.
-- `pg_di_content_region_text()` before the converter, `pg_di_content_region_inert()` on the tree after it, which the parser's decoded attribute values need (`core/php-regions-eval-and-content.md`).
+## What becomes of PHP and region tags written in the content?
+- What the classic page leaves without effect in content stays text, what runs there goes on running. PHP written in a page region or a common region stays text, whatever `PHP_REGIONS` says; no Custom PHP element is made of it (designer regions only).
+- Measured on a classic page (2027-01-01), written in page and common region content: `cregion`, `dregion`, `menu`, `menu_sequence`, `system`, `login`, `ad`, `cart`, `tcloud`, `mobile_switch`, `pdf` and the comments block are not filled, the browser shows the name between the tags; `if` and `else` decide nothing. They become a span with that name (`menu` a list).
+- `<pregion>` is filled: in a row it takes the page's next row (`pg_di_page_region_rows()`), in a common region it stays a region node. A page that holds a tag in its own design keeps it as a region.
+- `pg_di_content_region_text()` before the converter, `pg_di_content_region_inert_tree()` on the tree after it, which the parser's decoded attribute values need.
 
 ## Why all nodes at once, and why refused inside a component?
 - Removing one node would make the next tag take the previous row. A page region inside a shared component or widget is filled from every placing page's rows, so a page holding one is refused (`_sdPageRegionNodes()` walks into components; an unfetched one asks to wait). The editor checks that the nodes are still in place when the answer comes (tab switch, undo).
