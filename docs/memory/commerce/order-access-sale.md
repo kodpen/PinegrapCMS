@@ -7,7 +7,8 @@ module: order_access_sale, widgets_order_told
 ## What does a visitor read on a page of a private folder? (#19423)
 - Signed out: the sign-in page says "You need access to open this page. Sign in if you already have it." and "Get access:" with links. Signed in without access: the 403 says the same with the links; so does a file ("open this file"). The words fit a course, a club or a download as well as a magazine.
 - Signed in, and the folder is ordered already (a pre-order before its day, a payment that has not arrived): "You have ordered this already, and it is not open yet." with the product and "Opens on …" in place of the links, on the page and on My Account after signing in from it (`pg_order_access_ordered()`, #24111). So does a file's own address (#24157): page and file ask the same reader.
-- An access that ended keeps its own sentence; the links are added when it names no order or product to buy again.
+- An access that ended keeps its sentence; the links are added when it names nothing to buy again. Ordered again and not open yet: "Your access to this page ended on …. You have ordered this already, and it is not open yet." with the product and "Opens on …", and no link to buy again (`pg_order_access_ended_told()`, page and file).
+- Membership days ended, ordered again and not paid: the same in place of the link, on a members' page, its file and My Account's note (`pg_membership_again()`).
 - The page's title and folder are never named.
 
 ## Which products are named?
