@@ -520,6 +520,7 @@ function api_app_posted_scopes($groups, $posted) {
 //   none  - nothing;
 //   read  - read where the row offers it, nothing where it has only write;
 //   write - the highest level of every row (write where offered, else read).
+//           A row given by hand alone ('by_hand') is left out: it stays as it is.
 // Its twin is pgAppAccess.bulkChoice() in assets/js/api_app_access.js. Pure.
 function api_app_bulk_choice($groups, $which) {
 
@@ -530,6 +531,13 @@ function api_app_bulk_choice($groups, $which) {
 		$read = !empty($group['read']);
 
 		$write = !empty($group['write']);
+
+		// Given by hand alone: left where it stands.
+		if (($which === 'write') && !empty($group['by_hand'])) {
+
+			continue;
+
+		}
 
 		if ($which === 'read') {
 

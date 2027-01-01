@@ -36,7 +36,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LO
 // kind (api_apps.kind). Here alone is it said: with $kind given the groups of
 // other kinds are left out, which is what a screen that draws or saves the
 // permissions of one kind of application asks for, and api_scopes_for_kind()
-// keeps such a permission off every other row.
+// keeps such a permission off every other row. 'by_hand' means no choice made
+// for many permissions at once (All write, an area's rail) gives it.
 function api_scope_groups($kind = null) {
 
 	$groups = array(
@@ -214,7 +215,7 @@ function api_scope_groups($kind = null) {
 		// by sign-in (permanent_delete.php). It opens no endpoint: it goes with
 		// the write permission of the record. A key and a team devices session
 		// delete for good without it, so they are never shown it.
-		'delete_permanently' => array('label' => 'Delete for good', 'read' => '', 'write' => 'records:delete_permanently', 'kind' => 'oauth')
+		'delete_permanently' => array('label' => 'Delete for good', 'read' => '', 'write' => 'records:delete_permanently', 'kind' => 'oauth', 'by_hand' => true)
 
 	);
 

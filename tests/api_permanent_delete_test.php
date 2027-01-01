@@ -310,3 +310,19 @@ function test_api_permanent_delete_comes_only_by_hand()
 	pg_assert_true(in_array('records:delete_permanently', api_owner_scopes($owner(1, '')), true), 'a designer writes pages');
 	pg_assert_false(in_array('records:delete_permanently', api_owner_scopes($owner(3, '')), true), 'not a user who writes neither');
 }
+
+// "All write" and an area's rail leave it where it stands, and read as whole
+// without it; None takes it back.
+function test_api_permanent_delete_no_bulk_choice_gives_it()
+{
+	$groups = api_scope_groups('oauth');
+	$write = api_app_bulk_choice($groups, 'write');
+
+	pg_assert_false(isset($write['delete_permanently']), 'All write leaves it out');
+	pg_assert_same('write', $write['pages'], 'and gives the others');
+	pg_assert_same('', api_app_bulk_choice($groups, 'none')['delete_permanently'], 'None takes it back');
+	pg_assert_same('write', api_app_area_choice($groups, $write), 'the rail stands at Write without it');
+	pg_assert_same('write', api_app_area_choice($groups, array('delete_permanently' => 'write') + $write), 'and with it');
+	pg_assert_same('custom', api_app_area_choice($groups, array('delete_permanently' => 'write')), 'it alone is a choice of its own');
+	pg_assert_contains('data-by-hand', api_app_permission_row_html('delete_permanently', $groups['delete_permanently'], 'scope', 'd_scope', ''), 'the script reads it from the row');
+}

@@ -23,13 +23,15 @@
 	// The settings dialog brings the tag again with its pane.
 	if (root.pgAppAccess) { return; }
 
-	// groups: key => {read: bool, write: bool}; which: none, read, write.
-	// Returns key => '', 'read' or 'write'.
+	// groups: key => {read: bool, write: bool, by_hand: bool}; which: none,
+	// read, write. Returns key => '', 'read' or 'write'; for write a group
+	// given by hand alone is left out, so it stays as it is.
 	function bulkChoice(groups, which) {
 		var choices = {};
 		Object.keys(groups).forEach(function (key) {
 			var read = !!groups[key].read;
 			var write = !!groups[key].write;
+			if (which === 'write' && groups[key].by_hand) { return; }
 			if (which === 'read') {
 				choices[key] = read ? 'read' : '';
 			} else if (which === 'write') {
@@ -115,7 +117,7 @@
 		var out = { groups: {}, choices: {}, money: {} };
 		rows.forEach(function (row) {
 			var key = row.dataset.group;
-			out.groups[key] = { read: row.dataset.read === '1', write: row.dataset.write === '1' };
+			out.groups[key] = { read: row.dataset.read === '1', write: row.dataset.write === '1', by_hand: row.dataset.byHand !== undefined };
 			out.choices[key] = chosen(row);
 			out.money[key] = row.dataset.money || '';
 		});

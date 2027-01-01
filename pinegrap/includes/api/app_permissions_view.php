@@ -332,7 +332,7 @@ function api_app_permission_row_html($key, $group, $prefix, $id_prefix, $money) 
 		: '';
 
 	return '
-			<div class="api-perm" data-group="' . h($key) . '" data-read="' . (($group['read'] !== '') ? 1 : 0) . '" data-write="' . (($group['write'] !== '') ? 1 : 0) . '" data-money="' . $money . '"' . (isset($group['kind']) ? ' data-only-kind="' . h($group['kind']) . '" hidden' : '') . '>
+			<div class="api-perm" data-group="' . h($key) . '" data-read="' . (($group['read'] !== '') ? 1 : 0) . '" data-write="' . (($group['write'] !== '') ? 1 : 0) . '" data-money="' . $money . '"' . (isset($group['kind']) ? ' data-only-kind="' . h($group['kind']) . '" hidden' : '') . (!empty($group['by_hand']) ? ' data-by-hand' : '') . '>
 				<i class="bi ' . h($text[2]) . '" aria-hidden="true"></i>
 				<div class="api-perm-text"><b id="' . $id . '_label"><span data-perm-name>' . h($text[0]) . '</span>' . $pill . '</b><span>' . h($text[1]) . '</span></div>
 				' . api_app_permission_rail_html($prefix . '[' . $key . ']', $id, $group, $labels, $id . '_label') . '
