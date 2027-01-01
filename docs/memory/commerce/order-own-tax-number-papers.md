@@ -13,7 +13,7 @@ module: order_tax_number
 - Webhooks `order.created` and `marketplace.order.imported`. The erasure empties both fields in the queue (`pg_privacy_webhook_fields()`). The other order events carry the id alone: read `GET /orders/{id}`.
 
 ## Which id does a renewal's VAT check ask about when the first order and the card differ?
-- The id the subscription runs on, then the order's own number, then the card's; an ended id comes last. The card stays in the list because a customer gives a new id there (My Account), and that has to stop the tax.
+- The id the subscription runs on, then the order's own number, then the card's; an ended id comes last. The card stays in the list because a customer gives a new id there (My Account), and that has to stop the tax. It is left out when the order names another person without a company (`subscriptions-renewal-other-person.md`).
 - A renewal sold under another id than the first order's writes that id as its tax number and drops the office: before, one paper named two companies' numbers.
 
 ## What names no tax number of an order, or keeps the card?

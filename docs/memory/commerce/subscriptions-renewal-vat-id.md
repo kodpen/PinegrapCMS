@@ -6,7 +6,7 @@ module: subscription_vat
 
 ## When is a subscription's VAT id asked again?
 - `pg_subscription_vat_run()`, first in `pg_subscription_renewals_run()` (before the charges, so an answer of the charge day counts): active and past_due rows whose first order is a reverse charge, from 17 days before `next_charge_at` (`pg_subscription_vat_window_days()`: the notice's 14 and three for runs that were missed or VIES being down).
-- One answer per charge is enough. An id not confirmed is asked again every day of the window, with the order's own tax number, then the one of the customer's contact, each when it is another id of the same state (`order-own-tax-number-papers.md`).
+- One answer per charge is enough. An id not confirmed is asked again every day of the window, with the order's own tax number, then the one of the customer's contact when the order may carry it (`subscriptions-renewal-other-person.md`), each when it is another id of the same state (`order-own-tax-number-papers.md`).
 - Before, a renewal took `tax_exempt`, `vat_id` and `vat_checked_at` from the first order for ever.
 
 ## Where is the answer kept?
@@ -16,7 +16,7 @@ module: subscription_vat
 - Valid: the renewal order carries the id, the new check time and the consultation number, so its invoice names that day. Under another id than the first order's, its tax number is that id too.
 - Not confirmed: `pg_subscription_price_today()` takes the address's rate, the amount moves and the usual notice tells it (`subscriptions-price-notice.md`): taxed from the first renewal on or after the notice's date, never earlier. Found five days before a charge, that charge still goes without tax.
 - VIES down: nothing is written; the renewal stays as it was, and the next run asks again.
-- A valid id given before the date (My Account's profile, or staff on the contact) takes the change back, also on the charge day; one given later ends the tax by a notice of its own.
+- A valid id given before the date (My Account's profile, or staff on the contact or the order) takes the change back, also on the charge day; one given later ends the tax by a notice of its own.
 
 ## Who says why a renewal is without tax?
 - `pg_subscription_tax_free_reason()`: `reverse_charge`, `exempt` (the ticked box: `subscriptions-renewal-certificate.md`) or ''. `pg_subscription_renewal_tax_order()` gives the renewal order's tax columns for the amount charged.
