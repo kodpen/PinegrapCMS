@@ -45,9 +45,12 @@ if (!defined('PG_CURRENCY_FORM_MAX_RATE')) {
  * @param liveform $liveform
  * @param bool $locked_base
  * @param bool $keep_rate pg_store_currency_keep_rate_ready()
+ * @param string|null $rate_day the day the stored rate is of
+ *                        (pg_store_currency_rate_day()), '' when none is
+ *                        recorded; null draws no switch that makes it today's
  * @return string
  */
-function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = true)
+function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = true, $rate_day = null)
 {
     $is_base = $locked_base || ($liveform->get_field_value('base') == 1);
 
@@ -65,10 +68,24 @@ function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = tr
     $kept = $keep_rate && !$is_base && ($liveform->get_field_value('keep_rate') == 1);
     $rate_kept_help = '<span id="exchange_rate_replaced"' . (($kept || $is_base) ? ' hidden' : '') . '>' . lang('The next exchange rate update replaces a rate entered here.') . '</span>';
     $keep_field = '';
+    $today_field = '';
+
+    // The stored rate said to be today's without another figure. Typing in
+    // the rate box switches it on (the script below).
+    if (($rate_day !== null) && !$locked_base) {
+        $today_field = '
+                                        <div id="rate_today_field" class="col-12 md:col-4 my-3"' . ($is_base ? ' hidden' : '') . '>
+                                            <div class="form-field">
+                                                <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'id'=>'rate_today', 'name'=>'rate_today', 'value'=>'1', 'class'=>'no-bs', 'aria-describedby'=>'rate_today_help')) . '</div>
+                                                <label class="" for="rate_today">' . lang('This rate is right today') . '</label>
+                                            </div>
+                                            <div id="rate_today_help" class="form-text">' . (((string) $rate_day === '') ? '' : '<span class="fw-bold">' . h(lang(array('string' => 'Rate of {var:1}.', 'vars' => array(prepare_form_data_for_output((string) $rate_day, 'date', false))))) . '</span> ') . lang('Switch on to save it as today\'s rate, also when the figure stays the same.') . '</div>
+                                        </div>';
+    }
 
     if ($keep_rate && !$locked_base) {
         $keep_field = '
-                                        <div id="keep_rate_field" class="col-12 md:col-4 my-3"' . ($is_base ? ' hidden' : '') . '>
+                                        <div id="keep_rate_field" class="col-12 ' . (($today_field === '') ? 'md:col-4' : 'md:col-5') . ' my-3"' . ($is_base ? ' hidden' : '') . '>
                                             <div class="form-field">
                                                 <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'id'=>'keep_rate', 'name'=>'keep_rate', 'value'=>'1', 'class'=>'no-bs', 'aria-describedby'=>'keep_rate_help')) . '</div>
                                                 <label class="" for="keep_rate">' . lang('Keep my rate') . '</label>
@@ -146,8 +163,8 @@ function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = tr
                                             <label for="exchange_rate" class="form-label">' . lang('Exchange Rate') . '<span id="exchange_rate_marker" class="pg-required-marker fg-danger ms-1' . ($is_base ? ' d-none' : '') . '" aria-hidden="true">*</span></label>
                                             ' . $liveform->output_field($rate_attributes) . '
                                             <div id="exchange_rate_help" class="form-text">' . $rate_help . ' ' . $rate_kept_help . '</div>
-                                        </div>' . $keep_field . '
-                                        <div class="col-12 md:col-5 my-3">
+                                        </div>' . $today_field . $keep_field . '
+                                        <div class="col-12' . (($today_field === '') ? ' md:col-5' : '') . ' my-3">
                                             <div class="form-field">
                                                 ' . $base_field . '
                                                 <label class="" for="base">' . lang('Base') . '</label>
@@ -235,11 +252,32 @@ function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = tr
                         var keep = document.getElementById("keep_rate");
                         var keepField = document.getElementById("keep_rate_field");
                         var replaced = document.getElementById("exchange_rate_replaced");
+                        var today = document.getElementById("rate_today");
+                        var todayField = document.getElementById("rate_today_field");
+
+                        // A rate the person writes is today\'s, the same figure too. The
+                        // amount mask takes the keys itself, so no input event of the
+                        // person\'s own follows them; a phone\'s keyboard names no key.
+                        if (today) {
+                            ["keydown", "beforeinput", "paste", "drop"].forEach(function (type) {
+                                rate.addEventListener(type, function (event) {
+                                    var key = String(event.key || "");
+
+                                    if (event.isTrusted && ((type !== "keydown") || (((key.length === 1) || (key === "Backspace") || (key === "Delete")) && !event.ctrlKey && !event.metaKey))) {
+                                        today.checked = true;
+                                    }
+                                });
+                            });
+                        }
 
                         // The base has no rate to keep and none is replaced.
                         function kept() {
                             if (keepField) {
                                 keepField.hidden = base.checked;
+                            }
+
+                            if (todayField) {
+                                todayField.hidden = base.checked;
                             }
 
                             replaced.hidden = base.checked || !!(keep && keep.checked);
@@ -358,7 +396,8 @@ function pg_currency_form_opened_kinds()
 
 /**
  * The columns a save of Edit Currency does not write: those nobody changed
- * on the form. A currency made the base takes its rate of 1 with it. Pure.
+ * on the form. A currency made the base takes its rate of 1 with it, and a
+ * rate said to be today's (rate_today) is written as the person saw it. Pure.
  *
  * @param mixed $opened the posted opened_values
  * @param array $values pg_store_currency_save()
@@ -368,7 +407,7 @@ function pg_currency_form_kept($opened, array $values)
 {
     $kept = pg_form_opened_untouched($opened, $values, pg_currency_form_opened_kinds());
 
-    return (((int) $values['base'] === 1) && !in_array('base', $kept, true)) ? array_values(array_diff($kept, array('exchange_rate'))) : $kept;
+    return ((((int) $values['base'] === 1) && !in_array('base', $kept, true)) || (((int) $values['base'] !== 1) && !empty($values['rate_today']))) ? array_values(array_diff($kept, array('exchange_rate'))) : $kept;
 }
 
 /**

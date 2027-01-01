@@ -12,7 +12,7 @@ module: order_erp_paid_back
 ## Which sum is it?
 - `pg_order_erp_paid_back()` (`includes/fn/order_erp_paid_back.php`, loaded by View Order alone): `erp_order_paid_back()`, which counts the payments out recorded for this order. Of an invoice of several orders: this order's own.
 - `erp_order_paid_back()` answers in the currency the money moved in ($43.95 from a dollar till for a EUR order). In another currency than the order's, the sum is read by `erp_store_credit_receipts()`, at the rate of its day: €39.95.
-- Less what the order counts as refunded itself (`pg_credit_refund_sent_part()`): a refund through the service takes an automatic receipt back by a payment out too, and "Total Refunded" names it already. The limit is that function's: a till payment for another part reads as the record of that refund (`order-cancel-erp-paid-back.md`).
+- Less what the order counts as refunded itself (`pg_credit_refund_sent_part()`): a refund through the service takes an automatic receipt back by a payment out too, and "Total Refunded" names it already. A payment recorded before a refund is not that refund's record and stays named (`order-refund-after-erp-paid-back.md`).
 
 ## When is nothing said?
 - Nothing paid back, or no invoice. An order without a payment out loads nothing of the ERP.

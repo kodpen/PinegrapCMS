@@ -262,6 +262,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+            $erp['quantities'] = pg_return_refund_more_quantities(erp_order_refund_lines((int) $return['order_id']), $erp['quantities'], (int) $refunded['amount']);
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
                 'invoice_id' => (int) $erp['invoice_id'],
                 'back_order' => (int) $return['order_id'],
@@ -975,6 +976,9 @@ if ($refund_plan !== null) {
         $output_second = ($fell_short === null) ? '
                     <p class="small fg-secondary">' . h(lang(array('string' => '{var:1} went back with this return. If more is to go back, up to {var:2} can be given here.', 'vars' => $vars))) . '</p>' : '
                     <div class="alert theme-warning mb-5" role="status">' . h(lang(array('string' => 'The payment service gave back {var:1} of the {var:2} asked for. {var:3} can still be given back to the customer here.', 'vars' => $vars))) . '</div>';
+        $paid_back_text = pg_return_rest_paid_back_text($refund_plan);
+        $output_second .= ($paid_back_text === '') ? '' : '
+                    <p class="small fg-secondary">' . h($paid_back_text) . '</p>';
     }
 
     // Paid in part: the way to record the rest, when it did arrive.

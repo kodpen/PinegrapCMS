@@ -130,7 +130,7 @@
 - erp-edoc-driver-layer.md: ERP e-document driver layer (4.61): registry gate, adding a provider, contract and capabilities, credentials, one active provider, no provider, endpoints never guessed. [decision: decisions-made-product-208.md]
 - erp-edoc-incoming-hunt.md: Bug hunt of ERP incoming e-invoices (2026-12-18): the zip reader, the DOCTYPE refusal, the XML size limit, set aside under the row lock; what read clean and what is left
 - erp-edoc-incoming-invoices.md: Incoming e-invoices (4.67): reading the provider's list into erp_edoc_inbox, the UBL reader, taking a document in as a purchase draft, what is refused, decisions a read never overwrites.
-- erp-edoc-lira-rate.md: The lira rate on a Paraşüt or İşbaşı invoice of a shop whose home currency is not the lira: where it comes from, its day, when the document is refused, what the record of the sending says [decision: here]
+- erp-edoc-lira-rate.md: The lira rate on a Paraşüt or İşbaşı invoice of a shop whose home currency is not the lira: where it comes from, its day, when the document is refused, what the record of the sending says [decision: decisions-made-product-498.md]
 - erp-edoc-overview.md: Start file of the ERP e-document notes (e-invoice through a provider, GİB): the driver layer, sending and cancelling, incoming invoices, account sync, settings, which note holds what
 - erp-edoc-registry-and-service.md: Shared e-document helpers in edoc/registry.php (settings, session, http, mask, log) and edoc/service.php, owner of the invoice's e-document columns, statuses and list views.
 - erp-edoc-send-and-cancel.md: How an ERP invoice goes through the e-document provider: the send gate, a send that stopped, create then hand to GİB (autosend, 4.63), status on request, taking a document back before the cancel.
@@ -415,7 +415,7 @@
 - erp-restored-order.md: A cancelled order restored after the ERP answered the cancel: money paid back from the order's card, an invoice returned in full, the new invoice and the receipt that closes it (#23946) [decision: here]
 - erp-return-documents.md: ERP return (credit) documents: series naming, full vs partial return arithmetic, currency and date of a return, line VAT rate, returned_qty and parent_line_id.
 - erp-return-quantities-and-currency.md: An ERP return's currency, rate and date, and how returned quantities are tracked on the parent (returned_qty, parent_line_id 4.50, the product-match fallback, withholding and second tax caps).
-- erp-return-refund-hand-off.md: View Return and View Order hand the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, a lost session, the warning when less money went back
+- erp-return-refund-hand-off.md: View Return and View Order hand the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, a lost session, less money than the goods, the shipping given back too
 - erp-return-running-repeat.md: A return of an invoice that a running repeat wrote or started from names that repeat, its next date and the way to it; which invoices are recognised and what is not covered
 - erp-return-screen.md: Which invoice the return screen opens for (erp_return_refusal(): issued invoices only) and how it writes quantities and fits a phone (PR #5708), event tickets and goods not sent. [decision: decisions-made-product-467.md]
 - erp-return-store-credit.md: A return given back as store credit on the ERP account, its opposite entries, when they are written, what a cancel reverses, an old record corrected by hand (#18436)

@@ -393,7 +393,7 @@
 - currencies-countries-hunt.md: Third bug hunt of the store's Currencies and Countries screens and their site use (2026-12-18): nothing fixed; what read clean and what was seen and left
 - currencies-hunt.md: Bug hunts of store currencies and exchange rates (2026-12-12 #15136, 2026-12-18): what each fixed, what read clean, what was left [decision: decisions-made-schema-76.md]
 - currency-form-rules.md: What the currency create/edit screens refuse (the base, a market's currency, codes), how a new base rebases the rates, how the currency list sorts [decision: decisions-made-product-290.md]
-- currency-keep-my-rate.md: The switch "Keep my rate" on a currency (currencies.keep_rate): what the exchange rate update leaves alone, what the ERP, marketplaces and feeds read then, a new base, code before the column [decision: here]
+- currency-keep-my-rate.md: The switch "Keep my rate" on a currency (currencies.keep_rate): what the rate update leaves alone, the same figure saved again as today's rate, what the ERP and feeds read, a new base [decision: decisions-made-product-498.md]
 - currency-names-display.md: Stored currency names shown through pg_currency_label() in the panel language; the currency list's rate with the panel's separators (#4430)
 - currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten [decision: here]
 - curtain-maker-hunt.md: Bug hunt of a firm that measures, sews and hangs curtains and blinds (2026-12-28, #22787), from the first enquiry to the hung curtain; no fault found, what read clean, what was not walked
@@ -401,6 +401,7 @@
 - customer-and-shipping-reports-speed.md: Speed of the Customers Report, the Shipping Report and Returns on a shop with a million orders: which reads were heavy, how they are read, the figures on MySQL 8.4 and MariaDB, what stays slow
 - customer-back-after-years-hunt.md: Bug hunt (2026-12-23) of a customer back after two years: old cart, saved lines, addresses, orders and gift cards in a shop that changed; what was fixed, what read clean
 - customer-cancel-nothing-given.md: Until when a customer may cancel their own order: only while nothing of it was handed over, used or begun; the reason codes, who asks the one function, who does not [decision: decisions-made-product-364.md, decisions-made-product-370.md, decisions-made-product-432.md]
+- customer-cancel-parcel-closed.md: A parcel closed for pickup closes the customer's own cancel (reason parcel_ready); what counts as closed, what staff read before they cancel, what goes back to the stock [decision: here]
 - customer-cancel-proof-approved.md: A customer's own cancel is closed once a proof of one of the order's lines is approved: which approvals count, what lifts it, who is not held to it [decision: decisions-made-product-439.md]
 - customer-cancel-refund-sentence.md: When the customer's cancel form, the cancellation e-mail and the staff notice speak of a refund by hand: payment money by what the cancel decides, card money by its own sentence
 - customer-other-language-after-order-hunt.md: Bug hunt (2026-12-23, #19306): the language of the texts, line mails, tickets, invoice mail and password reset a customer who reads another language gets after the order; what was left
@@ -608,6 +609,7 @@
 - label-designer-field-names.md: The Label Designer names a selected element in the panel's language: the field as on its chip, the kind of element, the Align and Weight choices; one list for chips and head
 - label-parcel-day-left.md: The day a parcel with a shipping label bought here left the shop: the carrier's first report on it, not the purchase; which parcels keep the moment they were bought
 - language-school-hunt.md: Bug hunt of a language school in Poland (2026-12-25): placement test, an evening group with a waiting list, online lessons and homework, the office's lists; what was fixed, read clean, left
+- last-day-left-roads-hunt.md: Bug hunt of the roads the last-day hunt left unwalked: a flow on an ordered product, held and changed renewals, wholly returned orders, form revisions and fees, the Studio at 390 px
 - last-day-untried-hunt.md: Bug hunt of what the PRs of 31 December 2026 and 1 January 2027 said they had not opened, pressed or called: which roads were walked by browser, HTTP and mail, what was fixed, read clean and left
 - last-pieces-channels-hunt.md: Bug hunt of the last pieces sold on the site and several marketplaces at once - silent marketplace, long outage, late answers, paused account; what read clean, what is left
 - late-december-shop-erp-hunt.md: Bug hunt (2026-12-28, #23061) over the shop and ERP changes of the last days of December 2026, walked together on one shop: what was fixed, what read clean, what is left
@@ -910,6 +912,7 @@
 - order-receipt-membership-and-renewal.md: What a completed order's receipt says of a membership it sells and of a subscription that will not renew because no card was saved; the shop's bell, log line and order note for the latter
 - order-receipt-unshipped-recipient.md: Items that are not shipped (ship to 0) have no recipient row; the HTML order receipt reads an empty one instead of writing 21 PHP warnings a copy (#17994)
 - order-reference-code-link.md: How the cart, quote and express order pages read the ?r= / ?reference_code= saved-cart link (one string, list = not given), and the order history screens' translated messages.
+- order-refund-after-erp-paid-back.md: A refund after the ERP card paid money back ("Refund of the money"): the ceiling every refund door asks, and when a payment by hand is the record of a refund or other money (#24144) [decision: here]
 - order-refund-attempts.md: The table order_refund_attempts: a refund is written down before the payment service is asked; its states, what an open attempt holds back, how an unclear one is settled
 - order-refund-by-lines-gives-back.md: What View Order's refund by lines takes back, as a return's refund does: folder access, membership days, gift cards of the lines; the refusal for a used card, the box's lines, what is noted [decision: here]
 - order-refund-cancels.md: When a refund on View Order cancels its order: an amount of all the money always, chosen lines not while gift cards or store credit still pay for goods left on it; the one function (#24071) [decision: here]
@@ -1140,7 +1143,8 @@
 - practice-two-months-hunt.md: Bug hunt of a small physiotherapy and dental practice's two months (2026-12-24): intake form, one address for a family, reminders, an ill practitioner, recall, a patient's data; fixed, clean, left
 - preorder-classic-pages.md: The pre-order note on the classic shop pages, catalog to receipt and order page (#20020): where it stands, preorder_label in a layout file, the chosen variant, the converter, the mails
 - preorder-file-opens-on-its-day.md: When a file bought as a pre-order (e-book, audio, software: private folder access) opens, from which day its days of access count, what the buyer reads before it, and the one mail on the day [decision: decisions-made-schema-93.md]
-- preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): what counts as sold (unpaid and unsent orders too), how the last piece goes to one buyer, who asks what is left [decision: here]
+- preorder-limit-count.md: What counts as sold against "How many may be pre-ordered": unpaid and unsent orders, every part of a set even when its goods are in; what gives a place back, when a line was handed over [decision: here]
+- preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): how the last piece goes to one buyer, who asks what is left [decision: here]
 - preorder-line-other-doors.md: Which doors that write order lines keep the day of a product's pre-order (marketplace import, counter, exchange, renewal, form fee), and when an imported line gets it (#23511)
 - preorder-not-shipped.md: Which words a running pre-order is told with: "ships from" for a shipped product or a set with a shipped part, "available from" for a file, a course, a ticket or a service [decision: here]
 - preorder-out-question-speed.md: How a list asks whether a pre-order is out (pg_preorder_out_lately()) on a shop with a million orders: the index on the lines' day (11.0.432), one answer a request, figures, which readers have no key

@@ -896,12 +896,11 @@ function pg_refund_attempt_to_send_again(array $order, $return_id = 0)
         return null;
     }
 
-    // What a return paid, and what this order's returns paid others with, is
-    // not the payment service's to give back.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
-    $left = pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order);
+    // What a return paid, what this order's returns paid others with and what
+    // its ERP card paid back is not the payment service's to give back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 
-    return ((int) $attempt['amount'] <= $left) ? $attempt : null;
+    return ((int) $attempt['amount'] <= pg_order_refund_remaining($order)) ? $attempt : null;
 }
 
 /**
@@ -1043,7 +1042,9 @@ function pg_refund_attempt_cancel_whole(array $attempt)
     $by_lines = pg_schema_has('order_refunds', 'notes')
         && ((int) db_value("SELECT COUNT(*) FROM order_refunds WHERE (id = '" . (int) $attempt['order_refund_id'] . "') AND (notes LIKE '%lines:%')") > 0);
 
-    if (pg_order_refund_cancels(array('order' => $order, 'refunded_total' => (int) $order['refunded_amount'], 'by_lines' => $by_lines ? array() : null), true)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
+
+    if (pg_order_refund_cancels(array('order' => $order, 'refunded_total' => (int) $order['refunded_amount'], 'paid_back' => pg_order_refund_open($order)['paid_back'], 'by_lines' => $by_lines ? array() : null), true)) {
         // Worded when it is written: in the buyer's language for their e-mail.
         process_order_cancellation((int) $order['id'], function () {
             return lang('The full amount was refunded.');

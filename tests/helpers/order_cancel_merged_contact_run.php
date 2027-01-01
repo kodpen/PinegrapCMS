@@ -108,7 +108,7 @@ function pg_order_item_preorder_ready() { return true; }
 // mysqli asks the stand-in; the modules are all here, so none is loaded again.
 $code = '';
 
-foreach (array('audit', 'contact_number_since', 'contacts', 'contact_merge_move', 'order_rights_given', 'contact_merged_orders', 'contact_account', 'privacy_old_numbers', 'privacy_people', 'order_follow_counts', 'order_completion', 'store_credit_points', 'preorder', 'preorder_access', 'order_access_paid', 'order_membership_back', 'order_refund_rights', 'event_tickets', 'courses', 'courses_admin') as $module) {
+foreach (array('audit', 'contact_number_since', 'contacts', 'contact_merge_member_id', 'contact_merge_move', 'order_rights_given', 'contact_merged_orders', 'contact_account', 'privacy_old_numbers', 'privacy_people', 'order_follow_counts', 'order_completion', 'store_credit_points', 'preorder', 'preorder_access', 'order_access_paid', 'order_membership_back', 'order_refund_rights', 'event_tickets', 'courses', 'courses_admin') as $module) {
 	$path = PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 	$code .= is_file($path) ? preg_replace('/^<\?php/', '', str_replace("\r", '', (string) file_get_contents($path))) . "\n" : '';
 }
@@ -460,5 +460,81 @@ foreach (array('given_merged' => 0, 'given_merged_account' => 7) as $name => $ac
 	merge(30, array(2));
 	$out[$name] = array(cancel(5), restore(5));
 }
+
+// The office's card (contact 2, M103) and the member's renewal under a second
+// contact (40), which sold the 30 days that are taken back. Which of them is
+// kept changes nothing of the end date and the number.
+function card($story)
+{
+	$site = ($story === 'renewal_kept_site');
+	shop(array('status' => 'incomplete'));
+	db("DELETE FROM contacts");
+	db_q("INSERT INTO contacts VALUES (2, 'ada@example.test', 'Ada', 'Holder', '', 'M103', ?), (40, 'ada@example.test', 'Ada', 'Holder', '', 'R6', ?)", array(day(-20), day(365)));
+	$site && db("INSERT INTO user VALUES (8, 40, 0)");
+	order(6, ($story === 'old_order') ? 2 : 40, array('type' => $site ? 'site' : 'local', 'user_id' => $site ? 8 : 1));
+
+	if ($story === 'three') {
+		db_q("INSERT INTO contacts VALUES (35, 'ada@example.test', 'Ada', 'Holder', '', 'M-35', ?)", array(day(100)));
+	}
+
+	$keep = in_array($story, array('renewal_kept', 'renewal_kept_site', 'old_order'), true) ? 40 : (($story === 'three') ? 35 : 2);
+	merge($keep, array_values(array_diff(($story === 'three') ? array(40, 2, 35) : array(2, 40), array($keep))));
+
+	return $keep;
+}
+
+function member($id)
+{
+	$row = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = " . (int) $id);
+
+	return array(days_left($row['expiration_date']), $row['member_id']);
+}
+
+foreach (array('card_kept', 'renewal_kept', 'renewal_kept_site', 'three', 'old_order') as $story) {
+	$keep = card($story);
+	$told = array(box(6)[1], member($keep));
+	cancel(6);
+	$told[] = member($keep);
+	restore(6);
+	$told[] = member($keep);
+	$keep = card($story);
+	refund(6);
+	$told[] = member($keep);
+	$out['card'][$story] = $told;
+}
+
+// Contact 7 took M103 from contact 3 in an earlier merge.
+function numbered(array $numbers)
+{
+	shop();
+	db("DELETE FROM contacts");
+
+	foreach ($numbers as $id => $number) {
+		db_q("INSERT INTO contacts VALUES (?, 'ada@example.test', 'Ada', 'Holder', '', ?, ?)", array($id, $number, day(100 - $id)));
+	}
+}
+
+numbered(array(3 => 'M103', 7 => 'NEW'));
+merge(7, array(3), -20);
+$out['number_from'] = array('brought' => pg_contact_merge_number_from(7, 'm103'));
+db_q("INSERT INTO contacts VALUES (9, 'ada@example.test', 'Ada', 'Holder', '', 'LATER', ?), (5, 'ada@example.test', 'Ada', 'Holder', '', 'FIVE', ?)", array(day(5), day(300)));
+$told = pg_contact_merge_numbers_from(array(array('keep' => row(7), 'merged' => array(row(5)))));
+$groups = array($told[0]['keep']['number_from'] ?? null, $told[0]['merged'][0]['number_from'] ?? null);
+merge(9, array(7), -10);
+$out['number_from']['twice'] = pg_contact_merge_number_from(9, 'm103');
+// The contact's own number stayed at its merge.
+numbered(array(8 => 'M8', 7 => 'NEW'));
+merge(7, array(8), -20);
+$out['number_from']['own'] = pg_contact_merge_number_from(7, 'new');
+$out['number_from']['typed_since'] = pg_contact_merge_number_from(7, 'typed');
+// It had none: the number is as old as the newer contact it came from.
+numbered(array(9 => 'M9', 7 => ''));
+merge(7, array(9), -20);
+$out['number_from']['newer'] = pg_contact_merge_number_from(7, 'm9');
+db('DELETE FROM audit_log');
+$out['number_from']['no_trail'] = pg_contact_merge_number_from(7, 'm9');
+$out['number_from']['groups'] = $groups;
+$told = pg_contact_merge_numbers_from(array(array('keep' => row(7), 'merged' => array(array('id' => '5', 'member_id' => '')))));
+$out['number_from']['one_number'] = $told[0]['keep']['number_from'] ?? null;
 
 echo '@@RESULT@@' . json_encode($out);

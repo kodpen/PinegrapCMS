@@ -38,13 +38,15 @@ function pg_order_refund_all_back(array $order, $refunded_total)
  * Whether a refund cancels its order (pg_order_refund_follow()); the cancel
  * then puts the stock back, not the refund. All of the payment money does,
  * but not by lines while gift cards or store credit still pay for goods that
- * nobody gave back: the lines say what goes. The one answer behind the window,
+ * nobody gave back: the lines say what goes. Money the order's ERP card paid
+ * back is back too; it names no line either, so chosen lines beside it cancel
+ * once no goods are left. The one answer behind the window,
  * the API's dry run, an assistant's card and the refund itself, which keep it
  * as cancels of the plan.
  *
  * @param array $plan  order (orders row), cents, by_lines (null for an
- *                     amount) and units of pg_order_refund_plan(); with
- *                     $noted refunded_total in place of cents
+ *                     amount), units and paid_back (left out, none) of
+ *                     pg_order_refund_plan(); with $noted refunded_total in place of cents
  * @param bool  $noted the refund is in order_refunds already
  * @return bool
  */
@@ -53,8 +55,10 @@ function pg_order_refund_cancels(array $plan, $noted = false)
     $order = (array) $plan['order'];
     $refunded = $noted ? (int) $plan['refunded_total'] : (int) ($order['refunded_amount'] ?? 0) + (int) $plan['cents'];
 
-    return pg_order_refund_all_back($order, $refunded)
-        && (!is_array($plan['by_lines'] ?? null) || (pg_order_gift_card_owed((int) $order['id']) <= 0) || !pg_order_refund_goods_left($plan, $noted));
+    $paid_back = (int) ($plan['paid_back'] ?? 0);
+
+    return pg_order_refund_all_back($order, $refunded + $paid_back)
+        && (!is_array($plan['by_lines'] ?? null) || (($paid_back <= 0) && (pg_order_gift_card_owed((int) $order['id']) <= 0)) || !pg_order_refund_goods_left($plan, $noted));
 }
 
 /**
@@ -122,7 +126,7 @@ function pg_order_refund_end_texts(array $plan)
 {
     $order = (array) $plan['order'];
 
-    if (!is_array($plan['by_lines'] ?? null) || !pg_order_refund_all_back($order, (int) ($order['refunded_amount'] ?? 0) + (int) $plan['cents'])
+    if (!is_array($plan['by_lines'] ?? null) || !pg_order_refund_all_back($order, (int) ($order['refunded_amount'] ?? 0) + (int) $plan['cents'] + (int) ($plan['paid_back'] ?? 0))
         || (pg_order_gift_card_owed((int) $order['id']) <= 0)) {
         return array();
     }

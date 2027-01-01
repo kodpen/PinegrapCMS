@@ -65,11 +65,16 @@ function test_order_member_on_file_reads_the_address_of_a_counter_sale()
 function test_contact_merge_member_id_outcome_is_what_the_merge_writes()
 {
 	$cases = array(
-		'the merged one runs longer' => array(pg_test_member_row(1, 'M103', '2026-12-31'), array(pg_test_member_row(2, 'NEW', '2028-01-01')), 'NEW', '2028-01-01', array('M103')),
-		'the kept one runs longer' => array(pg_test_member_row(1, 'M103', '2028-01-01'), array(pg_test_member_row(2, 'NEW', '2026-12-31')), 'M103', '2028-01-01', array('NEW')),
-		'a membership without an end' => array(pg_test_member_row(1, 'M103', '0000-00-00'), array(pg_test_member_row(2, 'NEW', '2028-01-01')), 'M103', '', array('NEW')),
+		'the merged one runs longer' => array(pg_test_member_row(1, 'M103', '2026-12-31'), array(pg_test_member_row(2, 'NEW', '2028-01-01')), 'M103', '2028-01-01', array('NEW')),
+		'the kept one is newer and runs longer' => array(pg_test_member_row(2, 'NEW', '2028-01-01'), array(pg_test_member_row(1, 'M103', '2026-12-31')), 'M103', '2028-01-01', array('NEW')),
+		'the kept one has the account' => array(pg_test_member_row(2, 'NEW', '2028-01-01', 'info@firm.test', array('user_id' => '7')), array(pg_test_member_row(1, 'M103', '2026-12-31')), 'M103', '2028-01-01', array('NEW')),
+		'the site gave its number before the office' => array(pg_test_member_row(2, 'M103', '2028-01-01'), array(pg_test_member_row(1, 'SITE', '2026-12-31')), 'SITE', '2028-01-01', array('M103')),
+		'a membership without an end' => array(pg_test_member_row(2, 'NEW', '2028-01-01'), array(pg_test_member_row(1, 'M103')), 'M103', '', array('NEW')),
+		'the newer one has no end' => array(pg_test_member_row(1, 'M103', '2028-01-01'), array(pg_test_member_row(2, 'NEW')), 'M103', '', array('NEW')),
 		'a tie' => array(pg_test_member_row(1, 'M103', '2028-01-01'), array(pg_test_member_row(2, 'NEW', '2028-01-01')), 'M103', '2028-01-01', array('NEW')),
-		'the kept one has none' => array(pg_test_member_row(1, ''), array(pg_test_member_row(2, 'A', '2027-01-01'), pg_test_member_row(3, 'B', '2026-01-01')), 'A', '2027-01-01', array('B')),
+		'the oldest has none' => array(pg_test_member_row(1, ' '), array(pg_test_member_row(3, 'B', '2027-01-01'), pg_test_member_row(2, 'A', '2026-01-01')), 'A', '2027-01-01', array('B')),
+		'two of three have the same' => array(pg_test_member_row(3, 'm103', '2026-01-01'), array(pg_test_member_row(2, 'NEW', '2027-01-01'), pg_test_member_row(1, 'M103', '2025-01-01')), 'm103', '2027-01-01', array('NEW')),
+		'the kept one has an older number of an earlier merge' => array(pg_test_member_row(7, 'M103', '2026-01-01', 'info@firm.test', array('number_from' => 3)), array(pg_test_member_row(5, 'NEW', '2027-01-01')), 'M103', '2027-01-01', array('NEW')),
 	);
 
 	foreach ($cases as $name => $case) {

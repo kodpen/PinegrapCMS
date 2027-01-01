@@ -23,4 +23,4 @@ module: submitted_form_list_edit, typed_submission_fee, order_completion
 
 Tests: `tests/workspace_change_form_complete_test.php`, `tests/typed_submission_fee_test.php`, `tests/workspace_change_chain_apply_test.php`, `tests/site_keeper_after_web_test.php`.
 
-Related: docs/memory/workspace/workspace-change-form-complete.md, docs/memory/workspace/workspace-change-form-complete-flows.md, docs/memory/designer/typed-submission-fee.md
+Related: docs/memory/workspace/workspace-change-form-complete.md, docs/memory/workspace/workspace-change-form-complete-flows.md, docs/memory/workspace/workspace-change-form-complete-fee-flow.md, docs/memory/designer/typed-submission-fee.md

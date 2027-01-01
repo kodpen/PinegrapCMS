@@ -304,19 +304,22 @@ function pg_credit_refund_cancel_mail_body($data)
  * What of the payment money a cancelled order owes went back already, as a
  * payment out of a till recorded for the order. What the order's refunds count
  * as money given back comes off it: such a payment may only record one of
- * them. Pure.
+ * them, unless the order in time says that it is none (erp_order_paid_back_apart()).
+ * Pure.
  *
  * @param int $paid_out the payments out recorded for the order
  * @param int $refunded orders.refunded_amount
  * @param int $credit   the part of it given as store credit
  * @param int $owed     the payment money the order still owes
+ * @param array $told   erp_order_paid_back_apart()
  * @return int minor units, never above what is owed
  */
-function pg_credit_refund_sent_part($paid_out, $refunded, $credit, $owed)
+function pg_credit_refund_sent_part($paid_out, $refunded, $credit, $owed, array $told = array())
 {
     $counted = max(0, (int) $refunded - max(0, (int) $credit));
+    $beyond = (int) $paid_out - $counted - (int) ($told['waits'] ?? 0);
 
-    return max(0, min((int) $owed, (int) $paid_out - $counted));
+    return max(0, min((int) $owed, max($beyond, (int) ($told['apart'] ?? 0))));
 }
 
 /**
@@ -350,8 +353,10 @@ function pg_credit_refund_cancel_owed(array $order, array $owed)
         $paid_out = array_sum(array_column(erp_store_credit_receipts($order_id, $money['currency'], (float) $money['rate']), 'out'));
 
         if ($paid_out > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/paid_back_apart.php');
             $sent = pg_credit_refund_sent_part($paid_out, (int) round((float) ($order['refunded_amount'] ?? 0)),
-                pg_schema_has('order_refunds', 'refund_type') ? erp_store_credit_refunded($order_id) : 0, (int) $owed['payment']);
+                pg_schema_has('order_refunds', 'refund_type') ? erp_store_credit_refunded($order_id) : 0, (int) $owed['payment'],
+                erp_order_paid_back_apart($order, $money['currency'], (float) $money['rate']));
         }
     }
 

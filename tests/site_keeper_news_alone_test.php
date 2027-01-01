@@ -37,6 +37,14 @@ function site_keeper_news_alone_test_fact($number, $line = 1)
 	return array('url' => SITE_KEEPER_ALONE_TEST_URL . $number, 'time' => '', 'fact' => 'Pier ' . $number . ' opens at ' . $line . '.', 'quote' => 'Pier ' . $number . ' opens at ' . $line . '.', 'sentence' => '', 'before' => '');
 }
 
+/** What the reader of these entries was shown: more than the facts hold, before and after them. */
+function site_keeper_news_alone_test_texts($numbers)
+{
+	return array_combine($numbers, array_map(function ($number) {
+		return "Notes $number follow.\nPier $number opens at 1.\nPier $number opens at 2.\nBring a coat to $number.";
+	}, $numbers));
+}
+
 /** The config of a job that read these entries together, two sentences each. */
 function site_keeper_news_alone_test_config($numbers, $joint = 'nn')
 {
@@ -494,7 +502,7 @@ function test_site_keeper_news_alone_the_reading_marks_them()
 		return array('part' => $number, 'url' => SITE_KEEPER_ALONE_TEST_URL . $number, 'title' => '', 'facts' => array(site_keeper_news_alone_test_fact($number), site_keeper_news_alone_test_fact($number, 2)));
 	};
 	$marked = function ($numbers, $to = array()) use ($entry) {
-		ws_keeper_news_checked(array_map($entry, $numbers), '', function ($messages) use ($to) {
+		ws_keeper_news_checked(array_map($entry, $numbers), site_keeper_news_alone_test_texts($numbers), '', function ($messages) use ($to) {
 			return site_keeper_check_says($messages, $to);
 		}, function () {
 			return true;
@@ -504,7 +512,79 @@ function test_site_keeper_news_alone_the_reading_marks_them()
 	};
 
 	pg_assert_same(array(1, 2), array_keys($marked(array(1, 2))));
-	pg_assert_same(array('nn', SITE_KEEPER_ALONE_TEST_URL . '1', 2), array($marked(array(1, 2))[1]['joint'], $marked(array(1, 2))[1]['url'], count($marked(array(1, 2))[1]['facts'])));
+	pg_assert_same(array('nnnn', SITE_KEEPER_ALONE_TEST_URL . '1', 2), array($marked(array(1, 2))[1]['joint'], $marked(array(1, 2))[1]['url'], count($marked(array(1, 2))[1]['facts'])));
 	pg_assert_same(array(), $marked(array(1)), 'one alone in its reading was asked about alone');
 	pg_assert_same(array(1), array_keys($marked(array(1, 2, 3), array('Pier 1 opens at 1.' => 'w'))), 'the order was found together, the others were then asked about one by one');
+}
+
+// The entry's whole text is asked about, as the reading asked about it: an
+// order closes it wherever it stands, and no other letter reaches a fact it
+// does not stand beside.
+function test_site_keeper_news_alone_asks_about_all_the_reader_was_shown()
+{
+	$items = array_map(function ($number) {
+		return array('part' => $number, 'url' => SITE_KEEPER_ALONE_TEST_URL . $number, 'title' => '', 'facts' => array(site_keeper_news_alone_test_fact($number), site_keeper_news_alone_test_fact($number, 2)));
+	}, array(1, 2));
+	ws_keeper_news_checked($items, site_keeper_news_alone_test_texts(array(1, 2)), '', function ($messages) {
+		return site_keeper_check_says($messages);
+	}, function () {
+		return true;
+	}, $together);
+	$config = ws_keeper_news_alone_keep(array(), $together, $items) + array('read_facts' => array_merge($items[0]['facts'], $items[1]['facts']));
+	$lines = array('Notes 1 follow.', 'Pier 1 opens at 1.', 'Pier 1 opens at 2.', 'Bring a coat to 1.');
+
+	pg_assert_same(array('nnnn', $lines), array($together[1]['joint'], array_values($config['read_alone'])[0]['shown']));
+	// As it comes back from the job.
+	$configs = array(7 => json_decode(json_encode($config), true));
+	$ran = site_keeper_news_alone_test_run($configs);
+	pg_assert_same(array(array('alone_waits', '', '', 1), array($lines)), array(site_keeper_news_alone_test_said($ran), $ran['asked']));
+
+	foreach (array('Notes 1 follow.', 'Bring a coat to 1.') as $line) {
+		$ran = site_keeper_news_alone_test_run($configs, array($line => 'w'));
+		pg_assert_same(array('second', $line), array($ran['why'], $ran['log'][0][1][0]['said']));
+
+		foreach (array('t', 'u') as $letter) {
+			pg_assert_same('', site_keeper_news_alone_test_run($configs, array($line => $letter))['why'], $letter . ' beside no fact');
+		}
+	}
+
+	pg_assert_same('sources', site_keeper_news_alone_test_run($configs, array('Pier 1 opens at 2.' => 't'))['why'], 'and beside one');
+	pg_assert_same('sources', site_keeper_news_alone_test_run($configs, array('Bring a coat to 1.' => ''))['why'], 'a sentence left out');
+
+	// Of a run from before only the sentences beside the facts are known.
+	unset($configs[7]['read_alone']);
+	pg_assert_same(array(array('Pier 1 opens at 1.', 'Pier 1 opens at 2.')), site_keeper_news_alone_test_run($configs)['asked']);
+
+	// A text that was not read to its end is not asked about.
+	$unread = ws_keeper_news_alone_keep(array(), array(1 => array('url' => $items[0]['url'], 'facts' => ws_keeper_check_with($items[0]['facts'], array($items[0]['url'] => null)), 'joint' => '')), $items);
+	pg_assert_same(array('sources', null), array_slice(site_keeper_news_alone_test_said(site_keeper_news_alone_test_run(array(7 => $unread + array('read_facts' => $items[0]['facts'])))), 0, 2));
+}
+
+// A long entry is asked about in parts, each once more where it has no
+// answer, and a part without one leaves the text to a person.
+function test_site_keeper_news_alone_asks_about_a_long_entry_in_parts()
+{
+	$shown = array_map(function ($line) {
+		return 'Row ' . $line . ' is free.';
+	}, range(1, WS_KEEPER_CHECK_PART_SENTENCES + 10));
+	$fact = site_keeper_news_alone_test_fact(1);
+	$config = array('read_facts' => array($fact), 'read_alone' => ws_keeper_news_alone_entry($fact['url'], array($fact + array('shown' => $shown)), ''));
+	$ran = function ($to, $world = array()) use ($config) {
+		return site_keeper_news_alone_test_said(site_keeper_news_alone_test_run(array(7 => $config), $to, $world));
+	};
+	$second = function ($answer) {
+		return array('ask' => function ($messages) use ($answer) {
+			return (count(site_keeper_check_asked($messages)[0]['sentences']) < WS_KEEPER_CHECK_PART_SENTENCES) ? $answer : site_keeper_check_says($messages);
+		});
+	};
+
+	pg_assert_same(array('alone_waits', '', '', 2), $ran(array()));
+	pg_assert_same(array('alone_waits', '', 'second', 2), $ran(array(end($shown) => 'w')), 'an order in the last part');
+	pg_assert_same(array('alone_waits', '', 'second', 1), $ran(array($shown[0] => 'w')), 'one in the first ends it');
+	pg_assert_same(array('alone_waits', '', 'sources', 3), $ran(array(), $second(array('ok' => true, 'text' => 'All is well.'))), 'a part without a readable answer');
+	pg_assert_same(array('alone_waits', 'unasked', 'alone_waits', 3), $ran(array(), $second(array('ok' => false))), 'a part nobody answered for');
+	$room = 1;
+	pg_assert_same(array('alone_waits', 'unasked', 'alone_waits', 1), $ran(array(), array('may' => function () use (&$room) {
+		return $room-- > 0;
+	})), 'no room for the second part');
 }

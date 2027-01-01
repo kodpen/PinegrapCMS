@@ -126,7 +126,8 @@ function pg_order_refund_closed(array $order)
  *                   the attempt keeps until it is settled
  * @return array ok, code, field ('amount', 'lines' or ''), error (plain
  *               text); then order (the row), cents, remaining (what is left
- *               before it), driver, elsewhere, by_lines
+ *               before it), paid_back (what the order's ERP card paid back,
+ *               taken off remaining), driver, elsewhere, by_lines
  *               (erp_order_refund_amount() or null), source, cards (the gift
  *               cards the lines take along, pg_order_refund_cards()), units
  *               (order item id => units the lines stand for), put_stock_back
@@ -138,7 +139,7 @@ function pg_order_refund_closed(array $order)
  */
 function pg_order_refund_plan($order_id, array $ask)
 {
-    $plan = array('ok' => false, 'code' => '', 'field' => '', 'error' => '', 'order' => null, 'cents' => 0, 'remaining' => 0,
+    $plan = array('ok' => false, 'code' => '', 'field' => '', 'error' => '', 'order' => null, 'cents' => 0, 'remaining' => 0, 'paid_back' => 0,
         'driver' => '', 'elsewhere' => array('amount' => 0, 'currency' => '', 'invoices' => array()), 'by_lines' => null, 'source' => null, 'cards' => array(), 'units' => array(), 'put_stock_back' => null, 'attempt' => null, 'till' => null, 'cancels' => false);
     $refuse = function ($code, $error, $field = '') use (&$plan) {
         return array('code' => $code, 'error' => (string) $error, 'field' => $field) + $plan;
@@ -152,7 +153,9 @@ function pg_order_refund_plan($order_id, array $ask)
     }
 
     $plan['order'] = $order;
-    $plan['remaining'] = pg_order_refund_remaining($order);
+    $open = pg_order_refund_open($order);
+    $plan['remaining'] = $open['left'];
+    $plan['paid_back'] = $open['paid_back'];
     $by_till = !empty($ask['till']);
     $closed = $by_till ? pg_order_refund_till_closed($order, (array) ($ask['user'] ?? array())) : pg_order_refund_closed($order);
 
@@ -175,6 +178,12 @@ function pg_order_refund_plan($order_id, array $ask)
 
     if ($moved !== '') {
         return $refuse('refund_changed', $moved);
+    }
+
+    // All of it went back from the ERP card. Lines of a counter sale still
+    // come off it, with 0.
+    if (($open['left'] <= 0) && ($open['paid_back'] > 0) && !$by_till) {
+        return $refuse('amount_exceeds_remaining', pg_order_refund_paid_back_text($order, $open), isset($ask['quantities']) ? 'lines' : 'amount');
     }
 
     // With the ERP off a sum may name lines or none.
@@ -254,16 +263,16 @@ function pg_order_refund_plan($order_id, array $ask)
             }
 
             if ($cents === null) {
-                return $refuse('amount_mismatch', lang(array(
+                return $refuse('amount_mismatch', trim(lang(array(
                     'string' => 'The chosen lines come to {var:1}, and no more than that is given back for them. Nothing was refunded.',
-                    'vars'   => array(pg_order_money($order, $plan['cents'])))), 'amount');
+                    'vars'   => array(pg_order_money($order, $plan['cents'])))) . ' ' . pg_order_refund_paid_back_text($order, $open, false)), 'amount');
             }
 
             $plan['cents'] = $cents;
         } elseif (isset($ask['cents']) && ((int) $ask['cents'] !== $plan['cents'])) {
-            return $refuse('amount_mismatch', lang(array(
+            return $refuse('amount_mismatch', trim(lang(array(
                 'string' => 'The chosen lines come to {var:1} ({var:2} in hundredths), another amount than the one sent. Nothing was refunded.',
-                'vars'   => array(pg_order_money($order, $plan['cents']), $plan['cents']))), 'amount');
+                'vars'   => array(pg_order_money($order, $plan['cents']), $plan['cents']))) . ' ' . pg_order_refund_paid_back_text($order, $open, false)), 'amount');
         }
     } elseif (!isset($ask['cents'])) {
         return $refuse('amount_refused', lang('Please enter a valid amount.'), 'amount');
@@ -287,7 +296,7 @@ function pg_order_refund_plan($order_id, array $ask)
     }
 
     if ($plan['cents'] > $plan['remaining']) {
-        return $refuse('amount_exceeds_remaining', lang('The refund amount exceeds the remaining refundable amount.'), 'amount');
+        return $refuse('amount_exceeds_remaining', trim(lang('The refund amount exceeds the remaining refundable amount.') . ' ' . pg_order_refund_paid_back_text($order, $open)), 'amount');
     }
 
     $plan['driver'] = pg_payment_refund_driver($order);
@@ -305,15 +314,29 @@ function pg_order_refund_plan($order_id, array $ask)
 }
 
 /**
- * What the payment service can still give back of an order: not what a return
- * paid, nor what this order's returns paid others with.
+ * What can still be refunded of an order: not what a return paid, nor what
+ * this order's returns paid others with, nor what its ERP card paid back
+ * (pg_order_refund_left(), the measure of a cancel).
+ *
+ * @param array $order orders row
+ * @return array left, paid_back (minor units of the order's currency)
+ */
+function pg_order_refund_open(array $order)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_paid_back.php');
+
+    return pg_order_refund_left($order, pg_order_money_asked($order) - (int) round((float) ($order['refunded_amount'] ?? 0)) - pg_order_exchanged_away($order));
+}
+
+/**
+ * What the payment service can still give back of an order.
  *
  * @param array $order orders row
  * @return int minor units
  */
 function pg_order_refund_remaining(array $order)
 {
-    return pg_order_money_asked($order) - (int) round((float) ($order['refunded_amount'] ?? 0)) - pg_order_exchanged_away($order);
+    return pg_order_refund_open($order)['left'];
 }
 
 /**
@@ -584,7 +607,7 @@ function pg_order_refund_attempt_paid(array $attempt, array $order, array $how)
     $order_id = (int) $order['id'];
     $details = pg_refund_attempt_details($attempt);
     $plan = array('ok' => true, 'code' => '', 'field' => '', 'error' => '', 'unclear' => false, 'order' => $order, 'cents' => (int) $attempt['amount'],
-        'remaining' => pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order), 'driver' => (string) $attempt['payment_service'],
+        'remaining' => pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order), 'paid_back' => pg_order_refund_open($order)['paid_back'], 'driver' => (string) $attempt['payment_service'],
         'elsewhere' => pg_refund_elsewhere($order_id, (int) $attempt['amount']), 'by_lines' => null, 'source' => null, 'cards' => array(),
         'units' => $details['units'], 'put_stock_back' => $details['put_stock_back'], 'attempt' => $attempt, 'reference' => '', 'refunded_total' => 0, 'stock_put_back' => 0);
 

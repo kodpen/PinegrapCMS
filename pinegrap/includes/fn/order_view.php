@@ -2160,6 +2160,8 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *                  refund dialog can give it as store credit; '' otherwise
  *   'labels'       bought labels whose parcel has not left, each text (the
  *                  number) and href (its address's labels on the screen)
+ *   'pickup'       what is said of a parcel closed for pickup
+ *                  (pg_order_cancel_pickup_line()), null when none is
  *   'mails'        the customer is e-mailed (the setting, the order's kind,
  *                  an address and the site's sender)
  *   'gift_cards'   gift cards the order issued that are still usable
@@ -2235,6 +2237,10 @@ function pg_order_cancel_effects(array $facts)
             ? 'A shipping label was bought for this order. Cancel it with the carrier.'
             : 'Shipping labels were bought for this order. Cancel them with the carrier.'));
         $effects[count($effects) - 1]['links'] = $labels;
+    }
+
+    if (isset($facts['pickup'])) {
+        $add('pickup', 'warning', 'bi-box-seam', $facts['pickup']);
     }
 
     $add('mail', 'secondary', 'bi-envelope', array('string' => !empty($facts['mails']) ? 'The customer gets an e-mail.' : 'No e-mail is sent.'));

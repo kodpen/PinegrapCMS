@@ -390,9 +390,11 @@ function pg_panel_erp_refund_preview($request, $action)
     // As the refund plans them: never more than the payment has left.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
     $order = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $request['order_id'] . "'");
+    $open = pg_order_refund_open($order);
     $plan = array(
         'order' => $order,
-        'cents' => min((int) $refund['amount'], pg_order_refund_remaining($order)),
+        'cents' => min((int) $refund['amount'], $open['left']),
+        'paid_back' => $open['paid_back'],
         'units' => pg_credit_points_erp_quantities((int) $request['order_id'], $source, (array) $refund['quantities']),
         'by_lines' => $refund,
     );

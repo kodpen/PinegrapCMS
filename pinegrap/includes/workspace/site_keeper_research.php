@@ -81,6 +81,12 @@ function ws_keeper_research_ways($job)
         },
         'web'    => ws_assist_outside_request(WS_ASSIST_OUTSIDE_READ_MAX, WS_ASSIST_OUTSIDE_TIMEOUT),
         'read'   => ws_keeper_source_chat($job),
+        'room'   => function () use ($job) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
+            ws_ai_database_back();
+
+            return ws_keeper_run_left($job, time()) >= WS_KEEPER_RESEARCH_CHECK_COST + WS_KEEPER_DUTY_TOKENS;
+        },
         'stop'   => function () use ($job) {
             // Read anew: a turn or a page before may have taken minutes, longer
             // than the database keeps an idle connection.
@@ -181,7 +187,7 @@ function ws_keeper_research_turn($messages, $tools, $choice, $most = 2000)
  */
 function ws_keeper_research_begun($duty, $written, $today)
 {
-    return array('messages' => ws_keeper_research_start($duty, $written, $today), 'turn' => 0, 'calls' => array(), 'sheet' => array(),
+    return array('messages' => ws_keeper_research_start($duty, $written, $today), 'turn' => 0, 'calls' => array(), 'sheet' => array(), 'shown' => array(),
         'searches' => array(), 'unanswered' => array(), 'pages' => array(), 'web' => array(), 'days' => array(), 'home' => array(), 'mute' => null);
 }
 
@@ -200,7 +206,7 @@ function ws_keeper_research_begun($duty, $written, $today)
  * @param array $state by reference: ws_keeper_research_begun()
  * @param array $ways  today (Y-m-d), own (ws_keeper_research_hosts()), turn (ws_keeper_research_turn()), search (the gateway's body, answers as
  *                     ws_ai_http()), web (an address, answers as api_http_request()), read (messages, answers
- *                     as pg_ai_chat()), stop (why the job stops now, '' while it goes on)
+ *                     as pg_ai_chat()), room (is there room to ask the check once more, and for the writer after it?), stop (why the job stops now, '' while it goes on)
  * @return array|null null while it goes on; ended, why
  */
 function ws_keeper_research_go(&$state, $ways)
@@ -454,7 +460,8 @@ function ws_keeper_research_read(&$state, $args, $ways)
 
     $day = (string) ($state['days'][$read['url']] ?? '');
     $day = ($day !== '') ? $day : ws_keeper_research_page_day($body, $ways['today']);
-    $facts = ($day === null) ? null : ws_keeper_research_facts($read, $day, $ways);
+    $shown = null;
+    $facts = ($day === null) ? null : ws_keeper_research_facts($read, $day, $ways, $shown);
     $page = array_merge($page, array('address' => $read['url'], 'state' => ($facts === null) ? 'unread' : 'read', 'cut' => (bool) $read['cut']));
 
     if (!$facts) {
@@ -476,6 +483,8 @@ function ws_keeper_research_read(&$state, $args, $ways)
     $state['sheet'] = array_merge($state['sheet'], $facts);
     // Compared with the article's title alone (site_keeper_own_words.php).
     $state['titles'][$read['url']] = $read['titles'];
+    // The check is asked about all its reader was shown, and comes after the last page.
+    $state['shown'] = ($facts ? array($read['url'] => $shown) : array()) + ($state['shown'] ?? array());
     $lines = array_map(function ($fact) {
         return '- ' . $fact['fact'] . ' | Quote: "' . str_replace('"', "'", $fact['quote']) . '"';
     }, $facts);
@@ -491,13 +500,16 @@ function ws_keeper_research_read(&$state, $args, $ways)
  * @param array  $read ws_assist_outside_fetch(), read well
  * @param string $day  the page's, '' for none
  * @param array  $ways ws_keeper_research_go()
+ * @param array  $shown by reference: ws_keeper_check_shown() of it
  * @return array[]|null null for a page that was not read to its end
  */
-function ws_keeper_research_facts($read, $day, $ways)
+function ws_keeper_research_facts($read, $day, $ways, &$shown = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_check_parts.php');
     $source = ws_keeper_source_parts($read['text'], $read['url'], array(), !empty($read['cut']));
+    $shown = ws_keeper_check_shown(array_column($source['parts'], 'text'));
 
-    if (!$source['parts'] || !ws_keeper_source_whole($source)) {
+    if (!$source['parts'] || ($shown === null) || !ws_keeper_source_whole($source)) {
         return null;
     }
 

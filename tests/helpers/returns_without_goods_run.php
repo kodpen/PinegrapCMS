@@ -55,6 +55,7 @@ class db
 	public static $refund_locks = false;
 	public static $worth = null;
 	public static $paid_back = 0;
+	public static $follows = false;
 }
 
 // Of an order cancelled meanwhile: tests/helpers/order_refund_attempts_run.php.
@@ -186,6 +187,7 @@ function pg_event_tickets_return_refunded($order_id, $lines, $return) { db::$fol
 function pg_review_refresh_products($ids) {}
 function pg_return_order_fully_refunded($order_id) { return false; }
 function pg_review_order_refunded($order_id) {}
+function pg_order_auto_receipt_follows($order) { return db::$follows; }
 function pg_order_auto_receipt_back($order_id) { db::$followed['receipt'] = $order_id; }
 function pg_order_cancel_commissions($order_id, $user_id) { db::$followed['commissions'] = (int) $order_id; return array('voided' => 1, 'stopped' => 0); }
 function pg_booking_deposit_order_refunded($order_id) { return false; }
@@ -436,6 +438,10 @@ $out['rest']['third'] = told(pg_return_refund(1, array('amount' => 1, 'method' =
 $first(2000);
 db::$paid_back = 1500;
 $out['rest']['by_hand'] = told(pg_return_refund(1, array('amount' => 100, 'method' => 'manual'), 3)) + array('row' => $row(), 'text' => pg_return_not_refundable_text(pg_return_load(1)));
+// Where the order's refunds leave the till by themselves it stays open.
+db::$follows = true;
+$out['rest']['beside_by_hand'] = array(pg_return_can_refund(pg_return_load(1)), pg_return_rest_by_hand_text(pg_return_load(1)));
+db::$follows = false;
 db::$paid_back = 0;
 $out['rest']['by_hand_cancelled'] = pg_return_can_refund(pg_return_load(1));
 // Staff asked for less themselves; refunded by an amount on the order's screen.
