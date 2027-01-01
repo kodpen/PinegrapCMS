@@ -153,7 +153,7 @@ if ($show === 'before') {
 } elseif ($show === 'outside') {
     $group_line = lang('Marked by hand: their invoices were written outside Pinegrap. Take the mark back to have an order wait for its invoice again.');
 } elseif ($books_start === '') {
-    $group_line = lang('If you started accounting here after you had been selling for a while, set the day the books start in Site Settings › Accounting › Web orders: older orders then leave this list.');
+    $group_line = pg_erp_order_invoice_list_no_start_line($user);
 }
 
 // The read-only accountant sees the list without the mark's buttons.
