@@ -5,7 +5,7 @@ module: maintenance_cron_list
 ---
 
 ## How is the Scheduled jobs row drawn open?
-- Card `pgset-cron`: the group General job with its command on one read-only line (`<code>` + Copy, `pg_copy_button()`), "Every minute", the OS family; the switch "Run the jobs with the general job" (`job_dispatch_enabled`); the group Jobs with one row a job.
+- Card `pgset-cron`: the group General job with its command on one read-only line (`<code>` + Copy, `pg_copy_button()`), "Recommended: every minute", how often it really runs (`platform/general-job-interval.md`), the OS family; the switch "Run the jobs with the general job" (`job_dispatch_enabled`); the group Jobs with one row a job.
 - The master and each job's switch are `pg-switch` (the master through `pg_maintenance_settings_switch()`), no `div.switch` since #12454.
 - The name is a `<label>` without `for`: the switch takes it through `aria-labelledby`, as a `for=` label toggled the hidden switch while the master was off (#14105).
 - A row: name (a `<label>`, so the settings search finds the card by a job's name: #12036; a job its own switch turned off has a note beside it in `pg-text-meta`, on the same line), one line of what it does, "Recommended: once a day" (an inline job: "With every run of the general job"), the ghost button "How to schedule it" and the job's switch `job_dispatch_job[<name>]`, hidden with `d-none` while the master is off, never disabled, so the selection stays posted.
