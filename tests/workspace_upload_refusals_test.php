@@ -232,7 +232,7 @@ function test_ws_note_file_says_what_a_heic_photo_is()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes.php');
 	$start = strpos($source, 'function ws_note_file_store_bytes(');
-	$store = substr($source, $start, strpos($source, 'INSERT INTO files', $start) - $start);
+	$store = substr($source, $start, strpos($source, 'pg_file_record_new(', $start) - $start);
 
 	pg_assert_contains('ws_upload_picture_refusal($original_name, $binary)', $store);
 }

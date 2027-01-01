@@ -83,6 +83,7 @@ function photo_location_new_files_load()
 		function mysqli_insert_id($con) { return 7; }
 		function mysqli_error($con) { return ""; }
 		function get_unique_name($options) { return $options["name"]; }
+		function pg_file_name_free($name) { return $name; }
 		function pg_audit_record() {}
 		function pg_announce() {}
 		function log_activity() {}

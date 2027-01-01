@@ -760,13 +760,12 @@ function api_files_create($params) {
 	// already taken by a file or a page.
 	$file_name = function_exists('prepare_file_name') ? prepare_file_name($name) : $name;
 
-	$file_name = function_exists('get_unique_name')
-		? get_unique_name(array('name' => $file_name, 'type' => 'file'))
-		: $file_name;
+	// A file on the disk with no record holds its name too.
+	$file_name = function_exists('pg_file_name_free') ? pg_file_name_free($file_name) : $file_name;
 
 	$destination = FILE_DIRECTORY_PATH . '/' . $file_name;
 
-	if (!pg_photo_copy_new($temporary, $destination)) {
+	if (($file_name === '') || !pg_photo_copy_new($temporary, $destination)) {
 
 		@unlink($temporary);
 

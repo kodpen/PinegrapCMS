@@ -377,9 +377,9 @@ function pg_pfu_place($upload, $folder_id, $user_id = 0)
         return false;
     }
 
-    $name = get_unique_name(array('name' => prepare_file_name($sent), 'type' => 'file'));
+    $name = pg_file_name_free(prepare_file_name($sent));
 
-    if (!pg_cf_place_upload($upload, FILE_DIRECTORY_PATH . '/' . $name)) {
+    if (($name === '') || !pg_cf_place_upload($upload, FILE_DIRECTORY_PATH . '/' . $name)) {
         return false;
     }
 

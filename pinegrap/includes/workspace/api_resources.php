@@ -2498,9 +2498,26 @@ function ws_api_files_create($params)
         api_fail_validation($refused, 'parent_id');
     }
 
+    // group: the file joins the group of a message the same writer posted
+    // just before, when it may (ws_file_group_head()); else it is posted
+    // alone and heads a group of its own. Without parent_id it answers what
+    // the head answers; a file answering another message than the head is
+    // posted alone.
+    $sender = ws_file_group_sender_for($channel, $viewer, $app_id);
+    $asked_group = (int) ($params['group'] ?? 0);
+
+    if (($asked_group > 0) && ($parent_id <= 0)) {
+        $of_head = ws_file_group_parent(ws_message($asked_group), $sender);
+        $parent_id = (ws_message_parent_check($channel, $of_head) === '') ? $of_head : 0;
+    }
+
+    $sender['parent_id'] = $parent_id;
+    $group_head = ($asked_group > 0) ? ws_file_group_head($sender, $asked_group, $checked['name']) : 0;
+
     api_dry_run_stop('created', 'workspace_message', array(
         'channel_id' => (int) $channel['id'],
         'parent_id'  => ($parent_id > 0) ? $parent_id : null,
+        'file_group' => ($group_head > 0) ? $group_head : null,
         'file'       => array('name' => mb_substr($checked['name'], 0, 200), 'kind' => ws_file_kind($checked['name']), 'size' => strlen((string) $bytes)),
     ));
 
@@ -2514,19 +2531,12 @@ function ws_api_files_create($params)
         api_fail_validation($stored['error'], $upload['field']);
     }
 
-    // group: the file joins the group of a message the same writer posted
-    // just before, when it may (ws_file_group_head()); else it is posted
-    // alone and heads a group of its own. follow: the files of the same send
-    // still to come, which the assistants its words ask wait for.
-    // A file answering another message than the head is posted alone.
-    $sender = ws_file_group_sender_for($channel, $viewer, $app_id);
-    $sender['parent_id'] = $parent_id;
-    $asked_group = (int) ($params['group'] ?? 0);
-    $group_head = ($asked_group > 0) ? ws_file_group_head($sender, $asked_group, $stored['name']) : 0;
+    // follow: the files of the same send still to come, which the assistants
+    // its words ask wait for.
     $follow = ws_file_group_follow_count($params['follow'] ?? 0);
     ws_file_group_sending($follow > 0);
 
-    $result = ws_message_send($viewer, $channel, (string) ($params['text'] ?? ''), array(
+    $result = ws_message_send_kept($viewer, $channel, (string) ($params['text'] ?? ''), array(
         'app_id'    => $app_id,
         'via_client_id' => $writer['via_client_id'],
         'file_id'   => $stored['file_id'],

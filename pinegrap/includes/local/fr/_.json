@@ -2112,6 +2112,7 @@
     "{var:1} is not switched on on this site.": "{var:1} n’est pas activé sur ce site.",
     "{var:1} is not the key of a purchase order line.": "{var:1} n’est pas la clé d’une ligne de bon de commande.",
     "{var:1} is not the sender of the record any more, but still sees it: it manages the form or is the record's form editor.": "{var:1} n’est plus l’expéditeur de l’enregistrement, mais le voit toujours : ce compte gère le formulaire ou est l’éditeur de formulaire de l’enregistrement.",
+    "{var:1} is not valid UTF-8 text. A Windows shell sends typed letters in its own code page: send the text from a file saved as UTF-8, or in a JSON body.": "{var:1} n’est pas du texte UTF-8 valide. Un shell Windows envoie les lettres saisies dans sa propre page de codes : envoyez le texte depuis un fichier enregistré en UTF-8 ou dans un corps JSON.",
     "{var:1} is not valid base64.": "{var:1} n’est pas du base64 valide.",
     "{var:1} is not writeable so a short link cannot be added.": "{var:1} n’est pas accessible en écriture : aucun lien court ne peut donc être ajouté.",
     "{var:1} is not writeable so your request could not be completed.": "{var:1} n’est pas accessible en écriture : votre demande n’a donc pas pu aboutir.",

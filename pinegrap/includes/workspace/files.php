@@ -958,8 +958,8 @@ function ws_store_file_in($folder_id, $channel_id, $original_name, $extension, $
     if ($folder_id > 0) {
         $stored_name = function_exists('prepare_file_name') ? prepare_file_name($original_name) : preg_replace('/[^A-Za-z0-9._-]/', '_', $original_name);
 
-        if (function_exists('get_unique_name')) {
-            $stored_name = get_unique_name(array('name' => $stored_name, 'type' => 'file'));
+        if (function_exists('pg_file_name_free')) {
+            $stored_name = pg_file_name_free($stored_name);
         }
     } else {
         $stored_name = 'ws-' . (int) $channel_id . '-' . time() . '-' . bin2hex(random_bytes(6)) . '.' . $extension;
@@ -967,19 +967,20 @@ function ws_store_file_in($folder_id, $channel_id, $original_name, $extension, $
 
     $stored_path = FILE_DIRECTORY_PATH . '/' . $stored_name;
 
-    if (file_exists($stored_path) || !pg_photo_write_new($stored_path, $binary)) {
+    if (($stored_name === '') || file_exists($stored_path) || !pg_photo_write_new($stored_path, $binary)) {
         return array('ok' => false, 'error' => lang('The file could not be saved.'));
     }
 
-    db("INSERT INTO files (name, folder, type, size, user, design, optimized, timestamp)
-        VALUES ('" . e($stored_name) . "', '" . (int) $folder_id . "', '" . e($extension) . "', '" . (int) filesize($stored_path) . "',
-            '" . (int) $user_id . "', '0', '0', UNIX_TIMESTAMP())");
-
-    $file_id = (int) mysqli_insert_id(db::$con);
+    // Takes the file back when its record cannot be written.
+    $file_id = pg_file_record_new($stored_path, $stored_name, $extension, array(
+        'folder'    => (int) $folder_id,
+        'size'      => (int) filesize($stored_path),
+        'user'      => (int) $user_id,
+        'design'    => '0',
+        'optimized' => '0',
+    ));
 
     if ($file_id <= 0) {
-        @unlink($stored_path);
-
         return array('ok' => false, 'error' => lang('The file could not be saved.'));
     }
 
@@ -1002,6 +1003,32 @@ function ws_upload_discard($file_id)
 
     @unlink(FILE_DIRECTORY_PATH . '/' . basename($stored));
     db("DELETE FROM files WHERE id = '" . (int) $file_id . "'");
+}
+
+/**
+ * ws_message_send() for a message whose file was just kept: when the write
+ * breaks off (a query that fails ends the call by throwing), the file goes
+ * with it unless the message was written and carries it.
+ *
+ * @param array  $viewer
+ * @param array  $channel
+ * @param string $body
+ * @param array  $options ws_message_send()'s, file_id among them
+ * @return array ws_message_send()'s answer
+ */
+function ws_message_send_kept($viewer, $channel, $body, $options)
+{
+    try {
+        return ws_message_send($viewer, $channel, $body, $options);
+    } catch (Throwable $thrown) {
+        $carried = db_q("SELECT id FROM ws_messages WHERE file_id = ? LIMIT 1", array((int) $options['file_id']));
+
+        if ($carried && (mysqli_num_rows($carried) === 0)) {
+            ws_upload_discard($options['file_id']);
+        }
+
+        throw $thrown;
+    }
 }
 
 /**
@@ -1074,7 +1101,7 @@ function ws_message_send_file_bytes($viewer, $channel, $body, $original_name, $b
     ), (int) $options['file_group'], $stored['name']) : 0;
 
     // Written into its group, so it announces nothing of its own.
-    $result = ws_message_send($viewer, $channel, $body, array_merge($options, array(
+    $result = ws_message_send_kept($viewer, $channel, $body, array_merge($options, array(
         'file_id'    => $stored['file_id'],
         'file_name'  => $stored['name'],
         'file_group' => $group_head,

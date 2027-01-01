@@ -150,6 +150,30 @@ function ws_file_group_head($sender, $head_id, $name)
 }
 
 /**
+ * The message a file sent into a group answers when its call names none: the
+ * one the group's head answers, so that it stands where the head stands, in
+ * the group or beside it when the group takes no more files. 0 when the head
+ * answers none or is not this sender's in this channel. Pure.
+ *
+ * @param array|null $head   ws_messages row: channel_id, sender_kind,
+ *                           sender_id, file_id, deleted_at, parent_id
+ * @param array      $sender channel_id, sender_kind (user | app), sender_id
+ * @return int
+ */
+function ws_file_group_parent($head, $sender)
+{
+    $same = is_array($head)
+        && ((int) ($head['channel_id'] ?? 0) === (int) ($sender['channel_id'] ?? 0))
+        && ((string) ($head['sender_kind'] ?? '') === (string) ($sender['sender_kind'] ?? ''))
+        && ((int) ($head['sender_id'] ?? 0) > 0)
+        && ((int) $head['sender_id'] === (int) ($sender['sender_id'] ?? 0))
+        && ((int) ($head['file_id'] ?? 0) > 0)
+        && ((int) ($head['deleted_at'] ?? 0) === 0);
+
+    return $same ? max(0, (int) ($head['parent_id'] ?? 0)) : 0;
+}
+
+/**
  * Writes a posted file into its head's group and marks the head with its
  * own id, which a head already marked keeps.
  *
