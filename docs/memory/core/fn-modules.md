@@ -1027,7 +1027,7 @@ description: Generated from the module field of the memory files: each includes/
 - `privacy_vat_ids`: [[erasure-order-texts]], [[invoice-several-orders-outside]]
 - `privacy_waiting`: [[waiting-copies-follow-their-record]]
 - `privacy_waiting_imports`: [[erasure-waiting-imports]]
-- `privacy_webhook_queue`: [[privacy-waiting-events]], [[waiting-copies-follow-their-record]]
+- `privacy_webhook_queue`: [[events-what-is-left-out]], [[privacy-waiting-events]], [[waiting-copies-follow-their-record]]
 - `privacy_workspace_names`: [[erasure-workspace-names]], [[professional-chamber-hunt]]
 - `privacy_ws_records`: [[erasure-workspace-copies]], [[erasure-workspace-stays]], [[privacy-request-walk-hunt]]
 - `problem_report`: [[problem-report-host-names]], [[problem-report-js-errors]], [[problem-report-summary]], [[problem-report-summary-hunt]]
