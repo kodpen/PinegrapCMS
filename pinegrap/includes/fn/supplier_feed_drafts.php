@@ -21,9 +21,9 @@
  * makes nothing twice, and a draft a person deleted marks its item dismissed
  * (supplier_feed_sync.php): no draft is made from it again.
  *
- * Pictures are fetched through pg_import_media_get() with the address check (no
- * address inside the network, the address pinned), the cap of one upload,
- * and stored by pg_file_store_upload().
+ * Pictures are fetched and stored by pg_import_media_store(), as a content
+ * import's: the address check (no address inside the network, the address
+ * pinned) and the largest size of a fetched file, not PHP's upload limit.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -257,7 +257,8 @@ function pg_supplier_feed_draft_found($group, $found, $ambiguous)
 }
 
 /**
- * A spool file of a feed's running pull.
+ * A spool file of a feed's running pull. The one past the last bucket keeps
+ * the pictures fetched for a group the deadline cut.
  *
  * @param int $feed_id
  * @param int $bucket
@@ -297,7 +298,7 @@ function pg_supplier_feed_spool_add($feed_id, $rows)
  */
 function pg_supplier_feed_spool_clear($feed_id)
 {
-    for ($bucket = 0; $bucket < PG_SUPPLIER_FEED_SPOOL_BUCKETS; $bucket++) {
+    for ($bucket = 0; $bucket <= PG_SUPPLIER_FEED_SPOOL_BUCKETS; $bucket++) {
         $file = pg_supplier_feed_spool_file($feed_id, $bucket);
 
         if (is_file($file)) {
@@ -377,7 +378,13 @@ function pg_supplier_feed_drafts_chunk($feed, &$state, $context, $mapping, $dead
             return true;
         }
 
-        if (!pg_supplier_feed_draft_make($feed, $state, $context, $mapping, $group, $lines)) {
+        $made = pg_supplier_feed_draft_make($feed, $state, $context, $mapping, $group, $deadline, $lines);
+
+        if ($made === null) {
+            return true;
+        }
+
+        if (!$made) {
             $state['left'] = (isset($state['left']) ? (int) $state['left'] : 0) + 1;
         }
     }
@@ -441,10 +448,12 @@ function pg_supplier_feed_draft_writers()
  * @param array $context
  * @param array $mapping
  * @param array $group   pg_supplier_feed_draft_groups()
+ * @param float $deadline microtime
  * @param array $lines
- * @return bool whether every record of the group has its product now
+ * @return bool|null whether every record of the group has its product now;
+ *                   null while its pictures are still fetched, nothing made yet
  */
-function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group, &$lines)
+function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group, $deadline, &$lines)
 {
     $user_id = (int) $feed['created_by'];
     $set_id = 0;
@@ -488,7 +497,17 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
     }
 
     $drafts = array();
-    $fetched = array();
+
+    // What was fetched before a cut. Where it cannot be kept the pictures are
+    // all fetched now: asked again in every step they would be stored again.
+    $kept = pg_supplier_feed_spool_file($feed['id'], PG_SUPPLIER_FEED_SPOOL_BUCKETS);
+    $fetched = is_file($kept) ? (array) json_decode((string) @file_get_contents($kept), true) : array();
+
+    if (!pg_supplier_feed_draft_fetch($feed, $group['new'], $fetched, $deadline) && ((int) @file_put_contents($kept, (string) json_encode($fetched)) > 0)) {
+        return null;
+    }
+
+    @unlink($kept);
 
     foreach ($group['new'] as $value) {
         $notes = array();
@@ -758,6 +777,38 @@ function pg_supplier_feed_draft_html($html)
 }
 
 /**
+ * Fetches the pictures of a group's records until $deadline, one at least,
+ * so a group with many goes on in the next step and comes to an end.
+ *
+ * @param array $feed
+ * @param array $values   the records
+ * @param array $fetched  address => pg_supplier_feed_picture_fetch(), added to
+ * @param float $deadline microtime
+ * @return bool whether every address was asked
+ */
+function pg_supplier_feed_draft_fetch($feed, $values, &$fetched, $deadline)
+{
+    $asked = 0;
+
+    foreach ($values as $value) {
+        foreach ((array) $value['images'] as $url) {
+            if (isset($fetched[$url])) {
+                continue;
+            }
+
+            if (($asked > 0) && (microtime(true) >= $deadline)) {
+                return false;
+            }
+
+            $fetched[$url] = pg_supplier_feed_picture_fetch($feed, $url);
+            $asked++;
+        }
+    }
+
+    return true;
+}
+
+/**
  * The stored names of a record's pictures, in order; one that cannot be
  * fetched is a note. An address the model's records share is fetched once.
  *
@@ -789,9 +840,8 @@ function pg_supplier_feed_draft_pictures($feed, $urls, &$notes, &$fetched)
 }
 
 /**
- * One picture into the file library, through the address check: no address
- * inside the network, the address pinned, the cap of one upload, only a
- * picture by its bytes.
+ * One picture into the file library (pg_import_media_store()), only a kind
+ * every browser shows.
  *
  * @param array  $feed
  * @param string $url
@@ -806,48 +856,16 @@ function pg_supplier_feed_picture_fetch($feed, $url)
         return array('ok' => false, 'name' => '', 'reason' => lang('The address is not a web address.'));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
-
-    $limits = pg_upload_limits();
-    $max = ((int) $limits['file_max'] > 0) ? (int) $limits['file_max'] : PG_IMPORT_MEDIA_MAX;
-    $temp = PG_FUNCTIONS_DIR . '/data/temp/supplier_feed_' . (int) $feed['id'] . '_picture.tmp';
-    $answer = pg_import_media_get($url, $temp, $max);
-
-    if ($answer === null) {
-        return array('ok' => false, 'name' => '', 'reason' => lang('The server could not write a temporary file.'));
-    }
-
-    $refusal = pg_import_media_refusal($answer, $max, false);
-    $name = pg_import_media_name($url, (string) $answer['content_type']);
-
-    if ($refusal === '') {
-        list($name, $refusal) = pg_import_media_picture($temp, $name, pg_product_picture_kinds());
-    }
-
-    if ($refusal !== '') {
-        @unlink($temp);
-
-        return array('ok' => false, 'name' => '', 'reason' => $refusal);
-    }
-
     $was = pg_audit_as_brought(true);
-    $stored = pg_file_store_upload($temp, $name, (int) $answer['received'], array(
-        'folder'         => (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1"),
-        'description'    => '',
-        'image_settings' => function_exists('pg_image_settings') ? pg_image_settings() : array(),
-        'file_max'       => $max,
-    ));
+    $stored = pg_import_media_store(
+        $url,
+        'supplier_feed_' . (int) $feed['id'] . '_picture.tmp',
+        (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1"),
+        (int) $feed['created_by'],
+        array('images_only' => true, 'kinds' => pg_product_picture_kinds()));
     pg_audit_as_brought($was);
 
-    @unlink($temp);
-
-    if (empty($stored['ok'])) {
-        return array('ok' => false, 'name' => '', 'reason' => (string) ($stored['message'] ?? lang('The file could not be stored.')));
-    }
-
-    db("UPDATE files SET user = '" . (int) $feed['created_by'] . "' WHERE id = '" . (int) $stored['file']['id'] . "'");
-
-    return array('ok' => true, 'name' => (string) $stored['file']['name'], 'reason' => '');
+    return array('ok' => $stored['ok'], 'name' => $stored['name'], 'reason' => $stored['reason']);
 }
 
 /**

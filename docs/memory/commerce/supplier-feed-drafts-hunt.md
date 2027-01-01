@@ -15,7 +15,7 @@ description: The bug hunt in supplier feed drafts (2026-12-06, #13875): match ag
 ## What was read and found clean?
 - Spool: one model's records in one file whatever the case; a line not UTF-8 safe loses the value, not the line; a record read twice counts once; a dismissed record or a record already drafted makes none.
 - Draft price: the rule of the record's category or brand, net of the record's VAT when prices include it, 0 without a rule, rate or buy price; first price history row `supplier`. The item gets product, active 1, stock and buy price.
-- Pictures: `check_address`, the upload cap, picture answers only, one address fetched once per model, the file owned by the feed's maker; the temp file is per feed, under the feed's lock.
+- Pictures: `check_address`, the size cap (`supplier-feed-draft-pictures.md`), picture answers only, one address fetched once per model, the file owned by the feed's maker; the temp file is per feed, under the feed's lock.
 - Set name: the shared leading words, case-blind, trailing separator cut; group: browse groups only, binned ones skipped.
 
 ## What is left?

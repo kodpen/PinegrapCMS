@@ -146,7 +146,7 @@ function test_import_media_picture_by_its_bytes()
 	unlink($temp);
 
 	$feed = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_drafts.php');
-	pg_assert_true(strpos($feed, 'pg_import_media_picture($temp') !== false, 'the feed asks it');
+	pg_assert_true(strpos($feed, 'pg_import_media_store(') !== false, 'the feed fetches by the function that asks it');
 	pg_assert_true(strpos($feed, 'pg_curl_run(') === false, 'and has no request of its own');
 }
 
