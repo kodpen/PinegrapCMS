@@ -99,5 +99,5 @@ function test_preorder_address_left_refund_frees_the_place()
 		'a set of two, refunded' => 0,
 	), preorder_address_left_test_run()['sold']);
 
-	pg_assert_contains("'refunds' => pg_schema_has('order_refunds', 'notes')", pg_test_function_source('pg_preorder_sold'));
+	pg_assert_contains("'refunds' => pg_schema_has('order_refunds', 'notes')", pg_test_function_source('pg_preorder_sold_counts'));
 }

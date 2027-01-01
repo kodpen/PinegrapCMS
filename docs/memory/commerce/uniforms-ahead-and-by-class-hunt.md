@@ -11,6 +11,7 @@ module: preorder, units_left, pack_parcels
 - A parent cancelled on My Account while staff marked the order shipped: both went through, goods given and money owed back: [[order-save-ship-lock]].
 - A set packed in two boxes for a pickup was never offered "Mark as shipped": [[pick-pack-parcels]].
 - The day of a set's last part moved earlier: the product said the new day, the order the old one: [[preorder-ship-dates]].
+- Goods that came in early for sets gave places of the limit back (#24160): [[preorder-limit-count]].
 
 ## What read clean when tried?
 - A set with parts of two days names the later one; put off, the order and My Account follow. Goods that come in are given to the oldest orders at their own place, and an order is offered to pick once its last part is there.
@@ -20,7 +21,6 @@ module: preorder, units_left, pack_parcels
 - A size on pre-order that is full is refused in an exchange (read in code).
 
 ## What was left?
-- #24160: goods that come in early for sets give back places of the limit; needs a decision.
 - #24161: parts of a set fetched at a pickup place cannot be recorded, and the buyer may still cancel the whole order; needs a decision.
 - A set is sold out while one of its parts has stock but takes no back orders ([[product-bundles-backorder]]): the maker ticks Backorder on that part too.
 - `GET /orders/{id}` names no pre-order day of a line, so an assistant that reads an order cannot say when it ships.
