@@ -51512,6 +51512,14 @@ const StyleDesigner = (function () {
                         '<input type="text" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="not_logged_in_message" value="' + esc(_cfg.not_logged_in_message || '') + '" maxlength="255">' +
                         _acHint(esc(_sdT('When nobody is signed in, elements bound to "{var}" show this message.', _swBindLabel(_regionType, '__not_logged_in')))));
                 }
+                if (_regionType === 'account_profile') {
+                    _acRows += row(_sdT('Sign-in and devices'),
+                        '<label class="sd-prop-switch">' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="security_section" data-sw-cfg-kind="bool"' + (_cfg.security_section ? ' checked' : '') + '>' +
+                            '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                        '</label>' +
+                        _acHint(esc(_sdT('While on, the classic page\'s part with the signed-in devices, two-step verification and passkeys follows the form. An Account Security widget does the same work in elements you can design.'))));
+                }
                 if (_regionType === 'address_book') {
                     _acRows += row(_sdT('Address type'),
                         '<label class="sd-prop-switch">' +
@@ -61732,6 +61740,7 @@ const StyleDesigner = (function () {
             ['has_gift_card_code',          _sdT('Gift cards are accepted')],
             ['can_update_contact',          _sdT('The buyer is signed in')],
             ['has_referral_sources',        _sdT('The site lists referral sources')],
+            ['asks_tax_number',             _sdT('The store asks for the tax number and tax office')],
             ['cart_item_today',                       _sdT('Row: charged today')],
             ['cart_item_recurring',                   _sdT('Row: a recurring product')],
             ['cart_item_recurring_only',              _sdT('Row: a recurring product first charged later')],
@@ -62155,6 +62164,7 @@ const StyleDesigner = (function () {
             ['can_update_contact',   _sdT('A signed-in member may update their contact')],
             ['has_referral_sources', _sdT('The site has referral sources')],
             ['has_tax_exempt',       _sdT('Tax exemption can be asked for')],
+            ['asks_tax_number',      _sdT('The store asks for the tax number and tax office')],
             ['has_custom_fields',    _sdT('Custom field 1 or 2 has a label')]
         ],
         order_form: [
@@ -68694,6 +68704,7 @@ const StyleDesigner = (function () {
         var o = _sdLayoutWidgetOffer(regionNode);
         if (!o) return;
         if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
+        if (_sdClassicRefused(o)) return;
         var cfg = _sdLayoutWidgetCfg(o);
         var start = _sdAnyParent(regionNode);
         var name = _swAutoName(o.kind, null, { target: start ? start.parent : null });
@@ -68823,12 +68834,53 @@ const StyleDesigner = (function () {
         render();
     }
 
+    // A page with a setting whose loss would let more people see or do
+    // something (o.refused, pg_layout_held_refused()) gets no widget: says
+    // which setting and answers true.
+    function _sdClassicRefused(o) {
+        var refused = (o && Array.isArray(o.refused)) ? o.refused : [];
+        if (!refused.length) return false;
+        sdToast(esc(_sdT('This page stays classic: the widget has no setting for {var}, and without it more people could see or do things on the page.', refused.join(', '))), 'warning', 12000);
+        return true;
+    }
+
+    // Whether `root`, or a component it places, shows the page's comments: a
+    // fixed comments block or a Comments widget. Pure: the configs and the
+    // trees come from the caller.
+    function _sdCommentsShownIn(root, cfgOf, treeOf) {
+        var seen = {};
+        var walk = function (n) {
+            if (!n || typeof n !== 'object') return false;
+            if (n.type === 'region') return !!n.props && n.props.regionType === 'comments_block';
+            if (n.type === 'shared_ref') {
+                var sid = parseInt(n.props && n.props.sharedId, 10) || 0;
+                if (!sid || seen[sid]) return false;
+                seen[sid] = true;
+                var c = cfgOf(sid);
+                return (!!c && _swKindOf(c) === 'comments') || walk(treeOf(sid));
+            }
+            return Array.isArray(n.children) && n.children.some(walk);
+        };
+        return walk(root);
+    }
+
+    // The classic region printed the page's comments at its end; the widget
+    // now in its place (`ref`) does not, so the fixed comments block follows
+    // it, in the same undo step. Twin of pg_ltd_type_needs_comments().
+    function _sdClassicKeepComments(ref) {
+        var parent = ref ? findParent(ref, tree) : null;
+        if (!parent || _getCmtVal('pg_comments') !== '1' || _sdCommentsShownIn(tree, _cfCfgOf, _sdCommentsTreeOf)) return;
+        parent.children.splice(parent.children.indexOf(ref) + 1, 0, _sdCommentsBlockNode());
+        render();
+    }
+
     // The page's own system region becomes the widget of its page type, in
     // its place; one undo step, after asking.
     function _sdClassicConvert(regionNode) {
         var o = _sdClassicWidgetOffer(regionNode);
         if (!o) return;
         if (!_collab.mayEdit) { _sdReadOnlyNudge(); return; }
+        if (_sdClassicRefused(o)) return;
         if (o.file) { _sdClassicFileConvert(regionNode, o); return; }
         var label = _swTypeInfo(o.kind).label;
         var ask = _sdT('Put a "{var}" widget in the place of the classic region? The widget draws the page from then on; undo brings the region back.', label);
@@ -68836,6 +68888,7 @@ const StyleDesigner = (function () {
         if (held.length) ask += '\n\n' + _sdT('The widget has no setting for: {var}. The page loses it.', held.join(', '));
         if (!window.confirm(ask)) return;
         _sdRegionToWidget(regionNode, o.kind, _sdLayoutWidgetCfg(o), function () {
+            _sdClassicKeepComments(selectedNode);
             _sdClassicKeepAround(selectedNode);
             sdToast(esc(_sdT('The page is now drawn by a "{var}" widget; save the page to keep it.', label)), 'success', 7000);
         }, _sdClassicTreeSeed(_buildStarterTree(o.kind), o.tree));
@@ -68872,6 +68925,7 @@ const StyleDesigner = (function () {
                 var own = (data.cfg && typeof data.cfg === 'object') ? data.cfg : {};
                 Object.keys(own).forEach(function (k) { cfg[k] = own[k]; });
                 _sdRegionToWidget(regionNode, o.kind, cfg, function () {
+                    _sdClassicKeepComments(selectedNode);
                     _sdClassicKeepAround(selectedNode);
                     sdToast(esc(_sdT('The page is now drawn by a "{var}" widget built from its layout; save the page to keep it.', label)), 'success', 7000);
                     var left = (Array.isArray(data.dropped) ? data.dropped : []).map(function (r) { return r && r.text ? r.text : ''; }).filter(Boolean);
@@ -68883,14 +68937,16 @@ const StyleDesigner = (function () {
 
     // A widget's starter layout with the page type's layout settings put in
     // (o.tree, pg_layout_widget_tree_seed()): the column of its first loop
-    // area spans 12 / columns from the small screen up, and the image bound
-    // to the product picture gets the width and height. Twin of
+    // area spans 12 / columns from the small screen up, the image bound
+    // to the product picture gets the width and height, and the blocks shown
+    // under a flag of `without` go. Twin of
     // pg_layout_widget_tree_apply().
     function _sdClassicTreeSeed(tree, seed) {
         seed = (seed && typeof seed === 'object') ? seed : {};
         var columns = parseInt(seed.columns, 10) || 0;
         var width = parseInt(seed.image_width, 10) || 0;
         var height = parseInt(seed.image_height, 10) || 0;
+        var without = Array.isArray(seed.without) ? seed.without : [];
         var colDone = columns <= 0;
         var imageDone = width <= 0 && height <= 0;
         (function walk(node, inLoop) {
@@ -68910,6 +68966,12 @@ const StyleDesigner = (function () {
                 imageDone = true;
                 if (width > 0) props.width = String(width);
                 if (height > 0) props.height = String(height);
+            }
+            if (without.length && Array.isArray(node.children)) {
+                node.children = node.children.filter(function (c) {
+                    var b = c && c.props && c.props._bindings;
+                    return !(b && without.indexOf(b.eo_visible_if) !== -1);
+                });
             }
             (Array.isArray(node.children) ? node.children : []).forEach(function (c) { walk(c, inLoop || node.type === 'loop_area'); });
         })(tree, false);

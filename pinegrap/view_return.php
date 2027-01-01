@@ -1030,7 +1030,9 @@ if ($refund_plan !== null) {
                     <div class="alert theme-warning mb-5" role="status">' . h(lang(array('string' => 'The order screen already gave back {var:1} for these products, so it is left out of the amount below. Record the refund with 0 when nothing more is owed.', 'vars' => array(pg_return_money_text((int) $refund_plan['went'], $refund_plan['order']))))) . '</div>' : '') . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
                     <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text($refund_plan))
                         . (($receipt_url !== '') ? ' <a href="' . h($receipt_url) . '">' . h(lang('Record a Receipt')) . '</a>' : '') . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
-                    <p class="small fg-secondary">' . h(lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.', 'vars' => array($money($refund_plan['part']['gift_card_left'] ?? $refund_plan['gift_card_owed']))))) . '</p>' : '') . '
+                    <p class="small fg-secondary">' . h(lang(array('string' => (pg_order_gift_card_rest((int) $refund_plan['order']['id']) > 0)
+                        ? 'Gift cards or store credit, and a payment made for what they did not cover, paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.'
+                        : 'Gift cards or store credit paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.', 'vars' => array($money($refund_plan['part']['gift_card_left'] ?? $refund_plan['gift_card_owed']))))) . '</p>' : '') . '
                     <form method="post" action="view_return.php">
                         ' . $form_keys . '
                         <input type="hidden" name="refunded_was" value="' . (int) $refund_plan['refunded'] . '" autocomplete="off">

@@ -411,7 +411,7 @@ if ($gift_card_discount > 0) {
     
     // The customer's store credit and the plain cards, each by its name.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
-    $gift_card_totals_lines = pg_credit_order_totals_lines($id, $gift_card_discount * 100);
+    $gift_card_totals_lines = pg_credit_order_totals_lines_staff($id, $gift_card_discount * 100);
 
     foreach ($gift_card_totals_lines as $totals_line) {
         $output_gift_card_discount_row .=

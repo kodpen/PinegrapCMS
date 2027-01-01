@@ -177,6 +177,27 @@ function pg_credit_order_totals_lines($order_id, $paid)
 }
 
 /**
+ * pg_credit_order_totals_lines() for staff, where a payment made afterwards
+ * for the part the cards left short has a line of its own and the cards' lines
+ * are what they gave.
+ *
+ * @param int       $order_id
+ * @param int|float $paid orders.gift_card_discount, minor units
+ * @return array with a last line of key 'rest'
+ */
+function pg_credit_order_totals_lines_staff($order_id, $paid)
+{
+    $rest = min(max(0, (int) round($paid)), pg_order_gift_card_rest($order_id));
+    $lines = pg_credit_order_totals_lines($order_id, (int) round($paid) - $rest);
+
+    if ($rest > 0) {
+        $lines[] = array('key' => 'rest', 'label' => lang('Paid afterwards (not covered by gift cards)'), 'amount' => $rest);
+    }
+
+    return $lines;
+}
+
+/**
  * What a page's own layout file reads: the two figures, '' for one that is
  * not in the totals, their label and the heading of the list of cards.
  *

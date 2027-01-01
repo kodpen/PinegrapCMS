@@ -649,6 +649,8 @@ function pg_form_payment_stands_sql($table = 'forms')
 {
     $cards = '(SELECT COALESCE(SUM(applied_gift_cards.amount), 0) FROM applied_gift_cards WHERE applied_gift_cards.order_id = orders.id)';
     $returned = "(SELECT COALESCE(SUM(order_refunds.amount_cents), 0) FROM order_refunds WHERE order_refunds.order_id = orders.id AND order_refunds.refund_type = 'return_gift_card')";
+    $rest = "(SELECT COALESCE(SUM(CAST(SUBSTR(order_refunds.notes, 22) AS SIGNED)), 0) FROM order_refunds WHERE order_refunds.order_id = orders.id AND order_refunds.refund_type = 'gift_card_rest_paid' AND order_refunds.notes LIKE 'Gift card rest paid: %')";
+    $cards = '(' . $cards . ' + ' . $rest . ')';
     $refunded = 'COALESCE(orders.refunded_amount, 0)';
 
     return '((' . $table . '.paid_at > 0)'

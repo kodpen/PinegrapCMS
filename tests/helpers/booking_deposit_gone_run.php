@@ -36,7 +36,7 @@ class db
 
 function pg_schema_has($table, $column = '') { return true; }
 function pg_booking_deposit_ready() { return true; }
-function pg_order_gift_card_redeemed_sql() { return '0'; }
+function pg_order_gift_card_came_sql() { return '0'; }
 function pg_order_gift_card_owed_sql($order, $typed) { return '0'; }
 function pg_order_money($order, $amount) { return '$' . number_format($amount / 100, 2); }
 function pg_order_refunded_in_full($order) { return ((int) $order['total'] > 0) && ((int) $order['refunded_amount'] >= (int) $order['total']); }

@@ -34,7 +34,7 @@ function test_audiences_an_order_given_back_whole_is_not_counted()
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	$db->$define('GREATEST', 'max', 2);
 	$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
-	$db->exec('CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT)');
+	$db->exec('CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT, notes TEXT DEFAULT NULL)');
 	$db->exec('CREATE TABLE orders (id INT, total INT, refunded_amount INT, refund_status TEXT)');
 	// 1 kept; 2 card given back; 3 a part given back; 4 paid by gift card and
 	// kept; 5 paid by gift card and given back; 6 both parts given back;
@@ -43,7 +43,7 @@ function test_audiences_an_order_given_back_whole_is_not_counted()
 	$db->exec("INSERT INTO orders VALUES (1, 40000, 0, ''), (2, 40000, 40000, ''), (3, 40000, 10000, ''), (4, 0, 0, ''), (5, 0, 0, ''),
 		(6, 5000, 5000, ''), (7, 5000, 5000, ''), (8, 0, 0, ''), (9, 40000, 0, 'refunded')");
 	$db->exec('INSERT INTO applied_gift_cards VALUES (4, 40000), (5, 40000), (6, 35000), (7, 35000)');
-	$db->exec("INSERT INTO order_refunds VALUES (5, 40000, 'return_gift_card'), (6, 35000, 'return_gift_card'), (6, 5000, 'return_manual'), (7, 5000, 'return_manual')");
+	$db->exec("INSERT INTO order_refunds (order_id, amount_cents, refund_type) VALUES (5, 40000, 'return_gift_card'), (6, 35000, 'return_gift_card'), (6, 5000, 'return_manual'), (7, 5000, 'return_manual')");
 
 	$sql = pg_audience_order_kept_sql(array('refunded_amount' => true, 'refund_status' => true, 'paid_at' => false, 'order_refunds' => true));
 	$kept = $db->query('SELECT orders.id FROM orders WHERE 1 = 1' . $sql . ' ORDER BY orders.id')->fetchAll(PDO::FETCH_COLUMN);

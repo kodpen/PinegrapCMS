@@ -59,18 +59,18 @@ function erp_order_money_rows() {
 }
 foreach (array(
     '/includes/erp/order_flow.php' => 'erp_order_flow_money|erp_order_flow_money_count|erp_order_flow_money_worth|erp_order_flow_guessed_owed',
-    '/includes/fn/ecommerce.php' => 'pg_order_gift_card_redeemed_sql|pg_order_gift_card_owed_sql|pg_order_gift_card_owed_amount|pg_order_gift_card_owed',
+    '/includes/fn/ecommerce.php' => 'pg_order_gift_card_redeemed_sql|pg_order_gift_card_rest_sql|pg_order_gift_card_came_sql|pg_order_gift_card_owed_sql|pg_order_gift_card_owed_amount|pg_order_gift_card_owed',
 ) as $file => $names) {
     preg_match_all('/^function (?:' . $names . ')\(.*?^\}/ms', str_replace("\r", '', file_get_contents($pg_dir . $file)), $found);
     foreach ($found[0] as $body) { eval(preg_replace('/^\s*require_once.*$/m', '', $body)); }
 }
 $pdo->exec("CREATE TABLE applied_gift_cards (order_id INT, amount INT, gift_card_id INT)");
-$pdo->exec("CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT)");
+$pdo->exec("CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT, notes TEXT DEFAULT NULL)");
 $pdo->exec("CREATE TABLE erp_account_transactions (account_id INT, direction TEXT, amount INT, amount_base INT, currency TEXT, kind TEXT)");
 foreach ($cases as $name => $case) {
     $pdo->exec("DELETE FROM applied_gift_cards"); $pdo->exec("DELETE FROM order_refunds");
     $pdo->exec("INSERT INTO applied_gift_cards VALUES (9, " . (int) ($case[6] ?? $case[0]) . ", 1), (10, 7700, 2)");
-    if ($case[3]) { $pdo->exec("INSERT INTO order_refunds VALUES (9, {$case[3]}, 'return_gift_card')"); }
+    if ($case[3]) { $pdo->exec("INSERT INTO order_refunds (order_id, amount_cents, refund_type) VALUES (9, {$case[3]}, 'return_gift_card')"); }
     $out[$name] = erp_order_flow_money(array('id' => 9), array('id' => 5, 'account_id' => 1, 'status' => $case[5] ?? 'paid', 'currency' => 'USD',
         'exchange_rate' => 1, 'grand_total' => 60000, 'grand_total_base' => 60000, 'gift_card_total' => $case[0]))['owed'];
 }

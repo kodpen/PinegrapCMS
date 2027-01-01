@@ -57,8 +57,9 @@ function pg_order_refund_state(array $order): string
 }
 
 /**
- * What gift cards and store credit gave an order, minor units: 0 for a card
- * that failed at checkout, whose row is gone.
+ * What gift cards and store credit gave an order, with what its customer paid
+ * in their place, minor units: 0 for a card that failed at checkout, whose
+ * row is gone.
  *
  * @param array $order row carrying gift_card_redeemed (absent: none)
  * @return int
@@ -93,7 +94,7 @@ function pg_order_refund_state_sql($known = null): string
 {
     $known = is_array($known) ? $known : pg_order_refund_state_known();
     $refunded = !empty($known['refunded_amount']) ? 'COALESCE(orders.refunded_amount, 0)' : '0';
-    $redeemed = pg_order_gift_card_redeemed_sql();
+    $redeemed = pg_order_gift_card_came_sql('orders.id', !empty($known['order_refunds']));
     $owed = pg_order_gift_card_owed_sql('orders.id', !empty($known['order_refunds']));
     $payment_left = $refunded . ' < orders.total';
 
@@ -133,7 +134,7 @@ function pg_order_refund_cards_select_sql($has_order_refunds = null): string
 {
     $has_order_refunds = ($has_order_refunds === null) ? pg_schema_has('order_refunds', 'refund_type') : (bool) $has_order_refunds;
 
-    return pg_order_gift_card_redeemed_sql() . ' AS gift_card_redeemed, '
+    return pg_order_gift_card_came_sql('orders.id', $has_order_refunds) . ' AS gift_card_redeemed, '
         . pg_order_gift_card_owed_sql('orders.id', $has_order_refunds) . ' AS gift_card_owed';
 }
 

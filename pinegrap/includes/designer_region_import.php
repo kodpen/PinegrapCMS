@@ -442,20 +442,72 @@ function pg_designer_region_component($name, $user, &$warnings, $stack = array()
 }
 
 /**
+ * Page or common region content with the region tags written in it made
+ * plain elements, so the page shows what the classic page shows. There the
+ * content is put in after the passes that fill the regions
+ * (get_page_content.php): a tag in it, an example such as
+ * <system>page-name</system>, stays an element the browser does not know and
+ * only its text is seen. In a page tree the same tag would be filled.
+ *   - A tag becomes a <bdi>, inline and without a look of its own as the unknown
+ *     element is (a theme may style every <span>); an empty one goes. <menu> is
+ *     a list to the browser and stays one; with an attribute no pass takes it.
+ *   - In an attribute or a text area it is escaped, in a script its closing
+ *     tag is; a comments block marker is a comment there and goes.
+ * The page region tag is the one the site still fills in a common region.
+ *
+ * Pure: no query.
+ *
+ * @param string $content
+ * @param bool   $page_regions  true for a common region: <pregion></pregion> stays
+ * @return string
+ */
+function pg_di_content_tags_as_text($content, $page_regions = false)
+{
+    $tags = '(?:pregion|system|cregion|dregion|menu_sequence|menu|login|ad|cart|tcloud|mobile_switch|pdf)';
+    $out = preg_replace_callback(
+        '~<\?.*?(?:\?>|\z)|<!--.*?-->|<(script|style|textarea|title)\b[^>]*>.*?</\1\s*>'
+        . '|<(' . $tags . ')\s*></\2\s*>|<(/?)(' . $tags . ')(?=[\s>])([^>]*)>|<[a-z][^\s>]*(?:"[^"]*"|\'[^\']*\'|[^"\'>]++)*+>~is',
+        function ($m) use ($tags, $page_regions) {
+            $all = $m[0];
+            if ($all === '<!--pg-comments-block-->') return '';
+            if (strncmp($all, '<?', 2) === 0) return $all;
+            if (!empty($m[4])) {
+                $tag = strtolower($m[4]);
+                if ($tag === 'menu') return ($m[3] === '' && trim($m[5]) === '') ? '<menu role="list">' : $all;
+                // What a dynamic region carries is no attribute (<dregion "x">).
+                return '<' . $m[3] . 'bdi' . (($m[3] === '' && $tag !== 'dregion') ? rtrim($m[5]) : '') . '>';
+            }
+            if (!empty($m[2])) {
+                if (strtolower($m[2]) === 'menu') return '<menu role="list"></menu>';
+                return ($page_regions && strtolower($m[2]) === 'pregion') ? '<pregion></pregion>' : '';
+            }
+            if (strncmp($all, '<!--', 4) === 0) return preg_replace('~<(?=/?' . $tags . '[\s>])~i', '', $all);
+            $raw = strtolower($m[1] ?? '');
+            if ($raw === 'style') return $all;
+            if ($raw === 'script') return preg_replace('~</(?=' . $tags . '\s*>)~i', '<\/', $all);
+            return preg_replace('~(?<!^)<(?=/?' . $tags . '[\s>])~i', '&lt;', $all);
+        },
+        (string)$content
+    );
+    return is_string($out) ? $out : (string)$content;
+}
+
+/**
  * The tree of a shared component drawing a common region's content: the
  * content converted as a designer region's is, inside one block marked
  * `_editable`, so the managers and the users granted the region keep editing
  * all of it at content level. Code nodes in it stay as written
  * (pg_designer_merge_restricted_tree() never takes them from a content save).
+ * Region tags written in it stay text (pg_di_content_tags_as_text()).
  *
- * @param string   $content  cregion_content
- * @param callable $lookup   as pg_di_designer_region_tree()
- * @param array    $opts     as pg_di_designer_region_tree()
+ * @param string $content  cregion_content
+ * @param array  $opts     as pg_di_designer_region_tree(); 'page_content' => true
+ *                         for a page region's content, which holds no page region
  * @return array  as pg_di_designer_region_tree()
  */
-function pg_di_common_region_tree($content, $lookup, $opts = array())
+function pg_di_common_region_tree($content, $opts = array())
 {
-    $res = pg_di_designer_region_tree($content, $lookup, $opts);
+    $res = pg_di_designer_region_tree(pg_di_content_tags_as_text($content, empty($opts['page_content'])), null, $opts);
     $block = pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => '', '_editable' => 1), $res['tree']['children']);
     $res['tree'] = pg_di_root(array($block));
     return $res;
@@ -467,8 +519,8 @@ function pg_di_common_region_tree($content, $lookup, $opts = array())
  * content editors, with the users granted the region granted the component.
  * From then on the region's <cregion> tag draws the component on every page
  * (get_page_content.php); the row stays, its content no longer read.
- * Placeholders inside stay region nodes: a classic common region expands
- * none of them, and a component made here holds no other component.
+ * Region tags inside stay text, as the classic page shows them; the page
+ * region tag alone stays a region.
  *
  * Needs the content-editing schema (pg_shared_component_content_ready()):
  * without it the people who edit the region would lose it.
@@ -491,12 +543,7 @@ function pg_common_region_component($cregion_id, $user, &$warnings)
                      ORDER BY id ASC LIMIT 1");
     if (is_array($have)) return array('id' => (int)$have['id'], 'name' => (string)$have['name'], 'created' => false);
 
-    $lookup = function ($inner) {
-        $hit = db_item("SELECT cregion_designer_type FROM cregion WHERE cregion_name = '" . e($inner) . "' LIMIT 1");
-        return array('regionType' => (is_array($hit) && $hit['cregion_designer_type'] === 'yes') ? 'designer' : 'common');
-    };
-
-    $res = pg_di_common_region_tree($row['cregion_content'], $lookup, array('php' => defined('PHP_REGIONS') && PHP_REGIONS));
+    $res = pg_di_common_region_tree($row['cregion_content'], array('php' => defined('PHP_REGIONS') && PHP_REGIONS));
     $notes = $res['warnings'];
     if ($res['php'] === 'whole') {
         $notes[] = lang('Its PHP could not be cut into separate blocks, so the region is one PHP block that prints it as before.');
@@ -534,16 +581,16 @@ function pg_common_region_component($cregion_id, $user, &$warnings)
  *
  * @param array    $contents  pregion_content values in pregion_order
  * @param int      $count     page region nodes on the page
- * @param callable $lookup    as pg_di_designer_region_tree()
  * @param array    $opts      as pg_di_designer_region_tree()
  * @return array  'blocks' (one semantic node each), 'warnings' (prefixed with the region's number)
  */
-function pg_di_page_region_blocks($contents, $count, $lookup, $opts = array())
+function pg_di_page_region_blocks($contents, $count, $opts = array())
 {
+    $opts['page_content'] = true;
     $contents = array_values((array)$contents);
     $out = array('blocks' => array(), 'warnings' => array());
     for ($i = 0; $i < (int)$count; $i++) {
-        $res = pg_di_common_region_tree(isset($contents[$i]) ? $contents[$i] : '', $lookup, $opts);
+        $res = pg_di_common_region_tree(isset($contents[$i]) ? $contents[$i] : '', $opts);
         $out['blocks'][] = $res['tree']['children'][0];
         $notes = $res['warnings'];
         if ($res['php'] === 'whole') {
@@ -578,10 +625,6 @@ function pg_page_region_blocks($page_id, $count)
     $contents = ($count > 0) ? db_values("SELECT pregion_content FROM pregion
                                           WHERE pregion_page = '$pid' AND collection = '" . e($collection) . "'
                                           ORDER BY pregion_order ASC LIMIT $count") : array();
-    $lookup = function ($inner) {
-        $hit = db_item("SELECT cregion_designer_type FROM cregion WHERE cregion_name = '" . e($inner) . "' LIMIT 1");
-        return array('regionType' => (is_array($hit) && $hit['cregion_designer_type'] === 'yes') ? 'designer' : 'common');
-    };
-    return pg_di_page_region_blocks($contents, $count, $lookup,
+    return pg_di_page_region_blocks($contents, $count,
         array('php' => defined('PHP_REGIONS') && PHP_REGIONS, 'hosted' => pg_hosted()));
 }

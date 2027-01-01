@@ -19,7 +19,7 @@ description: How an order's gift card part is counted (architect 2026-11-17, #10
 - Why: `pg_return_refund()` refused every amount above the payment left, so what store credit or a gift card paid could not come back through a return, not even as credit (bug #10259).
 
 ## What does an order still owe of its gift card part?
-- What the cards gave less what returns gave back, never below 0: one helper in `includes/fn/ecommerce.php` and its SQL form. `pg_order_cancel_refund_owed()`, its `_sql` twin and the return's plan read it, so a cancellation after a return does not give the part twice.
+- What the cards gave, and what was paid afterwards for their shortfall (`gift-card-rest-paid-record.md`), less what returns gave back, never below 0: one helper in `includes/fn/ecommerce.php` and its SQL form. `pg_order_cancel_refund_owed()`, its `_sql` twin and the return's plan read it, so a cancellation after a return does not give the part twice.
 - A return is refunded only while its order is complete or exported (`pg_return_refund_order_open()`); a cancellation gives all that is owed at once and writes no `return_gift_card` row.
 - The helper came with the fix of #10260 (`order-gift-card-owed.md`), the rows with the fix of #10259 (test `tests/returns_gift_card_refund_test.php`).
 

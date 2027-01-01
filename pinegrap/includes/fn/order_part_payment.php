@@ -241,6 +241,22 @@ function pg_order_cancel_asked_sql()
 }
 
 /**
+ * The payment money that came in of an order, at most what it asked for, NULL
+ * where the books name no receipt. While the payment is not marked, a receipt
+ * may be of the part its customer paid in the gift cards' place, which the
+ * order owes back apart (pg_order_gift_card_came_sql()): the receipts are that
+ * part's first. Pure.
+ *
+ * @return string SQL over the query's orders row
+ */
+function pg_order_cancel_came_sql()
+{
+    $rest = '(CASE WHEN orders.paid_at = 0 THEN ' . pg_order_gift_card_rest_sql() . ' ELSE 0 END)';
+
+    return 'GREATEST(0, LEAST(' . pg_order_cancel_asked_sql() . ' + ' . $rest . ', ' . pg_order_cancel_received_sql() . ') - ' . $rest . ')';
+}
+
+/**
  * Whether the books can say what came in of an order.
  *
  * @return bool
@@ -267,7 +283,7 @@ function pg_order_cancel_received(array $order)
         return null;
     }
 
-    $received = db_value('SELECT LEAST(' . pg_order_cancel_asked_sql() . ', ' . pg_order_cancel_received_sql() . ") FROM orders WHERE orders.id = '" . (int) $order['id'] . "'");
+    $received = db_value('SELECT ' . pg_order_cancel_came_sql() . " FROM orders WHERE orders.id = '" . (int) $order['id'] . "'");
 
     return is_numeric($received) ? max(0, (int) $received) : null;
 }

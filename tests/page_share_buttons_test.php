@@ -181,6 +181,7 @@ function test_page_share_editor_convert()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_same(2, substr_count($js, '_sdClassicKeepAround(selectedNode);'), 'from the starter and from a layout file');
+	pg_assert_same(2, preg_match_all('/_sdClassicKeepComments\(selectedNode\);\s+_sdClassicKeepAround\(selectedNode\);/', $js), 'the comments follow the buttons and the icon');
 	pg_assert_contains("'classicAround' => ((int)\$user['role'] <= 1) ? pg_page_type_arounds(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php'));
 
 	$from = strpos($js, 'function _sdClassicKeepAround(');

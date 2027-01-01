@@ -131,9 +131,10 @@ function pg_bi_page_row_changes($row, $cfg)
  * @param bool  $referral the site has referral sources
  * @param bool  $tax_exempt tax is on and tax exemption allowed
  * @param bool  $opt_in_sms the SMS box is offered (pg_consent_sms_checkout_shown())
+ * @param bool  $tax_number the store asks the buyer's tax number (pg_vat_tax_boxes_offered())
  * @return array
  */
-function pg_bi_flags($row, $opt_in, $signed_in, $referral, $tax_exempt, $opt_in_sms = false)
+function pg_bi_flags($row, $opt_in, $signed_in, $referral, $tax_exempt, $opt_in_sms = false, $tax_number = false)
 {
     $field_1 = isset($row['custom_field_1_label']) && (string)$row['custom_field_1_label'] !== '';
     $field_2 = isset($row['custom_field_2_label']) && (string)$row['custom_field_2_label'] !== '';
@@ -149,6 +150,7 @@ function pg_bi_flags($row, $opt_in, $signed_in, $referral, $tax_exempt, $opt_in_
         'can_update_contact'   => (bool)$signed_in,
         'has_referral_sources' => (bool)$referral,
         'has_tax_exempt'       => (bool)$tax_exempt,
+        'asks_tax_number'      => (bool)$tax_number,
     );
     return $bi_flags;
 }
@@ -329,7 +331,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     // The box's part also stands for the lines that take its place.
     $tax_exempt = !empty($exempt_open['shown']) || ($exempt_lines !== '');
     $bi_flags = pg_bi_flags($settings, $opt_in, $signed_in, count($referral) > 0, $tax_exempt,
-        function_exists('pg_consent_sms_checkout_shown') && pg_consent_sms_checkout_shown($contact));
+        function_exists('pg_consent_sms_checkout_shown') && pg_consent_sms_checkout_shown($contact), pg_vat_tax_boxes_offered());
     _eo_apply_visibility_bindings($tree, $bi_flags);
     if ($exempt_open !== null) {
         $exempt_drawn = pg_tax_exempt_box_tree($tree, $exempt_open['shown'], $exempt_lines);
