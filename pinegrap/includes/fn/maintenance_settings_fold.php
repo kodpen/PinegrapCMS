@@ -195,6 +195,95 @@ function pg_maintenance_fold_cron_count($selection, $jobs, $inactive = array())
 }
 
 /**
+ * The general job's last runs, newest first, 0 for one not known. Pure.
+ *
+ * @param array<string,int>|null $runs pg_cron_last_runs()
+ * @return int[]
+ */
+function pg_maintenance_cron_runs($runs)
+{
+    $times = array();
+
+    foreach (array_merge(array('job'), array_reverse(array_keys(pg_cron_kept_runs('job')))) as $name) {
+        $times[] = (int) ($runs[$name] ?? 0);
+    }
+
+    return $times;
+}
+
+/**
+ * How often the general job comes, in whole minutes given as seconds, measured
+ * from its last runs; 0 when they do not say. Pure.
+ *
+ * The site cannot see the schedule line. The interval is the one that more
+ * than half of the gaps between the runs share, three at least, so a late or
+ * missed run and one started by hand change nothing. A job silent for longer
+ * than three of its intervals, ten minutes at least, no longer comes that
+ * often.
+ *
+ * @param int[] $runs pg_maintenance_cron_runs()
+ * @param int   $now
+ * @return int
+ */
+function pg_maintenance_cron_interval(array $runs, $now)
+{
+    $gaps = array();
+
+    // A run not known, or later than the one after it (the clock was set
+    // back), ends the list.
+    for ($index = 1; ($index < count($runs)) && ($runs[$index] > 0) && ($runs[$index] <= $runs[$index - 1]); $index++) {
+        $gaps[] = $runs[$index - 1] - $runs[$index];
+    }
+
+    $alike = array();
+
+    foreach ($gaps as $gap) {
+        // A run is stamped at its end, so the gaps differ by how long it took.
+        $near = array_filter($gaps, function ($other) use ($gap) {
+            return abs($other - $gap) <= max(25, $gap / 5);
+        });
+
+        if (($gap >= 45) && (count($near) > count($alike))) {
+            $alike = $near;
+        }
+    }
+
+    if ((count($alike) < 3) || (count($alike) * 2 <= count($gaps))) {
+        return 0;
+    }
+
+    $interval = max(1, (int) round(array_sum($alike) / count($alike) / 60)) * 60;
+
+    return (((int) $now - $runs[0]) > max(600, $interval * 3)) ? 0 : $interval;
+}
+
+/**
+ * How often the general job runs, in words; when it last ran where the
+ * interval is not known.
+ *
+ * @param int    $interval  pg_maintenance_cron_interval()
+ * @param int    $ran_at
+ * @param int    $now
+ * @param string $time_code pg_maintenance_fold_time()
+ * @param string $date_code pg_maintenance_fold_time()
+ * @return string
+ */
+function pg_maintenance_cron_pace($interval, $ran_at, $now, $time_code = 'H:i', $date_code = 'j/n')
+{
+    $minutes = (int) round((int) $interval / 60);
+
+    if ($minutes < 1) {
+        return lang(array('string' => 'Runs, last at {var:1}', 'vars' => pg_maintenance_fold_time($ran_at, $now, $time_code, $date_code)));
+    }
+
+    if ($minutes === 1) {
+        return lang('Runs every minute');
+    }
+
+    return ($minutes === 60) ? lang('Runs every hour') : lang(array('string' => 'Runs every {var:1} minutes', 'vars' => $minutes));
+}
+
+/**
  * The Scheduled jobs row: whether the general job runs, and how many jobs
  * run with it. A general job that never ran, or stopped, asks for attention.
  *
@@ -205,9 +294,10 @@ function pg_maintenance_fold_cron_count($selection, $jobs, $inactive = array())
  * @param int    $count       pg_maintenance_fold_cron_count()
  * @param string $time_code   pg_maintenance_fold_time()
  * @param string $date_code   pg_maintenance_fold_time()
+ * @param int    $interval    pg_maintenance_cron_interval()
  * @return array line, pill, attention
  */
-function pg_maintenance_fold_cron($ran_at, $now, $stale_after, $master, $count, $time_code = 'H:i', $date_code = 'j/n')
+function pg_maintenance_fold_cron($ran_at, $now, $stale_after, $master, $count, $time_code = 'H:i', $date_code = 'j/n', $interval = 0)
 {
     $ran_at = (int) $ran_at;
 
@@ -235,7 +325,7 @@ function pg_maintenance_fold_cron($ran_at, $now, $stale_after, $master, $count, 
         $with = lang(array('string' => '{var:1} job{suffix:1} with it', 'vars' => $count, 'suffix' => array(($count === 1) ? '' : 's')));
     }
 
-    return array('line' => lang('Runs every minute') . ' · ' . $with, 'pill' => array(lang('Running'), 'pg-tone-teal'), 'attention' => false);
+    return array('line' => pg_maintenance_cron_pace($interval, $ran_at, $now, $time_code, $date_code) . ' · ' . $with, 'pill' => array(lang('Running'), 'pg-tone-teal'), 'attention' => false);
 }
 
 /**

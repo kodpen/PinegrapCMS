@@ -2280,10 +2280,11 @@ if (
     // The followers of e-mail campaign profiles switched to flows
     // (includes/fn/campaign_profile_switch.php): each stays on while a
     // campaign above it still waits to go out, and is turned off once none
-    // is left. Every tenth minute: the campaigns go out over hours.
-    if (pg_flows_enabled() && (((int) date('i') % 10) === 0)) {
+    // is left. Every ten minutes at most, whatever minutes the schedule line
+    // names: the campaigns go out over hours.
+    if (pg_flows_enabled()) {
         require_once(dirname(__FILE__) . '/includes/fn/campaign_profile_switch.php');
-        pg_profile_flow_followers_drain();
+        pg_profile_flow_followers_look(time());
     }
 
     // The agents' scheduled wakes (includes/workspace/agent_wake.php) on
