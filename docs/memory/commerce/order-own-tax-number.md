@@ -1,6 +1,6 @@
 ---
 name: order-own-tax-number
-description: The tax number and tax office an order keeps itself (orders.tax_number, orders.tax_office): who writes them, the one reader, how the orders placed before were filled
+description: The tax number and tax office an order keeps itself (orders.tax_number, orders.tax_office): who writes them, the one reader, which order takes none, how the orders placed before were filled
 module: order_tax_number
 ---
 
@@ -9,6 +9,9 @@ module: order_tax_number
 - `pg_order_tax($order, $contact_id)` (`includes/fn/order_tax_number.php`, required where it is used) is the one reader: the order's own, else the card's. `pg_order_tax_pair()` is the rule, pure: the card's office stands beside an order's number only when the card names the same number.
 - Many orders: `pg_order_tax_columns_sql()` in a query of orders joined to `contacts`, then `pg_order_tax_joined($row)` for each row; no query a row.
 - `orders.vat_id` is another thing: the id VIES confirmed.
+
+## Which order takes no number from the card?
+- Owner (2027-01-01, poll 697): one that names another person than its contact card and has no company written on it goes by no number. Before, Jane Doe's order carried the tax number of the signed-in John Smith (#24009). Price accepted: a customer who shortens or spells their name otherwise gets none either, and staff add it on View Order.
 
 ## Who writes it?
 - The three checkout handlers: `pg_order_tax_save_typed()`, whatever "Update my contact info" says. An emptied box clears it, a form without the boxes writes nothing, a new number drops the old office.
