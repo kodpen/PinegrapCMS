@@ -7,7 +7,7 @@ description: Site keeper: the check of a source is asked about every sentence it
 
 ## Which sentences is the check asked about?
 - Architect (2027-01-01): every sentence of the text the reader was shown, not only those beside the facts taken, and no
-  other text. It holds for a followed source and for a page of the research; `ws_keeper_research_check_sentences()` is
+  other text but the page's titles (`site-keeper-source-title.md`). It holds for a followed source and for a page of the research; `ws_keeper_research_check_sentences()` is
   the one place that says which.
 - Each sentence stands once, title included; the line that opens a list is one of its own.
 - The facts carry the list as `shown` (`ws_keeper_check_with()`). The research keeps it once a page in its state

@@ -38,7 +38,7 @@ function ws_assist_log_lines($text) { return array(); }
 function db_values($sql) { preg_match('/ IN \(([\d,]+)\)/', $sql, $of); return array_diff(explode(',', $of[1]), $GLOBALS['drafts'] ?? array()); }
 function db_items($sql) { preg_match('/c.record_id IN \(([\d,]+)\)/', $sql, $of); return array_merge(array(), ...array_map(function ($id) { return $GLOBALS['wrote'][$id] ?? array(); }, explode(',', $of[1]))); }
 require_once $pg_dir . '/includes/workspace/site_keeper_reading.php';
-foreach (array('sentences', 'second_facts', 'own_quotes') as $file) { eval(preg_replace('/^\s*require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_' . $file . '.php'), 5))); }
+foreach (array('sentences', 'source_title', 'second_facts', 'own_quotes') as $file) { eval(preg_replace('/^\s*require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_' . $file . '.php'), 5))); }
 $items = function ($id, $quotes) { return array(array('title' => 'x', 'time' => '2026-12-01 09:00', 'url' => '/a-' . $id, 'facts' => array_map(function ($quote) { return array('fact' => 'f', 'quote' => $quote, 'sentence' => '', 'before' => ''); }, $quotes))); };
 $source = function ($size = 1) { return array('url' => 'https://paper.example/1', 'time' => '', 'fact' => '', 'quote' => str_repeat('s', $size), 'sentence' => '', 'before' => ''); };
 $put = function ($id) { return array('record_type' => 'form', 'record_id' => $id, 'act' => 'publish'); };

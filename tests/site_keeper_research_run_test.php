@@ -297,6 +297,7 @@ function ws_keeper_check_parts($facts) { return array_fill(0, $GLOBALS['long'], 
 function ws_keeper_check_joined($parts, $said) { return in_array(null, $said, true) || (count($said) < count($parts)) ? null : end($said); }
 // Each act of the pass is a function over its state.
 function ws_keeper_research_go(&$state, $ways) { $act = array_shift($GLOBALS['acts']); return $act($state); }
+require_once $pg_dir . '/includes/workspace/site_keeper_source_title.php';
 foreach (array('site_keeper_research_run', 'site_keeper_research_record') as $file) { eval(preg_replace('/^<\?php|^\s*require_once\([^;]*;$/m', '', (string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'))); }
 $row = array('id' => 1, 'assist_job_id' => 5);
 $facts = function ($n) { return array_map(function ($at) { return array('url' => 'https://a.example/' . $at, 'time' => '', 'read' => '', 'fact' => 'F' . $at, 'quote' => 'Q' . $at); }, range(1, $n)); };
@@ -344,6 +345,23 @@ PHP
 		'the brief stands' => array('S', 'BRIEF'), 'the last' => array(3, 'user', true),
 		'its lines' => array('pass:research', 'pass_read:PASS SEARCH', 'pass:writing 3'), 'of the pass' => array(false, 0),
 	), $ran);
+}
+
+function test_site_keeper_research_the_titles_of_its_pages_are_checked_with_the_sheet()
+{
+	$ran = site_keeper_research_run_steps(<<<'PHP'
+$fresh(); $acts = array(function (&$state) use ($facts) { $state['sheet'] = $facts(4); $state['titles'] = array('https://a.example/2' => array('The Port', 'A new pier', 'Another')); return array('ended' => 'done', 'why' => ''); });
+$checks = array($ok(array(0, 1, 3)));
+$step(); $step(); $step();
+$out = array(array_column($config['research']['sheet'] ?? array(), 'title', 'fact'), strpos(json_encode($saved['state']['messages'] ?? ''), 'The Port'));
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('F2' => "The Port\nA new pier"), false), $ran);
 }
 
 function test_site_keeper_research_the_check_goes_page_by_page()

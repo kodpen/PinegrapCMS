@@ -619,6 +619,12 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null,
     }, $source['parts']);
     $source = ws_keeper_source_reached($source, $raw, $all);
     $unproved = $all ? array() : ws_keeper_source_unproved($duty, $read, $source);
+
+    // A page's own title is asked about beside its sentences; an entry's stands in its text.
+    if ($all) {
+        $all[0]['facts'][0] += array_filter(array('title' => implode("\n", ws_keeper_source_titles_asked($read['titles'] ?? array()))), 'strlen');
+    }
+
     // What the check takes out was read: it does not wait for another run.
     $checked = ws_keeper_news_checked($all, $texts, (ws_keeper_feed_entries($read['text']) !== null) ? $read['url'] : '', $ask, $may, $together);
     $all = $checked['items'];

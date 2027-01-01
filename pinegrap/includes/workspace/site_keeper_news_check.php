@@ -235,10 +235,16 @@ function ws_keeper_news_checked($items, $texts, $own, $ask, $may, &$together = a
     }
 
     foreach ($items as $at => $item) {
-        $facts = array_column(array_filter($kept['sheet'], function ($fact) use ($at) {
-            return $fact['item'] === $at;
-        }), 'at');
-        $item['facts'] = array_values(array_intersect_key($item['facts'], array_flip($facts)));
+        $facts = array();
+
+        // With the titles that passed alone.
+        foreach ($kept['sheet'] as $fact) {
+            if ($fact['item'] === $at) {
+                $facts[] = array_diff_key($item['facts'][$fact['at']], array('title' => 0)) + array_intersect_key($fact, array('title' => 0));
+            }
+        }
+
+        $item['facts'] = $facts;
 
         if ($item['facts'] && !in_array($item['url'], $orders, true)) {
             $out['items'][] = (isset($told['#' . $item['part']]) ? array('title' => '') : array()) + $item;

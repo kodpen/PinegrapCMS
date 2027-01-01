@@ -20,6 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_sentences.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_source_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_check_parts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_check_texts.php');
 
@@ -59,7 +60,8 @@ function ws_keeper_research_check_beside($fact, &$read = null)
  * The sentences the check is asked about, each once: all that the page's
  * reader was shown, and those the facts are judged by. This is the one place
  * that says which. They stand in the page's order, as what
- * stands before a sentence can tell what it speaks of. Pure.
+ * stands before a sentence can tell what it speaks of; the page's titles come
+ * last, each whole, so that they move no sentence's number. Pure.
  *
  * @param array[]   $facts of one page (ws_keeper_check_with())
  * @param bool|null $read  ws_keeper_reading()
@@ -76,7 +78,7 @@ function ws_keeper_research_check_sentences($facts, &$read = null)
         $out = array_merge($out, ws_keeper_research_check_beside($fact, $read));
     }
 
-    return array_values(array_unique($out));
+    return array_values(array_unique(array_merge($out, ...array_values(ws_keeper_source_titles($facts)))));
 }
 
 /**
@@ -303,6 +305,7 @@ function ws_keeper_research_check_said($sheet, $judged, $whom)
  * What the check left of the sheet: the facts it named, that stand in or
  * behind no sentence that is undecided or a rule set for texts. A page the
  * site takes no fact of gives none at all (ws_keeper_research_check_dropped()).
+ * The titles that passed stand on the facts kept (ws_keeper_source_titles_passed()).
  * Pure.
  *
  * @param array[] $sheet
@@ -327,12 +330,13 @@ function ws_keeper_research_check_kept($sheet, $judged)
         }
     }
 
-    return array('sheet' => $kept, 'dropped' => $dropped, 'left' => ws_keeper_research_check_left($sheet, $judged));
+    return array('sheet' => ws_keeper_source_titled($kept, ws_keeper_source_titles_passed($sheet, $judged)), 'dropped' => $dropped, 'left' => ws_keeper_research_check_left($sheet, $judged));
 }
 
 /**
  * The sentences that are no evidence, for the run's record: on each
- * page an order to the writer, a rule set for texts and an undecided one. Pure.
+ * page an order to the writer, a rule set for texts and an undecided one. A
+ * title is named as an order alone. Pure.
  *
  * @param array[] $sheet
  * @param array[] $judged ws_keeper_research_check_next()
@@ -346,7 +350,9 @@ function ws_keeper_research_check_left($sheet, $judged)
         $said = ws_keeper_research_check_said($sheet, $judged, $letter);
 
         foreach ($said ? array_unique(array_column($sheet, 'url')) : array() as $url) {
-            foreach (array_intersect(ws_keeper_research_check_sentences(ws_keeper_research_check_page($sheet, $url)), $said) as $text) {
+            $page = ws_keeper_research_check_page($sheet, $url);
+
+            foreach (array_intersect(ws_keeper_research_check_sentences(($letter === 'w') ? $page : ws_keeper_source_untitled($page)), $said) as $text) {
                 $out += array($url . "\n" . $text => array('url' => $url, 'why' => $why, 'said' => $text));
             }
         }
@@ -358,7 +364,8 @@ function ws_keeper_research_check_left($sheet, $judged)
 /**
  * The addresses of a sheet that give no fact, whatever the check said of
  * their lines: a page with an order to the writer, the others of its host, and
- * a page with a sentence the check did not judge. Pure.
+ * a page with a sentence the check did not judge. A title it did not judge
+ * costs no fact. Pure.
  *
  * @param array[] $sheet
  * @param array[] $judged ws_keeper_research_check_next()
@@ -372,9 +379,11 @@ function ws_keeper_research_check_dropped($sheet, $judged)
 
     foreach (array_unique(array_column($sheet, 'url')) as $url) {
         $read = true;
-        $sentences = ws_keeper_research_check_sentences(ws_keeper_research_check_page($sheet, $url), $read);
+        $page = ws_keeper_research_check_page($sheet, $url);
+        $sentences = ws_keeper_research_check_sentences($page, $read);
+        $own = count(ws_keeper_research_check_sentences(ws_keeper_source_untitled($page)));
         $to = (string) ($judged[$url]['to'] ?? '');
-        $whole = $read && (strlen($to) === count($sentences)) && (strpos($to, '-') === false);
+        $whole = $read && (strlen($to) === count($sentences)) && (strpos(substr($to, 0, $own), '-') === false);
         $dropped[$url] = array_intersect($sentences, $orders) ? 'order' : ($whole ? '' : 'unjudged');
     }
 

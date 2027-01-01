@@ -16,7 +16,7 @@ description: Site keeper: an article with 15 words in a row of its source goes b
 
 ## What of the title?
 - A title that is the same as the source's (`<title>`, a main heading, or a feed entry's title; `read_titles`) goes back in the same going-back, alone too, and is never a reason to wait.
-- `read_titles` is a source's untrusted text: it goes to no assistant and on no card.
+- `read_titles` is untrusted text: from it nothing goes to an assistant or a card (`site-keeper-source-title.md`).
 
 ## What is a quotation?
 - A closed `<blockquote>` or `<q>`, or the text between two marks of one kind within one paragraph, in the marks of every language pack. A mark that is not closed there makes none.

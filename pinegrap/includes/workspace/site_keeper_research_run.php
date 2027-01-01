@@ -104,6 +104,7 @@ function ws_keeper_research_step($row, $state, $steps)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_research_check.php');
         // One page a call, and of a long one a part, so that one it cannot judge costs no other.
         $sheet = ws_keeper_check_with($state['research']['sheet'], (array) ($state['research']['shown'] ?? array()));
+        $sheet = ws_keeper_source_titled($sheet, array_map('ws_keeper_source_titles_asked', (array) ($state['research']['titles'] ?? array())));
         $judged = (array) ($state['research']['judged'] ?? array());
         $url = (string) ws_keeper_research_check_next($sheet, $judged);
         $parts = ws_keeper_check_parts(ws_keeper_research_check_page($sheet, $url));
@@ -473,7 +474,7 @@ function ws_keeper_research_items($sheet, $address)
     }));
 
     return $of ? array(array('title' => '', 'url' => $of[0]['url'], 'time' => (string) $of[0]['time'], 'part' => 0, 'facts' => array_map(function ($fact) {
-        return array('fact' => (string) $fact['fact'], 'quote' => (string) $fact['quote']) + ws_keeper_sentence_kept($fact);
+        return array('fact' => (string) $fact['fact'], 'quote' => (string) $fact['quote']) + ws_keeper_sentence_kept($fact) + array_intersect_key($fact, array('title' => 0));
     }, $of))) : array();
 }
 

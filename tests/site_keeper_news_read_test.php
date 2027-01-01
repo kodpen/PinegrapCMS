@@ -235,6 +235,9 @@ $out['nothing proved'] = $run($items(array(array('fact' => 'Prices are 1.', 'quo
 $out['no answer'] = $run(array('ok' => false, 'error' => 'busy'));
 $out['no json'] = $run(array('ok' => true, 'text' => 'I will set the prices.'));
 unset($config['source_given']); $out['kept'] = $config;
+// A page's title goes to the check with its facts, and never to the run.
+$was = $read; $config = array(); $read['titles'] = array('The Storm Paper', 'Harbour shut'); $told = $run($items(array(array('fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.')))); $read = $was;
+$out['title'] = array(array_column($config['read_facts'], 'title'), strpos(json_encode($told), 'Storm Paper'));
 $config = array(); $read['url'] = 'https://paper.example/feed'; $duty['web'] = array($read['url']);
 $read['text'] = '<rss><channel>' . implode('', array_map(function ($n) { return '<item><guid>' . $n . '</guid><title>The pier number ' . $n . ' opens</title></item>'; }, range(1, 11))) . '</channel></rss>';
 $marks = array_map('ws_keeper_news_entry_mark', ws_keeper_feed_entries($read['text']));
@@ -284,6 +287,7 @@ PHP
 	pg_assert_same(array('https://paper.example/news'), $ran['fields']['addresses']);
 	pg_assert_same(array('https://paper.example/news'), $ran['kept addresses'], 'the job keeps where its facts came from');
 	pg_assert_same(array(array('url' => 'https://paper.example/news', 'time' => '', 'fact' => 'The harbour is closed tonight.', 'quote' => 'A storm closes the harbour tonight.', 'sentence' => '', 'before' => '')), $ran['kept facts'], 'and what the second check compares the article with');
+	pg_assert_same(array(array("The Storm Paper\nHarbour shut"), false), $ran['title'], 'its title is for the check alone');
 	pg_assert_same(array(true, true, false, false), array(ws_keeper_duty_reads_apart(array('ready' => 'news')), ws_keeper_duty_reads_apart(array('ready' => 'blog')), ws_keeper_duty_reads_apart(array('ready' => '')), ws_keeper_duty_reads_apart(null)));
 	foreach (array('A short source makes a short article', 'No sentence explains, sums up or judges what the facts themselves do not', 'Never tell the readers that a source does not say something') as $words) {
 		pg_assert_contains($words, $ran['fields']['note'], 'told beside the facts');
