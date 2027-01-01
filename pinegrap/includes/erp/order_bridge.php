@@ -380,14 +380,15 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
 
     // The shipping of a recipient who pays no tax beside goods that are taxed
     // was charged without it and stands on a line of its own at 0; a gift
-    // card or a download beside goods that are sent has no share of it.
+    // card or a download beside goods that are sent has no share of it. Goods
+    // the discount took whole weigh what they came to before it.
     $by_item = array();
     foreach ($lines as $index => $line) {
-        $by_item[$line['order_item_id'] ?: -$index - 1] = array('index' => $index, 'rate' => $line['tax_rate']);
+        $by_item[$line['order_item_id'] ?: -$index - 1] = array('index' => $index, 'rate' => $line['tax_rate'], 'amount' => $line['line_total'] - $line['discount_amount']);
     }
     if (($charged['shipping'][1] > 0) && (array_sum(array_map('intval', array_column($items, 'ship_to_id'))) > 0) && (($charges_taxed === null) ? erp_shipping_taxed() : $charges_taxed)) {
         foreach (pg_order_shipping_apart((int) ($order['id'] ?? 0), $by_item) as $line) {
-            $lines[$line['index']] += array_intersect_key($line, array('apart' => 0, 'unsent' => 0));
+            $lines[$line['index']] += array_intersect_key($line, array('apart' => 0, 'unsent' => 0, 'whole' => 0));
         }
     }
 
@@ -404,7 +405,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
     }
 
     foreach ($lines as $index => $line) {
-        unset($lines[$index]['apart'], $lines[$index]['unsent']);
+        unset($lines[$index]['apart'], $lines[$index]['unsent'], $lines[$index]['whole']);
     }
 
     $shipping_lines = $charges['shipping'];
@@ -589,8 +590,10 @@ function erp_line_sent_text($line, $limit = 255)
  * order of goods at several rates each charge is shared between the rates in
  * proportion to what the goods of each rate come to after the discount
  * (pg_order_charge_shares(), the rule the checkout settles its charges by),
- * one line per rate. Untaxed, or with no goods left after the discount, a
- * charge is one line at 0. Either way a charge's lines add up to the amount
+ * one line per rate. With no goods left after the discount it is shared by
+ * what they came to before it ('whole', pg_order_charge_whole_groups()); an
+ * order placed before that rule has the charge as one line at 0, as an
+ * untaxed charge is. Either way a charge's lines add up to the amount
  * charged, so the invoice total still meets the order's.
  *
  * The tax is taken with the goods of the rate, on the sum of every line at
@@ -684,10 +687,6 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
         }
     }
 
-    foreach ($shared as $key => $group) {
-        $shared[$key]['total'] = $goods_total[$key];
-    }
-
     $apart = array_filter((array) $item_lines, function ($line) {
         return isset($line['apart']);
     });
@@ -695,6 +694,16 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
 
     foreach ($apart as $line) {
         $apart_net += max(0, (int) $line['line_total'] - (int) $line['discount_amount']);
+    }
+
+    if (!$shared) {
+        list($shared, $apart_net, $unsent) = pg_order_charge_whole_groups(array_map(function ($line) {
+            return array('rate' => $line['tax_rate']) + $line;
+        }, (array) $item_lines));
+    }
+
+    foreach (array_keys($shared) as $key) {
+        $shared[$key]['total'] = $goods_total[$key];
     }
 
     // The lines of each charge, and which of them stand at each rate.

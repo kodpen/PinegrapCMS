@@ -6,7 +6,7 @@ module: charges_untaxed
 
 ## What does a buyer who pays no tax pay for the shipping?
 - Where the charges hold tax (`pg_order_charges_taxed()`), the cost without it: the net the invoice of a buyer in the shop's own country shows for the same goods (8.40 is 7.06 at 19%). `pg_charge_without_tax()` splits as `erp_order_charge_lines()` does; a test holds the two equal on random orders. The rule and who decided it: `workflow/decisions-made-product-333.md`.
-- The rate is the shop's own (`shop-own-tax-rate.md`), by product. A shop with none, one whose charges hold no tax (the United States) and one with tax off see no change.
+- The rate is the shop's own (`shop-own-tax-rate.md`), by product. Goods a discount took whole still count, by their amounts before it (`erp/erp-charges-vat-goods-free.md`). A shop with none, one whose charges hold no tax (the United States) and one with tax off see no change.
 - Before #20175 such a buyer paid the whole 8.40, which the shop invoiced at 0 %.
 
 ## Who counts?

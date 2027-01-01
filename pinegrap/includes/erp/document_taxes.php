@@ -64,6 +64,7 @@ function erp_order_invoice_taxes(array $order_parts, array $lines, $step = 1)
 
     $taxes = array();
     $goods = array();
+    $before = array();
     $charges = array();
 
     foreach ($lines as $index => $line) {
@@ -80,10 +81,16 @@ function erp_order_invoice_taxes(array $order_parts, array $lines, $step = 1)
 
         $parts = $named[(int) $line['order_item_id']] ?? array();
         $goods[] = array('amount' => (int) $line['line_total'] - (int) $line['discount_amount'], 'rate' => $rate, 'parts' => $parts);
+        $before[] = (int) $line['line_total'];
 
         if ($tax !== 0) {
             $taxes[$index] = pg_tax_parts_share($parts ?: array(array('name' => '', 'rate' => $rate, 'amount' => $tax)), $tax, $step);
         }
+    }
+
+    // Goods the discount took whole are weighed by their amounts before it.
+    foreach (pg_order_charge_whole_weights($before) as $key => $whole) {
+        $goods[$key]['whole'] = $whole;
     }
 
     foreach ($charges as $rate => $of_rate) {

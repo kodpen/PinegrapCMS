@@ -721,13 +721,16 @@ function pg_tax_report_orders(array $ids)
     }
 
     // The shipping of a recipient who pays no tax holds none, and a line
-    // sent to nobody has no share of it.
+    // sent to nobody has no share of it. Goods the discount took whole weigh
+    // what they came to before it.
     $shipped = array_filter($orders, function ($order) {
         return ($order['parts'] === null) && ((int) ($order['row']['shipping'] ?? 0) > 0);
     });
 
     foreach (pg_orders_shipping_apart(array_map(function ($order) {
         return $order['lines'];
+    }, $shipped), 'rate', array_map(function ($order) {
+        return (int) $order['row']['discount'];
     }, $shipped)) as $id => $lines) {
         $orders[$id]['lines'] = $lines;
     }

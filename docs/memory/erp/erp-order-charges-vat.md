@@ -6,6 +6,7 @@ description: Order shipping, surcharge and instalment charge on the invoice (VAT
 ## How does an order's invoice tax its charges?
 - `erp_order_charge_lines()` (includes/erp/order_bridge.php): the shipping, the surcharge and the instalment charge hold their VAT inside, since the checkout adds none (`erp_shipping_taxed()` = `pg_order_charges_taxed()`: `config.erp_shipping_tax`, else untaxed only in a US store). A charge is shared between the goods' rates in proportion to what each rate's goods come to after the discount (`pg_order_charge_shares()`), one line per rate.
 - The shipping is shared by the lines that are sent: `erp-shipping-vat-sent-lines.md`.
+- When the discount leaves nothing of any line, by the goods' amounts before it: `erp-charges-vat-goods-free.md`.
 - The VAT is taken with the goods of the rate, on the sum of the rate's lines, as Paraşüt takes it: the charges' net is the amount `erp_rate_amount()` finds for the rate's total, less the goods' net; the change from splitting each charge alone (`erp_split_gross()`) goes on the rate's largest charge line.
 
 ## Why does the checkout lower a charge?

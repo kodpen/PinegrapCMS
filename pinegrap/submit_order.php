@@ -940,7 +940,7 @@ function submit_order($type) {
     // (a recipient who pays no tax is charged it without the tax it holds)
     $shipping_costs = pg_order_shipping_costs((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $discount);
     $shipping = (int) array_sum(array_column($shipping_costs, 'cost'));
-    $charged_lines = pg_order_shipping_apart((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $charged_lines);
+    $charged_lines = pg_order_shipping_apart((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $charged_lines, 'rate', $discount);
 
     // The shipping holds tax: on the order's invoice it is taken with the
     // goods of each rate, on their sum, and where that leaves a rate's total
