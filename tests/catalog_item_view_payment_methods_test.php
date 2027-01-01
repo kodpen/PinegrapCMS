@@ -173,7 +173,7 @@ function test_civ_payment_methods_wiring()
 	$catalog = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	$start = strpos($catalog, 'function _render_system_widget_catalog_item_view(');
 	$body = substr($catalog, $start, 30000);
-	$fill = strpos($body, '_pg_civ_fill_payment_methods($tree_decoded, pg_civ_payment_method_rows(_pg_civ_payment_settings()));');
+	$fill = strpos($body, '_pg_civ_fill_payment_methods($tree_decoded, pg_civ_payment_method_rows(_pg_civ_payment_settings(true, $_civ_pre_p)));');
 	pg_assert_true($fill !== false, 'the renderer fills the table');
 	pg_assert_true($fill < strpos($body, '_pg_sw_mark_visibility($tree_decoded'), 'before the visibility marks and the split');
 

@@ -344,6 +344,20 @@ function pg_catalog_group_link($url, $filter_query)
 }
 
 /**
+ * Whether a Catalog List draws its sort box: the widget has it on and lists
+ * products that can stand in another order, so more than one. Pure.
+ *
+ * @param bool $enabled     the widget's setting
+ * @param bool $no_products the list draws no product
+ * @param int  $count       the products found, variant sets and groups not counted
+ * @return bool
+ */
+function pg_catalog_sort_shown($enabled, $no_products, $count)
+{
+    return $enabled && !$no_products && ((int) $count > 1);
+}
+
+/**
  * The value of ?stock= a click on "In stock only" asks for: '' where the
  * widget's default already is what the click wants. Pure.
  *
@@ -2810,6 +2824,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
 
     // ── Count total matching rows ─────────────────────────────────────────
     $total_records = 0;
+    $_pg_sorted_count = 0;
     $_pg_best_ids = array();
     if (!$no_products) {
         if ($_pg_best_first) {
@@ -2840,6 +2855,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                    $search_where"
             );
         }
+        // What the sort box sorts: the products, never the sets or the groups.
+        $_pg_sorted_count = $total_records;
         // The pages run through the items after the offset.
         $total_records = max(0, $total_records + $_pg_set_count - $offset_records);
         if ($total_records === 0) {
@@ -3431,8 +3448,11 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // a no-longer-valid page index.
 
     // Sort dropdown ----------------------------------------------------------
+    // Group cards keep the order the shop gave them, so the box comes only
+    // with products it can put in another order.
     $sort_html = '';
-    if ($sort_control_enabled) {
+    $_pg_sort_shown = pg_catalog_sort_shown($sort_control_enabled, $no_products, $_pg_sorted_count);
+    if ($_pg_sort_shown) {
         // Build options from the configured whitelist; preserve other GET params.
         $hidden_for_sort = _pg_sw_hidden_query_inputs(array('sort', (string)$page_param));
         $sort_labels = array(
@@ -3924,7 +3944,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             'href'  => '?' . _pg_sw_build_query('stock', '0', $page_param, ''),
         );
     }
-    if ($sort_url_key !== '') {
+    if ($sort_url_key !== '' && $_pg_sort_shown) {
         $sort_lbls = array(
             'sort_order' => lang('Default order'), 'name_asc' => lang('Name ↑'), 'name_desc' => lang('Name ↓'),
             'price_asc' => lang('Price ↑'), 'price_desc' => lang('Price ↓'), 'newest' => lang('Recently added'),
@@ -6564,34 +6584,38 @@ function _pg_civ_mark_details_pane(&$node)
 
 // ── Checkout Options table ─────────────────────────────────────────────────
 // A container bound to the payment_methods section (the starter's table
-// body) gets one row per payment method the store has switched on, with its
+// body) gets one row per payment method the checkout would offer, with its
 // real fee; none on: the section is left out with its tab or frame
 // (_pg_civ_drop_frames()). Saved trees with a static table are untouched.
 
-// The store's payment settings the table follows. $visitor: whether the
-// member signed in now may put an order on account; false asks only
-// whether the setting is on (the editor's canvas).
-function _pg_civ_payment_settings($visitor = true)
+// The store's payment settings the table follows. $visitor: the methods the
+// checkout would offer whoever is on the page for an order with $product
+// (pg_product_payment_ways()); false asks only whether each method is on (the
+// editor's canvas).
+function _pg_civ_payment_settings($visitor = true, $product = array())
 {
     if (!defined('ECOMMERCE') || !ECOMMERCE) return array('ecommerce' => false);
-    $sw = function_exists('pg_payment_builtin_switches') ? pg_payment_builtin_switches() : array();
     $gateway = defined('ECOMMERCE_PAYMENT_GATEWAY') ? (string)ECOMMERCE_PAYMENT_GATEWAY : '';
-    $offline = !empty($sw['Offline Payment']);
     if ($visitor) {
-        $on_account = function_exists('pg_erp_open_account') && pg_erp_open_account() !== null;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_payment_ways.php');
+        $ways = pg_product_payment_ways(is_array($product) ? $product : array());
     } else {
-        $on_account = defined('ERP_OPEN_ACCOUNT_PAYMENT') && ERP_OPEN_ACCOUNT_PAYMENT;
+        $ways = array_merge(array_keys(array_filter(pg_payment_builtin_switches())), array_keys(pg_payment_driver_methods(true)));
+        if (defined('ERP_OPEN_ACCOUNT_PAYMENT') && ERP_OPEN_ACCOUNT_PAYMENT) $ways[] = 'On Account';
+        if (in_array('Offline Payment', $ways, true) && pg_sms_code_on('cod')) $ways[] = 'Cash on Delivery';
     }
+    $offered = function ($method) use ($ways) { return in_array($method, $ways, true); };
     return array(
         'ecommerce'    => true,
-        'card'         => !empty($sw['Credit/Debit Card']) && $gateway !== '',
+        'card'         => $offered('Credit/Debit Card') && $gateway !== '',
         'surcharge'    => defined('ECOMMERCE_SURCHARGE_PERCENTAGE') ? (float)ECOMMERCE_SURCHARGE_PERCENTAGE : 0.0,
-        'offline'      => $offline,
-        'cod'          => $offline && function_exists('pg_sms_code_on') && pg_sms_code_on('cod'),
+        'offline'      => $offered('Offline Payment'),
+        'cod'          => $offered('Cash on Delivery'),
         'installments' => ($gateway === 'Iyzipay' && defined('ECOMMERCE_IYZIPAY_INSTALLMENT')) ? (int)ECOMMERCE_IYZIPAY_INSTALLMENT : 0,
-        'paypal'       => !empty($sw['PayPal Express Checkout']),
-        'iyzico'       => !empty($sw['Pay With Iyzico']),
-        'on_account'   => (bool)$on_account,
+        'paypal'       => $offered('PayPal Express Checkout'),
+        'iyzico'       => $offered('Pay With Iyzico'),
+        'services'     => array_map('pg_payment_method_label', array_values(array_intersect(array_keys(pg_payment_driver_methods()), $ways))),
+        'on_account'   => $offered('On Account'),
     );
 }
 
@@ -6625,6 +6649,9 @@ function pg_civ_payment_method_rows($s)
     }
     if (!empty($s['iyzico'])) {
         $rows[] = array(lang('iyzico'), lang('Pay with your iyzico account'), '');
+    }
+    foreach (isset($s['services']) ? (array)$s['services'] : array() as $service) {
+        $rows[] = array($service, lang('You pay on the payment service\'s own page'), '');
     }
     if (!empty($s['on_account'])) {
         $rows[] = array(lang('On account'), lang('Charged to your customer account'), '');
@@ -6848,7 +6875,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $_civ_pre_p = null;
     if ($_civ_pre_addr !== '') {
         $_civ_pre_p = db_item(
-            "SELECT id, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, default_quantity, shippable
+            "SELECT id, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, default_quantity, shippable, recurring, price, selection_type
              FROM products WHERE enabled = 1 AND address_name = '" . e($_civ_pre_addr) . "' LIMIT 1"
         );
         // Select-group fallback — same logic as the main fetch below, but
@@ -6858,7 +6885,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             if ($_civ_grp_id > 0) {
                 $_civ_pre_p = db_item(
                     "SELECT products.id, products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity,
-                            products.backorder, products.default_quantity, products.shippable
+                            products.backorder, products.default_quantity, products.shippable,
+                            products.recurring, products.price, products.selection_type
                      FROM products
                      INNER JOIN products_groups_xref pgx ON pgx.product = products.id
                      WHERE products.enabled = 1
@@ -6870,7 +6898,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         }
     } elseif ($_civ_pre_pid > 0) {
         $_civ_pre_p = db_item(
-            "SELECT id, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, default_quantity, shippable
+            "SELECT id, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder, default_quantity, shippable, recurring, price, selection_type
              FROM products WHERE enabled = 1 AND id = '" . (int)$_civ_pre_pid . "' LIMIT 1"
         );
     }
@@ -6980,9 +7008,11 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // The comments block draws nothing while the page's comments are off or
     // a comments widget on the page shows the reviews: its tab or section
     // is left out with it. No page (an e-mail, an unsaved Preview): as it is.
-    // The Checkout Options table: the store's switched-on payment methods,
-    // or the section left out with its tab when none is on.
-    _pg_civ_fill_payment_methods($tree_decoded, pg_civ_payment_method_rows(_pg_civ_payment_settings()));
+    // The Checkout Options table: the payment methods the checkout would offer
+    // for this product, or the section left out with its tab when none is.
+    if (_pg_civ_matching_paths($tree_decoded, '_pg_civ_is_payment_section')) {
+        _pg_civ_fill_payment_methods($tree_decoded, pg_civ_payment_method_rows(_pg_civ_payment_settings(true, $_civ_pre_p)));
+    }
     $_civ_ctx = pg_sw_render_context();
     if (_pg_civ_comments_block_will_draw(isset($_civ_ctx['page_id']) ? $_civ_ctx['page_id'] : 0) === false) {
         _pg_civ_drop_comments_frame($tree_decoded);

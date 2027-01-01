@@ -175,7 +175,7 @@ function pg_express_order_offline_store($page_id, $cfg)
  * by name: the pages pg_checkout_page_offline_always() accepts, classic and
  * designed.
  *
- * @return array rows of page_id, page_name
+ * @return array rows of page_id, page_name, page_folder
  */
 function pg_offline_payment_always_pages()
 {
@@ -183,7 +183,7 @@ function pg_offline_payment_always_pages()
 
     foreach (array('express_order', 'order_preview') as $type_value) {
         $rows = (array) db_items(
-            "SELECT page.page_id, page.page_name, settings.offline_payment_always_allowed AS page_always
+            "SELECT page.page_id, page.page_name, page.page_folder, settings.offline_payment_always_allowed AS page_always
              FROM " . $type_value . "_pages AS settings
              INNER JOIN page ON page.page_id = settings.page_id
              WHERE page.page_name <> ''");
@@ -192,7 +192,7 @@ function pg_offline_payment_always_pages()
             $page_id = (int) $row['page_id'];
 
             if (pg_checkout_page_offline_always($type_value, $page_id, $row['page_always']) === 1) {
-                $pages[$page_id] = array('page_id' => $page_id, 'page_name' => (string) $row['page_name']);
+                $pages[$page_id] = array('page_id' => $page_id, 'page_name' => (string) $row['page_name'], 'page_folder' => (int) $row['page_folder']);
             }
         }
     }
