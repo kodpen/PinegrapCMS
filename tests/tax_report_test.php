@@ -295,6 +295,105 @@ function test_tax_report_refund_of_lines_on_the_orders_page_is_a_return()
 	}
 }
 
+// An unpaid order of 2 x 100.00 and 3 x 40.00 taxed 10 %, and its refunds.
+function tax_report_unpaid(array $refunds, array $order = array())
+{
+	return array(
+		'orders' => array($order + array('id' => 1, 'type' => 'local', 'order_date' => tax_report_day('2026-11-10 12:00'), 'tax' => 3200, 'total' => 35200)),
+		'order_items' => array(
+			array('id' => 11, 'order_id' => 1, 'price' => 10000, 'quantity' => 2, 'tax_total' => 2000, 'tax_rate' => '10.000', 'tax_country' => ''),
+			array('id' => 12, 'order_id' => 1, 'price' => 4000, 'quantity' => 3, 'tax_total' => 1200, 'tax_rate' => '10.000', 'tax_country' => ''),
+		),
+		'order_refunds' => $refunds,
+	);
+}
+
+// The tax, the tax given back and what is left of a month of 2026.
+function tax_report_month(array $case, $tax, $month = '11')
+{
+	$total = tax_report_run(array('from' => '2026-' . $month . '-01', 'to' => '2026-' . $month . '-30') + $case, $tax)['total'];
+
+	return array($total['back'], $total['rest']);
+}
+
+function test_tax_report_units_taken_off_an_unpaid_order_take_their_tax()
+{
+	$one = tax_report_refund('2026-11-20', 0, array('notes' => 'lines:12=1'));
+
+	pg_assert_same(array(400, 2800), tax_report_month(tax_report_unpaid(array($one)), 3200), "the order's own lines");
+	pg_assert_same(array(400, 2800), tax_report_month(tax_report_unpaid(array(array('notes' => 'lines@7:31=1 points-lines:12=1') + $one)), 3200), "the invoice's lines");
+	pg_assert_same(array(400, 2800), tax_report_month(tax_report_unpaid(array(array('notes' => 'Reward points taken back: 5 lines:12=1') + $one)), 3200), "the units' reward points went back with them");
+	pg_assert_same(array(1200, 2000), tax_report_month(tax_report_unpaid(array($one, array('notes' => 'lines:12=2') + $one, $one)), 3200), 'never more than the line holds');
+	pg_assert_same(array(3200, 0), tax_report_month(tax_report_unpaid(array(array('notes' => 'lines:11=2,12=3') + $one)), 3200), 'every unit');
+}
+
+function test_tax_report_units_taken_off_an_unpaid_order_stand_on_their_own_day()
+{
+	$case = tax_report_unpaid(array(tax_report_refund('2026-12-03', 0, array('notes' => 'lines:12=1'))));
+
+	pg_assert_same(array(0, 3200), tax_report_month($case, 3200));
+	pg_assert_same(array(400, -400), tax_report_month($case, 0, '12'));
+}
+
+function test_tax_report_other_refunds_of_nothing_count_nothing()
+{
+	foreach (array(
+		'a record of store credit points' => array('refund_type' => 'points', 'notes' => 'Reward points taken by the cancellation: 5 user:3'),
+		'one that names units' => array('refund_type' => 'points', 'notes' => 'Reward points taken by the cancellation: 5 user:3 lines:12=1'),
+		'no units' => array('notes' => null),
+		'no goods' => array('notes' => 'lines:-1=1'),
+		'a unit of another order' => array('notes' => 'lines:99=1'),
+	) as $what => $row) {
+		pg_assert_same(array(0, 3200), tax_report_month(tax_report_unpaid(array(tax_report_refund('2026-11-20', 0, $row))), 3200), $what);
+	}
+
+	// A paid refund that failed at the payment service keeps its units with 0.
+	$case = tax_report_unpaid(array(tax_report_refund('2026-11-20', 0, array('id' => 8, 'notes' => 'lines:12=1'))), array('refunded_amount' => 0));
+	$case['order_refund_attempts'] = array(array('order_id' => 1, 'order_refund_id' => 8, 'amount' => 4400, 'status' => 'refused'));
+	pg_assert_same(array(0, 3200), tax_report_month($case, 3200), 'the money came back to the store');
+
+	$case['order_refunds'][] = tax_report_refund('2026-11-21', 4400, array('id' => 9));
+	pg_assert_same(array(400, 2800), tax_report_month($case, 3200), 'and was given another way');
+
+	// A site without the notes of its refunds.
+	$case = tax_report_unpaid(array()) + array('without' => array('order_refunds' => array('notes')));
+	$case['order_refunds'] = array(array('order_id' => 1, 'amount_cents' => 0, 'refund_type' => 'refund', 'created_at' => '2026-11-20 10:00:00'));
+	pg_assert_same(array(0, 3200), tax_report_month($case, 3200), 'no notes column');
+}
+
+function test_tax_report_unpaid_order_cancelled_later_stays_out()
+{
+	foreach (array('2026-11-20' => '11', '2026-12-03' => '12') as $day => $month) {
+		$case = tax_report_unpaid(array(tax_report_refund($day, 0, array('notes' => 'lines:12=1'))), array('status' => 'cancelled'));
+		pg_assert_same(array(0, 0), tax_report_month($case, 0, $month));
+		pg_assert_same(array(), tax_report_run($case + array('from' => '2026-11-01', 'to' => '2026-12-31'), 0)['rows']);
+	}
+}
+
+function test_tax_report_units_taken_off_before_the_payment_count_once()
+{
+	$off = tax_report_refund('2026-11-20', 0, array('notes' => 'lines:12=1'));
+	$rest = array('status' => 'cancelled', 'refund_status' => 'refunded', 'refunded_at' => tax_report_day('2026-12-03 12:00'));
+
+	// 308.00 was left to pay and was paid: half of it back is half of its tax.
+	pg_assert_same(array(1800, 1400), tax_report_month(tax_report_unpaid(array($off, tax_report_refund('2026-11-25', 15400))), 3200), 'money of what was paid later');
+	pg_assert_same(array(3200, 0), tax_report_month(tax_report_unpaid(array($off, tax_report_refund('2026-11-25', 30800))), 3200), 'all that was paid later');
+	pg_assert_same(array(800, 2400), tax_report_month(tax_report_unpaid(array($off, tax_report_refund('2026-11-25', 4400, array('notes' => 'lines:12=1')))), 3200), 'a second unit, paid');
+
+	// Cancelled after the payment: the two months add up to the order's tax.
+	$case = tax_report_unpaid(array($off, tax_report_refund('2026-12-03', 30800)), $rest);
+	pg_assert_same(array(400, 2800), tax_report_month($case, 3200));
+	pg_assert_same(array(2800, -2800), tax_report_month($case, 0, '12'));
+	pg_assert_same(array(2800, -2800), tax_report_month(tax_report_unpaid(array($off), $rest), 0, '12'), 'a payment voided');
+}
+
+function test_tax_report_units_taken_off_an_order_in_another_currency()
+{
+	$case = tax_report_unpaid(array(tax_report_refund('2026-11-20', 0, array('notes' => 'lines:12=1'))), array('charged_currency' => 'USD', 'charged_rate' => '1.5'));
+	$figures = tax_report_run($case, 4800)['total'];
+	pg_assert_same(array(600, 4200), array($figures['back'], $figures['rest']));
+}
+
 function test_tax_report_answers_what_each_order_answers_alone()
 {
 	$case = array('alone' => true, 'orders' => array(), 'order_items' => array(), 'order_tax_parts' => array(), 'order_refunds' => array());
