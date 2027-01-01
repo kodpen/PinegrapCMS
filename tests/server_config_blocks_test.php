@@ -297,3 +297,30 @@ function test_server_config_blocks_apache_well_known_stays_open()
 		pg_assert_same($file, server_config_blocks_test_repair($file, 'apache'), $name . ': a repair adds nothing more');
 	}
 }
+
+// Apache gives PHP-FPM every header but Authorization. A line of the
+// operator's own that does, in any of its usual forms, counts as present; one
+// that is commented out does not.
+function test_server_config_blocks_apache_authorization_reaches_php()
+{
+	$detect = '';
+
+	foreach (pg_server_config_blocks('apache') as $block) {
+		if ($block['key'] === 'authorization') {
+			$detect = $block['detect'];
+		}
+	}
+
+	pg_assert_true($detect !== '', 'the block is there');
+
+	if ($detect === '') {
+		return;
+	}
+
+	pg_assert_true(strpos(pg_server_config_default('apache'), "\n    SetEnvIfNoCase ^Authorization$ \"(.+)\" HTTP_AUTHORIZATION=$1\n") !== false, 'in the default');
+
+	foreach (array('CGIPassAuth On', 'RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]', '  SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1') as $own) {
+		pg_assert_same(1, preg_match($detect, "RewriteEngine on\n" . $own . "\n"), $own);
+		pg_assert_same(0, preg_match($detect, "RewriteEngine on\n# " . $own . "\n"), 'commented out: ' . $own);
+	}
+}

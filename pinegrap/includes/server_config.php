@@ -589,6 +589,24 @@ RewriteRule (^|/)\\.(git|svn|hg|env)(/|$) - [F,L]',
 'AddCharset UTF-8 .css .js .json .svg',
         ),
 
+        // mod_proxy_fcgi and mod_fcgid pass every header on but this one.
+        // mod_setenvif rather than CGIPassAuth, which a host that allows only
+        // FileInfo in this file answers with a 500, and rather than a rewrite
+        // flag, which renames the variable on the way to the router.
+        array(
+            'key'    => 'authorization',
+            'label'  => 'Authorization header',
+            'why'    => 'Apache keeps the Authorization header from PHP when PHP runs as FPM or FastCGI: an API call, an AI application or a webhook that sends its key there is answered as one without a key.',
+            'level'  => 'recommended',
+            'detect' => '/^[ \t]*[^#\s].*HTTP_AUTHORIZATION|^[ \t]*CGIPassAuth\s+On/mi',
+            'anchor' => 'top',
+            'snippet' =>
+'# pg-authorization
+<IfModule mod_setenvif.c>
+    SetEnvIfNoCase ^Authorization$ "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>',
+        ),
+
         // No Referrer-Policy, for the reason given on the IIS block: PHP
         // sends it, and a server rule would override the no-referrer of the
         // pages that ask for it.
@@ -795,6 +813,8 @@ add_header X-Content-Type-Options "nosniff" always;
 ' . $blocks['charset'] . '
 
 ' . $blocks['headers'] . '
+
+' . $blocks['authorization'] . '
 
 ' . $blocks['compression'] . '
 
