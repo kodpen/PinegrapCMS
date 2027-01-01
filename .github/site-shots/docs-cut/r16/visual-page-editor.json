@@ -4,8 +4,8 @@
 "ops": [
 {
 "op": "text",
-"old": "opens the <a href=\"/visual-page-editor#designs\">home screen</a>. Right-click the menu item for shortcuts such as <strong>Start Blank</strong> and <strong>Import HTML / ZIP</strong>. <strong>Experiments</strong> and <strong>Bundles</strong> sit under the same item.",
-"new": "opens a panel. Its first line, <strong>Page Design Studio</strong>, is the <a href=\"/visual-page-editor#designs\">home screen</a>; <strong>Start Blank</strong>, <strong>Import HTML / ZIP</strong>, <strong>Choose a Template</strong>, <strong>Translations</strong>, <strong>Experiments</strong> and <strong>Bundles</strong> are beside it."
+"old": "Right-click the menu item for shortcuts such as <strong>Start Blank</strong> and <strong>Import HTML / ZIP</strong>. <strong>Experiments</strong> and <strong>Bundles</strong> sit under the same item.",
+"new": "The same panel has <strong>Start Blank</strong>, <strong>Import HTML / ZIP</strong>, <strong>Choose a Template</strong>, <strong>Translations</strong>, <strong>Experiments</strong> and <strong>Bundles</strong>."
 },
 {
 "op": "text",
@@ -159,8 +159,8 @@
 },
 {
 "op": "text",
-"old": "Price filter, Price step",
-"new": "Price filter"
+"old": "<strong>Price filter</strong>, <strong>Price step</strong>",
+"new": "<strong>Price filter</strong>"
 },
 {
 "op": "text",
