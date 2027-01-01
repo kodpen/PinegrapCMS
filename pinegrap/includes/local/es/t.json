@@ -3208,6 +3208,7 @@
     "The author: the first three letters of the surname, as for %s.": "El autor: las tres primeras letras del apellido, como en %s.",
     "The author: the first three letters of the surname.": "El autor: las tres primeras letras del apellido.",
     "The authority a visitor may turn to when the answer does not satisfy them, with its address. Empty: the section is left out.": "La autoridad a la que un visitante puede acudir cuando la respuesta no le satisface, con su dirección. Vacío: la sección se omite.",
+    "The authors are left out: their articles name no author.": "Los autores se dejan fuera: sus artículos no nombran a ningún autor.",
     "The auto backup job is an optional feature that must be enabled only if you want the automatic backup feature.": "El trabajo de copia de seguridad automática es una función opcional que solo debe activarse si quiere usar las copias de seguridad automáticas.",
     "The auto dialog has been created, but it has not been enabled yet. Please <a href=\"{var:1}\" target=\"_blank\">preview</a> it, and then you may <a href=\"{var:2}\">edit</a> it to enable it for all visitors.": "Se ha creado el diálogo automático, pero aún no está activado. <a href=\"{var:1}\" target=\"_blank\">Véalo en vista previa</a> y después podrá <a href=\"{var:2}\">editarlo</a> para activarlo para todos los visitantes.",
     "The auto dialog has been deleted.": "Se ha eliminado el diálogo automático.",

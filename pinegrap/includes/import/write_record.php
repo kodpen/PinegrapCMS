@@ -763,11 +763,17 @@ function pg_import_write_record($item, $import)
     $time = (int) ($data['time'] ?? 0);
     $editor_id = (int) ($import['user_id'] ?? 0);
 
-    $saved = db_q("INSERT INTO forms (page_id, complete, user_id, reference_code, submitted_timestamp, last_modified_user_id, last_modified_timestamp)
-        VALUES (?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())", array(
+    $author_id = pg_import_record_author_id($item, $related);
+
+    // The contact holds the author's name, which a byline reads.
+    $contact_id = ($author_id > 0) ? (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . $author_id . "'") : 0;
+
+    $saved = db_q("INSERT INTO forms (page_id, complete, user_id, contact_id, reference_code, submitted_timestamp, last_modified_user_id, last_modified_timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())", array(
         (string) $page_id,
         pg_import_record_complete($item) ? '1' : '0',
-        (string) pg_import_record_author_id($item, $related),
+        (string) $author_id,
+        (string) $contact_id,
         (string) generate_form_reference_code(),
         (string) (($time > 0) ? $time : time()),
         (string) $editor_id,

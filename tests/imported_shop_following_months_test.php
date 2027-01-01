@@ -94,3 +94,28 @@ function test_imported_shop_set_goes_into_one_category()
     pg_assert_same(array(), pg_import_product_set_category(array(), $notes), 'none');
 }
 
+// ---- The name of an author ----
+
+function test_imported_shop_article_keeps_its_byline()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/import/write_user.php');
+
+    $name = function ($author) {
+        return array_values(pg_import_user_name($author));
+    };
+
+    pg_assert_same(array('Mara', 'Kiln', ''), $name(array('login' => 'mk', 'name' => 'Kiln  Mara', 'first' => 'Mara', 'last' => 'Kiln')), 'in either order');
+    pg_assert_same(array('', '', 'The Kiln'), $name(array('login' => 'mk', 'name' => 'The Kiln', 'first' => 'Mara', 'last' => 'Kiln')), 'a pen name hides the real one here too');
+    pg_assert_same(array('Mara', 'Kiln', ''), $name(array('login' => 'mk', 'name' => 'MK', 'first' => 'Mara', 'last' => 'Kiln')), 'the login is not shown');
+    pg_assert_same(array('', '', ''), $name(array('login' => 'mk', 'name' => 'mk@old.example')), 'nor an address');
+
+    if (($a = pg_test_imported_shop_months()) === null) {
+        return;
+    }
+
+    pg_assert_same(array('Mara', 'Kiln'), array($a['byline']['mara']['first_name'], $a['byline']['mara']['last_name']), 'the record names the contact that holds the name');
+    pg_assert_same('Team Clay', $a['byline']['team']['nickname'], 'a name of its own');
+    pg_assert_same(array('', 0), array((string) $a['byline']['mara']['email_address'], (int) $a['byline']['mara']['opt_in']), 'without the address, not subscribed');
+    pg_assert_same(array(null, 1), array($a['byline']['bot'], $a['posts']['bot']), 'a login is no name: the record names no contact');
+}
+

@@ -3211,6 +3211,7 @@
     "The author: the first three letters of the surname, as for %s.": "Yazar: soyadının ilk üç harfi; %s için olduğu gibi.",
     "The author: the first three letters of the surname.": "Yazar: soyadının ilk üç harfi.",
     "The authority a visitor may turn to when the answer does not satisfy them, with its address. Empty: the section is left out.": "Yanıt tatmin etmediğinde ziyaretçinin başvurabileceği kurum ve adresi. Boş: bu bölüm gösterilmez.",
+    "The authors are left out: their articles name no author.": "Yazarlar alınmaz: yazılarında yazar adı görünmez.",
     "The auto backup job is an optional feature that must be enabled only if you want the automatic backup feature.": "Otomatik yedekleme görevi, yalnızca otomatik yedekleme özelliğini kullanmak istiyorsanız etkinleştirilmesi gereken isteğe bağlı bir özelliktir.",
     "The auto dialog has been created, but it has not been enabled yet. Please <a href=\"{var:1}\" target=\"_blank\">preview</a> it, and then you may <a href=\"{var:2}\">edit</a> it to enable it for all visitors.": "Otomatik diyalog oluşturuldu, ancak henüz etkinleştirilmedi. Lütfen <a href=\"{var:1}\" target=\"_blank\">önizleyin</a> ve ardından tüm ziyaretçiler için etkinleştirmek için <a href=\"{var:2}\">düzenleyin</a>.",
     "The auto dialog has been deleted.": "Otomatik diyalog silindi.",

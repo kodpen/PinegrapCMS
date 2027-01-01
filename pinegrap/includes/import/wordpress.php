@@ -369,6 +369,8 @@ function pg_import_wp_site($file)
                         'login' => $login,
                         'name'  => (trim((string) $author->author_display_name) !== '') ? trim((string) $author->author_display_name) : $login,
                         'email' => trim((string) $author->author_email),
+                        'first' => trim((string) $author->author_first_name),
+                        'last'  => trim((string) $author->author_last_name),
                     );
                 }
             }
@@ -811,7 +813,7 @@ function pg_import_wordpress_mapping()
         'picture'     => $field(lang('Featured image'), array('file upload')),
         'categories'  => $field(lang('Categories'), $terms),
         'tags'        => $field(lang('Tags'), $terms),
-        'authors'     => array('label' => lang('Authors'), 'type' => 'select', 'choices' => array('users' => lang('As disabled panel users')), 'makes' => 'user', 'left_out' => lang('Authors are kept as names.')),
+        'authors'     => array('label' => lang('Authors'), 'type' => 'select', 'choices' => array('users' => lang('As disabled panel users')), 'makes' => 'user', 'left_out' => lang('The authors are left out: their articles name no author.')),
         'page_folder' => pg_import_folder_row('pages'),
         'file_folder' => pg_import_folder_row('files'),
     );
