@@ -727,10 +727,12 @@ $input = function ($id, $type, $name, $autocomplete = '', $required = true, $cf 
     if ($cf) $props['_cf'] = $cf;
     return $el('input', 'form-control', lang('Input'), array(), $props);
 };
-$textarea = function ($id, $name, $rows) use ($el, $attr) {
-    return $el('textarea', 'form-control', lang('Input'), array(), array('id' => $id, '_attrs' => array(
+$textarea = function ($id, $name, $rows, $cf = array()) use ($el, $attr) {
+    $props = array('id' => $id, '_attrs' => array(
         $attr('name', $name), $attr('rows', (string)$rows), $attr('required', ''),
-    )));
+    ));
+    if ($cf) $props['_cf'] = $cf;
+    return $el('textarea', 'form-control', lang('Input'), array(), $props);
 };
 $submit = function ($text, $class = 'btn btn-secondary') use ($el, $attr) {
     return $el('button', $class, lang('Submit Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit'))));
@@ -2703,7 +2705,7 @@ $widgets = array(
                             $ai_summary(),
                             $para(lang('A short summary of the post. It is what makes a visitor open it, so two sentences are enough.'), 'lead mb-4', $bind('summary')),
                             $el('div', 'lh-lg', lang('Post Content'), array(), array_merge(
-                                array('text' => lang('The body of the post. Write it on the staff page; line breaks are kept.')), $bind('content'))),
+                                array('text' => lang('The body of the post. Write it on the staff page; headings, links, tables and pictures are kept.')), $bind('content'))),
                         ), $show_when('record_found')),
                     ), '10', '7'),
                 ), '', 'center'),
@@ -2753,7 +2755,7 @@ $widgets = array(
             $field('bq-post-title', lang('Title'), pg_cf_with_role($input('bq-post-title', 'text', 'title', 'off'), 'title')),
             $field('bq-post-summary', lang('Summary'), pg_cf_with_role($textarea('bq-post-summary', 'summary', 3), 'description')),
             $field('bq-post-cover', lang('Cover Image'), pg_cf_with_role($file('bq-post-cover', 'cover_image', 'public'), 'media')),
-            $field('bq-post-content', lang('Content'), $textarea('bq-post-content', 'content', 14)),
+            $field('bq-post-content', lang('Content'), $textarea('bq-post-content', 'content', 14, array('wysiwyg' => true))),
             $submit(lang('Publish')),
             $loop(array()),
         )),
@@ -3559,7 +3561,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.6.11',
+    'version'     => '1.6.12',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',

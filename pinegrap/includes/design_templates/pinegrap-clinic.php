@@ -3129,7 +3129,7 @@ $widgets = array(
                                 'https://picsum.photos/seed/pinegrap-clinic-post/1200/675', lang('Cover Image')),
                             $para(lang('A short summary of the post. It is what makes a visitor open it, so two sentences are enough.'), 'lead mb-4', $bind('summary')),
                             $el('div', 'fs-6 lh-lg', lang('Post Content'), array(), array_merge(
-                                array('text' => lang('The body of the post. Write it on the staff page; line breaks are kept.')), $bind('content'))),
+                                array('text' => lang('The body of the post. Write it on the staff page; headings, links, tables and pictures are kept.')), $bind('content'))),
                             $el('div', 'alert alert-secondary d-flex gap-2 small mt-5 mb-0', lang('Note'), array(
                                 $icon('bi-info-circle', 'mt-1'),
                                 $span(lang('This post is general information, not advice for your own health. If you are worried, book an appointment.'), '', lang('Text')),
@@ -3183,7 +3183,7 @@ $widgets = array(
             $field('cl-post-title', lang('Title'), pg_cf_with_role($input('cl-post-title', 'text', 'title', 'off'), 'title')),
             $field('cl-post-summary', lang('Summary'), pg_cf_with_role($textarea('cl-post-summary', 'summary', 3), 'description')),
             $field('cl-post-cover', lang('Cover Image'), pg_cf_with_role($file('cl-post-cover', 'cover_image', 'public'), 'media')),
-            $field('cl-post-content', lang('Content'), $textarea('cl-post-content', 'content', 14)),
+            $field('cl-post-content', lang('Content'), $textarea('cl-post-content', 'content', 14, true, array('wysiwyg' => true))),
             $submit(lang('Publish')),
             $loop(array()),
         )),
@@ -3907,7 +3907,7 @@ $booking_price = function ($key) use ($services) {
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.15',
+    'version'     => '1.5.16',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.

@@ -957,6 +957,20 @@ function pg_import_field_fits($type, $types, $kind = '')
 }
 
 /**
+ * Whether a field keeps a text as plain text, so that a formatted one loses
+ * its headings, links, tables and pictures in it: a text box, or a text area
+ * without the rich text editor. Pure.
+ *
+ * @param string $type
+ * @param mixed  $wysiwyg the field's wysiwyg flag
+ * @return bool
+ */
+function pg_import_field_plain($type, $wysiwyg)
+{
+    return ($type === 'text box') || (($type === 'text area') && empty($wysiwyg));
+}
+
+/**
  * The choices of a tree picker (folders, product groups): id => label in
  * tree order, siblings in the order given, each label its path ("Shop ›
  * private"), so two folders of one name tell apart. A lone top node (the

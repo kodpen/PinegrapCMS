@@ -2812,7 +2812,7 @@ $widgets = array(
                                 'https://picsum.photos/seed/pinegrap-bookshop-post/1200/675', lang('Cover Image')),
                             $para(lang('A short summary of the post. It is what makes a visitor open it, so two sentences are enough.'), 'lead mb-4', $bind('summary')),
                             $el('div', 'fs-6 lh-lg', lang('Post Content'), array(), array_merge(
-                                array('text' => lang('The body of the post. Write it on the staff page; line breaks are kept.')), $bind('content'))),
+                                array('text' => lang('The body of the post. Write it on the staff page; headings, links, tables and pictures are kept.')), $bind('content'))),
                         ), $show_when('record_found')),
                     ), '', '8'),
                 ), '', 'center'),
@@ -2862,7 +2862,7 @@ $widgets = array(
             $field('bk-post-title', lang('Title'), pg_cf_with_role($input('bk-post-title', 'text', 'title', 'off'), 'title')),
             $field('bk-post-summary', lang('Summary'), pg_cf_with_role($textarea('bk-post-summary', 'summary', 3), 'description')),
             $field('bk-post-cover', lang('Cover Image'), pg_cf_with_role($file('bk-post-cover', 'cover_image', 'public'), 'media')),
-            $field('bk-post-content', lang('Content'), $textarea('bk-post-content', 'content', 14)),
+            $field('bk-post-content', lang('Content'), $textarea('bk-post-content', 'content', 14, true, array('wysiwyg' => true))),
             $submit(lang('Publish')),
             $loop(array()),
         )),
@@ -3710,7 +3710,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.7.9',
+    'version'     => '1.7.10',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',
