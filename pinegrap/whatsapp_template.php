@@ -273,8 +273,8 @@ $output_message =
         ' . $field_error('body') . '
         <div class="pg-wa-count pg-text-meta"><span>' . h(lang('Variables are filled for each person when the message is sent. *bold*, _italic_ and ~strikethrough~ are shown as WhatsApp shows them.')) . '</span><span class="pg-tabular" id="body_count" aria-live="polite"></span></div>
         <div class="pg-wa-footer-field">
-            <label class="pg-field-label" for="footer">' . h(lang('Footer')) . ' <span class="pg-field-label-note">· ' . h(lang('optional')) . '</span></label>
-            <input type="text" class="pg-input" id="footer" name="footer" maxlength="' . PG_WHATSAPP_DESIGN_FOOTER_MAX . '" value="' . h($design['footer']) . '"' . $invalid('footer') . $disabled . '>
+            <label class="pg-field-label" for="template_footer">' . h(lang('Footer')) . ' <span class="pg-field-label-note">· ' . h(lang('optional')) . '</span></label>
+            <input type="text" class="pg-input" id="template_footer" name="footer" maxlength="' . PG_WHATSAPP_DESIGN_FOOTER_MAX . '" value="' . h($design['footer']) . '"' . $invalid('footer') . $disabled . '>
             ' . ($field_error('footer') ?: '<div class="pg-field-help">' . h(lang('A short line under the message, such as your shop\'s name; no variables.')) . '</div>') . '
         </div>
         </div>

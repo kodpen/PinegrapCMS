@@ -45,7 +45,7 @@
     }
 
     var body = document.getElementById('body');
-    var footer = document.getElementById('footer');
+    var footer = document.getElementById('template_footer');
     var count = document.getElementById('body_count');
     var rows = document.getElementById('pg_wa_samples');
     var none = document.getElementById('pg_wa_samples_none');
