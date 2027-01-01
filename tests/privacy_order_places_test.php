@@ -113,6 +113,11 @@ function test_privacy_places_one_ticked_and_one_not()
 	pg_assert_same(array('CAMP (1/3): Name' => 'Deniz Örnek', 'CAMP (2/3): Name' => '', 'CAMPING (2/3): Name' => 'Somebody', 'CAMP (2/3): Allergies' => ''), $after['line_answers']);
 	pg_assert_same(5, $after['total']);
 	pg_assert_contains('Ada', $out['now']['audit_log'][2]['after_json'], 'another order\'s line stays');
+
+	// Whoever keeps a copy of the order and its subscription reads them again.
+	pg_assert_same(1798783888, (int) $out['now']['orders'][1]['last_modified_timestamp']);
+	pg_assert_same(1798783888, (int) $out['now']['subscriptions'][1]['updated_at']);
+	pg_assert_same(0, (int) $out['now']['orders'][2]['last_modified_timestamp'], 'not an order left as it was');
 }
 
 // "Submit Form" of the product wrote a record of its own for every place: the

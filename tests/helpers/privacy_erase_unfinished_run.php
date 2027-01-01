@@ -158,6 +158,7 @@ function _pg_privacy_erase_write($table, $where, array $fields, $name)
 }
 
 function pg_privacy_link_delete($id) { }
+function pg_order_touch_placed_sql() { return 'last_modified_timestamp = 1'; }
 function db_values($sql) { return array(); }
 
 // --- the product's functions -------------------------------------------------

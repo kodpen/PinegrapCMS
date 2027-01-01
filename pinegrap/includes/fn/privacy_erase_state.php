@@ -1066,6 +1066,49 @@ function pg_privacy_erase_left_card(array $works)
 }
 
 /**
+ * The stamp by which a program that keeps a copy of the shop finds what
+ * changed (GET /orders, /returns and /withdrawals with modified_since,
+ * GET /subscriptions with updated_since). Pure but for the schema probe.
+ *
+ * @param string $table
+ * @return string an assignment of an UPDATE of the table, '' for a table
+ *                without one
+ */
+function pg_privacy_erase_stamp_sql($table)
+{
+    if ($table === 'orders') {
+        return pg_order_touch_placed_sql();
+    }
+
+    return (in_array($table, array('order_returns', 'order_withdrawals', 'subscriptions'), true) && pg_schema_has($table, 'updated_at'))
+        ? 'updated_at = UNIX_TIMESTAMP()' : '';
+}
+
+/**
+ * Runs the write of one section of an erasure and stamps its rows as changed,
+ * so a program with a copy of them reads them again and loses the person too.
+ * The ids are read first: once written, a row may no longer be found by the
+ * person's address. Stamped last, so nobody reads the new stamp beside the
+ * person's data.
+ *
+ * @param string   $table
+ * @param string   $where the rows, as before the write
+ * @param callable $write
+ * @return void
+ */
+function pg_privacy_erase_stamped($table, $where, callable $write)
+{
+    $stamp = pg_privacy_erase_stamp_sql($table);
+    $ids = ($stamp !== '') ? array_map('intval', (array) db_values("SELECT id FROM `" . $table . "` WHERE " . $where)) : array();
+
+    $write();
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        db("UPDATE `" . $table . "` SET " . $stamp . " WHERE id IN (" . implode(', ', $chunk) . ")");
+    }
+}
+
+/**
  * Count what erasing a person does to each table, and do it when $apply.
  * A table or a find column the site does not have yet is passed over, and
  * only the replaced columns it has are written. Each entry runs on its own:
@@ -1181,8 +1224,10 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
         if ($apply) {
             pg_privacy_erase_begin($work, $key, $rows);
-            pg_privacy_erase_sure(function () use ($write, $where, $scope) {
-                $write($where, $scope);
+            pg_privacy_erase_sure(function () use ($write, $where, $scope, $table) {
+                pg_privacy_erase_stamped($table, $where, function () use ($write, $where, $scope) {
+                    $write($where, $scope);
+                });
             });
             $rows = pg_privacy_erase_settle_section($work, $key, $spec, $rows);
         } else {

@@ -46,7 +46,7 @@ function api_webhook_core_events() {
 
 	return array(
 		'order.created'        => 'A new order was placed',
-		'order.status_changed' => 'An order moved to another status',
+		'order.status_changed' => 'An order moved to another status, or a cancelled one was restored (not an export of the orders list or a download by ShipWorks, which mark many orders at once as exported; those orders are listed by GET /orders?modified_since=)',
 		'order.shipped'        => 'A tracking number was recorded for an order',
 		'order.delivered'      => 'The last goods of an order arrived at an address',
 		'order.cancelled'      => 'An order was cancelled',
@@ -71,7 +71,7 @@ function api_webhook_core_events() {
 		'order.return.requested' => 'A return was requested for an order: by the customer in My Account, recorded by staff on the panel, or recorded through the API (a withdrawn request is not announced)',
 		'order.return.approved'  => 'A return request was approved, one event per request a bulk approval takes (a rejection is not announced)',
 		'order.return.received'  => 'The goods of a return arrived back at the shop (the customer saying the parcel left is not announced)',
-		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit); unclear: true when the service gave no clear answer and the refund is booked unconfirmed (closing a return is not announced)',
+		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit). A refund the service gave no clear answer to is announced once it is known to be paid, so unclear is always false (closing a return, and a refund that comes back to the store later, are not announced)',
 		// A buyer's statement of withdrawal (includes/fn/withdrawal_staff.php).
 		// id is the order's. Announced by the model, so from the public page,
 		// the panel, the API and a cancelled order alike; the same statement

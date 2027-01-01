@@ -131,6 +131,18 @@ function pg_order_touch_sql()
 }
 
 /**
+ * pg_order_touch_sql() for a write that reaches baskets too, such as a merge
+ * of contacts: a basket keeps its stamp, by which the cart reminders and the
+ * clean-up of old carts tell when its visitor was last there.
+ *
+ * @return string an assignment of an UPDATE of orders
+ */
+function pg_order_touch_placed_sql()
+{
+    return "last_modified_timestamp = CASE WHEN status = 'incomplete' THEN last_modified_timestamp ELSE UNIX_TIMESTAMP() END";
+}
+
+/**
  * The UPDATE an order export (view_orders.php, shipworks.php) runs to mark an
  * order it wrote out as exported. It lands only while the order is still
  * complete: the export reads the orders first and writes each one after
