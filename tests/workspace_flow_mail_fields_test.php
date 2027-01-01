@@ -254,6 +254,9 @@ function test_workspace_flow_mail_fields_price_change()
 	$body = $sent['mail']['body'] ?? json_encode($sent);
 	pg_assert_contains('now=12.50 EUR new=15.00 EUR from=2099-05-04/ card= confirm=none why=The EU VAT service (VIES) no longer confirms the VAT id DE123', $body, 'told, with its reason and no link');
 
+	$idle = pg_test_flow_mail_fields_run(workspace_flow_mail_fields_price_world(array('idle' => true)));
+	pg_assert_contains('DE123, so VAT is charged from that date on. If you have any questions, please write to us.', $idle['mail']['body'], 'the order names another person');
+
 	// The newest notice is the one that counts when the mail goes.
 	$later = pg_test_flow_mail_fields_run(workspace_flow_mail_fields_price_world(array('told' => array(
 		array('kind' => 'price_notice', 'amount' => 1700, 'detail' => '2099-06-04'), array('kind' => 'price_notice', 'amount' => 1500, 'detail' => '2099-05-04')))));

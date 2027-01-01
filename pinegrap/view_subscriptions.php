@@ -216,7 +216,10 @@ if ($subscription_id > 0) {
     $tax_fact = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_tax_fact_of($row, $pending) : '';
 
     if ($tax_fact !== '') {
-        $facts[] = array(lang('Tax'), h($tax_fact));
+        // The ways left when no other number of the customer counts.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
+        $tax_ways = pg_subscription_vat_ways_of($row);
+        $facts[] = array(lang('Tax'), h($tax_fact) . (($tax_ways === '') ? '' : '<div class="small fg-secondary">' . h($tax_ways) . '</div>'));
     }
 
     // A renewal is an order like any other to the product's maximum for one

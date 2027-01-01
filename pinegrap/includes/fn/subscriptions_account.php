@@ -449,7 +449,8 @@ function pg_subscription_last_events(array $ids, $kinds)
  * latest event: kind, detail, created_at as last_kind, last_detail,
  * last_at; the latest renewal event as renewal_kind, renewal_detail; and
  * a price change told but not charged yet as price_pending
- * (pg_subscription_price_pending()), with vat_id when the VAT id is its reason.
+ * (pg_subscription_price_pending()), with vat_id when the VAT id is its reason
+ * and vat_profile_idle (pg_subscription_vat_idle_numbers()).
  * skip_ends is what a skip leaves without access (pg_subscription_skip_ends()).
  * A check of the VAT id and a folder closed with a renewal are the shop's own
  * matter and no last event.
@@ -468,6 +469,7 @@ function pg_subscription_customer_rows($user_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
 
     $select = "SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.cancelled_at, s.ended_at,
@@ -495,6 +497,7 @@ function pg_subscription_customer_rows($user_id)
     $checks = pg_subscription_last_events(array_column(array_filter($rows, function ($row) {
         return !empty($row['price_pending']['reason']);
     }), 'id'), "kind = 'vat_check'");
+    $idle = pg_subscription_vat_idle_read(array_keys($checks));
 
     foreach ($rows as $index => $row) {
         $id = (int) $row['id'];
@@ -505,6 +508,7 @@ function pg_subscription_customer_rows($user_id)
         $rows[$index]['card_unknown'] = isset($unknown[$id]);
         $rows[$index]['skip_ends'] = $ends[$id] ?? array();
         $rows[$index]['vat_id'] = isset($checks[$id]) ? (string) (pg_subscription_vat_parts($checks[$id]['detail'])['id'] ?? '') : '';
+        $rows[$index]['vat_profile_idle'] = $idle[$id]['profile'] ?? false;
     }
 
     return $rows;
@@ -620,6 +624,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip_ends.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
 
     $date_format = pg_sw_default_date_format('date');
     $short_date = function ($time) use ($date_format) {
@@ -670,7 +675,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
             ));
 
             if (!empty($pending['reason'])) {
-                $line['price'] .= '. ' . pg_subscription_notice_reason_text($pending['reason'], $row['vat_id'] ?? '');
+                $line['price'] .= '. ' . pg_subscription_notice_reason_of($row, $pending['reason']);
             }
         }
 

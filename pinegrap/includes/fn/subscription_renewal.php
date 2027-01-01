@@ -3815,14 +3815,16 @@ function pg_subscription_price_notices_run($now, array $io)
 
 /**
  * The mail-merge fields only the price change mail fills in, every one always
- * passed. Pure but for the site's number separators and the words.
+ * passed. Reads the database only for the reason of an ended VAT id.
  *
- * @param array      $row    the subscriptions row (currency), with vat_id
+ * @param array      $row    the subscriptions row (id, currency), with vat_id
  * @param array|null $notice the price_notice event (amount, detail)
  * @return array name, data, type
  */
 function pg_subscription_price_mail_fields($row, $notice)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_vat_other.php');
+
     $amount = is_array($notice) ? (int) ($notice['amount'] ?? 0) : 0;
     $currency = (string) ($row['currency'] ?? '');
     $parts = pg_subscription_notice_parts(is_array($notice) ? ($notice['detail'] ?? '') : '');
@@ -3830,6 +3832,6 @@ function pg_subscription_price_mail_fields($row, $notice)
     return array(
         array('name' => 'subscription_new_amount', 'data' => ($amount > 0) ? trim(pg_money_figure($amount / 100, $currency) . ' ' . $currency) : '', 'type' => ''),
         array('name' => 'subscription_new_date', 'data' => $parts['date'], 'type' => 'date'),
-        array('name' => 'subscription_change_reason', 'data' => pg_subscription_notice_reason_text($parts['reason'], $row['vat_id'] ?? ''), 'type' => ''),
+        array('name' => 'subscription_change_reason', 'data' => pg_subscription_notice_reason_of($row, $parts['reason']), 'type' => ''),
     );
 }
