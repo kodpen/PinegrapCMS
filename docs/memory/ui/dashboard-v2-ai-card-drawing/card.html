@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>The dashboard's Assistant card, redrawn: today for the difference, an assistant at work, a job given to an agent, no assistant on the site, the phone width, the parts and their rules</title>
+<link rel="stylesheet" href="../look-sheet/sheet.css">
+<link rel="stylesheet" href="../look-sheet/boards.css">
+<style>
+/* The sheet's own layout. The card on every board is frame.html: the product's markup and stylesheets plus drawing.css. */
+.boards { grid-auto-flow: row; grid-template-columns: 792px 792px; grid-auto-columns: auto; gap: 44px 36px; align-items: start; }
+.board { position: relative; }
+.frame { display: block; width: 792px; height: 640px; border: 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--line), var(--shadow-card); background: var(--page); }
+.phones { display: flex; align-items: flex-start; gap: 36px; }
+.phones .frame { width: 360px; }
+.pin, .chg .n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 650 11px/1 Inter, sans-serif; color: #1a1205; background: var(--amber); }
+.chg { width: 792px; margin-top: 16px; padding: 8px 20px; }
+.chg ol { margin: 0; padding: 0; list-style: none; }
+.chg li { display: grid; grid-template-columns: 20px 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--fg2); }
+.chg li:first-child { border-top: 0; }
+.chg li b { color: var(--fg); font-weight: 600; }
+.chg li em { font-style: normal; color: var(--fg3); white-space: nowrap; }
+.chg li.same { grid-template-columns: 1fr; color: var(--fg3); }
+.chg li.same b { color: var(--fg2); }
+.rules { width: 792px; padding: 6px 20px 10px; }
+.rules table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.45; }
+.rules th { padding: 9px 10px 9px 0; text-align: left; font-weight: 600; font-size: 12px; color: var(--fg3); }
+.rules td { padding: 9px 10px 9px 0; vertical-align: top; border-top: 1px solid var(--line); color: var(--fg2); }
+.rules td:first-child { color: var(--fg); font-weight: 600; white-space: nowrap; }
+.rules td:last-child { padding-right: 0; white-space: nowrap; color: var(--fg3); }
+.rules code { font: 12px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--fg); }
+.rules .new { color: var(--teal); font-weight: 600; }
+</style>
+<script>
+/* card.html?light draws the light theme: the sheet's own and, through &t=light, every frame's. */
+var drLight = /[?&]light\b/.test(location.search);
+if (drLight) { document.documentElement.setAttribute("data-theme", "light"); }
+</script>
+</head>
+<body>
+<div class="stage">
+<h1 class="sheet-title">Pano: Asistan kartı, yeniden çizim</h1>
+<p class="sheet-sub">Kart artık yalnız Claude'u değil, sitede çalışan bütün asistanları anlatır. Her panodaki kart ürünün kendi işaretlemesi ve stil dosyalarıyla çizildi; yeni kurallar yalnız <b>drawing.css</b>'te durur. Numaralar panonun altındaki listeye bakar; her satırın sonunda onu yapan adım yazar. Rakamlar, kayıt adları, kanal ve asistan adları örnektir.</p>
+
+<div class="boards">
+
+<section class="board">
+  <div class="cap"><b><i>1</i>Bugün, fark için</b>Claude bağlı değil, Pinegrap AI açık, günlük özet kapalı. Kart 760 px.</div>
+  <iframe class="frame" data-frame="s=today&amp;p=1,2,3,4" title="Bugünkü kart"></iframe>
+  <div class="pcard chg"><ol>
+    <li><span class="n">1</span><span><b>Başlık etiketi.</b> Yalnız Claude'u anlatır: Pinegrap AI çalışsa da "Claude · bağlı değil" der. Yerine 5 ve 18 gelir. <em>ASC1.</em></span></li>
+    <li><span class="n">2</span><span><b>"Claude bağlı değil" bildirimi.</b> "Claude bağlanana kadar günlük özet yok" cümlesi doğru değil: özeti hazır olan her asistan yazabilir. Bildirim düğmesiyle birlikte kalkar; Claude'a giden yol 14 ve 20'dedir. <em>ASC1.</em></span></li>
+    <li><span class="n">3</span><span><b>"Onayınızı bekleyen öneriler".</b> Ajan soruları ayrı bir başlık ve ayrı bir liste olarak çizilir. İkisi 7'de tek listede birleşir. <em>ASC1.</em></span></li>
+    <li><span class="n">4</span><span><b>Yazı alanı.</b> Yalnız sorar. İş vermek ayrı bir kutudur, yalnız Claude bağlıyken çıkar ve yalnız Claude'a gider. Yerine 9'daki tek kutu gelir. <em>ASC2.</em></span></li>
+    <li class="same"><span><b>– Değişmeyen.</b> Kart başlığı, simgesi ve menüsü; "Günlük özet kapalı." satırı ve özetin öbür durumları; etiketlerin görünüşü; son konuşma satırı ve "Konuşmayı aç".</span></li>
+  </ol></div>
+</section>
+
+<section class="board">
+  <div class="cap"><b><i>2</i>Yeni: bir asistan çalışıyor</b>Pinegrap AI hazır ve özeti o yazıyor; alan "Sor"da. Kart 760 px.</div>
+  <iframe class="frame" data-frame="s=a&amp;p=5,6,7,8,9,10,11,12,13,14" title="Yeni kart, bir asistan çalışırken"></iframe>
+  <div class="pcard chg"><ol>
+    <li><span class="n">5</span><span><b>Başlık etiketi.</b> Özeti yazan hazır asistanın yüzü (16 px, yazıya 6 px) ve adı: "Pinegrap AI · hazır", iyi ton. Özeti yazan hazır değilse hazır olan ilk asistan. <em>ASC1.</em></span></li>
+    <li><span class="n">6</span><span><b>Özet balonu.</b> Parça bugünkü: yazanın yüzü, "Bugünün özeti · saat · yazan", satırlar, "Bunu sor" ve "Aç". Değişen: Claude'a bakmaz, üstünde bildirim durmaz; yazan hangi asistansa onun yüzü ve adıyla çizilir. <em>ASC1.</em></span></li>
+    <li><span class="n">7</span><span><b>"Sizi bekleyenler · N".</b> Sorular ve öneriler tek başlık altında, tek listede; sorular önce. En çok dört etiket. N ikisinin toplamı. <em>ASC1.</em></span></li>
+    <li><span class="n">8</span><span><b>Sayı satırı.</b> "2 soru, 7 öneri · Çalışma Alanı'nda 5 tane daha": kaç soru, kaç öneri ve listeye sığmayan kaç tane (9 − 4 = 5). Hepsi sığıyorsa ikinci yarı yazılmaz. <em>ASC1.</em></span></li>
+    <li><span class="n">9</span><span><b>Tek yazı kutusu.</b> Alan üstte, çerçevesiz; altında anahtar, seçici ve sağda Gönder. Kutu: 1 px çizgi, 16 px köşe, 10 px iç boşluk, parçalar arası 8 px; içine girilince çizgi vurgu rengine döner. <em>ASC2.</em></span></li>
+    <li><span class="n">10</span><span><b>"Sor / İş ver" anahtarı.</b> Ürünün kendi ikili seçimi. "Sor" seçiliyken alan "Asistana sor" der ve bugünkü gibi yandaki konuşmayı açar. Kart açılınca "Sor" seçilidir. <em>ASC2.</em></span></li>
+    <li><span class="n">11</span><span><b>Asistan seçici.</b> Yandaki konuşmanın seçicisi: yüz 20 px, ad, ok. "Sor"da sorulabilen asistanları listeler; son seçilen hatırlanır. <em>ASC2.</em></span></li>
+    <li><span class="n">12</span><span><b>Ekip satırı.</b> Üstünde ince çizgi. Çalışan asistanların yüzleri (28 px, 6 px üst üste), "4 asistan çalışıyor" ve altında kimler: "Pinegrap AI, 2 model asistanı, 1 ajan · Claude bağlı değil". <em>ASC3.</em></span></li>
+    <li><span class="n">13</span><span><b>Pinegrap AI payı.</b> Günlük paydan kalan: "%62 duruyor" ve 4 px ince çubuk. Pay bilinmiyorsa, günlük sınır yoksa ya da kişi lisans kartını göremiyorsa çizilmez. <em>ASC3.</em></span></li>
+    <li><span class="n">14</span><span><b>"Asistanlar ve ajanlar".</b> Küçük düğme; Site Ayarları'ndaki Asistanlar ve ajanlar listesini açar. Ayarları açamayan kişide çizilmez. <em>ASC3.</em></span></li>
+    <li class="same"><span><b>– Değişmeyen.</b> Kart başlığı ve menüsü; soru ve öneri etiketlerinin görünüşü ve götürdüğü yer; Gönder düğmesi; son konuşma satırı ve "Konuşmayı aç"; hiçbir uygulama ajanı etkin değilken çizilen ajan notu (ekip satırının üstünde durur, bu panoda bir ajan çalıştığı için yok).</span></li>
+  </ol></div>
+</section>
+
+<section class="board">
+  <div class="cap"><b><i>3</i>Yeni: "İş ver"</b>Anahtar "İş ver"de, seçicinin listesi açık, bir uygulama ajanı seçili. Kart 760 px.</div>
+  <iframe class="frame" data-frame="s=c&amp;p=15,16,17" title="Yeni kart, iş verirken"></iframe>
+  <div class="pcard chg"><ol>
+    <li><span class="n">15</span><span><b>"İş ver" seçili.</b> Alan "Ne yapılsın?" der. Gönderilen iş seçilen asistanın kanalına, onu anarak yazılır. Son konuşma satırı bu durumda çizilmez. <em>ASC2.</em></span></li>
+    <li><span class="n">16</span><span><b>Seçicinin listesi.</b> Yukarı açılır. Sırayla: Pinegrap AI, denenmiş model asistanları, uygulama ajanları, Claude. Adın altında durumu: "hazır", "model asistanı", "ajan · #kanal kanalında". Bağlı olmayan "bağlı değil" diye soluk durur, seçilemez. <em>ASC2.</em></span></li>
+    <li><span class="n">17</span><span><b>Kutunun altındaki not.</b> İşin hangi kanala yazılacağını, ekibin de okuduğunu ve bir kaydı değiştirecekse önce onaya geldiğini söyler. Kanal adı kalın. <em>ASC2.</em></span></li>
+    <li class="same"><span><b>– Değişmeyen.</b> Özet, bekleyenler ve ekip satırı pano 2'deki gibidir.</span></li>
+  </ol></div>
+</section>
+
+<section class="board">
+  <div class="cap"><b><i>4</i>Yeni: hiç asistan yok</b>Hiçbir asistan açık ya da bağlı değil: kart bütün seçenekleri eşit sunar. Kart 760 px.</div>
+  <iframe class="frame" data-frame="s=b&amp;p=18,19,20,21" title="Yeni kart, hiç asistan yokken"></iframe>
+  <div class="pcard chg"><ol>
+    <li><span class="n">18</span><span><b>Başlık etiketi.</b> "Asistan yok", tonsuz, yüzsüz. <em>ASC1.</em></span></li>
+    <li><span class="n">19</span><span><b>Giriş.</b> Kalın satır (16 px) ve tek cümle: bir asistan ne yapar, birden fazlası birlikte çalışabilir. Bugünkü "Claude'u bağla" tanıtımının yerini alır. <em>ASC1.</em></span></li>
+    <li><span class="n">20</span><span><b>Dört eşit kutu.</b> 2×2, aralık 10 px; kutu 14 px iç boşluk, 14 px köşe, ince çizgi. Sırayla Pinegrap AI ("Lisansınızla gelir" etiketiyle), Model asistanı, Claude, Ajan. Her birinde yüz (32 px), ad, bir cümle ve küçük düğme. Hiçbir düğme ötekinden ağır değildir. Ayarları açamayan kişide düğmeler yerine tek satır durur. <em>ASC1.</em></span></li>
+    <li><span class="n">21</span><span><b>Not.</b> "Hepsi Site Ayarları › Asistanlar ve ajanlar'da durur." <em>ASC1.</em></span></li>
+    <li class="same"><span><b>– Bu durumda çizilmeyen.</b> Özet balonu, yazı kutusu, ajan notu ve ekip satırı. Bekleyen bir soru ya da öneri varsa "Sizi bekleyenler" notun altında, pano 2'deki gibi çizilir.</span></li>
+  </ol></div>
+</section>
+
+<section class="board">
+  <div class="cap"><b><i>5</i>Telefonda (360 px)</b>Solda pano 2'nin, sağda pano 4'ün kartı; ikisi de 360 px genişlikte bir ekranda.</div>
+  <div class="phones">
+    <iframe class="frame" data-frame="s=a&amp;p=25,22,23" title="Telefonda, bir asistan çalışırken"></iframe>
+    <iframe class="frame" data-frame="s=b&amp;p=24" title="Telefonda, hiç asistan yokken"></iframe>
+  </div>
+  <div class="pcard chg"><ol>
+    <li><span class="n">25</span><span><b>Başlık etiketi yüzsüz.</b> 640 px'ten dar ekranda etiket yalnız adı ve durumu yazar; böylece etiket ve kart menüsü başlıkla aynı satırda kalır. <em>ASC1.</em></span></li>
+    <li><span class="n">22</span><span><b>Seçici kendi satırında.</b> 640 px'ten dar ekranda seçici anahtarın üstüne, kutunun tam genişliğine geçer; anahtar ve Gönder alt satırda kalır. <em>ASC2.</em></span></li>
+    <li><span class="n">23</span><span><b>Ekip satırı alt alta.</b> Yüzler ve yazı, altında pay, altında düğme; hiçbiri yana taşmaz. <em>ASC3.</em></span></li>
+    <li><span class="n">24</span><span><b>Kutular tek sütun.</b> Dört kutu aynı sırayla alt alta durur. Kartın durduğu alan 608 px'ten darsa geniş ekranda da böyledir. <em>ASC1.</em></span></li>
+    <li class="same"><span><b>– Değişmeyen.</b> Kart başlığı, özet balonu, soru ve öneri etiketleri: bugünkü dar ekran kurallarıyla.</span></li>
+  </ol></div>
+</section>
+
+<section class="board">
+  <div class="cap"><b><i>6</i>Parçalar ve kurallar</b>Yeni sınıflar drawing.css'te; ötekiler ürünün kendi sınıfıdır ve olduğu gibi kullanılır. Her renk panonun bir <code>--pgd-*</code> değişkenidir.</div>
+  <div class="pcard rules"><table>
+    <tr><th>Parça</th><th>Sınıf</th><th>Ölçü ve kural</th><th>Adım</th></tr>
+    <tr><td>Başlık etiketi</td><td><code>pg-dash-card-chip</code></td><td>İçine yüz girer: 16 px, yazıya 6 px; 640 px'ten dar ekranda yüz çizilmez. Ton: hazırsa <code>good</code>, yoksa boş.</td><td>ASC1</td></tr>
+    <tr><td>Bekleyenler</td><td><code>pg-dash-rows-title</code>, <code>pg-dash-ai-chips</code>, <code>pg-dash-ai-chip</code>, <code>pg-dash-card-note</code></td><td>Tek liste, sorular önce, en çok 4 etiket; altında sayı satırı.</td><td>ASC1</td></tr>
+    <tr><td>Giriş</td><td><span class="new">yeni</span> <code>pg-dash-ai-lead</code></td><td>Yazı <code>--pgd-soft</code>; kalın satır 16 px, <code>--pgd-strong</code>.</td><td>ASC1</td></tr>
+    <tr><td>Kutular</td><td><span class="new">yeni</span> <code>pg-dash-ai-options</code>, <code>pg-dash-ai-option</code>, <code>-option-name</code>, <code>-option-text</code></td><td>2 sütun, aralık 10 px. Kutu: iç boşluk 14 px, köşe 14 px, çizgi <code>--pgd-tile-line</code>, zemin <code>--pgd-tile</code>; yüz 32 px; açıklama 13 px, <code>--pgd-muted</code>. Kapsayıcı 608 px'ten ya da ekran 640 px'ten darsa tek sütun.</td><td>ASC1</td></tr>
+    <tr><td>Yazı kutusu</td><td><span class="new">yeni</span> <code>pg-dash-ai-box</code>, <code>pg-dash-ai-box-row</code>; içinde <code>pg-input</code>, <code>pg-dash-ai-input</code>, <code>pg-dash-ai-send</code></td><td>İç boşluk 10 px, aralık 8 px, köşe 16 px, çizgi <code>--pgd-line-2</code>, zemin <code>--pgd-fill</code>, içindeyken çizgi <code>--pgd-accent-line</code>. Alanın kendi çerçevesi yok. Gönder satırın sağında.</td><td>ASC2</td></tr>
+    <tr><td>Anahtar</td><td><code>pg-seg</code>, <code>pg-seg-item</code></td><td>İki seçenek: "Sor", "İş ver". Tek seçimli grup olarak okunur.</td><td>ASC2</td></tr>
+    <tr><td>Seçici</td><td><code>pg-assistant-who</code>, <code>pg-assistant-pick</code>, <code>-pick-list</code>, <code>-pick-option</code>, <code>-pick-text</code>, <code>pg-assistant-face</code></td><td>Liste yukarı açılır. Seçilemeyen satır <code>--pgd-muted</code>, üstüne gelince boyanmaz. 640 px'ten dar ekranda kendi satırı.</td><td>ASC2</td></tr>
+    <tr><td>Ekip satırı</td><td><span class="new">yeni</span> <code>pg-dash-ai-team</code>, <code>pg-dash-ai-faces</code>, <code>pg-dash-ai-team-text</code></td><td>Üst çizgi <code>--pgd-line</code>, üst boşluk 14 px, parçalar arası 8 / 14 px, sığmayan alta geçer. Yüz 28 px, 6 px üst üste. Yazı 13 px, <code>--pgd-muted</code>; kalın satır <code>--pgd-fg</code>.</td><td>ASC3</td></tr>
+    <tr><td>Pay</td><td><span class="new">yeni</span> <code>pg-dash-ai-left</code>, <code>pg-dash-ai-left-bar</code></td><td>En az 144 px, yazı 12 px. Çubuk 4 px: zemin <code>--pgd-track</code>, dolgu <code>--pgd-main</code>, genişliği kalan yüzde (<code>--share</code>).</td><td>ASC3</td></tr>
+    <tr><td>Düğmeler</td><td><code>pg-dash-btn-sm</code></td><td>Karttaki her düğme küçük düğmedir; hiçbiri ana düğme dolgusu taşımaz.</td><td>ASC1–3</td></tr>
+  </table></div>
+</section>
+
+</div>
+</div>
+<script>
+/* Each frame draws the state its data-frame names and sends its card's height back; the frame is made that tall. */
+Array.prototype.forEach.call(document.querySelectorAll("iframe[data-frame]"), function (frame) {
+  frame.src = "frame.html?" + frame.getAttribute("data-frame") + (drLight ? "&t=light" : "");
+});
+window.addEventListener("message", function (event) {
+  if (!event.data || !event.data.drFrame) { return; }
+  Array.prototype.forEach.call(document.querySelectorAll("iframe[data-frame]"), function (frame) {
+    if (frame.contentWindow === event.source) { frame.style.height = event.data.height + "px"; }
+  });
+});
+</script>
+</body>
+</html>

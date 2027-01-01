@@ -29,3 +29,6 @@ description: Dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js)
 
 ## Where is the daily digest?
 - The card's first part, connected or not: `dashboard-v2-ai-card-digest.md`.
+
+## What is decided but not built yet?
+- Owner (2027-01-01): the card is drawn again for every assistant of a site, not Claude alone (`workflow/decisions-made-product-500.md`). Drawing: `dashboard-v2-ai-card-drawing.md`; plan `plans/assistant-card-redraw.md`, steps ASC1-ASC3. This file says what stands until a step lands.
