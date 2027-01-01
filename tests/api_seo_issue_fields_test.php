@@ -23,15 +23,20 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/seo.php');
 
-// The keys api_seo_issues() writes into a row, read from its source: every
-// 'key' => inside the function, and every $entry['key'] = added afterwards.
+// The keys api_seo_issues() and the meta half it takes its first rows from
+// (api_seo_meta_issues()) write into a row, read from their source: every
+// 'key' => inside them, and every $entry['key'] = added afterwards.
 function api_seo_issue_fields_test_emitted()
 {
-	$function = new ReflectionFunction('api_seo_issues');
+	$body = '';
 
-	$lines = file($function->getFileName());
+	foreach (array('api_seo_issues', 'api_seo_meta_issues') as $name) {
+		$function = new ReflectionFunction($name);
 
-	$body = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+		$lines = file($function->getFileName());
+
+		$body .= implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+	}
 
 	preg_match_all("/'([a-z_]+)'\\s*=>/", $body, $arrows);
 	preg_match_all("/\\\$entry\\['([a-z_]+)'\\]\\s*=/", $body, $added);
