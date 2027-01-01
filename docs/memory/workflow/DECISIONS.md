@@ -1366,6 +1366,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-5.md: Does a beta site without a build file get the beta build of its own version? (#3204)
 - decisions-made-product-5.md: Widget 14, the Subscription ID field and download_assistant.php (#3205)
 - decisions-made-product-50.md: Is the site search on a page in another language developed further? (owner, 2026-11-13, #9216)
+- decisions-made-product-500.md: Is the Assistant card still built around Claude? (owner, 2027-01-01, agent channel message 14484)
+- decisions-made-product-500.md: What does the card show when no assistant works? (owner, 2027-01-01, message 14494)
+- decisions-made-product-500.md: Which drawing was approved? (owner, 2027-01-01, message 14564)
+- decisions-made-product-500.md: Which two things of the drawing does the software not do today? (owner, 2027-01-01, question 14517, his yes in message 14564)
 - decisions-made-product-51.md: Is a Pinegrap plugin published in Claude's directory? (owner, 2026-11-14, in the architect's window)
 - decisions-made-product-52.md: What does deleting a user do with the account's open store credit? (owner, 2026-11-14, channel message 2638)
 - decisions-made-product-52.md: May a store credit card whose account is gone be voided on Edit Gift Card? (architect, 2026-11-14, the owner's #6688 applied)
@@ -3418,6 +3422,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dashboard-v2-ai-card-ask.md: The dashboard Assistant card's field "Ask the assistant": which assistant it asks, the column it opens, the talk's newest line under it, when it is drawn
 - ui/dashboard-v2-ai-card-claude-off.md: Dashboard Assistant card while Claude is not connected: the pitch alone or the notice above questions, proposals and the field Ask the assistant; the agent note while no application agent is active
 - ui/dashboard-v2-ai-card-digest.md: The daily digest on the dashboard's Assistant card (DD3): its states in words, where a line opens, Ask about it and Open it, Pinegrap AI's picture, who sees what
+- ui/dashboard-v2-ai-card-drawing.md: The drawing of the dashboard Assistant card's redraw: one sheet of six boards in the product's own markup and stylesheets, what each board holds, how the pictures are made
+- ui/dashboard-v2-ai-card.md: Dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js): Claude connected or not, proposals, a job for Claude, the field "Ask the assistant" opening the docked panel
 - ui/dashboard-v2-brief.md: The old dashboard's brief on the new dashboard (#6431): placement in the greeting card, v2 wording and hour, the phone box, the Top section switch, pg_dash_brief.js
 - ui/dashboard-v2-card-menu.md: New dashboard card's three dots open one menu (Card settings on the card, own items, Edit dashboard, Remove with Undo); locked shows own items only (DG2, DG3)
 - ui/dashboard-v2-drawn-look.md: The new dashboard's drawn look (visual pass V): the --pgd-* palette every part reads, the frame and faces, the drawn Assistant and goals, the differences kept on purpose
