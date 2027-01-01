@@ -9372,6 +9372,7 @@
     "Applied · {var:1}": "Uygulandı · {var:1}",
     "Applied: the stock of the products below was set to what was counted, keeping what was sold or received after each product was counted. The stock column is what the store had before.": "Uygulandı: aşağıdaki ürünlerin stoğu sayılana getirildi, her ürün sayıldıktan sonra satılan ya da alınan korundu. Stok sütunu mağazada önceden olandır.",
     "Applied: the stock of the products below was set to what was counted. The stock column is what the store had before.": "Uygulandı: aşağıdaki ürünlerin stoğu sayılana eşitlendi. Stok sütunu mağazanın önceki stoğudur.",
+    "Applied: {var:1}": "Uygulandı: {var:1}",
     "Applies": "Uygular",
     "Applies (can be undone)": "Uygular (geri alınabilir)",
     "Applies only when an image is actually scaled down. Optimizing without resizing keeps its own quality setting.": "Yalnızca görsel gerçekten küçültülürken uygulanır. Küçültme olmadan optimizasyon kendi kalite ayarını korur.",
