@@ -586,6 +586,7 @@ function pg_privacy_rules_labels()
             'access'      => lang('Membership or access still running'),
             'points'      => lang('Reward points'),
             'commission'  => lang('Commission not paid yet or still earned'),
+            'waiting'     => lang('Quote, approval, review or waiting list still open'),
             'request'     => lang('Open privacy request'),
             'link'        => lang('Download link not used yet'),
             'active'      => lang('Active within the period'),
@@ -1211,7 +1212,7 @@ function pg_privacy_rule_amazon_bases(array $rule, $now, $provider = 'amazon')
  */
 function pg_privacy_rule_skip_reasons()
 {
-    return array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'subscription', 'event', 'to_send', 'return_period', 'access', 'points', 'commission', 'request', 'link', 'active');
+    return array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'subscription', 'event', 'to_send', 'return_period', 'access', 'points', 'commission', 'waiting', 'request', 'link', 'active');
 }
 
 /**
@@ -1537,7 +1538,9 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
  * yesterday. Neither do a booking and the appointment itself, a chat on
  * the site, a WhatsApp message or a mail received and a survey answered,
  * nor a visit the team pays the customer and an invoice or a quote typed in
- * the accounting without an order. Pure.
+ * the accounting without an order, nor a letter the team wrote them, what is
+ * said in their room in the Workspace, a plan somebody made about them, a
+ * cart quote made for them and a wait for a product or a place. Pure.
  *
  * @param array $scope  order_ids, form_ids, contact_ids, user_ids, emails,
  *                      phones, feedback_hashes, former_<table>_ids, booking_ids,
@@ -1560,6 +1563,13 @@ function pg_privacy_rule_activity_checks(array $scope)
         pg_privacy_former_where('bookings', $scope),
         // Also one a merge brought in another name: it stands on the card.
         _pg_privacy_export_in('id', array_merge($list('booking_ids'), $list('merged_booking_ids'))),
+    ));
+
+    $letters = _pg_privacy_export_any(array(
+        _pg_privacy_export_in('customer_email', $list('emails')),
+        pg_privacy_scope_contact_rows('ws_mail_conversations', $scope),
+        pg_privacy_former_where('ws_mail_conversations', $scope),
+        _pg_privacy_export_in('user_id', $list('user_ids')),
     ));
 
     return array(
@@ -1585,10 +1595,13 @@ function pg_privacy_rule_activity_checks(array $scope)
             pg_privacy_scope_contact_rows('whatsapp_inbox', $scope),
             pg_privacy_former_where('whatsapp_inbox', $scope),
         ))),
-        array('ws_mail_conversations', 'last_in_at', _pg_privacy_export_any(array(
-            _pg_privacy_export_in('customer_email', $list('emails')),
-            pg_privacy_scope_contact_rows('ws_mail_conversations', $scope),
-            pg_privacy_former_where('ws_mail_conversations', $scope),
+        array('ws_mail_conversations', 'last_in_at', $letters),
+        array('ws_mail_conversations', 'last_out_at', $letters),
+        array('ws_channels', 'last_message_at', pg_privacy_scope_contact_rows('ws_channels', $scope), 'contact_id'),
+        array('ws_personal_plans', 'starts_at', pg_privacy_scope_contact_rows('ws_personal_plans', $scope), 'contact_id'),
+        array('cart_quotes', 'created_at', pg_privacy_scope_contact_rows('cart_quotes', $scope)),
+        array('stock_notify', 'created_at', _pg_privacy_export_any(array(
+            _pg_privacy_export_in('email_address', $list('emails')),
             _pg_privacy_export_in('user_id', $list('user_ids')),
         ))),
         array('feedback_responses', 'answered_at', _pg_privacy_export_any(array(
@@ -1850,7 +1863,7 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
         $facts['subscription'] = pg_subscription_first_orders_running(($key === 'orders') ? array($id) : $asked['order_ids']);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
         $facts += pg_privacy_running_orders(($key === 'orders') ? array($id) : $asked['order_ids'], $now);
-        $facts += ($key === 'contacts') ? pg_privacy_running_rights($found, $person, $now) : array();
+        $facts += ($key === 'contacts') ? pg_privacy_running_rights($found, $person, $now) + pg_privacy_running_waits($person, $now) : array();
     }
 
     // Without its buyer an order that waits for its invoice gets none any more.

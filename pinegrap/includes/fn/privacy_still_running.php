@@ -295,3 +295,53 @@ function pg_privacy_running_commissions(array $codes)
 
     return $count;
 }
+
+/**
+ * What waits for the person's own step: a cart quote whose last day is still
+ * to come, an approval they were asked for, a place on the waiting list of an
+ * event still to come, an application they are to judge. Each has an end; a
+ * cart quote without one and a wait for a product count as what was done on
+ * the day they were made (pg_privacy_rule_activity_checks()).
+ *
+ * @param array $scope  contact_ids, user_ids, emails
+ * @param int   $now
+ * @return array  waiting (count)
+ */
+function pg_privacy_running_waits(array $scope, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_old_numbers.php');
+
+    $count = 0;
+    $now = (int) $now;
+    $quotes = pg_privacy_scope_contact_rows('cart_quotes', $scope);
+
+    if (($quotes !== '') && pg_schema_has('cart_quotes', 'valid_until')) {
+        $count += (int) db_value("SELECT COUNT(*) FROM cart_quotes WHERE (status = 'open') AND (valid_until >= " . $now . ") AND (" . $quotes . ")");
+    }
+
+    $email = _pg_privacy_export_in('g.email', $scope['emails']);
+
+    if (($email !== '') && pg_schema_has('ws_approval_guests', 'expires_at')) {
+        $count += (int) db_value("SELECT COUNT(*) FROM ws_approval_guests AS g INNER JOIN ws_approvals AS a ON a.id = g.approval_id
+            WHERE (g.decision = 'pending') AND (g.expires_at > " . $now . ") AND (a.outcome = 'open') AND " . $email);
+    }
+
+    $waits = _pg_privacy_export_any(array(_pg_privacy_export_in('email_address', $scope['emails']), _pg_privacy_export_in('user_id', $scope['user_ids'])));
+
+    if (($waits !== '') && pg_schema_has('stock_notify', 'calendar_event_id')) {
+        foreach ((array) db_items("SELECT DISTINCT calendar_event_id, recurrence_number FROM stock_notify WHERE (calendar_event_id > 0) AND (sent_at = 0) AND (" . $waits . ")") as $row) {
+            $count += pg_privacy_event_ahead($row, $now) ? 1 : 0;
+        }
+    }
+
+    $judges = _pg_privacy_export_any(array(_pg_privacy_export_in('r.email', $scope['emails']), _pg_privacy_export_in('r.user_id', $scope['user_ids'])));
+
+    if (($judges !== '') && pg_schema_has('application_reviewers', 'revoked_at')) {
+        $count += (int) db_value("SELECT COUNT(*) FROM application_reviewers AS r
+            INNER JOIN application_programs AS p ON p.id = r.program_id
+            INNER JOIN application_reviews AS v ON v.reviewer_id = r.id
+            WHERE (r.revoked_at = 0) AND (p.status IN (1, 2)) AND (v.status IN (0, 1)) AND (" . $judges . ")");
+    }
+
+    return array('waiting' => $count);
+}

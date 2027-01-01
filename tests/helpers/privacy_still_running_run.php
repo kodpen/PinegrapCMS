@@ -44,6 +44,7 @@ function pg_schema_has($table, $column = null)
 }
 
 // What other modules answer.
+function _pg_privacy_export_in($column, array $values) { return $values ? $column . " IN ('" . implode("', '", array_map('strval', $values)) . "')" : ''; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function pg_order_proof_line_given_back_sql($line) { return '(' . $line . '.given_back = 1)'; }
 function pg_order_item_preorder_ready() { return true; }
@@ -86,9 +87,16 @@ foreach (array(
 	'user'              => 'user_id, user_reward_points, user_disabled_at',
 	'aclfolder'         => 'aclfolder_user, aclfolder_rights, expiration_date',
 	'commissions'       => 'id, affiliate_code, status, amount, recurring_commission_profile_id',
+	'cart_quotes'       => 'id, contact_id, status, valid_until',
+	'ws_approvals'      => 'id, outcome',
+	'ws_approval_guests' => 'id, approval_id, email, decision, expires_at',
+	'stock_notify'      => 'id, email_address, user_id, calendar_event_id, recurrence_number, sent_at',
+	'application_programs' => 'id, status',
+	'application_reviewers' => 'id, program_id, user_id, email, revoked_at',
+	'application_reviews' => 'id, reviewer_id, status',
 	'recurring_commission_profiles' => 'id, affiliate_code, enabled, number_of_commissions',
 ) as $table => $columns) {
-	$text = array('status', 'type', 'preorder_date', 'access_from', 'state', 'expiration_date', 'affiliate_code');
+	$text = array('status', 'type', 'preorder_date', 'access_from', 'state', 'expiration_date', 'affiliate_code', 'outcome', 'email', 'email_address', 'decision');
 	state::$pdo->exec('CREATE TABLE ' . $table . ' (' . implode(', ', array_map(function ($column) use ($text) {
 		return $column . (in_array($column, $text, true) ? " TEXT DEFAULT " . (in_array($column, array('preorder_date', 'access_from'), true) ? 'NULL' : "''") : ' INTEGER DEFAULT 0');
 	}, explode(', ', $columns))) . ')');
