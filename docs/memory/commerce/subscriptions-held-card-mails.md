@@ -8,6 +8,7 @@ module: subscription_renewal_settle
 - On Subscriptions, before each move: the order's receipt, and the e-mail of a campaign profile that is on or of a live flow that mails at every run (`pg_event_flow_mails($event, true)`), in the same words. Both at once are named once.
 - A flow that only may mail (a Condition, a Wait, sending hours, marketing): the card says nothing of it, neither its e-mail nor "The customer gets no e-mail.", as the shipment card does (`flow-mails-the-customer.md`).
 - No profile and no live flow: "The customer gets no e-mail."
+- Tried on a sandbox (2027-01-01): a straight flow, a paused one, a Wait, a Condition, the last try; the mails that went were the ones named.
 
 ## Which flow start belongs to which move?
 - The event the move announces (`pg_subscription_webhook_event()`): "A subscription is renewed" for paid, "A subscription renewal fails" for not paid, the last try included.
