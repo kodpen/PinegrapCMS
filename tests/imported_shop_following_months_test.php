@@ -58,6 +58,24 @@ function test_imported_shop_barcode_is_the_gtin_too()
     pg_assert_same(array('', 'CUP-77'), array($a['own_code']['gtin'], $a['own_code']['barcode']), 'the shop\'s own code is no GTIN');
 }
 
+// ---- One an order ----
+
+function test_imported_shop_sold_individually()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/import/woocommerce.php');
+
+    $sale = pg_import_woocommerce_sale(array('sold individually?' => '1'));
+    pg_assert_true($sale['one_per_order'], 'the product');
+    pg_assert_true(pg_import_woocommerce_sale(array('sold individually?' => '0'), $sale)['one_per_order'], 'and each of its variations');
+    pg_assert_false(pg_import_woocommerce_sale(array())['one_per_order'], 'a file without the column');
+
+    if (($a = pg_test_imported_shop_months()) === null) {
+        return;
+    }
+
+    pg_assert_same(array(1, 1, 0), array($a['one']['most'], $a['set']['most'], $a['free']['most']), 'Max. Quantity of a product, of a variation, and of one without the mark');
+}
+
 // ---- The categories of a product with variations ----
 
 function test_imported_shop_set_goes_into_one_category()

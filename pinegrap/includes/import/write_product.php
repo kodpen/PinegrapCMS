@@ -599,7 +599,8 @@ function pg_import_product_row($data, $user_id)
 /**
  * The columns an item or one of its variations says for itself: taxable,
  * shippable and backorder (true or false in the item; left out or null when
- * the file does not say) and a tax class kept here. Pure.
+ * the file does not say), a tax class kept here and a product sold once an
+ * order. Pure.
  *
  * @param array $data
  * @return array<string,string>
@@ -616,6 +617,11 @@ function pg_import_product_kind_cells($data)
 
     if (in_array($data['tax_class'] ?? '', array('reduced', 'zero'), true)) {
         $cells['tax_class'] = $data['tax_class'];
+    }
+
+    // Counted for one order, as the old shop did.
+    if (!empty($data['one_per_order'])) {
+        $cells['maximum_quantity'] = '1';
     }
 
     return $cells;
