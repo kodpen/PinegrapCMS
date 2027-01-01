@@ -6,8 +6,8 @@ description: The dashboard Assistant card's two states, an assistant ready or no
 ## Which state does the card draw?
 - Ready while any assistant of the site is switched on: one of `ws_talk_assistants()` (`ws_talk_assistant_on()`), or an active application agent. `pg_dashboard_v2_ai_ready_ones()` (pure) lists them in order: Pinegrap AI, Claude, models, agents. Empty: no assistant.
 - Before #24244 `ws_claude_ready()` picked the shape, so a site with Pinegrap AI working read "Claude · not connected". The notice and the pitch about Claude are gone.
-- Ready draws the digest, what waits, Claude's job box (only while Claude is connected), the field "Ask the assistant", the agent note: `pg_dashboard_v2_ai_on_data()`. No assistant: `pg_dashboard_v2_ai_none_data()`.
-- "May use assistants" off: in the ready state no field and no job box, the note in their place, also where Claude is not connected. Without an assistant that switch changes nothing on the card.
+- Ready draws the digest, what waits, the writing box (`dashboard-v2-ai-card-box.md`), the agent note: `pg_dashboard_v2_ai_on_data()`. No assistant: `pg_dashboard_v2_ai_none_data()`.
+- "May use assistants" off: in the ready state no writing box, the note in its place. Without an assistant that switch changes nothing on the card.
 
 ## What does the header chip say?
 - "{name} · ready" with the 16 px face of the digest's writer, as this person sees the digest, else of the first that works; "No assistant" without tone or face.

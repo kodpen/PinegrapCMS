@@ -1216,7 +1216,9 @@ function pg_return_stock_write_error($error, array $change)
 
 /**
  * After the commit: the orders that already wait take their units, then each
- * product whose total is another than before is announced once.
+ * product whose total is another than before is announced once. Units put
+ * right from one location to another leave the total as it was: the bundles,
+ * pages and marketplaces that count by location are told all the same.
  *
  * @param array $done pg_return_stock_write()'s
  * @return void
@@ -1233,24 +1235,26 @@ function pg_return_stock_announce(array $done)
         $id = $change['product_id'];
 
         if (!isset($products[$id])) {
-            $products[$id] = array('before' => $change['total_before'], 'after' => $change['total'], 'location' => 0);
+            $products[$id] = array('before' => $change['total_before'], 'after' => $change['total'], 'location' => 0, 'raised' => false);
         }
 
         if ($change['total'] !== $change['total_before']) {
             $products[$id]['location'] = $change['location_id'];
+            $products[$id]['raised'] = $products[$id]['raised'] || ($change['total'] > $change['total_before']);
         }
 
         $products[$id]['after'] = $change['total'];
     }
 
     foreach ($products as $id => $product) {
-        if ($product['after'] === $product['before']) {
+        // No location open to sale changed.
+        if (!$product['raised'] && ($product['after'] === $product['before'])) {
             continue;
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
 
-        if (pg_stock_give_waiting($id, $product['before']) > 0) {
+        if (pg_stock_give_waiting($id, $product['before'], $product['raised']) > 0) {
             $product['after'] = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . $id . "'");
         }
 
@@ -1268,6 +1272,8 @@ function pg_return_stock_announce(array $done)
                 'name'     => pg_stock_location_name($product['location']),
                 'quantity' => isset($rows[$product['location']]) ? (int) $rows[$product['location']] : 0,
             ) : null);
+        } elseif ($product['location']) {
+            pg_stock_web_moved($id);
         }
     }
 }

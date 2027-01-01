@@ -269,6 +269,34 @@ function pg_dashboard_v2_grid($user, $row = null, $look = null)
 }
 
 /**
+ * The Assistant column's script, whose picker the Assistant card's writing box
+ * uses, where the top bar did not print it: on a site whose only assistants
+ * are application agents there is nobody to open the column on
+ * (pg_assistant_panel_offered()), but there are some to give a job.
+ *
+ * @param array $user validate_user()
+ * @return string HTML
+ */
+function pg_dashboard_v2_assistant_script($user)
+{
+    if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !function_exists('ws_talk_ready') || !ws_talk_ready()
+        || !ws_user_may_use_assistants($user)) {
+        return '';
+    }
+
+    $rights = ws_rights($user);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
+    if (empty($rights['member']) || pg_assistant_panel_offered($rights, waf_config_row(), false)
+        || !pg_schema_has('ws_agents', 'kind')
+        || !db_value("SELECT id FROM ws_agents WHERE kind = 'app' AND status = 'active' LIMIT 1")) {
+        return '';
+    }
+
+    return pg_js_bundle_tags_once('assets/js/pg_assistant.min.js');
+}
+
+/**
  * JSON safe inside a <script> element: no "</" can close it early.
  *
  * @param mixed $value

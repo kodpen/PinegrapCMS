@@ -3074,6 +3074,7 @@
     "Order items": "Sipariş kalemleri",
     "Order line": "Sipariş satırı",
     "Order lines": "Sipariş satırları",
+    "Order lines that wait for this product and now carry the new pre-order day: {var:1}.": "Bu ürünü bekleyen ve artık yeni ön satış gününü taşıyan sipariş satırları: {var:1}.",
     "Order more of {{record_title}}": "{{record_title}} yeniden sipariş et",
     "Order more of {{record_title}}?": "{{record_title}} yeniden sipariş edilsin mi?",
     "Order not checked out": "Ödemeye geçilmedi",

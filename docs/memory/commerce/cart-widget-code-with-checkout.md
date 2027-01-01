@@ -13,7 +13,7 @@ module: widgets_cart
 ## How does the code get there without JavaScript?
 - The box and the Apply button carry `form="pg-cart-form-w<id>"`, in the element tree (`_apply_shopping_cart_bindings()`) and in the `__special_offer_code_form` token. The `<form class="pg-cart-coupon-form">` around them stays for the page's CSS. Drawn at request time: no design is saved again.
 - The box is named `special_offer_codes[]`: a design may show it twice (phone and wide screen), and `pg_cart_posted_offer_code()` (pure) takes the one that was changed.
-- A coupon form with no button bound to `apply_coupon` keeps its box (`special_offer_code`) in its own form, because the design's own button sends only that form. There Checkout still does not send the code.
+- A plain `<button>` a design wrote itself in the coupon form is wired as Apply at request time (`_pg_cart_own_apply_button()`), so it sends the cart form with the quantities ([[cart-buttons-keep-quantities]]). Without such a button (one in custom HTML, one with another name or address) the box (`special_offer_code`) stays in its own form: Checkout does not send the code, and that button sends no quantities.
 
 ## What does Enter press in the cart?
 - The cart form starts with an Update button of its own, out of sight and out of the tab order. Enter presses a form's first submit button; without it, Enter in a quantity box would press Apply when the code box stands above the Update button, and lose the quantities.

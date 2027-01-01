@@ -23,7 +23,7 @@ description: The right "May use assistants" (user.use_assistants): the one funct
 - Panel: `pg_assistant_panel_offered()` says no, so no top bar button and no account menu row. The docked Assistant column asks the same function first, with the `validate_user()` row (`pg_assistant_panel_shown()`), so a screen asks no query for the right.
 - Channels: `ws_message_ask_assistants()` skips Claude and Pinegrap AI (no request queued, no discussion follow); the answer carries `off`, the line "Assistants are switched off for your account, so Pinegrap AI was not asked." for the writer alone. MCP aliases and registry agents are not this switch's.
 - Studio Assistant tab: `ai_state` answers `switched_off` with the note "Assistants are switched off for your account. An administrator can switch them on." (`ws_assistants_off_note()`), no requests, marks or "Show earlier"; the tab hides the writing box and the scope row. `ai_ask`, `ai_earlier`, `ai_compress` are refused.
-- Dashboard Assistant card: the digest and waiting proposals stay; no talk field, no job box, no "Ask about it"; the job box's place holds the note (`pg_dashboard_v2_ai_switched_off()`).
+- Dashboard Assistant card: the digest and waiting proposals stay; no writing box, no "Ask about it"; the box's place holds the note (`pg_dashboard_v2_ai_switched_off()`).
 - The talk: its gates (`ws_talk_can_read()`) refuse read and post.
 - Write with AI: `pg_ai_write_user_may()` asks it first, so no button is drawn and `ai_write` refuses with the note, Pinegrap AI and the browser's model alike; no note beside fields; marks stay (#15957).
 - A note's question to any assistant is refused. Switched off while a request runs: it stops at its next step.

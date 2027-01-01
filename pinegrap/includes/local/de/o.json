@@ -3074,6 +3074,7 @@
     "Order items": "Bestellpositionen",
     "Order line": "Bestellzeile",
     "Order lines": "Bestellpositionen",
+    "Order lines that wait for this product and now carry the new pre-order day: {var:1}.": "Bestellpositionen, die auf dieses Produkt warten und jetzt den neuen Vorbestelltag tragen: {var:1}.",
     "Order more of {{record_title}}": "{{record_title}} nachbestellen",
     "Order more of {{record_title}}?": "{{record_title}} nachbestellen?",
     "Order not checked out": "Nicht zur Kasse gegangen",

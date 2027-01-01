@@ -236,7 +236,7 @@ function test_assistant_line_is_kept_by_the_server()
 	}
 
 	pg_assert_contains('pg_panel_sent_once($sub, $request, (int) $user[\'id\'],', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php'), 'the Studio\'s request too');
-	pg_assert_contains('keys.send(part.assistant + " " + text,', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_assistant.js'), 'the dashboard\'s card too');
+	pg_assert_contains('keys.send(way + " " + one.key + " " + (one.channel_id || "") + " " + text,', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_assistant.js'), 'the dashboard\'s card too');
 }
 
 // The Studio's tab: the request is lost twice, then Try again.

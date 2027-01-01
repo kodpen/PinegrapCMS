@@ -50,10 +50,10 @@ function test_add_to_cart_names_the_product_as_the_store_does()
 
 function test_designed_cart_marks_a_quantity_it_cannot_read()
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
 
 	$gift = strpos($source, "pg_cart_line_takes_posted_quantity(\$q, \$line['added_by_offer'])) continue;");
-	$mark = strpos($source, "\$lf->mark_error('quantities[' . \$iid . ']', lang('Please enter a valid quantity.'));");
+	$mark = strpos($source, "\$lf->mark_error(\$box . '[' . \$iid . ']', lang('Please enter a valid quantity.'));");
 	$remove = strpos($source, 'if ($q <= 0) {');
 
 	pg_assert_true($mark !== false, 'the box is marked');

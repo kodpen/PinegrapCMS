@@ -4,7 +4,7 @@ description: When a Workspace note's state is kept as a version, and what puttin
 ---
 
 ## When is the state before a save kept?
-- `ws_note_version_worth()` (`includes/workspace/notes.php`, pure): the note has no version yet; the last was kept 600 s ago (`WS_NOTE_VERSION_GAP`); another person or another application wrote what it holds; the new text is under 60 % of the old; or the save replaces the note as a whole.
+- `ws_note_version_worth()` (`includes/workspace/notes.php`, pure): the note has no version yet; the last was kept 600 s ago (`WS_NOTE_VERSION_GAP`); another person, another application or another connection (`workspace-note-changed-by-app.md`) wrote what it holds; the new text is under 60 % of the old; or the save replaces the note as a whole.
 - A whole replacement is: a version put back; "Keep mine" after a conflict (`keep_before`), on the notes screen and in the card's window; a change an assistant proposed (`ws_change_write_note()`); an assistant's answer under its line (`ws_note_claude_deliver()`).
 - A state equal to the newest version is never kept twice; going to and fro between two versions adds no copies.
 

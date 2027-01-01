@@ -7,7 +7,7 @@ module: charges_untaxed
 ## Which lines share the VAT inside the shipping?
 - Architect (2026-12-29): the lines that have a recipient (`order_items.ship_to_id` above 0); every line only when none has one. A gift card, a download or a donation is in no parcel. Before, an e-mailed gift card of 25.00 at 0 % beside cloth of 18.60 at 9 % took 3.99 of a shipping of 6.95 out of the VAT (#23376).
 - The card surcharge and the instalment charge are a share of what is paid, so they stay shared by every line.
-- Goods that are sent but come to nothing (a free sample) have no weight to share by: every line shares then, as before.
+- Goods that are sent but come to nothing (a free sample) have no weight to share by: every line shares then, as before. When nothing at all is left of the order the sent lines share by their amounts before the discount: `erp-charges-vat-goods-free.md`.
 
 ## Where is it decided?
 - `pg_orders_shipping_apart()` marks such a line `unsent` (`pg_order_lines_unsent()`); `pg_order_charge_shipping_groups()` leaves it out. The checkout (`pg_order_charges_reachable()`), the invoice (`erp_order_charge_lines()`), the taxes by name and the tax report (`pg_order_charge_taxes()`) all read that one mark; a page that copies the lines hands on `apart` and `unsent`.

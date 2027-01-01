@@ -90,8 +90,10 @@ function test_classic_list_every_reader_asks_the_rule()
 		$reads  = preg_match_all('/(?<!DELETE )FROM form_list_view_filters/', $source);
 		// record_live_time.php only collects the date fields the filters compare
 		// with the clock, to draw kept pages anew: it shows no record.
+		// privacy_still_running.php shows none either: it asks whether a list
+		// has a record, and one it cannot read keeps it from being deleted.
 		// record_files.php holds a copy of the rule (record_files_test.php).
-		if (!$reads || in_array(basename($path), array('edit_form_list_view.php', 'record_live_time.php', 'record_files.php'), true)) {
+		if (!$reads || in_array(basename($path), array('edit_form_list_view.php', 'record_live_time.php', 'privacy_still_running.php', 'record_files.php'), true)) {
 			continue;
 		}
 		$found[basename($path)] = $reads;

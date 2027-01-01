@@ -97,6 +97,7 @@
 - erp-cash-forecast.md: ERP cash forecast: what counts as money in and out over 30, 60 or 90 days, the item shape, cheque tills left out of today's cash, how a new source is added, the API's scope.
 - erp-cash-row-pair.md: erp_cash_transactions.transfer_pair_id has two uses: the other half of a transfer between tills, and on a receipt or payment the deposit it gives back; who writes and reads each (#20387) [decision: decisions-made-product-351.md]
 - erp-cashflow-report.md: ERP cash flow report: transfers excluded in all-till view, opening balance rule, period slice keys, payment-method labels, toolbar and tr.json traps.
+- erp-charges-vat-goods-free.md: The VAT of the shipping and surcharges when a discount takes the goods whole or they have no price: shared by the goods' amounts before the discount, from which order on (#24277) [decision: here]
 - erp-cheque-bank-till-and-due.md: Which bank till a cheque step may use (screen and API alike), and what the cheque list's "Due within a week" card counts.
 - erp-cheque-form-checks.md: Cheque and note form and step checks (PR #5636, #11844): amount limit, step reason, status filter, labelled fields, step buttons, endorse account, typed step date.
 - erp-cheque-receipts.md: Why a cheque's or note's receipt is not cancelled on its own (screen, erp_receipt_cancel(), API 409 receipt_belongs_to_cheque), and what to do with a cheque entered by mistake
@@ -413,6 +414,7 @@
 - erp-recurring-returns-hunt.md: Bug hunt of ERP repeating invoices and expenses and of return documents (2026-12-17): a restarted invoice repeat billed a written period again; what read clean and what was left
 - erp-refund-cover-by-pieces.md: View Order's "Return or cancellation" step goes by the refunded pieces: a cent between refund and return invoice, what the return form opens with, the refund after a cancelled exchange
 - erp-repeat-and-signature-notices.md: Bell notices of a repeating invoice (erp_invoice_repeat) or expense (erp_expense_repeat) that ended, waits or was left out, a quote signed by link (erp_quote_signed); a repeat's days to pay
+- erp-reports-calculator-hunt.md: Bug hunt (2027-01-01, #24269) of every ERP report against a calculator over generated sales: what was fixed, read clean, differs on purpose, was left, how to repeat it
 - erp-restored-order.md: A cancelled order restored after the ERP answered the cancel: money paid back from the order's card, an invoice returned in full, the new invoice and the receipt that closes it (#23946) [decision: here]
 - erp-return-documents.md: ERP return (credit) documents: series naming, full vs partial return arithmetic, currency and date of a return, line VAT rate, returned_qty and parent_line_id.
 - erp-return-quantities-and-currency.md: An ERP return's currency, rate and date, and how returned quantities are tracked on the parent (returned_qty, parent_line_id 4.50, the product-match fallback, withholding and second tax caps).

@@ -384,6 +384,18 @@ function test_charges_untaxed_checkout_and_invoice_meet_beside_a_gift_card()
 	}
 }
 
+// Goods a discount took whole: the shipping still leaves without the tax of
+// their rate, and with a cent left it is as it was.
+function test_charges_untaxed_goods_that_come_free()
+{
+	foreach (array(10000 => 706, 9999 => 706, 5000 => 706) as $discount => $cost) {
+		pg_assert_same(array(4 => $cost), charges_untaxed_test_run(array('discount' => $discount))['costs'], 'discount ' . $discount);
+	}
+
+	pg_assert_same(array(4 => 706), charges_untaxed_test_run(array('lines' => array(array('price' => 0))))['costs'], 'goods without a price');
+	pg_assert_same(array(4 => 840), charges_untaxed_test_run(array('discount' => 10000, 'lines' => array(array('tax_rate' => '0.000'))))['costs'], 'goods at 0 % for everybody');
+}
+
 function test_charges_untaxed_lines_sent_to_nobody()
 {
 	$line = function ($id, $rate) {

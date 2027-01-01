@@ -1114,6 +1114,7 @@ function api_openapi_objects()
         'MetaWorkspace' => 'api_meta_workspace_schema',
         'Product'      => 'api_product_schema',
         'ProductUpdated' => 'api_product_updated_schema',
+        'ProductWithTexts' => 'api_product_with_texts_schema',
         'ProductBundle' => 'api_product_bundle_schema',
         'ProductGroup' => 'api_product_group_schema',
         'ProductGroupUpdated' => 'api_product_group_updated_schema',

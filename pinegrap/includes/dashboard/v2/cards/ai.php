@@ -8,8 +8,7 @@
  * who reads its channel, and to an administrator that it is off; what waits
  * for the person as one list, agent questions first, then the proposals
  * (record changes, ws_ai_changes, and task drafts, ws_ai_drafts), each chip
- * opening its card; a box that gives Claude a job while Claude is connected;
- * the field "Ask the assistant"; while no application agent is active a short
+ * opening its card; the one writing box; while no application agent is active a short
  * note saying what an agent is and where one is connected. The head's chip
  * names one of the assistants that work.
  *
@@ -17,16 +16,17 @@
  * assistant, Claude and an agent, each with the way to its settings for who
  * may open them, and under them what still waits.
  *
- * The field "Ask the assistant" writes into the person's
- * own talk with the assistant (includes/workspace/assistant_talk*.php)
- * through api.php assistant_talk_send, with the place "dashboard", and
- * opens the panel's Assistant column on it; the answer is read there.
- * Under the field, the talk's newest line and "Open the talk". The field is
- * drawn only for a person who may open the talk (ws_talk_open_refusal()).
+ * The one writing box (../ai_box.php) asks or gives a job. "Just ask" writes
+ * into the person's own talk with the assistant picked
+ * (includes/workspace/assistant_talk*.php) through api.php
+ * assistant_talk_send, with the place "dashboard", and opens the panel's
+ * Assistant column on it; the answer is read there. Under it, the talk's
+ * newest line and "Open the talk". Only whom the person may talk with is
+ * listed (ws_talk_open_refusal()).
  *
- * The job is posted through the Workspace's own ws_send action, which
- * checks the channel, the person and the assistant's limits again; nothing
- * here writes.
+ * "Give a job" posts a message for the one picked through the Workspace's own
+ * ws_send action, which checks the channel, the person and the assistant's
+ * limits again; nothing here writes.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -38,12 +38,7 @@ if (!defined('PG_DASHBOARD_V2')) {
     exit;
 }
 
-/**
- * The longest text the card's job box takes, in characters.
- */
-if (!defined('PG_DASHBOARD_V2_AI_JOB_MAX')) {
-    define('PG_DASHBOARD_V2_AI_JOB_MAX', 2000);
-}
+require_once(__DIR__ . '/../ai_box.php');
 
 /**
  * The chips shown, questions and proposals together; the count says how
@@ -331,64 +326,6 @@ function pg_dashboard_v2_ai_proposals($viewer)
 
     return $chips;
 }
-
-/**
- * The channels a message from the card may go to, in the order they are
- * tried: the one the person last asked an assistant in (Claude, when
- * $claude), then the oldest public ones; only unarchived channels the person
- * may post in.
- *
- * @param array $viewer ws_viewer()
- * @param bool  $claude the last channel the person asked Claude in
- * @return array[] ws_channel() rows
- */
-function pg_dashboard_v2_ai_channels($viewer, $claude = false)
-{
-    $ids = array();
-    $last = (int) db_value("SELECT channel_id FROM ws_ai_requests
-        WHERE requested_by = '" . (int) $viewer['id'] . "' AND channel_id > 0" . ($claude ? ws_claude_only() : '') . "
-        ORDER BY id DESC LIMIT 1");
-
-    if ($last > 0) {
-        $ids[] = $last;
-    }
-
-    foreach ((array) db_values("SELECT id FROM ws_channels WHERE kind = 'public' AND archived_at = 0 ORDER BY id LIMIT 20") as $id) {
-        $ids[] = (int) $id;
-    }
-
-    $channels = array();
-
-    foreach (array_unique($ids) as $id) {
-        $channel = ws_channel($id);
-
-        if ($channel && ((int) ($channel['archived_at'] ?? 0) === 0) && ws_can_post_channel($viewer, $channel)) {
-            $channels[] = $channel;
-        }
-    }
-
-    return $channels;
-}
-
-/**
- * The channel a job goes to: the one the person last asked Claude in, else
- * the oldest public channel; either only where they may post and Claude may
- * be asked.
- *
- * @param array $viewer ws_viewer()
- * @return array|null id, name
- */
-function pg_dashboard_v2_ai_job_channel($viewer)
-{
-    foreach (pg_dashboard_v2_ai_channels($viewer, true) as $channel) {
-        if (ws_claude_channel_allowed($channel)) {
-            return array('id' => (int) $channel['id'], 'name' => (string) $channel['name']);
-        }
-    }
-
-    return null;
-}
-
 
 /**
  * The first lines of a summary message as plain text, empty ones left out.
@@ -686,8 +623,8 @@ function pg_dashboard_v2_ai_digest($viewer, $talk)
             $keeper = ws_keeper_digest_setting($digest, $now);
             // Its name stands on what it wrote and on the day it holds.
             $facts['keeper'] = ($keeper && ($facts['today'] ? !empty($facts['today']['keeper']) : ($keeper['state'] === 'holds'))) ? $keeper : null;
-            // Asked about only where the card's field asks its writer.
-            $facts['ask'] = ($talk && (($talk['assistant'] ?? '') === $writer)) ? array('key' => $writer) : null;
+            // Asked about only where the card's field can ask its writer.
+            $facts['ask'] = ($talk && in_array($writer, array_column((array) ($talk['ones'] ?? array()), 'key'), true)) ? array('key' => $writer) : null;
         }
     }
 
@@ -710,18 +647,16 @@ function pg_dashboard_v2_ai_talk_plain($html)
 }
 
 /**
- * The field "Ask the assistant" and what stands under it: the talk's
- * newest line as "Pinegrap AI · 15:24 · This week has…", cut to
+ * Whom "Just ask" asks and what stands under the box: the talk's newest line
+ * as "Pinegrap AI · 15:24 · This week has…", cut to
  * PG_DASHBOARD_V2_AI_TALK_LINE characters, and "Open the talk"; with no
  * line yet, neither. Pure but for lang().
  *
- * @param array      $assistant key, name: the assistant the field asks
+ * @param array      $assistant key, name: the assistant that is asked
  * @param array|null $last      ws_talk_line() of the newest line, null for none
- * @param int        $max       the longest line the talk takes
- * @return array assistant, label, send, max, failed, last (null or line),
- *               open
+ * @return array assistant, last (null or line), open
  */
-function pg_dashboard_v2_ai_talk_data($assistant, $last, $max)
+function pg_dashboard_v2_ai_talk_data($assistant, $last)
 {
     $line = null;
 
@@ -740,24 +675,21 @@ function pg_dashboard_v2_ai_talk_data($assistant, $last, $max)
 
     return array(
         'assistant' => (string) ($assistant['key'] ?? ''),
-        'label'     => lang('Ask the assistant'),
-        'send'      => lang('Send'),
-        'max'       => (int) $max,
-        'failed'    => lang('That could not be sent. Please try again.'),
         'last'      => $line,
         'open'      => ($line !== null) ? lang('Open the talk') : '',
     );
 }
 
 /**
- * The field for the person, or null where it is not drawn: before the
- * talk's schema step, with no assistant switched on, or for a person who
- * may not use the assistants. It asks the assistant the panel's column
- * opens on (pg_assistant_panel_pick()); its newest line is read with the
- * card's own load.
+ * What "Just ask" needs for the person, or null where nobody can be asked:
+ * before the talk's schema step, with no assistant switched on to talk with,
+ * or for a person who may not use the assistants. Chosen is the one the
+ * panel's column opens on (pg_assistant_panel_pick()); its newest line is
+ * read with the card's own load.
  *
  * @param array $viewer ws_viewer()
- * @return array|null pg_dashboard_v2_ai_talk_data()
+ * @return array|null pg_dashboard_v2_ai_talk_data(), and ones: key, name,
+ *                    avatar, avatar_kind of each that can be asked
  */
 function pg_dashboard_v2_ai_talk($viewer)
 {
@@ -768,19 +700,27 @@ function pg_dashboard_v2_ai_talk($viewer)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
 
-    // The one chosen in the column's picker this session, else the first
-    // that is switched on. A chosen model assistant that can be asked no
-    // more leaves the field out: its question goes to no other one.
-    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), pg_assistant_panel_chosen());
+    $ones = array_values(array_filter(pg_assistant_panel_assistants(ws_assistants()), function ($one) use ($viewer) {
+        return ws_talk_open_refusal(true, $one['key'], !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($one['key'])) === '';
+    }));
+    $keys = array_column($ones, 'key');
+    // The one chosen in the column's picker this session, else the first. A
+    // chosen model assistant that can be asked no more falls to the first
+    // too: the box names whom it asks.
+    $key = pg_assistant_panel_pick($ones, pg_assistant_panel_chosen());
+    $key = in_array($key, $keys, true) ? $key : (string) ($keys[0] ?? '');
 
-    if (($key === '') || (ws_talk_open_refusal(true, $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key)) !== '')) {
+    if ($key === '') {
         return null;
     }
 
     $talk = ws_talk_find($viewer, $key);
 
-    return pg_dashboard_v2_ai_talk_data(array('key' => $key, 'name' => ws_talk_assistant_name($key)), $talk ? ws_talk_last_line($viewer, $talk) : null,
-        defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000);
+    return pg_dashboard_v2_ai_talk_data(array('key' => $key, 'name' => ws_talk_assistant_name($key)), $talk ? ws_talk_last_line($viewer, $talk) : null) + array(
+        'ones' => array_map(function ($one) {
+            return array_intersect_key($one, array_flip(array('key', 'name', 'avatar', 'avatar_kind')));
+        }, $ones),
+    );
 }
 
 /**
@@ -1002,45 +942,22 @@ function pg_dashboard_v2_ai_none_data($settings, $chips, $questions)
 }
 
 /**
- * The card while an assistant works: the digest, what waits, the job box
- * and the field; the agent note last while no agent is active. The job box,
- * or the line saying why there is none, is drawn only while Claude is
- * connected. Pure.
+ * The card while an assistant works: the digest, what waits and the writing
+ * box; the agent note last while no agent is active. Pure.
  *
  * @param array $parts chip (pg_dashboard_v2_ai_head_chip()), chips, questions,
- *                     digest, claude (Claude is connected), job_channel (id,
- *                     name or null), tag (Claude's), talk, agent_active,
- *                     settings (may open the Workspace settings)
+ *                     digest, box (pg_dashboard_v2_ai_box_data()), talk,
+ *                     agent_active, settings (may open the Workspace settings)
  * @return array
  */
 function pg_dashboard_v2_ai_on_data($parts)
 {
-    $claude = !empty($parts['claude']);
-    $channel = $claude ? ($parts['job_channel'] ?? null) : null;
-    $job = null;
-
-    if ($channel) {
-        $job = array(
-            'channel_id'  => (int) $channel['id'],
-            'tag'         => (string) ($parts['tag'] ?? ''),
-            'max'         => PG_DASHBOARD_V2_AI_JOB_MAX,
-            'label'       => lang('Give Claude a job'),
-            'placeholder' => lang('Give Claude a job: "Prepare this week\'s report"'),
-            'send'        => lang('Send'),
-            'note'        => lang(array('string' => 'The answer comes to the #{var:1} channel in the Workspace and may take a few minutes. Claude asks for your approval before it changes anything.', 'vars' => $channel['name'])),
-            'sent'        => lang(array('string' => 'Sent to #{var:1}. Claude answers there in a few minutes.', 'vars' => $channel['name'])),
-            'open'        => lang('Open it'),
-            'failed'      => lang('That could not be sent. Please try again.'),
-        );
-    }
-
     $data = array(
         'ready'   => true,
         'chip'    => $parts['chip'],
         'waiting' => pg_dashboard_v2_ai_waiting((array) ($parts['chips'] ?? array()), (array) ($parts['questions'] ?? array()), true),
         'digest'  => $parts['digest'] ?? null,
-        'job'     => $job,
-        'no_job'  => ($job || !$claude) ? '' : lang('There is no channel where you may ask Claude. Somebody who manages a channel can allow it from the channel menu.'),
+        'box'     => $parts['box'] ?? null,
         'talk'    => $parts['talk'] ?? null,
     );
 
@@ -1053,8 +970,8 @@ function pg_dashboard_v2_ai_on_data($parts)
 
 /**
  * The card of a person whose "May use assistants" is off: the digest and
- * what waits stay; no field asks (no talk field, no job box, no "Ask about it"),
- * and the job box's place holds the note. The card without an assistant has
+ * what waits stay; nothing is asked from it (no writing box, no "Ask about it"),
+ * and the box's place holds the note. The card without an assistant has
  * none of them and stays as it is. Pure.
  *
  * @param array  $data pg_dashboard_v2_ai_on_data() or _none_data()
@@ -1068,8 +985,8 @@ function pg_dashboard_v2_ai_switched_off($data, $note)
     }
 
     unset($data['talk']);
-    $data['job'] = null;
-    $data['no_job'] = (string) $note;
+    $data['box'] = null;
+    $data['no_box'] = (string) $note;
 
     if (isset($data['digest']) && is_array($data['digest']) && array_key_exists('ask', $data['digest'])) {
         $data['digest']['ask'] = null;
@@ -1111,16 +1028,14 @@ function pg_dashboard_v2_card_ai($user, $period, $compare)
     $may_use = ws_user_may_use_assistants($user);
     $talk = pg_dashboard_v2_ai_talk($viewer);
     $digest = pg_dashboard_v2_ai_digest($viewer, $talk);
-    $named = pg_dashboard_v2_ai_named_one($ready, function_exists('ws_digest_writers') ? array_keys(ws_digest_writers()) : array(), (string) ($digest['writer'] ?? ''));
-    $claude = ws_claude_schema_ready() && ws_claude_ready();
+    $able = function_exists('ws_digest_writers') ? array_keys(ws_digest_writers()) : array();
+    $named = pg_dashboard_v2_ai_named_one($ready, $able, (string) ($digest['writer'] ?? ''));
     $data = pg_dashboard_v2_ai_on_data(array(
         'chip'         => pg_dashboard_v2_ai_head_chip($ready[$named['key']], ws_agent_face_of_key($named['key']), $named['able']),
         'chips'        => $chips,
         'questions'    => $questions,
         'digest'       => $digest,
-        'claude'       => $claude,
-        'job_channel'  => ($claude && $may_use) ? pg_dashboard_v2_ai_job_channel($viewer) : null,
-        'tag'          => $claude ? ws_claude_tag() : '',
+        'box'          => $may_use ? pg_dashboard_v2_ai_box($viewer, $talk, $ready, $able) : null,
         'talk'         => $talk,
         'agent_active' => pg_dashboard_v2_ai_agent_active($agents),
         'settings'     => $settings,

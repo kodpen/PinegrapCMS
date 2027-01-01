@@ -265,11 +265,12 @@ function test_order_form_array_cart_action()
 
 	// pg_cart_posted_quantity() answers null for a list, and the row is kept.
 	pg_assert_same(null, pg_cart_posted_quantity(array('2')), 'quantity list is no quantity');
-	$skip = strpos($source, 'if ($q === null) {');
-	pg_assert_true(($skip !== false) && (strpos($source, '$q = pg_cart_posted_quantity($q);') < $skip), 'quantity list refused before the row is changed');
+	$lines = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
+	$skip = strpos($lines, 'if ($q === null) {');
+	pg_assert_true(($skip !== false) && (strpos($lines, '$q = pg_cart_posted_quantity($q);') < $skip), 'quantity list refused before the row is changed');
 
-	$skip = strpos($source, 'if (!is_string($raw)) continue;');
-	pg_assert_true(($skip !== false) && ($skip < strpos($source, '$amount = pg_parse_amount($raw);')), 'donation list skipped before it is parsed');
+	$skip = strpos($lines, 'if (!is_string($raw)) continue;');
+	pg_assert_true(($skip !== false) && ($skip < strpos($lines, '$amount = pg_parse_amount($raw);')), 'donation list skipped before it is parsed');
 
 	pg_assert_contains("SELECT id, name, type, label, multiple, upload_folder_id, ", $source, 'product form field carries multiple');
 	pg_assert_contains("\$raw = pg_cf_posted_value(\$raw, array('type' => \$f_type, 'multiple' => is_array(\$f_meta) ? \$f_meta['multiple'] : 0));", $source, 'product form value kept as pg_cf_posted_value() keeps it');

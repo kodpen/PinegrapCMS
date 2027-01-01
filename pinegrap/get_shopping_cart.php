@@ -1696,8 +1696,9 @@ function get_shopping_cart_content($properties) {
             
             // What a quantity of timed access gives.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
             $output_shopping_cart =
-                $output_wysiwyg_javascript . pg_order_access_quantity_line((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) . '
+                $output_wysiwyg_javascript . pg_cart_remove_link_script() . pg_order_access_quantity_line((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) . '
                 <form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/shopping_cart.php" method="post"' . ($pg_form_has_file ? ' enctype="multipart/form-data"' : '') . ' style="margin: 0px 0px 15px 0px">
                     ' . get_token_field() . '
                     <input type="hidden" name="page_id" value="' . $page_id . '">
@@ -2932,6 +2933,10 @@ function get_shopping_cart_content($properties) {
 
                 $recipients[$key] = $recipient;
             }
+
+            // The remove links take the quantities just typed along.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
+            $system .= pg_cart_remove_link_script();
 
             // If there is at least one rich-text editor field,
             // then output JS for them.

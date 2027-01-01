@@ -9,6 +9,7 @@ module: event_ticket_kinds
 - Is a product some event's ticket: `pg_event_ticket_product_sql()`.
 - `product_id` stays the first kind. Every write goes through `pg_event_ticket_kinds_save()`: Edit and Create Event, Duplicate (`pg_event_ticket_kinds_copy()`) and a deleted product (`pg_event_ticket_kinds_forget_product()`: the next kind moves up). The API and the Workspace create events without a product.
 - The file is loaded by `require_once` in each function that calls it, never by `functions.php`. A load inside an `if` serves that `if` alone: every call outside it needs its own (the cart without a reservation failed on it; a test reads all callers).
+- Saves take turns, whatever their event (`pg_turn_take('calendar_event_products')`, #24275): two at once ended in a deadlock.
 - An event with one product, one place a piece and no most per date has no row and stays as it was; saving it writes none.
 
 ## How is a date's count shared?

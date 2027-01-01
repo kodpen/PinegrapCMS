@@ -16,7 +16,7 @@ description: A stored SEO analysis older than the record is told without score, 
 - "Description is empty" is the meta description's check; the API adds "(meta_description)" to its label.
 
 ## Which texts does a read leave out?
-- `GET /products` and `/products/{id}` carry no full_description, details, meta_description or keywords; the routes' descriptions say so, and `read_site` says it in `left_out` (`ws_ai_reads_texts_left_out()`).
+- `GET /products` carries no full_description, details, meta_description or keywords; `/products/{id}` carries them only with `include_texts` (`api-product-long-texts.md`). The routes' descriptions say so, and `read_site` says it in `left_out` (`ws_ai_reads_texts_left_out()`).
 - `search_records` names in `left_out` the filled fields too long for its list; `read_record` and `GET` of a record for Claude name in `shortened` what was cut at 2,000 characters.
 
 Tests: `tests/api_seo_block_stale_test.php`, `tests/workspace_ai_change_fields_test.php`. Related: api-catalogue-writes.md, workspace/workspace-ai-read-site.md, visitors/seo-record-pass.md

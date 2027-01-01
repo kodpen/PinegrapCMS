@@ -21,7 +21,7 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 
 ## How are uninvoiced orders counted?
 - Optional revenue rows: `$options['orders']`. The screen keeps the choice a year in the cookie `pg_erp_profit_orders` (`erp_profit_orders_choice()`); the dashboard card reads the same choice.
-- A refund comes off by its share without tax (`erp_profit_order_refunded()`), by line: `erp-profit-report-rows.md`. Units refunded before sending cost nothing (`erp_order_profit_with_unsent()`, the order profit's reader).
+- A refund comes off by its share without tax (`erp_profit_order_refunded()`), the gift cards' part with it (`erp_profit_given_back_sql()`), by line: `erp-profit-report-rows.md`. Units refunded before sending cost nothing (`erp_order_profit_with_unsent()`, the order profit's reader).
 - Only billable orders with `orders.erp_invoice_id = 0`, none sent again, placed since the day the books start, outside-invoiced ones too (`erp-books-start-date.md`), by order date (`erp_profit_orders_where()`), costed at today's average: never beside its invoice; cancelling that empties the link and the order counts again.
 
 ## How does order profit count revenue?
@@ -29,9 +29,6 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 
 ## How is a negative margin written?
 - With `erp_profit_margin_text()`: "-%12,5". `erp_percent_text()` puts the percent sign first in Turkish, so a negative number passed to it reads "%-12,5". No revenue, or a revenue below zero, gives a dash (`erp-profit-report-rows.md`, with the By account row of an order and a bundle's cost).
-
-## Why do the top cards stack to 1536 px?
-- "Income statement" and "By month" sit side by side only from `2xl` (`2xl:col-5` / `2xl:col-7`).
 
 ## How are the months and the picker built?
 - `erp_profit_months($from, $to)` counts year × 12 + month; never compare `Y-m` strings: after `9999-12` comes `10000-01`, which sorts first: the loop never ended (#5700).

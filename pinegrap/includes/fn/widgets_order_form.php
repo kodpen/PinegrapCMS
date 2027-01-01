@@ -58,6 +58,7 @@ function pg_of_refusal_named($product, $refusal)
  * form, the cart and the express order: blank is no limit (0), else a whole
  * number as pg_cart_posted_quantity() reads it ("1,5" is refused), within the
  * range of the two gateways that set one while the card is a payment method.
+ * A typed 0 ("00" and "0,0" too) is refused: stored, it would mean no limit.
  *
  * @param mixed  $value       the posted value
  * @param bool   $credit_card ECOMMERCE_CREDIT_DEBIT_CARD
@@ -70,6 +71,7 @@ function pg_of_payments_check($value, $credit_card, $gateway, $separators = null
     $text = is_scalar($value) ? trim((string)$value) : null;
     if ($text === '') return array(0, '');
     $count = ($text === null) ? null : pg_cart_posted_quantity($text, $separators);
+    if ($count === null && preg_match('/^0+[.,]0+$/D', (string)$text)) $count = 0;
     if ($count === null) return array(0, lang('Number of Payments must be a whole number.'));
     if ($credit_card && $gateway === 'ClearCommerce' && ($count < 2 || $count > 999)) {
         return array($count, lang('Number of Payments requires a value from 2-999.'));
@@ -77,6 +79,7 @@ function pg_of_payments_check($value, $credit_card, $gateway, $separators = null
     if ($credit_card && $gateway === 'First Data Global Gateway' && ($count < 1 || $count > 99)) {
         return array($count, lang('Number of Payments requires a value from 1-99.'));
     }
+    if ($count === 0) return array(0, lang('Number of Payments may not be 0. Leave it empty for no limit.'));
     return array($count, '');
 }
 

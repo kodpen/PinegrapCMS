@@ -441,6 +441,13 @@ if ($order_submitted && !$is_gateway_return && pg_express_order_quantities_chang
     $liveform->add_notice(lang('Your quantities have been updated. Please review the new total and submit the order again.'));
 }
 
+// So is a donation's amount.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_posted_lines.php');
+if ($order_submitted && !$is_gateway_return && pg_cart_donations_changed($order_items, $_POST['donations'] ?? null)) {
+    $order_submitted = false;
+    $liveform->add_notice(lang('Your amount has been updated. Please review the new total and submit the order again.'));
+}
+
 // A gift card code typed and sent with "Complete Order" is taken as an update
 // takes it, and the page shown again: the order is never charged in full with
 // the card left in its box. Asked before the offer code, so both are taken.

@@ -9,12 +9,12 @@ description: ERP VAT report: the one place tax totals are added up (vat_report.p
 
 ## What are the figures?
 - Calculated = sales − sales returns. Deductible = purchases − returns to suppliers + the VAT of expenses whose VAT is taken back (`tax_deductible = 1`); the VAT of the rest is a cost. Out too: a purchase line marked `on_behalf`.
-- Difference: `erp_vat_difference($calculated, $deductible, $withheld_sales)` (`includes/erp/rules.php`); the VAT withheld on sales comes off only while `erp_vat_net_withholding()` is on (erp-accounting-rules.md). Caption: `erp_vat_difference_label()`.
+- Difference: `erp_vat_difference($calculated, $deductible, $withheld_sales)` (`includes/erp/rules.php`); the VAT withheld on sales comes off only while `erp_vat_net_withholding()` is on. Caption: `erp_vat_difference_label()`.
 - The second tax is reported apart and never enters the difference: a line's VAT is `tax_total − tax2_amount`.
 - By tax name: erp-vat-report-by-name.md.
 - Base currency throughout. Foreign lines convert via `erp_vat_line_bases()` (rounding gap on the last line), so By rate adds up to the Summary; returns: erp-vat-report-returns-rest.md. Drafts count for nothing; a cancelled document or expense is listed and marked, never in a total.
 - Expenses come from `erp_expenses_period($from, $to)` (`includes/erp/expenses.php`): every expense of the period, oldest first, no cap; the accountant pack reads the same. Never `erp_expenses_list()`: it serves the list screen, stops at 5000 rows newest first, and a period with more lost its oldest. Test: `tests/erp_vat_report_expense_cap_test.php`.
-- Also shown: completed orders without an invoice and their tax (`erp_vat_uninvoiced_orders()`), less refunds and exchanged goods: sales it cannot see
+- Also shown: completed orders without an invoice and their tax (`erp_vat_uninvoiced_orders()`), less refunds (the gift cards' part too) and exchanged goods: sales it cannot see
 
 ## What does the screen draw over its tables?
 - The report screens' shared view (`ui/report-view.md`, #8827) where the four figure cards stood: `pg_report_view_vat_figures()` gives Calculated, Deductible, Difference and, with withholding, Withholding, each with the card's note; a negative difference's note is marked `bad`. Money is `erp_money_out()` text, from the same `erp_vat_report()` totals.

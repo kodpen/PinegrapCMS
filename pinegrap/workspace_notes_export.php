@@ -147,11 +147,12 @@ if (empty($_GET['print'])) {
 // time, and the words are drawn exactly as the note screen draws them
 // (ws_render_body()), only with the page's own type and table rules.
 
-// An application that saved last is named, not the person its key is of.
+// An application that saved last is named, not the person its key is of; a
+// connection beside the person it wrote for.
 $app_id = (int) ($note['updated_app_id'] ?? 0);
 $meta = ws_note_export_print_meta(
     ws_person_name((int) $note['user_id']),
-    ws_person_name((int) $note['updated_by']),
+    ws_note_changer_name(ws_note_changer(array('name' => ws_person_name((int) $note['updated_by'])), null, ws_note_via_name($note['updated_via_client_id'] ?? 0))),
     (($app_id > 0) && function_exists('ws_app_sender')) ? ws_app_sender($app_id) : null,
     date('d.m.Y ' . pg_time_format_code(), (int) $note['updated_at'])
 );

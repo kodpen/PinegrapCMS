@@ -6776,10 +6776,12 @@ function pg_order_charge_shares($gross, $groups)
  * (pg_order_shipping_apart()): it is set aside, and the rest of the shipping
  * is not shared with that recipient's goods, which are all at 0. Nor is it
  * shared with the lines sent to nobody ('unsent') beside goods that are sent.
+ * Where the discount leaves nothing of any line the charges are shared by what
+ * the lines came to before it ('whole', pg_order_charge_whole_groups()).
  *
  * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'donation' => bool,
  *                         'apart' => int, on the lines of such a recipient alone,
- *                         'unsent' => true, on the lines pg_order_shipping_apart() marks],
+ *                         'unsent' => true and 'whole' => int, on the lines pg_order_shipping_apart() marks],
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @param array $charges   name => int minor units, tax inside, in the order they are settled
@@ -6842,17 +6844,24 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
         }
     }
 
-    if (empty($groups)) {
+    $apart = array_intersect_key($nets, array_filter((array) $lines, function ($line) {
+        return isset($line['apart']);
+    }));
+    $apart_net = array_sum(array_map(function ($net) {
+        return max(0, $net['amount']);
+    }, $apart));
+
+    if (!$groups) {
+        list($groups, $apart_net, $unsent) = pg_order_charge_whole_groups((array) $lines);
+    }
+
+    if (!$groups) {
         return $charged;
     }
 
     foreach (array_keys($groups) as $group) {
         $groups[$group]['total'] = $totals[$group];
     }
-
-    $apart = array_intersect_key($nets, array_filter((array) $lines, function ($line) {
-        return isset($line['apart']);
-    }));
 
     foreach ($charged as $name => $gross) {
         $parts = array();
@@ -6863,9 +6872,7 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
             $aside = min($gross, (int) array_sum(array_column((array) $lines, 'apart')));
             $gross -= $aside;
             $charged[$name] = $gross;
-            $groups = pg_order_charge_shipping_groups($groups, array_sum(array_map(function ($net) {
-                return max(0, $net['amount']);
-            }, $apart)), $unsent);
+            $groups = pg_order_charge_shipping_groups($groups, $apart_net, $unsent);
         }
 
         for ($less = 0; ($less <= 10) && ($less < $gross); $less++) {
@@ -6901,6 +6908,60 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
     }
 
     return $charged;
+}
+
+/**
+ * The rates' groups the charges of an order are shared by when its discount
+ * left nothing of any line: by what the lines came to before it. The charges
+ * are a price that goes along with the goods, so they keep the goods' rates
+ * when the goods come free. Pure.
+ *
+ * @param array $lines  of ['rate', 'whole' => int (pg_orders_shipping_apart()), 'apart', 'unsent']
+ * @return array  [rate key => ['rate', 'net', 'total' => 0], what the goods of the recipients apart
+ *                come to, rate key => what the lines sent to nobody come to]; no groups for lines
+ *                without the mark
+ */
+function pg_order_charge_whole_groups(array $lines)
+{
+    $groups = array();
+    $apart = 0;
+    $unsent = array();
+
+    foreach ($lines as $line) {
+        $whole = (int) ($line['whole'] ?? 0);
+
+        if ($whole <= 0) {
+            continue;
+        }
+
+        $rate = max(0, (float) $line['rate']);
+        $key = number_format($rate, 3, '.', '');
+        $groups[$key] = array('rate' => $rate, 'net' => ($groups[$key]['net'] ?? 0) + $whole, 'total' => 0);
+        $apart += isset($line['apart']) ? $whole : 0;
+
+        if (!empty($line['unsent'])) {
+            $unsent[$key] = ($unsent[$key] ?? 0) + $whole;
+        }
+    }
+
+    return array($groups, $apart, $unsent);
+}
+
+/**
+ * What lines weigh when nothing is left of them: what they came to before the
+ * discount, each the same where that is nothing either (goods without a
+ * price). Pure.
+ *
+ * @param array $amounts  key => int minor units without tax
+ * @return array  key => int
+ */
+function pg_order_charge_whole_weights(array $amounts)
+{
+    $weights = array_map(function ($amount) {
+        return max(0, (int) $amount);
+    }, $amounts);
+
+    return array_sum($weights) ? $weights : array_fill_keys(array_keys($weights), 1);
 }
 
 /**
@@ -6976,7 +7037,7 @@ function pg_order_items_charges_reachable($item_ids, $discount, $charges)
         );
     }
 
-    return pg_order_charges_reachable(pg_order_shipping_apart($order_id, pg_order_discount_order_lines($lines, $order_id)), $discount, $charges, pg_order_money_step($order_id), pg_order_include_tax($order_id));
+    return pg_order_charges_reachable(pg_order_shipping_apart($order_id, pg_order_discount_order_lines($lines, $order_id), 'rate', $discount), $discount, $charges, pg_order_money_step($order_id), pg_order_include_tax($order_id));
 }
 
 /**
@@ -12669,6 +12730,22 @@ function pg_cart_line_quantity_limit($quantity, $minimum, $maximum, $added_by_of
     return array('quantity' => $quantity, 'kind' => '');
 }
 
+/**
+ * The product of a cart line as a notice to the shopper names it: the name
+ * the line itself shows (pg_product_store_name()), in the page's language.
+ * The product's own code is left to the shop's screens. Plain text.
+ *
+ * @param string|null $short_description products.short_description
+ * @param string|null $name              products.name, the SKU
+ * @return string never empty
+ */
+function pg_cart_notice_product_name($short_description, $name)
+{
+    $text = trim((string) pg_tr_data_text(pg_product_store_name($short_description, $name)));
+
+    return ($text === '') ? (string) lang('an item') : $text;
+}
+
 function check_quantity($liveform)
 {
     // Every cart and checkout page comes here first: the shopper reads which
@@ -12753,22 +12830,10 @@ function check_quantity($liveform)
             require_once(PG_FUNCTIONS_DIR . '/shipping.php');
             update_shipping_cost_for_ship_to($order_item['ship_to_id']);
         }
-        $product_description = '';
-        if ($order_item['name'] != '') {
-            $product_description .= $order_item['name'];
-        }
-        if ($order_item['short_description'] != '') {
-            if ($product_description != '') {
-                $product_description .= ' - ';
-            }
-            $product_description .= pg_tr_data_text($order_item['short_description']);
-        }
-        if ($product_description == '') {
-            $product_description = lang('an item');
-        }
+        $product_description = pg_cart_notice_product_name($order_item['short_description'], $order_item['name']);
         $vars = array(pg_format_number($limit['quantity'], 0), h($product_description));
         if ($one_is_enough) {
-            $liveform->add_notice(pg_order_access_one_is_enough_html(($order_item['short_description'] != '') ? pg_tr_data_text($order_item['short_description']) : $product_description));
+            $liveform->add_notice(pg_order_access_one_is_enough_html($product_description));
         } elseif ($limit['kind'] === 'fixed') {
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a quantity of {var:1} for {var:2}, so we have updated the quantity for you.', 'vars' => $vars)));
         } elseif ($limit['kind'] === 'minimum') {
@@ -12978,24 +13043,7 @@ function check_inventory($liveform)
         }
         // loop through order items in order to check if there is enough inventory quantity for them
         foreach ($order_items as $order_item) {
-            // prepare product description for notice
-            $product_description = '';
-            // if there is a name, then add it to the description
-            if ($product['name'] != '') {
-                $product_description .= $product['name'];
-            }
-            // if there is a short description, then add it to the description
-            if ($product['short_description'] != '') {
-                // if the description is not blank, then add separator
-                if ($product_description != '') {
-                    $product_description .= ' - ';
-                }
-                $product_description .= pg_tr_data_text($product['short_description']);
-            }
-            // if the description is blank, then set default description
-            if ($product_description == '') {
-                $product_description = lang('an item');
-            }
+            $product_description = pg_cart_notice_product_name($product['short_description'], $product['name']);
             $stock = pg_cart_line_stock_allowance($order_item['quantity'], $product['inventory_quantity'], $product['starting_inventory_quantity'], $product['minimum_quantity']);
             if (($later === null) && ($stock['remove'] || ($stock['allowed'] < $order_item['quantity']))) {
                 $later = pg_stock_pickup_later($cart_order_id);
@@ -13120,24 +13168,7 @@ function check_reservations($liveform)
                     $removed_dates[] = $row['recurrence_number'];
                 }
             }
-            // prepare product description in case we need to add a notice
-            $product_description = '';
-            // if there is a name, then add it to the description
-            if ($reservation_order_item['name'] != '') {
-                $product_description .= $reservation_order_item['name'];
-            }
-            // if there is a short description, then add it to the description
-            if ($reservation_order_item['short_description'] != '') {
-                // if the description is not blank, then add separator
-                if ($product_description != '') {
-                    $product_description .= ' - ';
-                }
-                $product_description .= pg_tr_data_text($reservation_order_item['short_description']);
-            }
-            // if the description is blank, then set default description
-            if ($product_description == '') {
-                $product_description = lang('an item');
-            }
+            $product_description = pg_cart_notice_product_name($reservation_order_item['short_description'], $reservation_order_item['name']);
             // if the calendar event no longer exists,
             // or if the product no longer exists,
             // or if the product is disabled,

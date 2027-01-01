@@ -35,6 +35,7 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 - `picture-text-*`: 35 files; start at `picture-text-overview.md`.
 - `privacy-erasure-*`: 6 files.
 - `privacy-request-*`: 8 files; start at `privacy-requests.md`.
+- `privacy-rule-*`: 8 files.
 - `social-sign-*`: 9 files.
 
 ## Files

@@ -159,7 +159,7 @@ function test_market_cart_wiring()
 		pg_assert_same($count, substr_count(file_get_contents($root . $file), '$shipping_cost = pg_market_cart_amount($shipping_cost);'), $file . ': every copy of the shipping formula');
 	}
 
-	foreach (array('express_order.php' => 2, 'order_form.php' => 1, 'shopping_cart.php' => 2, 'cart_action.php' => 2) as $file => $count) {
+	foreach (array('express_order.php' => 2, 'order_form.php' => 1, 'shopping_cart.php' => 2, 'cart_action.php' => 1, 'includes/fn/cart_posted_lines.php' => 2) as $file => $count) {
 		pg_assert_same($count, substr_count(file_get_contents($root . $file), 'pg_market_cart_typed_minor('), $file . ': a typed donation');
 	}
 

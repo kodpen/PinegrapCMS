@@ -430,7 +430,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
             'rate' => $line['rate'] ?? null,
             'tax' => (int) round($line['tax'] ?? 0),
             'donation' => !empty($line['donation']),
-        ) + array_intersect_key($line, array('apart' => 0, 'unsent' => 0));
+        ) + array_intersect_key($line, array('apart' => 0, 'unsent' => 0, 'whole' => 0));
     }
 
     foreach ($ship_tos as $ship_to) {
@@ -1415,7 +1415,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         $seen['include'] = pg_order_include_tax($order_id);
         $lines = pg_order_shipping_apart($order_id, array_filter($lines, function ($line) {
             return $line['charged'];
-        })) + $lines;
+        }), 'rate', $seen['order_discount'] ?? 0) + $lines;
         ksort($lines);
         $order = pg_legal_document_cart_order($order, $lines, $ship_tos, $seen);
 

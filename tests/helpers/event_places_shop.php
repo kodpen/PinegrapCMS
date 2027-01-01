@@ -99,12 +99,18 @@ function take($path, array $names = array())
 		eval('namespace PgTicketMove; ' . preg_replace(array('/^<\?php/', '/^\s*require_once.*$/m', "/^\\s*define\\('DB_.*$/m"), '', $source));
 	}
 
+	$code = '';
+
 	foreach ($names as $name) {
 		if (!preg_match('/^function ' . $name . '\(.*?^\}/ms', $source, $found)) {
 			throw new \Exception('Not found: ' . $name);
 		}
 
-		eval('namespace PgTicketMove; ' . str_replace("'pg_check_in_rows'", "'PgTicketMove\\pg_check_in_rows'", $found[0]));
+		$code .= "\n" . $found[0];
+	}
+
+	if ($code !== '') {
+		eval('namespace PgTicketMove; ' . str_replace("'pg_check_in_rows'", "'PgTicketMove\\pg_check_in_rows'", $code));
 	}
 }
 

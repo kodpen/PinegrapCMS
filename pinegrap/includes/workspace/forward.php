@@ -641,21 +641,25 @@ function ws_forward_to_note_check($viewer, $message_ids, $note_id = 0, $comment 
  * @param int[]  $message_ids
  * @param int    $note_id 0 for a new note
  * @param string $comment
- * @return array ok, error, note_id
+ * @param array  $options app_id, via_client_id (the API's writer)
+ * @return array ok, error, note_id, conflict
  */
-function ws_forward_to_note($viewer, $message_ids, $note_id = 0, $comment = '')
+function ws_forward_to_note($viewer, $message_ids, $note_id = 0, $comment = '', $options = array())
 {
     $checked = ws_forward_to_note_check($viewer, $message_ids, $note_id, $comment);
 
     if (!$checked['ok']) {
-        return array('ok' => false, 'error' => $checked['error'], 'note_id' => 0);
+        return array('ok' => false, 'error' => $checked['error'], 'note_id' => 0, 'conflict' => $checked['conflict']);
     }
 
-    $saved = ws_note_save($viewer, $checked['data']);
+    $saved = ws_note_save($viewer, $checked['data'] + array(
+        'app_id'        => (int) ($options['app_id'] ?? 0),
+        'via_client_id' => (int) ($options['via_client_id'] ?? 0),
+    ));
 
     return $saved['ok']
-        ? array('ok' => true, 'error' => '', 'note_id' => (int) $saved['note_id'])
-        : array('ok' => false, 'error' => $saved['error'], 'note_id' => 0);
+        ? array('ok' => true, 'error' => '', 'note_id' => (int) $saved['note_id'], 'conflict' => false)
+        : array('ok' => false, 'error' => $saved['error'], 'note_id' => 0, 'conflict' => $saved['conflict']);
 }
 
 /**

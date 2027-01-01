@@ -1996,7 +1996,8 @@
 - workspace-mysql8-trial.md: The Workspace walked on MySQL 8.0 with 200 channels and 50,000 messages (2026-12-26): what stood, what was mended, what was not tried
 - workspace-nested-controls.md: Why the channel list's pin and the search palette's account link are aria-hidden mouse shortcuts inside their link/option, and the keyboard routes to the same actions (Shift+F10 menu, Shift+Enter)
 - workspace-new-sales-quote.md: "New sales quote" in a Workspace channel's menu: the quote editor opened on the current account the channel's customer is or is tied to; who sees it, how the account is found, what is never done
-- workspace-note-changed-by-app.md: The application that changed a Workspace note: updated_app_id / app_id (11.0.257), the save, "Changed by @handle", the API's changed_by, the card and version lists (PR #10797, #10904) [decision: decisions-made-schema-37.md]
+- workspace-note-changed-by-app.md: The application that changed a Workspace note, with a key (11.0.257) or connected by sign-in (11.0.472): columns, doors, "Changed by @handle via X", the API's changed_by [decision: decisions-made-schema-149.md, decisions-made-schema-37.md]
+- workspace-note-changed-meanwhile.md: The API's 409 changed_meanwhile for a Workspace note: the words that say what to do next, the field it names, a forward into a note (PR #24284)
 - workspace-note-group-shares-hunt.md: Bug hunt of shared note groups (2026-12-17): files read, the owner's folder count and a purged thread's group shares fixed, what read clean, what was left
 - workspace-note-group-shares.md: Shared note groups (note_group_shares.php, G5): group shares written as ws_note_shares rows with via_group, the sync, who puts notes in, leaving, bell lines, the hooks the lock calls
 - workspace-note-groups-api.md: Note groups in the external API and MCP (includes/workspace/api_note_groups.php): routes, access, refusals, dry run, group_id on note objects; sharing stays on the screen

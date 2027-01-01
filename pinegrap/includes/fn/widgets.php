@@ -6054,6 +6054,72 @@ function _pg_member_edit_control(&$tree, $name, $fn)
     }
 }
 
+/**
+ * Mark the controls of a member form its handler refuses when they are
+ * empty: each gets `required`, and its label the red star the checkout and
+ * the other forms of a site draw. Run on the tree as it is drawn, after the
+ * controls a setting turns off are gone; a saved design is not changed. A
+ * label that has a star already keeps its own, and a box without a label
+ * keeps its placeholder.
+ *
+ * @param array    $tree
+ * @param string[] $names  the controls the handler refuses empty
+ * @param array    $values token => text of the labels bound to one
+ * @return void
+ */
+function pg_member_mark_required(&$tree, array $names, array $values = array())
+{
+    $wanted = array();   // control name => still without a mark
+    $by_id  = array();
+    foreach (_pg_member_controls($tree) as $c) {
+        if ($c['type'] === 'hidden' || !in_array($c['name'], $names, true)) continue;
+        $wanted[$c['name']] = true;
+        $id = (string)(_pg_cf_node_attrs($c['node'])['id'] ?? '');
+        if ($id !== '') $by_id[$id] = $c['name'];
+        _pg_member_edit_control($tree, $c['name'], function (&$node) {
+            _pg_member_set_attr($node, 'required', '');
+        });
+    }
+
+    // Visits every label of a wanted control, tied by its for or around it.
+    $labels = function (&$node, $fn) use (&$labels, $wanted, $by_id) {
+        if (!is_array($node)) return;
+        if (strtolower((string)($node['props']['tag'] ?? '')) === 'label') {
+            $name = $by_id[(string)(_pg_cf_node_attrs($node)['for'] ?? '')] ?? (_pg_member_controls($node)[0]['name'] ?? '');
+            if (isset($wanted[$name])) $fn($node, $name);
+            return;
+        }
+        if (empty($node['children']) || !is_array($node['children'])) return;
+        foreach ($node['children'] as &$child) $labels($child, $fn);
+        unset($child);
+    };
+
+    $labels($tree, function (&$label, $name) use (&$wanted, $values) {
+        $text = _pg_cf_node_text($label);
+        $code = (string)json_encode($label);
+        foreach ($values as $token => $value) {
+            if (strpos($code, (string)$token) !== false) $text .= $value;
+        }
+        if (strpos($text, '*') !== false) $wanted[$name] = false;
+    });
+
+    $labels($tree, function (&$label, $name) use (&$wanted) {
+        if (!$wanted[$name]) return;
+        $wanted[$name] = false;
+        $kids = (!empty($label['children']) && is_array($label['children'])) ? array_values($label['children']) : array();
+        // Right after the words; the label's own text is drawn before its children.
+        $at = 0;
+        foreach ($kids as $i => $kid) {
+            if (!_pg_member_controls($kid) && _pg_cf_node_text($kid) !== '') $at = $i + 1;
+        }
+        array_splice($kids, $at, 0, array(array('type' => 'semantic', 'props' => array(
+            'tag' => 'span', 'cssClass' => 'text-danger ms-1', 'text' => '*',
+            '_attrs' => array(array('name' => 'aria-hidden', 'value' => 'true')),
+        ), 'children' => array())));
+        $label['children'] = $kids;
+    });
+}
+
 // True when a live page (not in the recycle bin) carries a system widget of
 // this type. The Google sign-up gate asks this: a designed registration page
 // is an entrance page even though no page_type says so.
@@ -9516,6 +9582,9 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
         '__google_signup_url' => $google_url,
     ));
     pg_cf_link_labels($tree);
+    // What pg_member_register() refuses empty; the passwords are gone by now
+    // where it does not ask for them.
+    pg_member_mark_required($tree, array('first_name', 'last_name', 'username', 'email', 'password', 'password_verify'));
     _pg_inject_messages_node($tree, 'register');
 
     $rendered = trim(_render_tree_node($tree, 0, 0));
@@ -11441,6 +11510,11 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
         '__google_signup_url' => $google_url,
     ));
     pg_cf_link_labels($tree);
+    // What pg_member_activate() refuses empty; it reads the address from
+    // email_address where the form has one.
+    $asks_email_address = in_array('email_address', array_column(_pg_member_controls($tree), 'name'), true);
+    pg_member_mark_required($tree, array('member_id', 'first_name', 'last_name', 'username', $asks_email_address ? 'email_address' : 'email'),
+        array('__member_id_label' => $id_label));
     _pg_inject_messages_node($tree, 'membership_entrance');
 
     $rendered = trim(_render_tree_node($tree, 0, 0));

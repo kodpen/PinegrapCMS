@@ -16,7 +16,8 @@
  * or has "Certificate" off, and to a member who has not completed it. A
  * check is rate limited per address (pg_course_throttled('check')) and
  * shows the name, the course and the day only for a code that matches a
- * completion (pg_course_certificate_matches()).
+ * completion (pg_course_certificate_matches()). Of a code whose owner's
+ * account is gone it says that the certificate was issued, and nothing else.
  *
  * The firm is named as it was called when the course was completed
  * (pg_company_name_at()); the logo is today's.
@@ -95,13 +96,17 @@ if (isset($_GET['course'])) {
     } elseif ($code !== '') {
         $throttled = pg_course_throttled('check');
         $found = $throttled ? null : pg_course_certificate_lookup($code);
-        $refusal = pg_course_check_refusal(array('on' => $on, 'throttled' => $throttled, 'valid' => $found !== null));
+        $refusal = pg_course_check_refusal(array('on' => $on, 'throttled' => $throttled,
+            'removed' => !$throttled && ($found === null) && pg_course_certificate_owner_removed($code), 'valid' => $found !== null));
 
         if ($refusal) {
             $status = $refusal[0];
-            $result = '<div class="alert theme-warning" role="alert">' . h(($refusal[1] === 'rate')
-                ? lang('Too many checks from your address. Try again in a few minutes.')
-                : lang('No certificate has this code.')) . '</div>';
+            $messages = array(
+                'rate'    => lang('Too many checks from your address. Try again in a few minutes.'),
+                'removed' => lang('This certificate was issued here. The record of its owner has been removed since, so nothing else can be shown.'),
+            );
+            $result = '<div class="alert theme-' . (($refusal[1] === 'removed') ? 'info' : 'warning') . '" role="' . (($refusal[1] === 'removed') ? 'status' : 'alert') . '">'
+                . h($messages[$refusal[1]] ?? lang('No certificate has this code.')) . '</div>';
         } else {
             $site = pg_company_name_at((int) $found['completed_at']);
             $result = '<div class="alert theme-success" role="status">' . h(lang('This certificate is valid.')) . '</div>'

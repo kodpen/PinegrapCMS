@@ -12,9 +12,10 @@ description: A return invoice lowers the revenue and product cost of the order's
 
 ## How do a refund and a return invoice of the same money count once?
 - `erp_order_profit_given_back()` (pure). A refund that names its lines (`lines:` notes, `erp-order-refund-lines-noted.md`, or "Return request #<id>") is tied to the return invoice by them: units both name count as the return says, and beside them no more of the refund than it has more than they credited (#24240: nine bags of a pallet, €40.77 refunded for one unit and credited as 0.1364 of it, came off twice).
-- What nothing ties: the larger of the two sums. They are compared with their tax, as paid, and only the refund's excess loses the order's share of tax.
-- Every invoice line returned in full: revenue 0, whatever was refunded. So is every cent paid given back (#22906).
-- The Profit card says in a sentence which was used (`erp_order_profit_given_back_text()`), worked out as the card is drawn.
+- What nothing ties: the larger of the two sums, compared with their tax, as paid; only the refund's excess loses the order's share of tax. What a tied refund left unpaid of its units' credit is weighed there too (#24269).
+- The money given back is the payment's and the gift cards' part (`erp-order-profit-rates-revenue.md`).
+- Every invoice line returned in full: revenue 0, whatever was refunded. So is every cent paid given back.
+- The Profit card says in a sentence which was used (`erp_order_profit_given_back_text()`).
 
 ## What does a refund take off when a gift card was sold beside goods?
 - `erp_profit_order_lines()` gives a refund that names its lines to those lines: the card's refund leaves the goods' revenue whole, the goods' refund takes the goods alone. One that names none (a typed amount) is shared by what is left of each, and the Profit card says so.
@@ -22,7 +23,7 @@ description: A return invoice lowers the revenue and product cost of the order's
 - `gift_card_revenue` of `erp_order_profit_input()` is what is left of the card after the refund; `gift_card_charged` is the whole.
 
 ## When is it worked out again?
-- `erp_order_profit_with_returns()` puts the standing return invoices in the basis (`return <id>=<total>`), so the hourly recheck reworks the order when one is written or cancelled, and older orders that have one after the update. What the buyer kept of a returned set is in it too (`kept <line>:<product>=<units>`), so a figure put right later counts. An order without a return invoice keeps its basis.
+- `erp_order_profit_with_returns()` puts the standing return invoices in the basis (`return <id>=<total>`), so the hourly recheck reworks the order when one is written or cancelled, and older orders that have one after the update. What the buyer kept of a returned set is in it too (`kept <line>:<product>=<units>`).
 
 ## What does Profitability show?
 - Units, revenue share and product cost without the returned units (`erp_profitability_orders_sold_lines()`). An order given back whole keeps its lines with 0 units, to carry its fees.

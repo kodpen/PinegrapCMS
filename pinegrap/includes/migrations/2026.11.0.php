@@ -457,6 +457,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_campaign_profile_flows_more(); // 11.0.469
 	upgrade_2026_11_0_subscription_events_order(); // 11.0.470
 	upgrade_2026_11_0_ws_agents_deleted();      // 11.0.471
+	upgrade_2026_11_0_ws_note_via();            // 11.0.472
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -17220,6 +17221,28 @@ function upgrade_2026_11_0_ws_agents_deleted() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Workspace: what an agent wrote stays under its name after the agent is deleted, for the team and for a guest the channel is shared with.', 'work');
+
+}
+
+// 11.0.472 - ws_notes.updated_via_client_id and ws_note_versions.via_client_id:
+// the oauth_clients id the last save of a note, or of a kept state, came
+// through, as ws_messages keeps it (11.0.184); 0: not through a connection.
+// The notes and versions already there read 0 and stay as they are: which
+// connection wrote them was never kept.
+function upgrade_2026_11_0_ws_note_via() {
+
+	if (!install_table_exists('ws_notes') || !install_table_exists('ws_note_versions')) {
+
+		install_skipped('ws_notes or ws_note_versions does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('ws_notes', 'updated_via_client_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('ws_note_versions', 'via_client_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note('Workspace: a note written by an application a person connected by signing in now names that application beside the person. Notes written before this update stay as they are.', 'work');
 
 }
 

@@ -56,7 +56,18 @@ function db($sql) { global $pdo; db::$changed = (int) $pdo->exec($sql); return t
 function db_items($sql) { global $pdo; return $pdo->query($sql)->fetchAll(\PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_values($sql) { return array_map(function ($row) { return reset($row); }, db_items($sql)); }
-function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
+function db_value($sql)
+{
+	// Goods that came in are given while a restore is under way.
+	if (!empty($GLOBALS['meanwhile']) && (strpos($sql, 'SELECT order_number FROM orders') === 0)) {
+		$GLOBALS['meanwhile'] = false;
+		pg_stock_waiting_serve(1, false);
+	}
+
+	$row = db_item($sql);
+
+	return $row ? reset($row) : null;
+}
 function mysqli_affected_rows($con) { return db::$changed; }
 function mysqli_insert_id($con) { return db::$before; }
 function log_activity($text, $user = '') { db::$log[] = $text; }
@@ -74,6 +85,8 @@ function pg_product_stock_changed($product_id) {}
 // No other order waits here (tests/stock_waiting_test.php).
 function pg_stock_give_waiting($product_id, $before) { return 0; }
 function pg_stock_waiting_leaving() { return 0; }
+function pg_stock_waiting_lock($product_id) { return true; }
+function pg_stock_waiting_unlock($product_id) {}
 // The lines of standing orders that took fewer units than they asked, and
 // what one product's stock gives them.
 function pg_stock_waiting_lines(array $product_ids)
@@ -177,7 +190,8 @@ $pdo->exec("INSERT INTO products (id, name, inventory, bundle, inventory_quantit
  * typed after it), noted (units by the line's place an earlier refund by lines
  * gave back, into stock with noted_put), open (units of the first line another
  * return holds, not refunded; arrived: its goods are here), undone (its money did not go out after all)), came
- * (lamps that came in while the order was cancelled), sold (lamps sold to
+ * (lamps that came in while the order was cancelled), meanwhile (true: they
+ * are given to the order while its restore runs), sold (lamps sold to
  * somebody else meanwhile). Answers the
  * offer, and the stock after each step.
  */
@@ -260,6 +274,7 @@ function play(array $case)
 
 	$out['preview'] = pg_order_stock_restore_preview($order_id);
 	$out['again'] = array_sum(array_column($out['preview'], 'asked'));
+	$GLOBALS['meanwhile'] = !empty($case['meanwhile']);
 	$out['restored'] = pg_order_stock_take_again($order_id, 'panel');
 	$out['after restore'] = $stock();
 	db("UPDATE orders SET status = 'cancelled' WHERE id = " . $order_id);

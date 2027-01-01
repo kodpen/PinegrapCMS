@@ -239,7 +239,7 @@ function test_workspace_channel_notes_js_notes_screen_versions()
 {
 	$source = workspace_channel_notes_js_test_source('assets/js/workspace.js');
 
-	pg_assert_true(strpos($source, "item.appendChild(el('div', 'small fg-secondary text-truncate', version.changed_by));") !== false, 'the notes screen\'s version list draws changed_by');
+	pg_assert_true(strpos($source, "item.appendChild(el('div', 'small fg-secondary', version.changed_by));") !== false, 'the notes screen\'s version list draws changed_by');
 	pg_assert_true(strpos($source, 'version.by.name') === false, 'and no longer the person behind an agent\'s key');
 	pg_assert_same('', preg_match("/'cn_changed'/", workspace_channel_notes_js_test_source('includes/workspace/notes.php')) ? 'kept' : '', 'the script\'s own "Changed by" template is gone');
 }

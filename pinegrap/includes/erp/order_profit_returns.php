@@ -377,10 +377,11 @@ function erp_order_profit_refund_notes($order_ids)
 
     if (pg_schema_has('order_refunds', 'notes')) {
         foreach ((array) db_items("SELECT order_id, amount_cents, refund_type, notes FROM order_refunds
-            WHERE order_id IN (" . implode(',', $order_ids) . ") AND refund_type <> 'return_gift_card' ORDER BY id") as $refund) {
+            WHERE order_id IN (" . implode(',', $order_ids) . ") ORDER BY id") as $refund) {
             $refund['request'] = erp_order_profit_refund_request($refund);
 
-            // The rest a return gave later is money for the same units.
+            // The rest a return gave later is money for the same units, and so
+            // is the part that went back to a gift card.
             if (isset($firsts[$refund['request']])) {
                 $refunds[(int) $refund['order_id']][$firsts[$refund['request']]]['amount_cents'] += (int) $refund['amount_cents'];
                 continue;
@@ -473,7 +474,7 @@ function erp_order_profit_card_refunds_read($order, $items)
  */
 function erp_order_profit_refund_request($refund)
 {
-    if (!in_array((string) $refund['refund_type'], array('return', 'return_credit', 'return_manual'), true)) {
+    if (!in_array((string) $refund['refund_type'], array('return', 'return_credit', 'return_manual', 'return_gift_card'), true)) {
         return 0;
     }
 
@@ -518,7 +519,8 @@ function erp_order_profit_return_amounts($order, $document, $lines, $amount)
  * A refund that names its lines is tied to the return invoices by them: the
  * units both name count as the return invoice says, the rest of the refund
  * beside them. A refund that names none, and returned units no refund names,
- * may be the same money: the larger of the two sums counts. They are compared
+ * may be the same money: the larger of the two sums counts. So may what a tied
+ * refund left unpaid of its units' credit, which the shop still owes. They are compared
  * with their tax, as they were paid, and only what the refund has more loses the
  * order's share of tax: two equal amounts never differ by how the tax of one is
  * worked out. An invoice given back whole leaves nothing.
@@ -574,6 +576,8 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
     $card_gone = 0.0;
     $free = $refunded;
     $ties = false;
+    // What is still owed of the credit of units whose own refund gave less.
+    $owed = 0.0;
 
     foreach ((array) ($returns['refunds'] ?? array()) as $refund) {
         $amount = min((int) $refund['amount'], $free);
@@ -608,6 +612,7 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
         }
 
         $tied_gross += $credited;
+        $owed += $credited;
 
         if (($amount <= 0) || ($value <= 0)) {
             continue;
@@ -623,11 +628,12 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
         $share = ($over > 0) ? min($over, max(0, $named - $credited)) / $over : 0;
         $beside += $share * $named * $other / $value;
         $card_gone += $share * $named * $other_card / $value;
+        $owed -= min($credited, $named - $share * $over);
     }
 
     $rest = array_sum(array_column($lines, 'net')) - (int) round($tied);
     $rest_gross = array_sum(array_column($lines, 'gross')) - (int) round($tied_gross);
-    $more = max(0, $free - $rest_gross);
+    $more = max(0, $free - $rest_gross - (int) round($owed));
     $split = false;
 
     if (($cards > 0) && ($more > 0)) {
@@ -667,8 +673,9 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
 
 /**
  * How much of its returned units' price a returned line gave back: below 1
- * for a set of which the buyer kept a part. Within half a percent it is the
- * whole, since a price brought over from another currency is rounded. Pure.
+ * for a set of which the buyer kept a part. Within half a percent, or a minor
+ * unit, it is the whole: the line's own amounts are rounded, and so is a price
+ * brought over from another currency. Pure.
  *
  * @param array $line units, gross
  * @param array $sold units, gross of the sold line; empty for a line that names none
@@ -677,9 +684,10 @@ function erp_order_profit_given_back($order, $returns, $charge_tax = 0, $cards =
 function erp_order_profit_returned_share($line, $sold)
 {
     $worth = ((float) ($sold['units'] ?? 0) > 0) ? $sold['gross'] / $sold['units'] * (float) $line['units'] : 0;
-    $share = ($worth > 0) ? max(0, (float) $line['gross']) / $worth : 1;
+    $gross = max(0, (float) $line['gross']);
+    $share = ($worth > 0) ? $gross / $worth : 1;
 
-    return ($share < 0.995) ? $share : 1;
+    return (($share < 0.995) && ($worth - $gross > 1)) ? $share : 1;
 }
 
 /**

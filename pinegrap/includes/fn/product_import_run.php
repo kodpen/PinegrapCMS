@@ -317,9 +317,11 @@ function pg_product_run_write(array &$run, $product_id = 0)
  * @param int|null $before the stock before the row, null when none came in
  *                         or the product was not tracked
  * @param bool     $changed whether the row changed the product
+ * @param bool     $raised  whether one of its locations got units
+ *                          (pg_stock_import_write())
  * @return void
  */
-function pg_product_run_commit(array &$run, array $kept, $product_id, $before = null, $changed = true)
+function pg_product_run_commit(array &$run, array $kept, $product_id, $before = null, $changed = true, $raised = false)
 {
     // The history of the row's prices is part of the row. One that changed
     // nothing owes none and is looked at with the others, many at a time.
@@ -328,7 +330,7 @@ function pg_product_run_commit(array &$run, array $kept, $product_id, $before = 
     }
 
     pg_product_run_gained($run, $kept);
-    $give = ($before === null) ? null : array((int) $product_id, (int) $before);
+    $give = ($before === null) ? null : array((int) $product_id, (int) $before, $raised ? 1 : 0);
 
     if ($run['marked']) {
         $name = pg_product_run_mark_name($run['token']);
@@ -347,7 +349,8 @@ function pg_product_run_commit(array &$run, array $kept, $product_id, $before = 
 }
 
 /**
- * @param array|null $give product id and its stock before the goods came in
+ * @param array|null $give product id, its stock before the goods came in, and
+ *                         1 when one of its locations got units
  * @return void
  */
 function pg_product_run_give($give)
@@ -357,7 +360,7 @@ function pg_product_run_give($give)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
         }
 
-        pg_stock_give_waiting($give[0], $give[1]);
+        pg_stock_give_waiting($give[0], $give[1], !empty($give[2]));
     }
 }
 

@@ -762,8 +762,9 @@ function pg_preorder_order_line_label($row, $today, $line_ready, $audience = nul
 }
 
 /**
- * The day a placed order's line ships from as its buyer reads it: the day it
- * was sold with, or its product's day of now while the line still waits for
+ * The day a placed order's line ships from as its buyer reads it: the
+ * line's own day, which follows a move while it waits (preorder_day_move.php),
+ * or its product's day of now while the line still waits for
  * goods whose day was moved since. The line's own query runs only when the
  * two days differ. A set names no day of now once it cannot be bought any
  * more, so its line is asked then too.

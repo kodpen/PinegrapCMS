@@ -8633,6 +8633,7 @@ CREATE TABLE `ws_note_versions` (
   `saved_at` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `app_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `via_client_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_note` (`note_id`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -8654,6 +8655,7 @@ CREATE TABLE `ws_notes` (
   `locked` tinyint(1) NOT NULL DEFAULT 0,
   `updated_app_id` int(10) unsigned NOT NULL DEFAULT 0,
   `owner_channel_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `updated_via_client_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_user` (`user_id`,`pinned`,`updated_at`),
   KEY `idx_source` (`source_message_id`),

@@ -10,6 +10,7 @@ module: widgets_catalog
 - One place writes it: `pg_catalog_group_filter_query()` (the query string), `pg_catalog_group_link()` (onto `/shop/shoes` or `/?cat=shoes`).
 
 ## What goes along, and what does not?
+- `sort` goes along from a page of groups alone too, which has no sort box ([[catalog-sort-box-without-products]]).
 - `pmin`, `pmax`, `stock`, `pg_attr_<id>`, `sort`, written from the values the listing read and checked, never copied from the address: a filter the widget does not offer, markup and unknown parameters stay behind. Amounts go with a point and no thousands mark, which `pg_catalog_price_filter_amount()` reads in every language.
 - `stock` only when the address has it: `stock=0` goes along where "In stock only" is on by default and the visitor took it off; the default itself is no choice.
 - Not the page number, and not the search text: a search covers the whole tree already, and a group card found by its name would open on the products that carry the word, often none.

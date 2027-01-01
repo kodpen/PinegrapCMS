@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_address_day.php');
 
 /**
  * The query of the Shipping Report: the units of a status, summed by
@@ -34,16 +35,28 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
  * pg_order_line_shipped_units_sql() and pg_order_item_units_to_send_sql(),
  * which read the refunds and returns several times a line.
  *
+ * Units still to send to an address that waits for a pre-order whose day was
+ * moved stand under the day of now (pg_preorder_address_moved_sql()); units
+ * that were sent stay under the address's own ship date.
+ *
  * @param string    $status       'unshipped', 'shipped' or 'any'
  * @param string    $start_date   the period's first day, YYYY-MM-DD
  * @param string    $end_date     the period's last day, YYYY-MM-DD
  * @param bool|null $status_ready the parcel columns exist; null asks the schema
  * @param bool|null $refunds_known the refunds' notes and the returns can be
  *                                read; null asks the schema for each
+ * @param string|null $moved      pg_preorder_address_moved_sql(), null asks it
  * @return string
  */
-function pg_shipping_report_sql($status, $start_date, $end_date, $status_ready = null, $refunds_known = null)
+function pg_shipping_report_sql($status, $start_date, $end_date, $status_ready = null, $refunds_known = null, $moved = null)
 {
+    // What was sent has left: no day of now is asked for it.
+    if ($status === 'shipped') {
+        $moved = '';
+    } elseif ($moved === null) {
+        $moved = pg_preorder_address_moved_sql(pg_preorder_today(), $status_ready);
+    }
+
     $notes_known = ($refunds_known === null) ? pg_schema_has('order_refunds', 'notes') : (bool) $refunds_known;
     $returns_known = pg_order_returns_known($refunds_known);
     $start_date = escape((string) $start_date);
@@ -72,14 +85,30 @@ function pg_shipping_report_sql($status, $start_date, $end_date, $status_ready =
             break;
     }
 
+    // The day a line stands under. Every line "unshipped" counts is still to
+    // send; of "any" those that were sent are told apart, without the refunds
+    // where the order has none.
+    $dated = function ($refunded) use ($moved, $status, $notes_known, $refunds_known, $status_ready) {
+        if ($moved === '') {
+            return 'ship_tos.ship_date';
+        }
+
+        $sent = ($status === 'unshipped') ? '' : " WHEN NOT (" . ($refunded ? pg_order_line_units_left_sql('order_items', $notes_known, $refunds_known) : 'order_items.quantity > order_items.shipped_quantity') . ") THEN ship_tos.ship_date"
+            . " WHEN order_items.show_shipped_quantity = 0 AND order_items.shipped_quantity = 0 AND EXISTS (SELECT 1 FROM shipping_tracking_numbers AS moved_left WHERE moved_left.ship_to_id = order_items.ship_to_id AND " . pg_shipment_left_shop_sql('moved_left', $status_ready) . ") THEN ship_tos.ship_date";
+
+        return "(CASE WHEN moved.day IS NULL THEN ship_tos.ship_date" . $sent . " ELSE moved.day END)";
+    };
     // A zero date compared as a date is an error under some sql_modes.
-    $column = "(CASE WHEN ship_tos.ship_date IS NULL OR ship_tos.ship_date + 0 = 0 THEN 'no_date'"
-        . " WHEN ship_tos.ship_date < '" . $start_date . "' THEN 'before'"
-        . " WHEN ship_tos.ship_date > '" . $end_date . "' THEN 'after'"
-        . " ELSE CAST(ship_tos.ship_date AS CHAR) END)";
+    $column = function ($date) use ($start_date, $end_date) {
+        return "(CASE WHEN " . $date . " IS NULL OR " . $date . " + 0 = 0 THEN 'no_date'"
+            . " WHEN " . $date . " < '" . $start_date . "' THEN 'before'"
+            . " WHEN " . $date . " > '" . $end_date . "' THEN 'after'"
+            . " ELSE CAST(" . $date . " AS CHAR) END)";
+    };
     $joins = "
             STRAIGHT_JOIN orders ON orders.id = order_items.order_id
-            STRAIGHT_JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
+            STRAIGHT_JOIN ship_tos ON ship_tos.id = order_items.ship_to_id" . (($moved === '') ? '' : "
+            LEFT JOIN (" . $moved . ") AS moved ON moved.ship_to_id = order_items.ship_to_id") . "
             WHERE (order_items.ship_to_id > 0) AND (orders.status IN ('complete', 'exported'))";
     // The name is compared byte by byte, as PHP does for a deleted product.
     $sum = function ($alias, $from) {
@@ -88,8 +117,10 @@ function pg_shipping_report_sql($status, $start_date, $end_date, $status_ready =
             FROM (" . $from . ") AS " . $alias . "
             GROUP BY product_id, CAST(product_name AS BINARY), report_column";
     };
-    $line = function ($units) use ($column) {
-        return "SELECT order_items.product_id, order_items.product_name, " . $column . " AS report_column, " . $units . " AS units, ship_tos.ship_date, COALESCE(orders.order_date, 0) AS order_date";
+    $line = function ($units, $refunded = true) use ($column, $dated) {
+        $date = $dated($refunded);
+
+        return "SELECT order_items.product_id, order_items.product_name, " . $column($date) . " AS report_column, " . $units . " AS units, " . $date . " AS ship_date, COALESCE(orders.order_date, 0) AS order_date";
     };
     // The orders whose refunds or returns take units off a line. What was sent
     // changes with a refund by lines, and with a return that kept how many of
@@ -124,7 +155,7 @@ function pg_shipping_report_sql($status, $start_date, $end_date, $status_ready =
 
         $sums = $sum('waiting_lines', $worked_out($units, $picked));
     } else {
-        $plain = $line($units) . " FROM order_items" . $joins . " AND " . $counted;
+        $plain = $line($units, false) . " FROM order_items" . $joins . " AND " . $counted;
 
         foreach ($touched as $orders) {
             $plain .= " AND order_items.order_id NOT IN (" . $orders . ")";

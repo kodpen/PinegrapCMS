@@ -49,7 +49,7 @@ function ws_report_ai_catalogue()
         'customer_value' => array('route' => 'reports.customer_value', 'scope' => 'orders:read', 'about' => 'repeat purchase, value per customer, cohorts and groups (its own periods)'),
         'delivery'       => array('route' => 'reports.delivery', 'scope' => 'orders:read', 'about' => 'parcels, on-time share and problems per carrier'),
         'vitals'         => array('route' => 'reports.vitals', 'scope' => 'visitors:read', 'about' => 'page speed measured in visitors\' browsers'),
-        'seo_issues'     => array('route' => 'seo.issues', 'scope' => 'seo:read', 'about' => 'SEO findings on pages and products (no period)'),
+        'seo_issues'     => array('route' => 'seo.issues', 'scope' => 'seo:read', 'about' => 'SEO findings on pages, products, product groups and form records: structure and links first, then titles and descriptions (no period)'),
         'not_found'      => array('route' => 'seo.not_found', 'scope' => 'seo:read', 'about' => 'addresses that answered "not found" (404), most requested first; their ids are those of the change kind redirect (search)'),
         'aging'          => array('route' => 'erp.reports.aging', 'scope' => 'erp:read', 'about' => 'open invoices by age at the period\'s end (by: sales or purchase); openings is what is still owed of opening balances, on top of total'),
         'vat'            => array('route' => 'erp.reports.vat', 'scope' => 'erp:read', 'about' => 'VAT calculated and deductible'),

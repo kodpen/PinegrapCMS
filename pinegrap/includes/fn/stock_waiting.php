@@ -326,6 +326,36 @@ function pg_stock_waiting_take($product_id, array $line, $units)
 }
 
 /**
+ * The SQL of a product's lock name: one request at a time works out what the
+ * lines of the product still need and gives it. Pure.
+ *
+ * @param int $product_id
+ * @return string
+ */
+function pg_stock_waiting_lock_sql($product_id)
+{
+    return "CONCAT('pg_stock_waiting_', MD5(CONCAT(DATABASE(), ':" . (int) $product_id . "')))";
+}
+
+/**
+ * @param int $product_id
+ * @return bool false when another request held it for ten seconds
+ */
+function pg_stock_waiting_lock($product_id)
+{
+    return (int) db_value("SELECT GET_LOCK(" . pg_stock_waiting_lock_sql($product_id) . ", 10)") === 1;
+}
+
+/**
+ * @param int $product_id
+ * @return void
+ */
+function pg_stock_waiting_unlock($product_id)
+{
+    db_value("SELECT RELEASE_LOCK(" . pg_stock_waiting_lock_sql($product_id) . ")");
+}
+
+/**
  * Give a product's waiting orders their units of the stock that is there.
  * One product is served by one request at a time, so of two deliveries at
  * the same moment the second reads what the first gave; a sale or a cancel
@@ -347,8 +377,7 @@ function pg_stock_waiting_serve($product_id, $was_out)
         return 0;
     }
 
-    $lock = "CONCAT('pg_stock_waiting_', MD5(CONCAT(DATABASE(), ':" . $product_id . "')))";
-    $locked = ((int) db_value("SELECT GET_LOCK(" . $lock . ", 10)") === 1);
+    $locked = pg_stock_waiting_lock($product_id);
     $given = 0;
     $orders = array();
 
@@ -373,7 +402,7 @@ function pg_stock_waiting_serve($product_id, $was_out)
     }
 
     if ($locked) {
-        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+        pg_stock_waiting_unlock($product_id);
     }
 
     if ($given === 0) {
@@ -406,7 +435,9 @@ function pg_stock_waiting_serve($product_id, $was_out)
  * Goods came in: the orders that already wait take their units, the rest is
  * on sale. Every writer that raises a product's stock calls it after its own
  * write (and its commit) and before it announces the product, and announces
- * the stock that is left. Nothing happens when the stock did not rise.
+ * the stock that is left. Nothing happens when the stock did not rise, unless
+ * the writer says that one of the product's locations got units while others
+ * lost as many or more ($raised).
  *
  * A product that starts to be tracked gives nothing: a line sold while it was
  * not tracked records 0 taken as well, and its units may have left long ago.
@@ -414,9 +445,11 @@ function pg_stock_waiting_serve($product_id, $was_out)
  * @param int      $product_id
  * @param int|null $before     the stock before the write, null when the
  *                             product was not tracked
+ * @param bool     $raised     a location open to sale got units, whatever the
+ *                             total did
  * @return int the units given to waiting orders
  */
-function pg_stock_give_waiting($product_id, $before)
+function pg_stock_give_waiting($product_id, $before, $raised = false)
 {
     if (((int) $product_id <= 0) || ($before === null) || !defined('DB_CONNECTED') || !pg_stock_taken_ready('order_items')) {
         return 0;
@@ -424,11 +457,34 @@ function pg_stock_give_waiting($product_id, $before)
 
     $product = db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'");
 
-    if (!$product || ((string) $product['inventory'] !== '1') || ((int) $product['inventory_quantity'] <= (int) $before)) {
+    if (!$product || ((string) $product['inventory'] !== '1') || (!$raised && ((int) $product['inventory_quantity'] <= (int) $before))) {
         return 0;
     }
 
     return pg_stock_waiting_serve($product_id, (int) $before <= 0);
+}
+
+/**
+ * One save moved units from one location of a product to another and its total
+ * did not rise: the orders that wait at the location that got them take theirs,
+ * and with the same total left the bundles, pages and marketplaces that count
+ * by location are told, as after a transfer (pg_stock_transfer()). Called
+ * after the writer's own commit; another total is the caller's to announce.
+ *
+ * @param int $product_id
+ * @param int $before     the total before the save
+ * @return int the total now
+ */
+function pg_stock_moved_between($product_id, $before)
+{
+    pg_stock_give_waiting($product_id, $before, true);
+    $after = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'");
+
+    if ($after === (int) $before) {
+        pg_stock_web_moved($product_id);
+    }
+
+    return $after;
 }
 
 /**

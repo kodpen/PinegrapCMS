@@ -221,7 +221,7 @@ function test_db_kept_reads_stop_for_the_payment_check()
 // A recipient's shipping is worked out once for a save, after its last line.
 function test_shipping_of_a_save_is_worked_out_once_a_recipient()
 {
-	foreach (array('cart_action.php' => '$shipping_due', 'shopping_cart.php' => '$pg_shipping_due', 'express_order.php' => '$pg_shipping_due') as $file => $list) {
+	foreach (array('includes/fn/cart_posted_lines.php' => '$shipping_due', 'shopping_cart.php' => '$pg_shipping_due', 'express_order.php' => '$pg_shipping_due') as $file => $list) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$collected = strpos($source, $list . '[] = ');
 		$charged = strpos($source, 'pg_shipping_costs_update(' . $list . ')');

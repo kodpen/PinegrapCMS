@@ -3074,6 +3074,7 @@
     "Order items": "Artículos del pedido",
     "Order line": "Línea de pedido",
     "Order lines": "Líneas del pedido",
+    "Order lines that wait for this product and now carry the new pre-order day: {var:1}.": "Líneas de pedido que esperan este producto y ahora llevan el nuevo día de la preventa: {var:1}.",
     "Order more of {{record_title}}": "Pedir más de {{record_title}}",
     "Order more of {{record_title}}?": "¿Pedir más de {{record_title}}?",
     "Order not checked out": "Compra no iniciada",

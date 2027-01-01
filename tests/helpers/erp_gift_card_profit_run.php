@@ -196,7 +196,7 @@ function pg_schema_has($table, $column = null)
         && (($column === null) || in_array($column, array_column(pg_test_sql('PRAGMA table_info(' . $table . ')')->fetchAll(PDO::FETCH_ASSOC), 'name'), true));
 }
 function waf_table_has_column($table, $column) { return pg_schema_has($table, $column); }
-function pg_config_text($key) { return ''; }
+function pg_config_text($key) { return (string) ($GLOBALS['shop']['config_text'][$key] ?? ''); }
 function pg_config_text_save($key, $value) { return true; }
 function erp_shipping_taxed() { return false; }
 // The goods lost load the real reader with the stock counts.
