@@ -18,7 +18,8 @@ description: A Site keeper's duty with addresses of its own and web search on: w
 ## When is web search turned off in the job's settings?
 
 - With a sheet: always. Without one (fewer than 3 checked facts, or search went off): where the duty has addresses of
-  its own and no service of another server. `research` then holds `listed`.
+  its own and no service of another server. `research` then holds `listed`. One or two facts count as none: they make no
+  sheet and are dropped, so the writer knows the same as after a research that found nothing.
 - Architect (2027-01-01): there the run keeps the right "Publishes after reading the web". It had been lost because
   the setting still said that the run may search, so what its writer knew could not be told. The writer of a duty that
   reads apart has no `search_web` in any case; its words come from `ws_keeper_source_read()` alone, which answers with

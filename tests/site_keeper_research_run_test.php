@@ -408,6 +408,7 @@ $go = function ($sheet, $listed, $check = array(), $why = array('done', '')) use
 };
 $out['no source'] = $go($facts(2), array());
 $out['listed ones'] = $go($facts(2), array('https://c.example/'));
+$out['listed ones, one fact'] = $go($facts(1), array('https://c.example/'));
 $mcp = array(array('id' => 4)); $out['a service beside them'] = $go($facts(2), array('https://c.example/')); $mcp = array();
 $out['the check left too few'] = $go($facts(4), array('https://c.example/'), array(0, 1));
 $out['listed, search went off'] = $go(array(), array('https://c.example/'), array(), array('stopped', 'search_off'));
@@ -426,6 +427,7 @@ PHP
 	pg_assert_same(array(
 		'no source'            => array('done', 'said', true, null, true, 2),
 		'listed ones'          => array('step', '', false, array(), false, 3),
+		'listed ones, one fact' => array('step', '', false, array(), false, 3),
 		'a service beside them' => array('step', '', false, array(), true, 2),
 		'the check left too few' => array('step', '', false, array(), false, 3),
 		'listed, search went off' => array('step', '', false, array(), false, 3),
