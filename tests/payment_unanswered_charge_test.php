@@ -37,6 +37,11 @@ function payment_unanswered_charge_test_io(&$order, &$did)
 
 			return true;
 		},
+		'amount'  => function ($id, $mark, $total) use (&$order) {
+			if ((string) $order['transaction_id'] === (string) $mark) {
+				$order['total'] = $total;
+			}
+		},
 		'started' => function ($id) use (&$did) { $did[] = 'started'; },
 		'log'     => function ($line) use (&$did) { $did[] = 'log'; },
 		'alert'   => function ($line, $row) use (&$did) { $did[] = 'alert'; },
@@ -413,6 +418,7 @@ function test_payment_unanswered_charge_staff_take_the_mark_off()
 	$io = array(
 		'lock'   => function ($id) use (&$free) { return $free; },
 		'unlock' => function ($id) {},
+		'amount' => payment_unanswered_charge_test_io($order, $did)['amount'],
 		'change' => payment_unanswered_charge_test_io($order, $did)['change'],
 		'stock'  => function ($id) use (&$log) { $log[] = 'stock'; },
 		'log'    => function ($line) use (&$log) { $log[] = $line; },
@@ -430,6 +436,7 @@ function test_payment_unanswered_charge_staff_take_the_mark_off()
 	$order['transaction_id'] = 'pi_1';
 	pg_assert_false(pg_payment_unanswered_staff_lift(46, 'pi_1', $io)['ok']);
 	pg_assert_same('pi_1', $order['transaction_id']);
+	pg_assert_same('12350', $order['total'], 'nor is its amount touched');
 
 	$order = payment_unanswered_charge_test_marked('sage', array('status' => 'complete'));
 	pg_assert_false(pg_payment_unanswered_staff_lift(46, $order['transaction_id'], $io)['ok']);
@@ -438,6 +445,7 @@ function test_payment_unanswered_charge_staff_take_the_mark_off()
 	$order = payment_unanswered_charge_test_marked();
 	pg_assert_true(pg_payment_unanswered_staff_lift(46, $order['transaction_id'], $io)['ok']);
 	pg_assert_same('', $order['transaction_id']);
+	pg_assert_same(0, $order['total'], 'an open cart again');
 	pg_assert_same(2, count($log));
 	pg_assert_true(strpos($log[1], '#46') !== false);
 
@@ -469,6 +477,26 @@ function test_payment_unanswered_charge_brings_no_cart_reminder()
 
 	pg_assert_contains(pg_payment_unanswered_none_sql(), $sql);
 	pg_assert_same(array('(', ')'), array($sql[0], substr($sql, -1)), 'one condition, so a NOT before it takes all of it');
+}
+
+// What the charge takes stands on the order while nobody knows its answer: the
+// storefront API tells it to the buyer.
+function test_payment_unanswered_charge_amount_stands_with_the_mark()
+{
+	$order = array('id' => 50, 'status' => 'incomplete', 'transaction_id' => '', 'total' => '700');
+	$io = payment_unanswered_charge_test_io($order, $did);
+
+	pg_payment_unanswered_begin($order, 'sage', '', array('total' => 12989.999999) + $io);
+	pg_assert_same(12990, $order['total'], 'rounded, never cut');
+	pg_payment_unanswered_refused("\x02E000005DECLINED");
+	pg_assert_same(array(700, ''), array($order['total'], $order['transaction_id']), 'a refusal puts back what stood there');
+
+	pg_payment_unanswered_begin($order, 'sage', '', array('total' => 12990) + $io);
+	pg_payment_unanswered_no_answer(28, 'Operation timed out');
+	pg_assert_same(array(12990, 'unanswered-sage-1798700000'), array($order['total'], $order['transaction_id']));
+	pg_payment_unanswered_held(false);
+
+	pg_assert_contains('array(\'leave\' => $payment_sent_back, \'total\' => $total)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php'));
 }
 
 // The two lines of each frozen way, and the mark before the ways part.

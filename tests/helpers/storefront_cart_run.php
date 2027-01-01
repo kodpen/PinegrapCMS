@@ -100,6 +100,9 @@ function api_storefront_shopper()
 	return array('kind' => ($id > 0) ? 'customer' : 'guest', 'user_id' => $id, 'contact_id' => $id * 10, 'order_id' => 0);
 }
 
+// No payment waits for the store here.
+function api_storefront_cart_waiting($user_id) { return array(); }
+
 // The website's rule for an account's cart: the newest open one with a line.
 function pg_cart_saved_of_account($user_id)
 {

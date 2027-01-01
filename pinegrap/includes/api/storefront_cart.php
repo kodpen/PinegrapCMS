@@ -22,6 +22,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_saved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+require_once(dirname(__FILE__) . '/storefront_cart_waiting.php');
 
 function api_storefront_cart_lifetime() {
 
@@ -171,9 +172,17 @@ function api_storefront_cart_closed($order) {
 
 // The customer's open cart: the one the website would open for the account
 // (pg_cart_saved_of_account()), else one that waits for its first product.
+// One whose payment is left to the store gives way to the cart used since.
 function api_storefront_cart_of_customer($user_id) {
 
 	$cart = pg_cart_saved_of_account((int)$user_id);
+	$waiting = ($cart !== null) ? api_storefront_cart_waiting($user_id) : array();
+
+	if (($cart !== null) && isset($waiting[(int)$cart['id']])) {
+
+		$cart = api_storefront_cart_since($user_id, $waiting) ?: $cart;
+
+	}
 
 	if ($cart === null) {
 
@@ -220,8 +229,7 @@ function api_storefront_cart_open($required = true) {
 
 	if ($shopper['kind'] === 'customer') {
 
-		// Two first calls of one customer make one cart.
-		api_storefront_cart_lock("SELECT GET_LOCK(CONCAT('pg_sfc_', MD5(CONCAT(DATABASE(), ':', " . $shopper['user_id'] . "))), 10)");
+		api_storefront_cart_customer_lock($shopper['user_id']);
 		$own = api_storefront_cart_of_customer($shopper['user_id']);
 
 		// A guest's cart without a product gives way to the customer's own.
@@ -263,6 +271,13 @@ function api_storefront_cart_open($required = true) {
 function api_storefront_cart_filled($order_id) {
 
 	return (bool)api_value("SELECT id FROM order_items WHERE order_id = '" . (int)$order_id . "' LIMIT 1");
+
+}
+
+// Two first calls of one customer make one cart.
+function api_storefront_cart_customer_lock($user_id) {
+
+	api_storefront_cart_lock("SELECT GET_LOCK(CONCAT('pg_sfc_', MD5(CONCAT(DATABASE(), ':', " . (int)$user_id . "))), 10)");
 
 }
 
