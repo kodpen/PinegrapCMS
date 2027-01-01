@@ -183,3 +183,12 @@ function test_outside_text_supplier_feed()
 
 	unlink($file);
 }
+
+// An export from another system is mended before its first reading.
+function test_outside_text_import_place()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import.php');
+
+	pg_assert_true(strpos($screen, 'pg_outside_file(pg_import_source_path(') < strpos($screen, 'pg_import_dry_run($new_id'), 'before the check run');
+	pg_assert_contains('pg_outside_file(pg_import_source_path(', $screen);
+}
