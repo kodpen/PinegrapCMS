@@ -1408,6 +1408,7 @@
     "Lines of services and digital products without a cost (counted as 0)": "Lignes de services et de produits numériques sans coût (comptées à 0)",
     "Lines of the file": "Lignes du fichier",
     "Lines of this order name products deleted from the catalogue since the order was placed: {var:1}. Pinegrap cannot tell whether they kept stock or which Paraşüt product they were, so no shipment document was created. Write this shipment in Paraşüt by hand.": "Des lignes de cette commande nomment des produits supprimés du catalogue depuis : {var:1}. Pinegrap ne peut pas dire s’ils étaient en stock ni à quel produit Paraşüt ils correspondaient, aucun document d’expédition n’a donc été créé. Écrivez cet envoi à la main dans Paraşüt.",
+    "Lines of this order were given back after you opened this screen, so nothing was recorded. Check what is left and record the refund again if it is still due.": "Des lignes de cette commande ont été remboursées après l’ouverture de cet écran ; rien n’a donc été enregistré. Vérifiez ce qui reste et enregistrez de nouveau le remboursement s’il est encore dû.",
     "Lines of waybills": "Lignes des bons de livraison",
     "Lines repriced for the new account: {var:1}.": "Lignes recalculées pour le nouveau compte : {var:1}.",
     "Lines that keep a price or discount other than the new account's terms: {var:1}.": "Lignes qui gardent un prix ou une remise autres que les conditions du nouveau compte : {var:1}.",
