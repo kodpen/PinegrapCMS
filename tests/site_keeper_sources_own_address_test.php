@@ -70,6 +70,50 @@ function test_site_keeper_sources_the_list_stands_for_an_entry_without_its_own()
 	pg_assert_same(null, _site_keeper_sources_unread($feed, _site_keeper_sources_told(array(array($feed, array())))));
 }
 
+// An address the site left out later in the run is neither offered nor a source.
+function test_site_keeper_sources_an_address_left_out_is_none()
+{
+	$feed = 'https://paper.example/feed';
+	$one = 'https://paper.example/A1';
+	$two = 'https://paper.example/2';
+	$read = function ($told, $result) {
+		return ws_keeper_told_by($told, 'read_outside_source', array('source' => 'web'), $result, array());
+	};
+	$start = _site_keeper_sources_told(array(array($feed, array($one, $two))));
+	$answers = array(
+		'without data' => array('ok' => true, 'source' => 'https://other.example/feed', 'note' => 'Left out.', 'refused' => array('http://www.paper.example/A1/')),
+		'with data'    => array('source' => 'https://other.example/feed', 'addresses' => array('https://other.example/7'), 'data' => 'The fare is 45', 'refused' => array($one)),
+	);
+
+	foreach ($answers as $label => $answer) {
+		$told = $read($start, $answer);
+		pg_assert_same(false, in_array($one, ws_keeper_sources_own($told), true), $label . ': not offered');
+		pg_assert_same(true, in_array($two, ws_keeper_sources_own($told), true), $label . ': the other one is');
+		pg_assert_same(true, _site_keeper_sources_unread($one, $told) !== null, $label . ': no source');
+		pg_assert_same(true, _site_keeper_sources_unread(array($one, $two), $told) !== null, $label . ': not beside another');
+		pg_assert_same(null, _site_keeper_sources_unread($two, $told), $label . ': the other one stands');
+		pg_assert_same($start['web'], $told['web'], $label . ': the figures stay');
+	}
+
+	pg_assert_same(null, _site_keeper_sources_unread('https://other.example/7', $read($start, $answers['with data'])), 'what the same answer gives stands');
+
+	// Read once more after that, it stands again.
+	$again = $read($read($start, $answers['without data']), array('source' => $one, 'addresses' => array($one), 'data' => 'The fare is 45'));
+	pg_assert_same(null, _site_keeper_sources_unread($one, $again));
+	pg_assert_same(true, in_array($one, ws_keeper_sources_own($again), true));
+}
+
+// Where it was the only source, an article still has to name one.
+function test_site_keeper_sources_an_address_left_out_frees_no_article_of_a_source()
+{
+	$one = 'https://paper.example/A1';
+	$told = ws_keeper_told_by(_site_keeper_sources_told(array(array($one, array($one)))), 'read_outside_source', array('source' => 'web'), array('ok' => true, 'source' => 'https://other.example/feed', 'refused' => array($one)), array());
+	$article = array('type' => 'record_new', 'action' => 'create', 'id' => 0, 'fields' => array('form' => 12, 'answers' => array('text' => str_repeat('The ferry runs again. ', 80))));
+
+	pg_assert_same(array('about' => 'source', 'what' => ''), ws_keeper_change_unread(array('id' => 4, 'actor_id' => PG_SITE_KEEPER_ID), $told, array(), $article));
+	pg_assert_same(array(), ws_keeper_sources_own($told));
+}
+
 function test_site_keeper_sources_a_text_keeps_the_list_it_named()
 {
 	$feed = 'https://paper.example/feed';

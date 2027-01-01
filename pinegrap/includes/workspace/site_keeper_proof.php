@@ -657,7 +657,7 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
             $told = ws_keeper_told_addresses($told, (string) ($result['source'] ?? ''), (array) ($result['addresses'] ?? array()));
         }
 
-        return $told;
+        return ws_keeper_told_without($told, (array) ($result['refused'] ?? array()));
     }
 
     // What the run itself wrote is no reading.
@@ -729,6 +729,30 @@ function ws_keeper_told_addresses($told, $from, $given)
 
     if ($links && !isset($told['given'][$from])) {
         $told['lists'][$from] = 1;
+    }
+
+    return $told;
+}
+
+/**
+ * Takes the addresses the site left out after they were given from what an
+ * article may name. The figures read there stay. A source is still to be
+ * named where none is left: an entry no address opens stands for them. Pure.
+ *
+ * @param array    $told
+ * @param string[] $refused
+ * @return array $told
+ */
+function ws_keeper_told_without($told, $refused)
+{
+    foreach (array_filter($refused, 'is_string') as $link) {
+        $key = ws_keeper_link_key($link);
+
+        if (isset($told['sources'][$key])) {
+            $told['sources'][WS_KEEPER_SOURCE_UNREAD] = 'found';
+        }
+
+        unset($told['sources'][$key], $told['given'][$key], $told['items'][$key]);
     }
 
     return $told;
