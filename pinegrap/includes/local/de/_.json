@@ -2830,6 +2830,7 @@
     "{var:1} page was updated": "{var:1} Seite wurde aktualisiert",
     "{var:1} page(s)": "{var:1} Seite(n)",
     "{var:1} page(s) in it are now closed to visitors.": "{var:1} Seite(n) darin sind jetzt für Besucher geschlossen.",
+    "{var:1} page(s) of this file cannot be placed, because the site has no design yet; a design is chosen or made in the Page Design Studio.": "{var:1} Seite(n) dieser Datei können nicht platziert werden, weil die Website noch kein Design hat; ein Design wird im Page Design Studio gewählt oder erstellt.",
     "{var:1} page(s) were deleted": "{var:1} Seite(n) wurden gelöscht",
     "{var:1} page(s) were imported into \"{var:2}\".": "{var:1} Seite(n) wurden in „{var:2}“ importiert.",
     "{var:1} page(s) were left out: a page is a record, not a file.": "{var:1} Seite(n) wurden ausgelassen: Eine Seite ist ein Datensatz, keine Datei.",

@@ -2830,6 +2830,7 @@
     "{var:1} page was updated": "se actualizó {var:1} página",
     "{var:1} page(s)": "{var:1} página(s)",
     "{var:1} page(s) in it are now closed to visitors.": "{var:1} página(s) que contiene están ahora cerradas a los visitantes.",
+    "{var:1} page(s) of this file cannot be placed, because the site has no design yet; a design is chosen or made in the Page Design Studio.": "{var:1} página(s) de este archivo no se pueden colocar porque el sitio aún no tiene un diseño; un diseño se elige o se crea en Page Design Studio.",
     "{var:1} page(s) were deleted": "se eliminaron {var:1} página(s)",
     "{var:1} page(s) were imported into \"{var:2}\".": "Se importaron {var:1} página(s) en \"{var:2}\".",
     "{var:1} page(s) were left out: a page is a record, not a file.": "Se omitieron {var:1} página(s): una página es un registro, no un archivo.",

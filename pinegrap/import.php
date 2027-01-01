@@ -533,11 +533,30 @@ if ($import === null) {
     if ($status === 'dry_run') {
 
         $dry = (array) ($import['report']['dry'] ?? array());
+
+        // The sentence below sends a person off to make a design: back here
+        // the file is checked again.
+        if (pg_import_check_design_changed($dry, pg_import_has_design())) {
+            pg_time_limit(60);
+            $dry = pg_import_dry_run($import_id, 20);
+        }
+
         $mapping_rows = $import_mapping_rows($import['kind'], pg_import_source_path($import_id, $import['file_name']));
 
         // The check ran before the choice, so what it counts of a kind that
         // can be left out follows the row.
         $by_rows = pg_import_rows_by_kind($mapping_rows, (int) ($dry['page_comments'] ?? 0));
+
+        // The pages there is no design for, said once and only while the pages
+        // are not left out. The Studio opens for a designer.
+        $no_design = (array) ($dry['no_design'] ?? array()) + array('count' => 0, 'reason' => '');
+
+        if ($no_design['count'] > 0) {
+            $row = $by_rows['page'] ?? null;
+            $main .= '<div class="alert theme-warning my-7" role="status"' . ($row ? ' data-pg-import-while="map_' . h($row['name']) . '" data-pg-import-out="' . h($row['out']) . '"' . ($row['chosen'] ? '' : ' hidden') : '') . '><i class="bi bi-exclamation-triangle me-3" aria-hidden="true"></i><span>'
+                . h(lang(array('string' => '{var:1} page(s) of this file cannot be placed, because the site has no design yet; a design is chosen or made in the Page Design Studio.', 'vars' => array(pg_format_number($no_design['count'], 0)))))
+                . (((int) $user['role'] <= 1) ? ' <a class="alert-link" href="view_system_styles.php">' . h(lang('Open the Page Design Studio')) . '</a>' : '') . '</span></div>';
+        }
 
         // What goes with a row left out says so here, as the row is changed.
         $left_out = '';
@@ -545,6 +564,7 @@ if ($import === null) {
         foreach ($by_rows as $kind => $row) {
             $new = (int) ($dry['counts'][$kind]['made'] ?? 0);
             $moves = ($row['moves'] === null) ? $new : min($new, $row['moves']);
+            $moves += ($kind === 'page') ? $no_design['count'] : 0;
 
             if ($moves > 0) {
                 $left_out .= '<p class="small fg-secondary"' . $by_row($row, '', ($writer_kinds[$kind] ?? $kind) . ' (' . pg_format_number($moves, 0) . '): ' . $row['left_out']) . '</p>';
@@ -636,7 +656,7 @@ if ($import === null) {
         // What the run will not write, by reason, with the names.
         $unplaced = '';
 
-        foreach (pg_import_unplaced_rows($dry['unplaced'] ?? array()) as $row) {
+        foreach (pg_import_unplaced_rows($dry['unplaced'] ?? array(), $no_design) as $row) {
             $unplaced .= '<tr>
                 <td>' . h($writer_kinds[$row['kind']] ?? $row['kind']) . '</td>
                 <td class="text-end">' . h(pg_format_number($row['count'], 0)) . '</td>
@@ -666,12 +686,13 @@ if ($import === null) {
         foreach ((array) ($dry['lines'] ?? array()) as $line) {
             $by = $by_rows[$line['kind'] ?? ''] ?? null;
             $by = (($line['kind'] ?? '') !== 'comment' || !empty($line['with_page'])) ? $by : null;
-            $new = empty($line['gone']) && empty($line['seen']) && ((string) ($line['refusal'] ?? '') === '');
+            $refusal = (string) ($line['refusal'] ?? '');
+            $new = empty($line['gone']) && empty($line['seen']) && (($refusal === '') || (($no_design['count'] > 0) && ($refusal === $no_design['reason'])));
             $sample .= '<tr>
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) ($line['title'] ?? '')) . '</td>
                 <td class="text-break" style="min-width:14rem;">' . h((string) ($line['detail'] ?? '')) . '</td>
-                <td style="min-width:14rem;"' . (($by && $new) ? $by_row($by, '', $by['left_out']) : '>' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? ''))))) . '</td>
+                <td style="min-width:14rem;"' . (($by && $new) ? $by_row($by, $refusal, $by['left_out']) : '>' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h($refusal)))) . '</td>
             </tr>';
         }
 
@@ -888,6 +909,11 @@ pg_page_shell(
         document.querySelectorAll("[data-pg-import-by]").forEach(function (cell) {
             var row = document.getElementById(cell.getAttribute("data-pg-import-by"));
             if (row) { cell.textContent = cell.getAttribute(row.value === cell.getAttribute("data-pg-import-out") ? "data-pg-import-left-out" : "data-pg-import-chosen"); }
+        });
+        // What is said only while the row makes its kind.
+        document.querySelectorAll("[data-pg-import-while]").forEach(function (part) {
+            var row = document.getElementById(part.getAttribute("data-pg-import-while"));
+            if (row) { part.hidden = (row.value === part.getAttribute("data-pg-import-out")); }
         });
     };
     document.addEventListener("change", follow);

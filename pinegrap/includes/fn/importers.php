@@ -1721,6 +1721,7 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
     }
 
     $dry['unplaced']['groups'] = array_values($dry['unplaced']['groups']);
+    $dry['no_design'] = pg_import_no_design($dry['unplaced']);
 
     // An erasure while the file was read has marked the import.
     $mark = pg_import_mark_hold(pg_import_mark_path($import_id));
