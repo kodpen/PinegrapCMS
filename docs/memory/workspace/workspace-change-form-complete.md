@@ -24,8 +24,8 @@ description: An assistant's or application's change (kind form) that completes a
 
 ## What does it send, and when nothing?
 - What the screen's button sends, once: only the request that takes the record to complete sends (`pg_submitted_form_take_complete()`). A record already complete, or completed by somebody else since, sends nothing; other answers of the change are still written.
-- The card names it before the press, counts and kinds without an address (`pg_submitted_form_completing_sends()`): "1 e-mail goes to the visitor.", "1 e-mail goes to 2 staff addresses.", "The form's automatic campaigns start.". A flow's e-mail: `workspace-change-form-complete-flows.md`.
-- While the record's fee is owed (`pg_form_finish_staff_owed()`, or a fee order not paid yet) no campaign is named: a "custom form submitted" campaign of a form with a fee starts once, when the record is marked paid. A paid record, or one with nothing to pay, names it. The form's own e-mails wait for the payment too when completing writes the fee's order.
+- The card names it before the press, counts and kinds without an address (`pg_submitted_form_completing_sends()`): "1 e-mail goes to the visitor.", "1 e-mail goes to 2 staff addresses.", "The form's automatic campaigns start.". A flow's: `workspace-change-form-complete-flows.md`.
+- While the record's fee is owed (`pg_form_finish_staff_owed()`, or a fee order not paid yet) no campaign is named: a "custom form submitted" campaign of a form with a fee starts once, when the record is marked paid. A paid record, or one with nothing to pay, names it. The form's own e-mails wait too when completing writes the fee's order.
 - One change is one revision (source `workspace`).
 
 ## Has it an Undo?
