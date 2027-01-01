@@ -255,6 +255,7 @@
 - content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows [decision: here]
 - converted-page-content-blocks.md: What a classic page converted to a widget keeps once it has content or a signed-in member: the account's security block, the comments; what the move must not do to the comment e-mails
 - converted-page-type-settings.md: A page converted to design elements keeps its page type's settings; a page with a setting its widget cannot hold is not converted and stays classic; the flag of the checkout's two tax boxes [decision: here]
+- converted-shop-pages.md: A classic shop list or product page turned into a widget (setting classic_page) draws what classic drew: blocks, options, groups, comments; the measurement; what still differs
 - converted-sign-in-address.md: A login page converted to its widget leaves other pages' sign-in addresses alone: the site's page of the asked kind, classic or converted, comes before a converted login page (#24347) [decision: here]
 - copied-pages-links.md: Pages copied together (Duplicate Folder, a File Manager paste, a design's Duplicate) lead to one another: which settings move to the copies, what still names the original, the record comments left out
 - copyright-year.md: The living year of a copyright line (#22734): the marked year data-pg-year in a content text, who writes it, where it is renewed, what a typed year does, which years stay digits. [decision: decisions-made-product-433.md, decisions-made-product-469.md]
@@ -922,6 +923,7 @@
 - designer-console-line.md: Page Design Studio bottom panel, the Console's line (BP3): JavaScript run on the canvas page, the result rows, the history, the first paste's question, who has it [decision: decisions-made-product-166.md]
 - designer-console-list.md: Page Design Studio bottom panel, the Console tab's list (BP2): the hook in the canvas document, the rows, the filter, Clear, the empty line, the count on the tab, "Page loaded again" [decision: decisions-made-product-166.md]
 - designer-content-roles-component-read.md: What a content role reads in the Page Design Studio: what belongs to the pages it may open and the components opened to it; the two functions every call asks, what it costs
+- designer-content-roles-dynamic-regions.md: A content save (manager, user) keeps the dynamic regions a page or component has and takes no new one: what counts as the same place, which callers ask, the message, the copy by Duplicate Folder [decision: here]
 - designer-content-roles-panels.md: The Attributes and Styles panels at content level: read-only outside a marked area, User Styles always, _sdPanelLockReason / _sdPanelLock, the refused commit points
 - designer-content-roles-save-gate.md: Designer content roles (manager/user): what they may edit, how pg_designer_merge_restricted_tree() merges a save, note stamping, body classes, locked vs hidden.
 - designer-content-roles-text-nodes.md: Which designer nodes a manager or user may edit as text outside a marked area (_sdIsTextNode()): content, semantic, the btn and badge components; why not an old card.
@@ -1378,6 +1380,7 @@
 - legacy-bootstrap-trial.md: The LB1 hand trial (#8940): a Legacy page with Bootstrap 5.3.8 in place of the classic sheet, how it was made, what broke, how near it came; pictures beside the plan
 - legacy-bootstrap-twins.md: Theme parts as designer twins on a trial design (LB6, #9308): photo backgrounds, sliders as carousels, lightbox as Fancybox; what stays with its script, rows switched off
 - legacy-content-tags-text.md: A region tag written inside page or common region content (an example such as <system>page</system>) stays text when the content moves into a tree; a style's region tags without a name in the move [decision: here]
+- legacy-converted-outside-flow.md: What a page converted from a classic page type answers outside its flow (shipping steps, set password, e-mail preferences) and a converted record, event or product page with no item [decision: here]
 - legacy-converted-rss-icon.md: The RSS icon under a page converted by the move's types step: its elements, the page fact __page_feed, the feed link in the head, the box around a list or calendar
 - legacy-design-framework.md: The legacy framework key of a classic style moved into the editor (LG3): registry entry and flags, who writes it, the 11.0.187 data step, the Legacy / Eski badge on Designs
 - legacy-design-theme-hunt.md: Bug hunt of the theme file of a design moved from a classic style and the style source viewer (2026-12-08): one fix (a site file name decoded to a path), what read clean, what is left
@@ -1654,6 +1657,7 @@
 - record-old-file-address.md: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358) [decision: here]
 - record-page-lookup-cost.md: pg_ap_record_page() finds a record page without reading every page tree (record view ids, binary LIKE, decoded tree confirms); Submitted Form screen cost before and after
 - record-page-own-field-and-file-name.md: A form's own order_number or paid field wins over the payment column on record pages, lists and e-mails; the <field>__file_name token of a file upload field, and old links reading it
+- record-page-setting-carried.md: The update to 2026.11.0 carries a classic record page's own access setting over to its record widget, once a site (11.0.473): which widgets, the mark, the Site Log, the System Status chip [decision: here]
 - record-texts-visitors-may-read.md: The texts and picture a record gives its page's head, link previews and other places outside its layout come from the fields visitors may read; which folder its search item is filed under [decision: decisions-made-files.md]
 - record-tree-lists.md: Help centre HC9: list sources "Records that point at the record" (a category tree in one widget) and "Path to the record" (breadcrumbs), what they read and show
 - record-update-time-and-video-by-hand.md: How a running News, Magazine or other designed site adds "Updated at" and a video to its articles by hand in the Page Design Studio; template updates never change a running site
