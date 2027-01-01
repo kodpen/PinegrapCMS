@@ -6,6 +6,8 @@
  * CGST and SGST. This module alone reads and writes the table.
  *
  *   erp_order_invoice_taxes()    the parts of an order's invoice lines, by the order's names
+ *   erp_typed_tax_parts()        the parts of lines typed by hand, by the zone's names
+ *   erp_typed_tax_parts_save()   the same, written with the lines of a typed document
  *   erp_return_line_taxes()      the parts of a returned line, out of its parent line's
  *   erp_document_tax_parts()     the stored parts of documents, line by line
  *   erp_document_tax_parts_save(), erp_document_tax_parts_delete()
@@ -16,9 +18,9 @@
  * erp_no_tax_charged() reads it.
  *
  * The figures stay where they are: a line's tax_total is the tax and its parts
- * add up to it, on every line of a document that has parts, a line taxed
- * without a name carrying one with an empty name. A document without rows is
- * one tax without a name. Nothing here asks for an order behind the document.
+ * add up to it. On an order's invoice that has parts every taxed line has them,
+ * one taxed without a name carrying one with an empty name; a typed line
+ * without names has none. A document without rows is one tax without a name. Nothing here asks for an order behind the document.
  * What goes to an accounting service or an e-document is never read from here.
  *
  * Loaded where it is asked, not with the ERP's bootstrap.
@@ -109,6 +111,76 @@ function erp_order_invoice_taxes(array $order_parts, array $lines, $step = 1)
     ksort($taxes);
 
     return $taxes;
+}
+
+/**
+ * The parts of lines typed by hand, split over the names of the zone their
+ * rate was offered from as an order's line is. A line has none when its rate
+ * is neither what the names come to nor the one it was offered (somebody
+ * changed it), when it carries a second tax, and when it has no tax. Pure.
+ *
+ * @param array $lines    erp_manual_lines_build() lines
+ * @param array $names    pg_zone_taxes() of the zone
+ * @param array $offered  product id => the rate its line starts with; 0 => the zone's rate
+ * @param int   $step     the currency's smallest unit in hundredths
+ * @return array  key in $lines => parts, the named lines alone
+ */
+function erp_typed_tax_parts(array $lines, array $names, array $offered, $step = 1)
+{
+    $parts = array();
+    $sum = pg_tax_parts_units(pg_zone_taxes_rate($names));
+
+    foreach ($names ? $lines : array() as $key => $line) {
+        $tax = (int) $line['tax_total'];
+        $rate = pg_tax_parts_units($line['tax_rate']);
+
+        if (($tax === 0) || ((float) ($line['tax2_rate'] ?? 0) > 0)) {
+            continue;
+        }
+
+        if (($rate === $sum) || ($rate === pg_tax_parts_units($offered[(int) $line['product_id']] ?? $offered[0] ?? 0))) {
+            $parts[$key] = pg_tax_parts_split($tax, $names, $line['tax_rate'], $step);
+        }
+    }
+
+    return $parts;
+}
+
+/**
+ * Writes the parts of a typed document's lines, inside the transaction that
+ * writes the lines. A purchase has none: its taxes are the supplier's, and no
+ * zone of the shop says which they are.
+ *
+ * @param int    $invoice_id
+ * @param string $direction   sales | purchase
+ * @param int    $account_id
+ * @param string $currency
+ * @param array  $lines       line id => erp_manual_lines_build() line
+ * @return bool  false when the query failed
+ */
+function erp_typed_tax_parts_save($invoice_id, $direction, $account_id, $currency, array $lines)
+{
+    $zones = (((string) $direction === 'sales') && pg_schema_has('erp_invoice_tax_parts')) ? pg_zone_taxes_by_zone() : array();
+    $place = $zones ? erp_account_tax_place($account_id) : null;
+
+    if ($place === null) {
+        return true;
+    }
+
+    // The zone get_tax_rate_for_address() takes the rate of.
+    $names = $zones[(int) (pg_zone_address_zone_ids('tax', $place[0], $place[1])[0] ?? 0)] ?? array();
+
+    if (!$names) {
+        return true;
+    }
+
+    $offered = array(0 => erp_account_zone_rate($account_id));
+
+    foreach (erp_product_rate_rows(array_column($lines, 'product_id')) as $product_id => $row) {
+        $offered[$product_id] = erp_product_line_rate($row, $account_id)['rate'];
+    }
+
+    return erp_document_tax_parts_save($invoice_id, erp_typed_tax_parts($lines, $names, $offered, pg_currency_minor_step((string) $currency)));
 }
 
 /**

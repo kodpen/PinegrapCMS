@@ -783,6 +783,8 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         ? $totals['grand_total']
         : (($header['exchange_rate'] > 0) ? erp_home_value($totals['grand_total'], $header['exchange_rate']) : 0);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
     if (!erp_tx_begin()) {
         return $fail(erp_tx_error());
     }
@@ -877,8 +879,6 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
 
         $ok = erp_query("UPDATE erp_invoices SET invoice_type = " . $type_sql . ", " . $header_sql . " WHERE id = '" . $invoice_id . "'");
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
-
         if (($ok === false) || (erp_query("DELETE FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "'") === false)
             || !erp_document_tax_parts_delete($invoice_id)) {
             $error = erp_db_error();
@@ -924,6 +924,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
     $line_no = 0;
+    $written = array();
 
     foreach ($built['lines'] as $line) {
         $line_no++;
@@ -957,6 +958,14 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
             erp_tx_rollback();
             return $fail($error);
         }
+
+        $written[(int) mysqli_insert_id(db::$con)] = $line;
+    }
+
+    if (!erp_typed_tax_parts_save($invoice_id, $header['direction'], $header['account_id'], $header['currency'], $written)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     // The account as it reads now, so the draft shows what will be printed;
@@ -1259,6 +1268,9 @@ function erp_invoice_issue($invoice_id, $created_by = 0, $zero_price_ok = false,
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
 
+    $written = array();
+    $tax_changed = false;
+
     // The stored per-line figures are rewritten from the same computation
     // the totals came from, so a line never disagrees with its document.
     foreach ($built['lines'] as $index => $line) {
@@ -1292,6 +1304,18 @@ function erp_invoice_issue($invoice_id, $created_by = 0, $zero_price_ok = false,
             erp_tx_rollback();
             return $fail($error);
         }
+
+        $written[(int) $rows[$index]['id']] = $line;
+        $tax_changed = $tax_changed || ((int) $rows[$index]['tax_total'] !== (int) $line['tax_total']);
+    }
+
+    // The names the draft was saved with stay, unless a line's tax came out
+    // another: its parts would no longer add up to it.
+    if ($tax_changed && (!erp_document_tax_parts_delete($invoice_id)
+        || !erp_typed_tax_parts_save($invoice_id, $direction, (int) $invoice['account_id'], $currency, $written))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     // A sale is owed to the shop; a purchase is owed by it.
