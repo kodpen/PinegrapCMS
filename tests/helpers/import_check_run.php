@@ -102,6 +102,7 @@ function pg_schema_has($table, $column = null) { return ($column === null) && ((
 function pg_basename($path) { return basename($path); }
 function pg_coll_field_kinds($page_id) { return array(); }
 function pg_sanitize_rich_text($html, $profile = '') { return $html; }
+function prepare_rich_text_editor_content_for_input($html) { return str_replace('src="/', 'src="{path}', $html); }
 function pg_comment_replies_ready() { return false; }
 function pg_comment_announce_ready() { return false; }
 function pg_comment_refresh_record_info($page_id, $item_type, $item_id) {}

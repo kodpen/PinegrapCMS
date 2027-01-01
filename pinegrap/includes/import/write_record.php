@@ -76,6 +76,19 @@ function pg_import_record_plain_text($html)
 }
 
 /**
+ * A text as a rich text field of a record keeps it: what the panel's record
+ * editor lets through, the site's own addresses behind {path}, as the editor
+ * saves them.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_import_record_html($html)
+{
+    return prepare_rich_text_editor_content_for_input(pg_sanitize_rich_text($html, 'editor'));
+}
+
+/**
  * Whether the post becomes a complete record: every status but draft. Pure.
  *
  * @param array $item
@@ -655,7 +668,7 @@ function pg_import_write_record($item, $import)
             $media_notes = $local['notes'];
         }
 
-        $context[$part] = pg_sanitize_rich_text($html, 'editor');
+        $context[$part] = pg_import_record_html($html);
     }
 
     // The featured image: the attachment's file when it came before the
@@ -686,7 +699,7 @@ function pg_import_write_record($item, $import)
         if (($field['type'] === 'text area') && !empty($field['wysiwyg']) && pg_import_record_cell_is_html((string) $cell)) {
             $local = pg_import_media_localize($import, $related, (string) $cell);
             $media_notes = array_merge($media_notes, $local['notes']);
-            $context['columns'][$column] = array('html' => pg_sanitize_rich_text($local['html'], 'editor'));
+            $context['columns'][$column] = array('html' => pg_import_record_html($local['html']));
         } elseif ($field['type'] === 'file upload') {
             $address = pg_import_record_cell_address((string) $cell);
             $fetched = ($address !== '') ? pg_import_media_fetch($import, $related, $address) : array('ok' => false, 'id' => 0, 'reason' => lang('The address is not a web address.'));

@@ -83,3 +83,18 @@ function test_after_move_in_plain_field_names_the_lost_pictures()
     pg_assert_same(array('content takes plain text, so the pictures of the post (2) are not in it.'), $built(0)['notes'], 'a plain text area');
     pg_assert_same(array(), $built(1)['notes'], 'a rich text area keeps them');
 }
+
+function test_after_move_in_the_sites_own_addresses_are_kept_as_the_editor_keeps_them()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/import/write_record.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/editor.php');
+
+    if (!defined('PATH')) {
+        define('PATH', '/');
+    }
+
+    $html = pg_import_record_html('<p><img src="' . PATH . 'bowl.jpg" alt="Bowl"> <a href="https://old.example.com/a">a</a></p>');
+
+    pg_assert_contains('src="{path}bowl.jpg"', $html, 'a fetched picture');
+    pg_assert_contains('href="https://old.example.com/a"', $html, 'another site');
+}
