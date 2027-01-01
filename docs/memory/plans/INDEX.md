@@ -229,6 +229,7 @@
 - template-second-round-templates-2.md: Review behind plan template-second-round, templates campsite to planetarium: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
 - template-second-round.md: Plan (2026-12-08): the shipped design templates follow the chosen look (fonts, button corners, palette colours), then get the 2026.11.0 features they still lack; two arms, the rules of each
 - template-shop-parts.md: Plan (2026-12-22): parts the templates lacked: featured flag on a listing card, bundles in the catalog key, reference line in starters, sample ad region and queue place, two options; SP1-SP7
+- update-own-languages.md: Plan (owner 2027-01-01, poll 14736): the update package leaves out the panel languages a site does not use; a language comes as a signed pack when it is chosen and after an update; steps UL1-UL6
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from

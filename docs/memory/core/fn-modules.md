@@ -1284,7 +1284,7 @@ description: Generated from the module field of the memory files: each includes/
 - `stock_pickup`: [[cake-shop-new-year-hunt]], [[food-bank-winter-hunt]], [[stock-locations-pickup]], [[stock-pickup-cart-count]], [[stock-pickup-hunt]], [[stock-web-order-figure]]
 - `stock_put_back_note`: [[stock-put-back-note]]
 - `stock_sales`: [[barcode-screens-hunt]], [[cancelled-order-restored-hunt]], [[goods-kept-waiting-hunt]], [[order-cancel-stock]], [[order-oversold-warning]], [[order-restore-says-missing]], [[order-stock-taken]], [[paid-order-stock-gone]], [[sold-out-and-back-hunt]], [[stock-locations-completion]], [[stock-locations-total-writers]], [[stock-taken-by-the-write]], [[stock-two-places-hunt]]
-- `stock_supplier_held`: [[supplier-ships-direct-hunt]]
+- `stock_supplier_held`: [[erp-stock-supplier-own-units]], [[supplier-ships-direct-hunt]]
 - `stock_waiting`: [[arrived-goods-waiting-orders]], [[garden-centre-spring-hunt]], [[goods-kept-waiting-hunt]], [[order-restore-missed-units]], [[stock-random-steps-hunt]]
 - `stock_web`: [[choir-orchestra-hunt]], [[stock-web-order-figure]]
 - `store_credit`: [[base-currency-amounts-balances]], [[credit-name-in-totals]], [[gift-card-store-credit-hunt]], [[gift-card-use-at-submit]], [[store-credit-checkout]], [[store-credit-model]], [[user-delete-store-credit]]
