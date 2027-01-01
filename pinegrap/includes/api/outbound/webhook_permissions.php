@@ -145,6 +145,91 @@ function api_webhook_scope_lost($in_force, $event, $map) {
 
 }
 
+// The fields of an event that need a permission beside the event's own: event
+// => field => the permission its value is read with. One row is one field; its
+// description in webhook_payloads.php names the permission too. Pure.
+function api_webhook_event_field_scopes() {
+
+	return array(
+		'credit.issued'  => array('name' => 'customers:read'),
+		'credit.used'    => array('name' => 'customers:read'),
+		'credit.expired' => array('name' => 'customers:read')
+	);
+
+}
+
+// The fields of $event an application holding $in_force is told empty. $map is
+// api_webhook_event_field_scopes(). Pure.
+function api_webhook_fields_withheld($in_force, $event, $map) {
+
+	$withheld = array();
+
+	foreach (isset($map[$event]) ? $map[$event] : array() as $field => $scope) {
+
+		if (!api_webhook_scope_held($in_force, $scope)) {
+
+			$withheld[] = (string)$field;
+
+		}
+
+	}
+
+	return $withheld;
+
+}
+
+// $data of $event as an application holding $in_force is told it: a text it
+// may not read is '' in its place, so the body keeps its shape. Pure.
+function api_webhook_data_as_held($data, $in_force, $event, $map) {
+
+	foreach (api_webhook_fields_withheld($in_force, $event, $map) as $field) {
+
+		if (is_array($data) && isset($data[$field])) {
+
+			$data[$field] = '';
+
+		}
+
+	}
+
+	return $data;
+
+}
+
+// A queued body as an application holding $in_force is sent it: a permission
+// taken away while the row waited empties its fields here too. A body with
+// nothing to empty is answered byte for byte. Decoded to objects, so an empty
+// object stays {}. Null when it cannot be written again. Pure.
+function api_webhook_body_as_held($body, $in_force, $event, $map) {
+
+	$withheld = api_webhook_fields_withheld($in_force, $event, $map);
+
+	$envelope = empty($withheld) ? null : json_decode((string)$body);
+
+	if (!is_object($envelope) || !isset($envelope->data) || !is_object($envelope->data)) {
+
+		return (string)$body;
+
+	}
+
+	$changed = false;
+
+	foreach ($withheld as $field) {
+
+		if (isset($envelope->data->$field) && ($envelope->data->$field !== '')) {
+
+			$envelope->data->$field = '';
+
+			$changed = true;
+
+		}
+
+	}
+
+	return $changed ? pg_json_encode_answer($envelope) : (string)$body;
+
+}
+
 // Why an application lacks $scope: 'connection' (it is one people sign in to),
 // 'module' (its module is switched off, so nobody holds it), 'owner' (the
 // account that owns the application may not hand it on) or 'application' (it

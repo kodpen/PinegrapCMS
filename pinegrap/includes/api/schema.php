@@ -3901,11 +3901,11 @@ function api_schema() {
 			'handler' => 'api_gift_cards_list',
 			'returns' => array('list' => 'GiftCard'),
 			'summary' => 'Gift cards',
-			'description' => 'Newest first, cursor paged. Money is in minor units. status: active (balance left and not expired), used (nothing left) or expired (past expires_on, whatever is left on it). A card bought in an order carries order_id, order_number (null unless the key also holds orders:read), from_name, recipient_email, message and delivery_date. order_number is the number people see; order_id is only for calls. code is the money itself: whoever holds it can spend the balance at checkout.',
+			'description' => 'Newest first, cursor paged. Money is in minor units. status: active (balance left and not expired), used (nothing left) or expired (past expires_on, whatever is left on it). A card bought in an order carries order_id, order_number (null unless the key also holds orders:read), from_name, recipient_email, message and delivery_date. order_number is the number people see; order_id is only for calls. code is the money itself: whoever holds it can spend the balance at checkout. A store credit card, which only its own customer can spend, gives code and code_display as the last four digits, the rest as *.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('active', 'used', 'expired')),
 				array('name' => 'order_id',      'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the cards bought in this order.'),
-				array('name' => 'q',             'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Matches the code (with or without its dashes), the notes, who it is from or the recipient\'s e-mail address.'),
+				array('name' => 'q',             'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Matches the code (with or without its dashes; a store credit card by its whole code or its last four digits), the notes, who it is from or the recipient\'s e-mail address.'),
 				array('name' => 'created_since', 'in' => 'query', 'type' => 'datetime'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200)
@@ -3920,7 +3920,7 @@ function api_schema() {
 			'handler' => 'api_gift_cards_get',
 			'returns' => 'GiftCard',
 			'summary' => 'One gift card',
-			'description' => 'With redemptions: each order the card was spent in (order_number is the number people see, null unless the key also holds orders:read), how much, and the balance before and after.',
+			'description' => 'With redemptions: each order the card was spent in (order_number is the number people see, null unless the key also holds orders:read), how much, and the balance before and after. A store credit card gives the last four digits of its code.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -3956,7 +3956,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'GiftCard',
 			'summary' => 'Change a gift card',
-			'description' => 'Only what is sent is changed: the balance, the expiry and the notes, as on the gift cards screen. The amount it was issued for and its code stay. A balance is written only over the one the request read: an order spending from the card meanwhile answers 409 balance_changed. A changed balance of store credit is recorded in the audit trail. A later expires_on, or none, also moves the end of a store credit card, so it is spendable until then. PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
+			'description' => 'Only what is sent is changed: the balance, the expiry and the notes, as on the gift cards screen. The amount it was issued for and its code stay. A balance is written only over the one the request read: an order spending from the card meanwhile answers 409 balance_changed. A changed balance of store credit is recorded in the audit trail. A later expires_on, or none, also moves the end of a store credit card, so it is spendable until then; the answer gives the last four digits of its code. PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
 			'params'  => array(
 				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'balance',    'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 4294967295, 'description' => 'Minor units, zero or more.'),

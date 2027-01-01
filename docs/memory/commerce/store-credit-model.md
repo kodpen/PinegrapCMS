@@ -20,7 +20,8 @@ module: store_credit
 - `pg_credit_void($card_id, $reason)`: balance to 0 `WHERE balance = <read>` (an order spending meanwhile makes it fail), a note line "Store credit voided on <date>: <reason>"; only cards with a `user_id`.
 
 ## Who may spend a bound card by its code?
-- Only its customer, signed in as themselves: `pg_credit_card_usable_by($card_user_id, pg_credit_checkout_user())` (guest and ghost orders are 0). The typed-code apply in `express_order.php` and `order_preview.php` and the refresh in `submit_order.php` read the owner (`pg_credit_owner_select_sql()`, `0 AS user_id` before the upgrade) and treat someone else's credit as no card, so staff screens and the `gift_cards:read` API that show codes cannot spend it. Symptom held in review (#6156): the code path checked code, balance and date, never the owner.
+- Only its customer, signed in as themselves: `pg_credit_card_usable_by($card_user_id, pg_credit_checkout_user())` (guest and ghost orders are 0). The typed-code apply in `express_order.php` and `order_preview.php` and the refresh in `submit_order.php` read the owner (`pg_credit_owner_select_sql()`, `0 AS user_id` before the upgrade) and treat someone else's credit as no card, so a code read on a staff screen cannot spend it. Symptom held in review (#6156): the code path checked code, balance and date, never the owner.
+- The gift card routes of the API give its last four digits (`api/gift-card-code-shown.md`).
 
 ## What reaches the audit trail?
 - `pg_audit('create' | 'revoke', 'store_credit', id, …)` with user_id, kind, amount, balance, reason, issued_by, expires_at (and `void_reason` on revoke); label is the code with all but the last 4 digits as `*`. The audit screen names the type "Store credit" and links `edit_gift_card.php`.

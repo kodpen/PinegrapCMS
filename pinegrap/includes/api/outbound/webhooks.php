@@ -777,6 +777,9 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 		}
 
+		// A field that needs a permission of its own goes empty without it.
+		$read = api_webhook_data_as_held($read, api_webhook_app_scopes(api_webhook_hook_app($hook)), $event, api_webhook_event_field_scopes());
+
 		$told = ($read === $payload) ? $body : api_webhook_body($event, $read, $created_at);
 
 		if ($told === null) {
@@ -1346,7 +1349,16 @@ function api_webhook_deliver($row, &$reached = null) {
 
 	}
 
-	$body = (string)$row['payload'];
+	// A field's own permission lost since then empties that field alone.
+	$body = api_webhook_body_as_held($row['payload'], api_webhook_app_scopes($app), $row['event'], api_webhook_event_field_scopes());
+
+	if ($body === null) {
+
+		db("DELETE FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
+
+		return true;
+
+	}
 
 	$timestamp = (string)time();
 
