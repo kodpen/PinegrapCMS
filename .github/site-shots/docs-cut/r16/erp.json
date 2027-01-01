@@ -1,0 +1,21 @@
+{
+"slug": "erp",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "When it is switched on, the control panel menu gets a <strong>Resource planning (ERP)</strong> item. Clicking it opens the <a href=\"/erp#erp-dashboard\">ERP Dashboard</a>; right-clicking it opens a menu with every ERP screen.",
+"new": "When it is switched on, the main menu gets a <strong>Resource planning (ERP)</strong> row. Click it for a panel with every ERP screen, the <a href=\"/erp#erp-dashboard\">ERP Dashboard</a> first."
+},
+{
+"op": "text",
+"old": "tick products and click <strong>Purchase order for the ticked</strong>:",
+"new": "select products and click <strong>Purchase order for the selected</strong>:"
+},
+{
+"op": "text",
+"old": "<strong>Ask GİB about the tax number</strong> (only with an e-document provider that can answer) asks whether the number on the form is registered for e-Invoice.",
+"new": "<strong>Query</strong>, beside the tax number (only with an e-document provider that can answer), asks the tax authority whether the number is an e-Invoice user and under which name it is registered."
+}
+]
+}

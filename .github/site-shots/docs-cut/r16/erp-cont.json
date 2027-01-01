@@ -1,0 +1,21 @@
+{
+"slug": "erp-cont",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Tick products in the first column and click <strong>Purchase order for the ticked</strong> to open",
+"new": "Select products in the first column and click <strong>Purchase order for the selected</strong> to open"
+},
+{
+"op": "text",
+"old": "Low stock notices",
+"new": "Low stock and quote notices"
+},
+{
+"op": "text",
+"old": "have dropped to or below their minimum since the last run, when the ERP card asks for it.",
+"new": "have dropped to or below their minimum since the last run, and about quotes that are about to run out, when the ERP card asks for it."
+}
+]
+}

@@ -1,0 +1,154 @@
+{
+"slug": "campaigns",
+"meta": "",
+"ops": [
+{
+"op": "part-replace",
+"arg": [
+"campaigns-list"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"campaigns-list\">The list</h3><p>The list shows <strong>Name</strong> (the subject of an e-mail campaign), <strong>Channel</strong>, <strong>To</strong> (the number of contacts for a manual campaign, the recipient's address for an automatic one), <strong>Status</strong>, <strong>Send Time</strong>, <strong>Result</strong> (how many are sent and how many were delivered) and <strong>Last Modified</strong>. Above it you choose the channel (<strong>All channels</strong>, <strong>E-mail</strong> or <strong>SMS</strong>) and whether you see <strong>Active</strong> or <strong>Finished</strong> campaigns.</p><ul><li><span><strong>New campaign</strong> asks for the channel and opens <a href=\"/campaigns#create-edit-campaign\">Create Campaign</a>.</span></li><li><span><strong>Campaign settings</strong> leads to the sender, the footer and the mail server of your campaigns.</span></li><li><span>To delete campaigns, select them and click <strong>Delete Selected</strong>. Deleting is permanent; cancelling a campaign does not delete it.</span></li></ul>",
+"ids": [
+"campaigns-list"
+]
+},
+{
+"op": "section-intro",
+"arg": [
+"campaign-history"
+],
+"html": "<p class=\"d-flex flex-wrap align-items-center gap-2 text-sm fg-3 mb-6\">Access: <span class=\"chip theme-subtle\">Administrator</span><span class=\"chip theme-subtle\">Designer</span><span class=\"chip theme-subtle\">Manager</span><span class=\"chip theme-subtle\">User with the campaigns right</span></p><p>Choose <strong>Finished</strong> above the campaigns list. It holds the completed and cancelled campaigns you can manage (for users with the campaigns right, their own), with the same columns as the <a href=\"/campaigns#campaigns-list\">active ones</a>.</p><ul><li>Click a campaign to view it. A cancelled campaign can still be edited and set back to Ready to Send or Paused, which returns it to the active ones.</li><li><span>Select campaigns and click <strong>Delete Selected</strong> to delete them permanently.</span></li></ul>",
+"ids": []
+},
+{
+"op": "text",
+"old": "Open <strong>My Campaigns</strong> in the control panel menu. The screen lists",
+"new": "Open <strong>Communication</strong> in the main menu; it starts on the <strong>Campaigns</strong> tab. The screen lists"
+},
+{
+"op": "text",
+"old": "Completed and cancelled campaigns move to <a href=\"/campaigns#campaign-history\">My Campaign History</a>.",
+"new": "Completed and cancelled campaigns move to <a href=\"/campaigns#campaign-history\">Finished</a>."
+},
+{
+"op": "text",
+"old": "My Campaign History",
+"new": "Finished Campaigns"
+},
+{
+"op": "text",
+"old": "It takes the place of the former My Campaigns menu; the old addresses still work and lead to the matching tab.",
+"new": "Addresses you saved from an older version still work and lead to the matching tab."
+},
+{
+"op": "text",
+"old": "My Campaigns",
+"new": "Campaigns"
+},
+{
+"op": "text",
+"old": "The screen lists the campaigns that are waiting to be sent,",
+"new": "It lists the campaigns that are waiting to be sent,"
+},
+{
+"op": "text",
+"old": "Only <em>subscribers</em> receive a campaign: contacts with an email address that are opted in.",
+"new": "Offers and news go only to <em>subscribers</em>: contacts with an email address that are opted in."
+},
+{
+"op": "text",
+"old": "open it and click <strong>Send Campaign</strong> (or <strong>send it now</strong> in the notice right after creating it).",
+"new": "open it and click <strong>Send Campaign</strong>."
+},
+{
+"op": "text",
+"old": "A manual transactional campaign still goes only to the opted-in subscribers of the selected groups, but opt-outs are not re-checked at sending time and plain-text messages get no footer (HTML messages keep theirs).",
+"new": "A manual transactional campaign goes to every contact of the selected groups, agreed or not, so keep it for real notices: an outage, a change of terms, a delivery date."
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-campaign-message"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-campaign-message\">Content</h3><p>Give the e-mail a <strong>Subject</strong>; merge fields such as <code>^^name^^</code> work in it. Then choose how the <strong>Body</strong> is made:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Choice</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Choice\"><span><strong>Design</strong></span></td><td data-cell=\"Description\"><span>Pick a <strong>Page</strong>, and it is drawn as an e-mail. The list offers pages in folders you can view. <strong>New e-mail design</strong> (Administrators and Designers) opens the Page Design Studio with a fresh one.</span></td></tr><tr><td data-cell=\"Choice\"><span><strong>Paste HTML</strong></span></td><td data-cell=\"Description\">Paste the code of an e-mail made elsewhere. Scripts and the old footer are taken out, and your own footer is added.</td></tr><tr><td data-cell=\"Choice\"><span><strong>Plain text</strong></span></td><td data-cell=\"Description\">Type the message. A plain text footer from the campaign settings is already filled in at the bottom; changing it here doesn't touch the default.</td></tr></tbody></table></div><p>The preview shows the e-mail as it will look, and <strong>Preview on a phone</strong> narrows it. The kind can't be changed once the campaign is created.</p>",
+"ids": [
+"create-edit-campaign-message"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-campaign-recipients"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-campaign-recipients\">Recipients</h3><p>Every contact group you have access to that has contacts with an e-mail address is listed, with that number in brackets and, when it is lower, how many of them opted in. For each group choose:</p><ul><li><span><strong>Ignore</strong> (the default): the group itself plays no part; its contacts receive the campaign only if they are also in an included group.</span></li><li><span><strong>Include</strong>: the group receives the campaign, unless somebody is also in an excluded group. Offers and news reach only those who opted in, to the site and to a group with its own subscription.</span></li><li><span><strong>Exclude</strong>: nobody in this group receives the campaign.</span></li></ul><p><strong>People who got a campaign</strong> picks the recipients of an earlier campaign instead (see <a href=\"/campaigns#create-edit-campaign-correction\">Sending a correction</a>).</p><p><strong>Also send message to the following e-mail address</strong>: one extra address that receives the campaign whatever the groups say. When a Manager or higher role enters an address that belongs to no contact or user, a contact is created for it so the person can opt out.</p><p><strong>Note:</strong> The recipients are picked when you click <strong>Create</strong>. People who join or opt in to a group afterwards are not added. A group filled by rules is the exception: it is picked again when the campaign is sent.</p>",
+"ids": [
+"create-edit-campaign-recipients"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-campaign-from"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-campaign-from\">Sender</h3><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Description</th></tr></thead><tbody><tr><td data-cell=\"Field\"><span><strong>From Name</strong></span></td><td data-cell=\"Description\">The sender name shown in the inbox (not the address), for example your name, department or organization. Starts with the organization name from the campaign settings.</td></tr><tr><td data-cell=\"Field\"><span><strong>From E-mail Address</strong></span></td><td data-cell=\"Description\">The sender's address; starts with your own address. Use an address on your site's domain: many receiving servers treat mail \"from\" another domain as spam and silently drop it.</td></tr><tr><td data-cell=\"Field\"><span><strong>Reply to E-mail Address</strong></span></td><td data-cell=\"Description\">Where replies go; starts with your own address.</td></tr></tbody></table></div>",
+"ids": [
+"create-edit-campaign-from"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-campaign-schedule"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-campaign-schedule\">When to send</h3><p>This card appears only when the <a href=\"/campaigns#campaigns-sending\">email campaign job</a> is enabled. Enter the <strong>Date and time to send</strong>, or leave it blank to send as soon as possible. Either way nothing goes out while you are still writing: the campaign waits until you set its <strong>Status</strong> to <strong>Scheduled</strong> on the next screen.</p>",
+"ids": [
+"create-edit-campaign-schedule"
+]
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-campaign-purpose"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-campaign-purpose\">What kind of message is it?</h3><p><strong>Offers and news</strong> is a commercial message and goes only to contacts who agreed to receive e-mail. <strong>A notice about an order or account</strong> is transactional and goes to every contact of the chosen groups, agreed or not. See <a href=\"/campaigns#campaigns-spam\">spam rules</a> for the difference.</p><p>Click <strong>Create</strong>. The campaign opens on its own screen, where you look at it once more, send yourself a test and set it going.</p>",
+"ids": [
+"create-edit-campaign-purpose"
+]
+},
+{
+"op": "text",
+"old": "Without the job, a <strong>Send Campaign</strong> button is shown while the campaign is ready.",
+"new": "Without the job, a <strong>Send Campaign</strong> button is shown while the campaign is ready. <strong>Send a test</strong> saves the campaign and sends it to you and to up to five more addresses; a test is never counted."
+},
+{
+"op": "text",
+"old": "The body of an HTML campaign is fixed once it is created and shown as a preview.",
+"new": "Pasted HTML can be changed too. A design is stored as it was when you created the campaign; when its page changes later, <strong>Take the design again</strong> draws it anew."
+},
+{
+"op": "text",
+"old": "Click <strong>Import</strong> on My Campaign Profiles to create new profiles and update existing ones from a CSV file.",
+"new": "Click <strong>Import</strong> on My Campaign Profiles to create new profiles and update existing ones from a CSV file or a workbook."
+},
+{
+"op": "text",
+"old": "Four cards, <strong>E-mail</strong>, <strong>SMS</strong>, <strong>WhatsApp</strong> and <strong>İYS</strong>, each leading to the settings where that channel is set.",
+"new": "Five cards, <strong>E-mail</strong>, <strong>SMS</strong>, <strong>WhatsApp</strong>, <strong>İYS</strong> and <strong>Notifications</strong>, each leading to the settings where that channel is set."
+},
+{
+"op": "text",
+"old": "or the İYS brand code.",
+"new": "or the İYS brand code. <strong>Notifications</strong> counts the visitors who subscribed to your site's web notifications."
+},
+{
+"op": "text",
+"old": "with seven starting points:",
+"new": "with eight starting points:"
+},
+{
+"op": "text",
+"old": "- <strong>After a mail conversation</strong>: when a conversation in a mailbox is closed.",
+"new": "- <strong>After a mail conversation</strong>: when a conversation in a mailbox is closed. With walk-in queues, <strong>After a queue visit</strong> asks when staff finish a number at the desk."
+}
+]
+}

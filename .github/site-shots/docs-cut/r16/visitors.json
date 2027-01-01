@@ -1,0 +1,74 @@
+{
+"slug": "visitors",
+"meta": "",
+"ops": [
+{
+"op": "text",
+"old": "Right-click the <strong>Visitors</strong> menu item for shortcuts: <strong>Visitors</strong>, <strong>Create Visitor Report</strong> and, when set, <strong>Website Analytics</strong>. If you may view order reports, the same menu also leads to",
+"new": "The <strong>Visitors</strong> panel of the main menu also has <strong>Create Visitor Report</strong>, <strong>Lead sources</strong> and, when set, <strong>Website Analytics</strong>. If you may view order reports, it leads to"
+},
+{
+"op": "text",
+"old": "This screen lists the saved visitor reports. Open it from the <strong>Visitors</strong> item in the main menu.",
+"new": "This screen lists the saved visitor reports. Open it with <strong>Saved reports</strong>, in the <strong>Visitors</strong> panel of the main menu or on the Visitors screen."
+},
+{
+"op": "text",
+"old": "Click the eye button at the start of a row to run and view that report.",
+"new": "Click a report to run it."
+},
+{
+"op": "text",
+"old": "To delete a report, open it, click <strong>Edit</strong> and then <strong>Delete</strong>.",
+"new": "To delete a report, open it, click <strong>Report settings</strong> and then <strong>Delete</strong>."
+},
+{
+"op": "text",
+"old": "Open it from the <strong>Visitors</strong> item in the main menu, under <strong>Google Search Console</strong>.",
+"new": "Open it with <strong>Search Console settings</strong> in the <strong>Visitors</strong> panel of the main menu."
+},
+{
+"op": "section-intro",
+"arg": [
+"create-edit-visitor-report"
+],
+"html": "<p>This screen defines a report and shows its results. The data is always live: every time you open a saved report, it is calculated from the visits recorded up to that moment.</p><p>A new report opens with results for the last 30 days. <strong>Ready reports</strong> under the head open one made for you: <strong>Visitors over time</strong>, <strong>Visitors by source</strong>, <strong>Visitors by landing page</strong> and <strong>Visitors by country</strong>. To build your own, or to change a saved one, click <strong>Report settings</strong>. <strong>Save</strong> keeps what you see as a report.</p>",
+"ids": []
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-visitor-report-layout"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-visitor-report-layout\">Report settings</h3><p>Give the report a <strong>Visitor Report Name</strong> of up to 100 characters; it must be unique. <strong>Summarize by</strong> then groups the visits by up to three levels: the first, <strong>and then by</strong> and <strong>and finally by</strong>. Each level has an <strong>order by</strong> choice: <strong>alphabet</strong>, <strong>number of visitors</strong>, <strong>number of page views</strong> or <strong>order total</strong>. Choose <strong>-None-</strong> to use fewer levels. A new report is summarized by <strong>Year</strong>, then <strong>Month</strong>, then <strong>Day</strong>.</p><p>You can summarize by these attributes of a visit:</p><div class=\"table-responsive my-6\"><table class=\"table table-sm md:table-stacked align-middle\"><thead><tr><th scope=\"col\">About</th><th scope=\"col\">Options</th></tr></thead><tbody><tr><td data-cell=\"About\">The visit</td><td data-cell=\"Options\"><span><strong>Year</strong>, <strong>Month</strong>, <strong>Day</strong> (when it started), <strong>Site Search Terms</strong> (what the visitor searched for on your site), <strong>Device</strong>, and <strong>Currency</strong> when several currencies are enabled.</span></td></tr><tr><td data-cell=\"About\">Where it came from</td><td data-cell=\"Options\"><span><strong>URL</strong> (the full address of the page the visitor came from), <strong>Host Name</strong> (its domain), <strong>Search Engine</strong>, <strong>Search Terms</strong> (the words entered at the search engine), <strong>Pay Per Click / Organic</strong>, <strong>First Visit</strong>, <strong>Landing Page</strong>, <strong>Tracking Code</strong>, and <strong>Affiliate Code</strong> when the affiliate program is enabled.</span></td></tr><tr><td data-cell=\"About\">UTM</td><td data-cell=\"Options\"><span><strong>Source</strong>, <strong>UTM medium</strong>, <strong>Campaign</strong>, <strong>Term</strong>, <strong>Content</strong>.</span></td></tr><tr><td data-cell=\"About\">What they did</td><td data-cell=\"Options\"><span><strong>Page Views</strong>, <strong>Custom Form Submitted</strong>, <strong>Custom Form Name</strong>, <strong>Order Created</strong>, <strong>Order Retrieved</strong> (an order or saved cart was retrieved from the My Account page or a saved-cart link), <strong>Order Checked Out</strong> (the visitor started checking out), <strong>Order Completed</strong>.</span></td></tr><tr><td data-cell=\"About\">Location</td><td data-cell=\"Options\"><span><strong>City</strong>, <strong>State</strong>, <strong>Zip Code</strong>, <strong>Country</strong>, taken from the billing information of an order.</span></td></tr></tbody></table></div><p>A visit counts as <strong>Pay Per Click</strong> when its tracking code contains the <strong>Paid tracking code mark</strong> from the visitor tracking settings, as <strong>Organic</strong> when it was referred by a recognized search engine, and as neither otherwise. <strong>Device</strong> splits the visits into desktop, mobile and tablet, from the browser's user agent.</p>",
+"ids": [
+"create-edit-visitor-report-layout"
+]
+},
+{
+"op": "text",
+"old": "Below the layout (under the heading <strong>Order Report Filters</strong>), click <strong>Add Filter</strong> to limit the report to certain visits. Each filter row has:",
+"new": "Under <strong>Filters</strong>, click <strong>Add Filter</strong> to limit the report to certain visits. Each filter row has:"
+},
+{
+"op": "text",
+"old": "Fields with fixed values offer a pick list, for example <strong>First Visit</strong> / <strong>Return Visit</strong>, <strong>Submitted</strong> / <strong>Not Submitted</strong>, <strong>Pay Per Click</strong> / <strong>Organic</strong> / <strong>Neither</strong>, or the list of search engines and currencies.",
+"new": "Fields with fixed values offer a pick list, for example first or return visits, or the list of search engines and currencies."
+},
+{
+"op": "part-replace",
+"arg": [
+"create-edit-visitor-report-results"
+],
+"html": "<h3 class=\"text-xl mt-9 mb-3\" id=\"create-edit-visitor-report-results\">Results</h3><p>Above the results you choose the period: <strong>Today</strong>, <strong>Yesterday</strong>, <strong>Last 7 days</strong>, <strong>Last 30 days</strong>, <strong>Last 90 days</strong>, <strong>This month</strong>, <strong>Last month</strong>, or two dates of your own. When the report has a <strong>Date</strong> filter, the filter decides the dates and the period control is hidden.</p><p>A few figures and a chart come first, then the table. Each group row, and the <strong>Grand Total</strong> row at the bottom, shows:</p><ul><li><span><strong>Visitors</strong> and <strong>Visitors %</strong>: the number of visits and their share of all visits in the report.</span></li><li><span><strong>Page View</strong> and <strong>Page Views %</strong>.</span></li><li><span><strong>Custom Form Submitted %</strong>, <strong>Order Created %</strong>, <strong>Order Retrieved %</strong>, <strong>Order Checked Out %</strong> and <strong>Order Completed %</strong>: the share of the group's visits that did each.</span></li><li><span><strong>Order Total</strong>, <strong>Order Total %</strong> and <strong>Order amount per visitor</strong>.</span></li></ul><p>Totals are always calculated over every matching visit. With detail on, the visits are listed 500 at a time: when there are more, a pager appears together with <strong>Export All to CSV</strong>, which downloads every matching visit (groupings, visitor number, date, page views, the action columns and order total) as a UTF-8 CSV file that spreadsheet programs open directly.</p><p>For days older than the retention period (see <a href=\"/visitors#visitor-retention\">How long visitor records are kept</a>) the report reads the daily summary. It can do that for a report run from the date selector, without filters, grouped by year, month and day plus at most one other grouping, and it says so above the table. Any other report (with filters, or grouped by the full referring URL, ZIP code, page views or order steps) shows only the days that still have their records and says that the older days are left out. Single visits from summarized days are no longer listed.</p>",
+"ids": [
+"create-edit-visitor-report-results"
+]
+},
+{
+"op": "text",
+"old": "<strong>Keep a daily summary before records are removed</strong> (on by default)",
+"new": "<strong>Keep a daily summary of every day</strong> (on by default)"
+}
+]
+}
