@@ -820,9 +820,10 @@ function pg_subscription_customer_view_html($view)
 }
 
 /**
- * The names of the products among these that a customer already has a
- * subscription to: one that charges, or is paused and may go on. Only
- * products an order would start a subscription for now.
+ * The names of the subscriptions a customer already has to one of these
+ * products: one that charges, or is paused and may go on. One changed to
+ * another product counts for those it was sold or charged with too, under the
+ * name it has now. Only products an order would start a subscription for now.
  *
  * @param int   $user_id
  * @param int[] $product_ids
@@ -836,11 +837,17 @@ function pg_subscription_running_names($user_id, $product_ids)
         return array();
     }
 
+    $asked = implode(',', $ids);
+    $sold = "INNER JOIN products AS sold ON sold.id = oi.product_id AND sold.recurring = 1 AND sold.id IN (" . $asked . ")";
+
     return (array) db_values("SELECT DISTINCT COALESCE(NULLIF(p.short_description, ''), p.name)
         FROM subscriptions AS s
-        INNER JOIN products AS p ON p.id = s.product_id AND p.recurring = 1
+        INNER JOIN products AS p ON p.id = s.product_id
         WHERE s.user_id = '" . (int) $user_id . "' AND s.status IN ('active', 'past_due', 'paused')
-            AND s.product_id IN (" . implode(',', $ids) . ")
+            AND ((p.recurring = 1 AND s.product_id IN (" . $asked . "))
+                OR EXISTS (SELECT 1 FROM order_items AS oi " . $sold . " WHERE oi.id = s.order_item_id)
+                OR EXISTS (SELECT 1 FROM subscription_events AS e INNER JOIN order_items AS oi ON oi.order_id = e.order_id " . $sold . "
+                    WHERE e.subscription_id = s.id AND e.kind = 'renewed' AND e.order_id > 0))
         ORDER BY s.product_id");
 }
 
