@@ -25,6 +25,7 @@ description: An application connected by sign-in (OAuth, MCP) draws and edits ca
 - The person's message with the client beside the name, still an agent question (`workspace/poll-agent-question.md`). The same client changes, takes back and asks it again for the same person (`ws_api_poll_asked_by()`); a poll asked before, in the sign-in application's name, stays its person's.
 
 ## What else showed the sign-in application's name?
+- A table's card, by `tables.create` and `tables.card` (`workspace/channel-table-card.md`), named nobody but the person; it now carries the client.
 - Approval requests, task cards and a template's texts stay the application's message (an approval is then never answered through a connection), but keep `via_client_id` and are shown under the client's name (`ws_message_client_sender()`), as proposals were.
 - Left, each needs a column: a reaction, a checklist tick, a task's "created by", a mark as note or decision, a memory record's writer.
 

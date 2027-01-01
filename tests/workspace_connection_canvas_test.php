@@ -191,3 +191,26 @@ function test_workspace_connection_message_keeps_the_client()
 
 	pg_assert_same(array('5,0,0', '0,0,0', '0,0,0', 'oauth:5', 'Sign-in', 'Sign-in'), $run);
 }
+
+// A table's card names the application it was made through; one made in the
+// panel names none.
+function test_workspace_connection_table_card_names_the_client()
+{
+	foreach (array('a connection' => array(5, 5), 'no connection' => array(0, 0), 'the panel' => array(null, 0)) as $case => $at) {
+		$run = pg_test_php_run('
+			define("WS_WTABLE_CARD_REF", "table");
+			' . (($at[0] === null) ? '' : 'function ws_api_message_writer() { return array("app_id" => 0, "via_client_id" => ' . $at[0] . '); }') . '
+			function ws_wtable_card_words($table) { return "card"; }
+			function ws_message_send($viewer, $channel, $body, $options = array()) { $GLOBALS["via"] = $options["via_client_id"]; return array("ok" => true, "message_id" => 7); }
+			function db($sql) {}
+			' . pg_test_function_source('ws_wtable_card_write') . '
+			$got = ws_wtable_card_write(array("id" => 1), array("id" => 2), array("id" => 3));
+			echo json_encode(array($via, $got["message_id"]));');
+
+		if ($run === null) {
+			return;
+		}
+
+		pg_assert_same(array($at[1], 7), $run, $case);
+	}
+}

@@ -10,7 +10,7 @@ description: A channel Data table's card in the conversation (OT1): ws_wtables.c
 
 ## How is a channel's table made with its card?
 - Panel action `ws_wtable_channel_new` (`channel_id`, `name`, `starter`, `samples`): `ws_wtable_channel_new_check()` refuses a direct message or a group one (`channel_unwritable`), an unknown starter (`starter_unknown`), then the store's `ws_wtable_create_check()` with `channel_id` (name, 500 tables a channel), then `ws_message_send_check()`.
-- The table is made by `ws_wtable_create()` or `ws_wtable_starter_create(…, $channel_id)`; the card's message is posted as the person ("Added a table: <name>"); a message that fails takes the table back (`ws_wtable_delete_final()`).
+- The table is made by `ws_wtable_create()` or `ws_wtable_starter_create(…, $channel_id)`; the card's message is posted as the person ("Added a table: <name>"; through a sign-in connection with the application's name beside it); a message that fails takes the table back (`ws_wtable_delete_final()`).
 - Refusals: `ws_wtable_card_refusal_text()` (the channel sentences of `ws_wtable_home_refusal_text()`, else the screen's words); the action answers `field` for the window.
 
 ## How does a table made in Data get a card?
