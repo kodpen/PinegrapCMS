@@ -61,6 +61,7 @@ function pg_event_ticket_series($event_id) { return array('dates' => state::$in[
 function get_calendar_event($event_id, $number) { return isset(state::$in['events'][$event_id][$number]) ? array('end_date_and_time' => state::$in['events'][$event_id][$number]) : false; }
 
 define('PG_TEST_RUNNER', true);
+define(__NAMESPACE__ . '\\ECOMMERCE_REWARD_PROGRAM', true);
 require_once dirname(dirname(__DIR__)) . '/pinegrap/functions.php';
 
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php'));
@@ -82,8 +83,12 @@ foreach (array(
 	'products'          => 'id, preorder_date',
 	'event_tickets'     => 'id, order_item_id, state',
 	'order_item_proofs' => 'id, order_id, updated_at',
+	'user'              => 'user_id, user_reward_points, user_disabled_at',
+	'aclfolder'         => 'aclfolder_user, aclfolder_rights, expiration_date',
+	'commissions'       => 'id, affiliate_code, status, amount, recurring_commission_profile_id',
+	'recurring_commission_profiles' => 'id, affiliate_code, enabled, number_of_commissions',
 ) as $table => $columns) {
-	$text = array('status', 'type', 'preorder_date', 'access_from', 'state');
+	$text = array('status', 'type', 'preorder_date', 'access_from', 'state', 'expiration_date', 'affiliate_code');
 	state::$pdo->exec('CREATE TABLE ' . $table . ' (' . implode(', ', array_map(function ($column) use ($text) {
 		return $column . (in_array($column, $text, true) ? " TEXT DEFAULT " . (in_array($column, array('preorder_date', 'access_from'), true) ? 'NULL' : "''") : ' INTEGER DEFAULT 0');
 	}, explode(', ', $columns))) . ')');

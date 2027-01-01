@@ -4082,6 +4082,7 @@
     "Commission ({var:1}) was set to {var:2} through the API by the application {var:3} (key {var:4}).": "Komisyon ({var:1}) {var:3} uygulaması tarafından API üzerinden {var:2} durumuna alındı (anahtar {var:4}).",
     "Commission Rate": "Komisyon Oranı",
     "Commission Rate Limit": "Komisyon Oranı Limiti",
+    "Commission not paid yet or still earned": "Ödenmemiş veya kazanılmaya devam eden komisyon",
     "Commission {var:1} %": "Komisyon %{var:1}",
     "Commissionable": "Komisyona Tabi",
     "Commissions": "Komisyonlar",

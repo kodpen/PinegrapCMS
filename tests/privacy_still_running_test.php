@@ -133,3 +133,54 @@ function test_privacy_running_orders_hold_both_rules()
 	$asks = strpos($one, "pg_privacy_running_orders((\$key === 'orders') ? array(\$id) : \$asked['order_ids'], \$now)");
 	pg_assert_true(($asks !== false) && ($asks < strpos($one, 'pg_privacy_rule_skip_reason($facts);', $asks)), 'asked of the order, or of all orders of a passive contact, before the rule decides');
 }
+
+function test_privacy_running_rights_of_a_person()
+{
+	$now = strtotime('2027-01-02 01:00:00');
+	$contact = function (array $row) {
+		return array('contacts' => array($row + array('member_id' => '', 'expiration_date' => '0000-00-00', 'affiliate_code' => '')));
+	};
+	$ask = function (array $row, $user = 0) use ($contact, $now) {
+		return array('pg_privacy_running_rights', array($contact($row), array('user_ids' => $user ? array($user) : array()), $now));
+	};
+	$out = _privacy_still_running(array(
+		'tables' => array(
+			'user'        => array(array('user_id' => 1, 'user_reward_points' => 700), array('user_id' => 2), array('user_id' => 3), array('user_id' => 4, 'user_reward_points' => 700, 'user_disabled_at' => 5)),
+			'aclfolder'   => array(array('aclfolder_user' => 2, 'aclfolder_rights' => 1, 'expiration_date' => '2029-01-01'), array('aclfolder_user' => 3, 'aclfolder_rights' => 1, 'expiration_date' => '2027-01-01'), array('aclfolder_user' => 4, 'aclfolder_rights' => 1, 'expiration_date' => '0000-00-00')),
+			'commissions' => array(
+				array('id' => 1, 'affiliate_code' => 'OWED', 'status' => 'payable', 'amount' => 100),
+				array('id' => 2, 'affiliate_code' => 'PAID', 'status' => 'paid', 'amount' => 100),
+				array('id' => 3, 'affiliate_code' => 'DONE', 'status' => 'paid', 'amount' => 100, 'recurring_commission_profile_id' => 2),
+			),
+			'recurring_commission_profiles' => array(
+				array('id' => 1, 'affiliate_code' => 'EARNS', 'enabled' => 1, 'number_of_commissions' => 0),
+				array('id' => 2, 'affiliate_code' => 'DONE', 'enabled' => 1, 'number_of_commissions' => 1),
+				array('id' => 3, 'affiliate_code' => 'OFF', 'enabled' => 0),
+			),
+		),
+		'ask' => array(
+			'nobody'      => $ask(array()),
+			'for life'    => $ask(array('member_id' => 'M1')),
+			'last day'    => $ask(array('member_id' => 'M1', 'expiration_date' => '2027-01-02')),
+			'ended'       => $ask(array('member_id' => 'M1', 'expiration_date' => '2027-01-01')),
+			'points'      => $ask(array(), 1),
+			'course'      => $ask(array(), 2),
+			'course over' => $ask(array(), 3),
+			'disabled'    => $ask(array(), 4),
+			'owed'        => $ask(array('affiliate_code' => 'OWED')),
+			'paid'        => $ask(array('affiliate_code' => 'PAID')),
+			'earns'       => $ask(array('affiliate_code' => 'EARNS')),
+			'all made'    => $ask(array('affiliate_code' => 'DONE')),
+			'profile off' => $ask(array('affiliate_code' => 'OFF')),
+		),
+	));
+	$held = array_map(function ($one) { return implode(',', array_keys(array_filter($one))); }, $out);
+	pg_assert_same(array('nobody' => '', 'for life' => 'access', 'last day' => 'access', 'ended' => '', 'points' => 'points', 'course' => 'access', 'course over' => '', 'disabled' => '',
+		'owed' => 'commission', 'paid' => '', 'earns' => 'commission', 'all made' => '', 'profile off' => ''), $held, 'what a person would lose holds the rule back, until it ends');
+
+	foreach (array('access' => 'Membership or access still running', 'points' => 'Reward points', 'commission' => 'Commission not paid yet or still earned') as $reason => $words) {
+		pg_assert_same(lang($words), pg_privacy_rules_labels()['skips'][$reason] ?? null, $reason . ' under its own words');
+	}
+
+	pg_assert_contains("(\$key === 'contacts') ? pg_privacy_running_rights(\$found, \$person, \$now)", pg_test_function_source('pg_privacy_rule_one'), 'asked of a passive contact');
+}

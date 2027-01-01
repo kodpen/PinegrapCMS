@@ -583,6 +583,9 @@ function pg_privacy_rules_labels()
             'event'       => lang('Event still to come'),
             'to_send'     => lang('Goods or access still to come'),
             'return_period' => lang('Return period still open'),
+            'access'      => lang('Membership or access still running'),
+            'points'      => lang('Reward points'),
+            'commission'  => lang('Commission not paid yet or still earned'),
             'request'     => lang('Open privacy request'),
             'link'        => lang('Download link not used yet'),
             'active'      => lang('Active within the period'),
@@ -1208,7 +1211,7 @@ function pg_privacy_rule_amazon_bases(array $rule, $now, $provider = 'amazon')
  */
 function pg_privacy_rule_skip_reasons()
 {
-    return array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'subscription', 'event', 'to_send', 'return_period', 'request', 'link', 'active');
+    return array('staff', 'open_order', 'invoice', 'open_return', 'refund', 'balance', 'booking', 'subscription', 'event', 'to_send', 'return_period', 'access', 'points', 'commission', 'request', 'link', 'active');
 }
 
 /**
@@ -1847,6 +1850,7 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply, $work = null)
         $facts['subscription'] = pg_subscription_first_orders_running(($key === 'orders') ? array($id) : $asked['order_ids']);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_still_running.php');
         $facts += pg_privacy_running_orders(($key === 'orders') ? array($id) : $asked['order_ids'], $now);
+        $facts += ($key === 'contacts') ? pg_privacy_running_rights($found, $person, $now) : array();
     }
 
     // Without its buyer an order that waits for its invoice gets none any more.

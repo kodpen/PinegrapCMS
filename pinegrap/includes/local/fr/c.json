@@ -4079,6 +4079,7 @@
     "Commission ({var:1}) was set to {var:2} through the API by the application {var:3} (key {var:4}).": "Commission ({var:1}) fixée à {var:2} via l’API par l’application {var:3} (clé {var:4}).",
     "Commission Rate": "Taux de commission",
     "Commission Rate Limit": "Limite du taux de commission",
+    "Commission not paid yet or still earned": "Commission pas encore payée ou encore acquise",
     "Commission {var:1} %": "Commission {var:1} %",
     "Commissionable": "Soumis à commission",
     "Commissions": "Commissions",

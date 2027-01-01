@@ -226,3 +226,72 @@ function pg_privacy_running_return_periods(array $order_ids, $now)
 
     return count($open);
 }
+
+/**
+ * The rights and the money a person would lose with their contact and
+ * account: a membership or a folder access that has not ended, reward points
+ * they can still turn into something, a commission not paid to them or still
+ * to be earned. A disabled account can use neither access nor points.
+ *
+ * @param array $found  pg_privacy_export_find()
+ * @param array $scope  user_ids
+ * @param int   $now
+ * @return array  access, points, commission (counts)
+ */
+function pg_privacy_running_rights(array $found, array $scope, $now)
+{
+    $today = date('Y-m-d', (int) $now);
+    $running = array('access' => 0, 'points' => 0, 'commission' => 0);
+    $codes = array();
+
+    foreach ($found['contacts'] as $row) {
+        $running['access'] += (pg_membership_refusal($row['member_id'] ?? '', $row['expiration_date'] ?? '', $today) === '') ? 1 : 0;
+        $codes[] = trim((string) ($row['affiliate_code'] ?? ''));
+    }
+
+    $users = array_filter(array_map('intval', (array) $scope['user_ids']));
+
+    if ($users) {
+        $in = implode(', ', $users);
+        $enabled = pg_schema_has('user', 'user_disabled_at') ? " AND (user.user_disabled_at = 0)" : '';
+        $running['access'] += (int) db_value("SELECT COUNT(*) FROM aclfolder INNER JOIN user ON user.user_id = aclfolder.aclfolder_user
+            WHERE (aclfolder.aclfolder_user IN (" . $in . ")) AND (aclfolder.aclfolder_rights > 0)
+                AND ((aclfolder.expiration_date = '0000-00-00') OR (aclfolder.expiration_date >= '" . e($today) . "'))" . $enabled);
+
+        if (ECOMMERCE_REWARD_PROGRAM == true) {
+            $running['points'] = (int) db_value("SELECT COUNT(*) FROM user WHERE (user.user_id IN (" . $in . ")) AND (user.user_reward_points > 0)" . $enabled);
+        }
+    }
+
+    $running['commission'] = pg_privacy_running_commissions(array_unique(array_filter($codes, 'strlen')));
+
+    return $running;
+}
+
+/**
+ * The commissions of affiliate codes that are not paid yet, and the
+ * recurring profiles that go on making them: one of a fixed number until it
+ * has made them all.
+ *
+ * @param string[] $codes
+ * @return int
+ */
+function pg_privacy_running_commissions(array $codes)
+{
+    if (!$codes || !pg_schema_has('commissions', 'affiliate_code')) {
+        return 0;
+    }
+
+    $in = "('" . implode("', '", array_map(function ($code) {
+        return e($code);
+    }, $codes)) . "')";
+    $count = (int) db_value("SELECT COUNT(*) FROM commissions WHERE (affiliate_code IN " . $in . ") AND (status IN ('pending', 'payable')) AND (amount > 0)");
+
+    if (pg_schema_has('recurring_commission_profiles', 'affiliate_code')) {
+        $count += (int) db_value("SELECT COUNT(*) FROM recurring_commission_profiles AS p
+            WHERE (p.affiliate_code IN " . $in . ") AND (p.enabled = '1')
+                AND ((p.number_of_commissions = 0) OR (p.number_of_commissions > (SELECT COUNT(*) FROM commissions AS c WHERE c.recurring_commission_profile_id = p.id)))");
+    }
+
+    return $count;
+}
