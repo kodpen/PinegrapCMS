@@ -4,8 +4,8 @@
 "ops": [
 {
 "op": "text",
-"old": "Assistant (a daily summary and proposals)",
-"new": "Assistant (a daily summary, a box to write to an assistant, and waiting proposals)"
+"old": "(a daily summary and proposals)",
+"new": "(a daily summary, a box to write to an assistant, and waiting proposals)"
 },
 {
 "op": "part-append",
