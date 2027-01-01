@@ -1269,6 +1269,33 @@ function pg_booking_free_rest_html($booking, $now, $on)
 }
 
 /**
+ * Whether the staff member of a request without its slot (a deposit paid
+ * after its hold ran out) has its time free, for as long as it was booked:
+ * the unique key refuses the same start alone, not a booking that began
+ * before it or begins within it. Another request without a slot holds no
+ * time. Asked under the staff member's lock.
+ *
+ * @param array $booking id, service_id, staff_id, start_at, end_at
+ * @param int   $now
+ * @return bool true for a booking no staff member takes: its rooms say it
+ */
+function pg_booking_agenda_time_clear($booking, $now)
+{
+    if ((int) $booking['staff_id'] <= 0) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+    $service = (array) db_item("SELECT length_minutes, buffer_before, buffer_after FROM booking_services WHERE id = '" . (int) $booking['service_id'] . "'");
+    $service = pg_booking_service_as_booked($service + array('length_minutes' => 0, 'buffer_before' => 0, 'buffer_after' => 0), $booking);
+    $rows = array_filter(pg_booking_rows_near($booking['staff_id'], $booking['start_at'], $booking['end_at'], $service, $booking['id']), function ($row) {
+        return ($row['status'] !== 'requested') || ($row['slot_at'] !== null);
+    });
+
+    return !pg_booking_overlaps((int) $booking['start_at'], $service, pg_booking_busy_from_rows($rows, $now));
+}
+
+/**
  * Writes a booking's status, customer details and notes as one UPDATE that
  * names the status it moves from, so a booking changed meanwhile (by another
  * screen or the API) is not overwritten. A cancel frees the slot in the same
@@ -1280,7 +1307,8 @@ function pg_booking_free_rest_html($booking, $now, $on)
  * link of its own in the same UPDATE and leaves the account of the one before.
  * A request that has no slot (a deposit paid after its hold ran out) has no
  * room or device either: confirmed, it takes them again with the slot, or is
- * refused like a start that is taken. Why a write was refused is
+ * refused like a start that is taken; so it is where another booking of its
+ * staff member overlaps it (pg_booking_agenda_time_clear()). Why a write was refused is
  * pg_booking_agenda_write_errno().
  *
  * @param array  $booking  the bookings row read before
@@ -1321,12 +1349,19 @@ function pg_booking_agenda_status_write($booking, $status, $customer, $now, $roo
         return (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) ? 'changed' : $answer;
     };
 
-    if ($rooms) {
+    $takes_slot = ((string) $status === 'confirmed') && ((string) $booking['status'] === 'requested') && !isset($booking['slot_at']);
+    $locked = $takes_slot && pg_booking_staff_lock($booking['staff_id']);
+
+    if ($takes_slot && !$locked) {
+        $answer = 'error';
+    } elseif ($takes_slot && !pg_booking_agenda_time_clear($booking, $now)) {
+        $answer = 'taken';
+    } elseif ($rooms) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
         $answer = pg_booking_resource_own_write($booking['id'], $now, false, function ($lane = '') use ($write, $booking) {
             return $write(' AND updated_at = ' . (int) $booking['updated_at'], $lane);
         }, $rooms);
-    } elseif (((string) $status === 'confirmed') && ((string) $booking['status'] === 'requested') && !isset($booking['slot_at'])) {
+    } elseif ($takes_slot) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
         $answer = pg_booking_row_write($booking['id'], $write, function ($write) use ($booking, $now) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
@@ -1337,6 +1372,11 @@ function pg_booking_agenda_status_write($booking, $status, $customer, $now, $roo
     }
 
     pg_booking_agenda_write_errno($answer);
+
+    if ($locked) {
+        pg_booking_staff_unlock($booking['staff_id']);
+    }
+
     $written = ($answer === 'ok');
 
     // What still waits is addressed to the customer before, and would be

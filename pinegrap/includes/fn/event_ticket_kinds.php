@@ -765,6 +765,12 @@ function pg_event_ticket_kinds_save($event_id, array $kinds)
         return false;
     }
 
+    // One save at a time, whatever its event: the DELETE of an event without
+    // rows locks the gap its neighbours insert into, so two events made at
+    // the same moment met in a deadlock and one was left half made.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take('calendar_event_products');
+
     db_q("START TRANSACTION");
     $ok = (bool) db_q("DELETE FROM calendar_event_products WHERE calendar_event_id = ?", array((string) $event_id));
 
@@ -779,6 +785,7 @@ function pg_event_ticket_kinds_save($event_id, array $kinds)
     }
 
     $ok = db_q($ok ? "COMMIT" : "ROLLBACK") && $ok;
+    pg_turn_give($turn);
     pg_event_ticket_kinds_cache(true);
 
     return $ok;

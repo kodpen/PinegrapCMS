@@ -90,7 +90,12 @@ function delete_order_locked($order_id, $put_stock_back) {
     // The same for a booking whose deposit the order was.
     pg_booking_deposit_end_keep($order['id']);
 
+    // The event places the order holds, read while the order is there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_places.php');
+    $places_held = pg_order_delete_places_held((int) $order['id'], (string) $order['order_number']);
+
     db("DELETE FROM orders WHERE id = '" . e($order['id']) . "'");
+    pg_order_delete_places_back($places_held);
 
     pg_audit_record('delete', 'orders', (int) $order['id'], $audit_before);
 

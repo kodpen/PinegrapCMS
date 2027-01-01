@@ -37,9 +37,9 @@ class test_mysql_words
 	function prepare($sql)
 	{
 		return $this->pdo->prepare(preg_replace(
-			array('/INSERT IGNORE/', '/INSERT (INTO.*?)\s+ON DUPLICATE KEY UPDATE.*$/s', '/DELETE FROM (\w+) WHERE (.*) LIMIT (\d+)\s*$/s',
+			array('/^START TRANSACTION/', '/INSERT IGNORE/', '/INSERT (INTO.*?)\s+ON DUPLICATE KEY UPDATE.*$/s', '/DELETE FROM (\w+) WHERE (.*) LIMIT (\d+)\s*$/s',
 				'/(\(\w+, \w+\)) NOT IN \(/'),
-			array('INSERT OR IGNORE', 'INSERT OR REPLACE $1', 'DELETE FROM $1 WHERE rowid IN (SELECT rowid FROM $1 WHERE $2 LIMIT $3)',
+			array('BEGIN', 'INSERT OR IGNORE', 'INSERT OR REPLACE $1', 'DELETE FROM $1 WHERE rowid IN (SELECT rowid FROM $1 WHERE $2 LIMIT $3)',
 				'$1 NOT IN (VALUES '),
 			$sql));
 	}

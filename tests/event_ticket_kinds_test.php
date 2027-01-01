@@ -548,3 +548,29 @@ function test_event_ticket_kinds_every_caller_loads_the_file()
 	pg_assert_true($calls > 10, 'the callers are found');
 	pg_assert_same(array(), $missing, 'load includes/fn/event_ticket_kinds.php on every path to the call');
 }
+
+// The save of an event without rows locks the gap its neighbours insert into:
+// two at once ended in a deadlock, and one event was left without its kinds
+// and its calendars. The saves take turns, whatever their event.
+function test_event_ticket_kinds_saves_take_turns()
+{
+	$answers = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require ' . var_export(__DIR__ . '/helpers/list_half_world.php', true)
+		. '; require ' . var_export(__DIR__ . '/helpers/two_at_once.php', true) . ";\n" . <<<'PHP'
+function pg_event_ticket_kinds_ready() { return true; }
+function &pg_event_ticket_kinds_cache($forget = false) { static $cache = array(); return $cache; }
+eval(implode("\n", array_map(function ($name) { return test_function('includes/fn/event_ticket_kinds.php', $name); }, array('pg_event_ticket_kinds_plain', 'pg_event_ticket_kinds_save'))));
+$start = test_tables(array('calendar_event_products' => 'calendar_event_id INT, product_id INT, places INT, sort_order INT, max_per_date INT', 'calendar_events' => 'id INT, product_id INT'),
+	array('calendar_events' => array(array(7, 0), array(8, 0))));
+$save = function ($event_id) { return function () use ($event_id) { pg_event_ticket_kinds_save($event_id, array(array('product_id' => 1, 'places' => 1, 'max_per_date' => 0), array('product_id' => 2, 'places' => 4, 'max_per_date' => 0))); }; };
+$rows = test_lines('calendar_event_products', 'calendar_event_id, product_id');
+$start();
+echo json_encode(array(test_at_once('/^INSERT/', $save(7), $save(8)), $rows()));
+PHP
+	);
+
+	if ($answers === null) {
+		return;
+	}
+
+	pg_assert_same(array('waited', array('7 1', '7 2', '8 1', '8 2')), $answers, 'two events made at the same moment');
+}

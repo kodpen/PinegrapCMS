@@ -630,9 +630,10 @@ function pg_reservation_cover_plan(array $lines, $places)
  * @param int $event_id
  * @param int $date
  * @param int $except   an order left out (one about to be cancelled), 0 for none
+ * @param bool $all     also the lines whose places are not recorded
  * @return array
  */
-function pg_reservation_cover_lines($event_id, $date, $except = 0)
+function pg_reservation_cover_lines($event_id, $date, $except = 0, $all = false)
 {
     if (!pg_schema_has('order_items', 'places_taken')) {
         return array();
@@ -644,8 +645,8 @@ function pg_reservation_cover_lines($event_id, $date, $except = 0)
             order_items.quantity, " . pg_order_places_taken_column() . ", " . pg_calendar_event_returned_sql($of) . " AS refunded
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
-        WHERE " . $of . "
-            AND (order_items.places_taken IS NOT NULL)
+        WHERE " . $of . ($all ? "" : "
+            AND (order_items.places_taken IS NOT NULL)") . "
             AND (order_items.order_id <> ?)
             AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . "
         ORDER BY orders.order_date, orders.id, order_items.id",
@@ -664,11 +665,23 @@ function pg_reservation_cover_lines($event_id, $date, $except = 0)
 /**
  * The order of an order line.
  *
- * @param int $order_item_id
+ * @param int        $order_item_id
+ * @param array|null $gone order_id and order_number of a line whose order is
+ *                         being deleted, kept for the questions after it
  * @return array|null order_id, order_number
  */
-function pg_reservation_line_order($order_item_id)
+function pg_reservation_line_order($order_item_id, $gone = null)
 {
+    static $kept = array();
+
+    if ($gone !== null) {
+        $kept[(int) $order_item_id] = $gone;
+    }
+
+    if (isset($kept[(int) $order_item_id])) {
+        return $kept[(int) $order_item_id];
+    }
+
     if ((int) $order_item_id <= 0) {
         return null;
     }
