@@ -8,7 +8,7 @@ description: A message's menu in groups: the first list, "Make of it ›" and "M
 - An item's `group` says where it goes: none is the first list, `make` is "Make of it ›", `more` is "More ›", `own` comes last after a divider (Edit, Delete). `rank` orders a list; the flat list's dividers are dropped. Entries made elsewhere (share links) get theirs with `inGroup()`.
 - First list: the emoji row; Reply (10), the discussion (20), a note card's Open and Edit (30, 31), Copy the text (40), Copy the link (50); then the two submenus; then the writer's Edit and Delete. At most twelve rows.
 - Make of it: a checklist item's task, Make a task of it, the list's task, Save to my notes, Mark as a decision, Mark as a channel note, Add to my calendar.
-- More: Mark as unread, Pin to the top, Translate, Ask for read receipts, Who has seen it, Choose messages, Forward as e-mail, Copy as reference, View the picture / Open the file, Edit in Artifact Canvas, Edit the text, the share links, Select text (touch), Remove preview.
+- More: Mark as unread, Pin to the top, Translate, Ask for read receipts, Who has seen it, Choose messages, Forward as e-mail, Copy as reference, View the picture / Open the file, Edit in Artifact Canvas, Versions (a canvas with earlier ones, `canvas-versions-menu.md`), Edit the text, the share links, Select text (touch), Remove preview.
 - A submenu left with one entry shows that entry in its place (a direct message's Mark as unread); one with none is left out.
 
 ## How does a submenu open?

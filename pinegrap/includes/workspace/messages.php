@@ -871,6 +871,10 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
                 // sharing) and can_make (Share by link...); null elsewhere.
                 'share'    => (($extra['share_links'][$id]['kind'] ?? '') === 'file') ? $extra['share_links'][$id] : null,
             );
+            // Versions in the message's menu, for a canvas with earlier ones
+            // (canvas_card.php); null for any other file.
+            $payload['file']['canvas_versions'] = function_exists('ws_canvas_versions_offer')
+                ? ws_canvas_versions_offer($canvas, $payload['file']['page'], $payload['file']['joined'], (string) $row['sender_kind'], $can_post, !empty($payload['can_edit'])) : null;
         }
     }
 

@@ -3447,12 +3447,33 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('message' => $payload[0]));
 
+        // The versions of a canvas of any kind, for the drawer its message's
+        // menu opens (canvas_card.php).
+        case 'ws_canvas_versions':
+            $message = ws_message((int) ($request['message_id'] ?? 0));
+
+            if (!$message || ((int) $message['deleted_at'] > 0) || !ws_can_read_channel($viewer, ws_channel($message['channel_id']))) {
+                return ws_action_error(lang('That message could not be found.'));
+            }
+
+            $result = ws_canvas_versions_open($viewer, $message);
+
+            return $result ? ws_action_ok($result) : ws_action_error(lang('That version could not be read.'));
+
         // A chosen version of a canvas's part put back (canvas_card.php).
         case 'ws_canvas_restore':
             $message = ws_message((int) ($request['message_id'] ?? 0));
 
             if (!$message || !ws_can_read_channel($viewer, ws_channel($message['channel_id']))) {
                 return ws_action_error(lang('That message could not be found.'));
+            }
+
+            // Only what the drawer offers this person: a drawing in another
+            // person's message is its writer's to put back, as Undo is.
+            $payload = ws_message_payloads($viewer, array($message));
+
+            if (empty($payload[0]['file']['canvas_versions']['can_restore'])) {
+                return ws_action_error(lang('You can only change your own messages.'));
             }
 
             $result = ws_canvas_part_restore($viewer, $message, (string) ($request['part'] ?? ''), (int) ($request['version'] ?? 0));

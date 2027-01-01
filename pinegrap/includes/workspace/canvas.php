@@ -408,7 +408,7 @@ function ws_canvas_js_strings()
         'canvas_edited_app' => ws_js_template('Edited through {var:1}', 1),
         'canvas_edited_through' => lang('Edited by a connected application'),
         'canvas_undo'      => lang('Undo'),
-        'canvas_undo_ask'  => lang('Put back the canvas as it was before this edit? The edit stays among the versions.'),
+        'canvas_undo_ask'  => lang(array('string' => 'Put back the canvas as it was before this edit? The edit stays among its versions: {var:1} › {var:2} in the message\'s menu.', 'vars' => array(lang('More'), lang('Versions')))),
         'canvas_undone'    => lang('The canvas is back as it was.'),
     );
 }

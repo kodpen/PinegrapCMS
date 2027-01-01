@@ -15,6 +15,7 @@ description: The joined card of a canvas with a drawing and a page (CO7c, #9274)
 - Owner (2026-11-13, #9274): approved from sandbox screenshots as built, with the part chips at the right of the name row and no Show on a drawing version.
 
 ## What does the Versions drawer do?
+- It opens from the card's foot and from the message's menu, where a canvas of one part has it too (`workspace/canvas-versions-menu.md`).
 - One list over both parts, newest first (`ws_canvas_card_versions()`, pure): "Page · version 7" or "Drawing · version 2", the maker (@handle, or Put back for a restore), the time, Now on each part's newest; a segmented All / Page / Drawing with counts.
 - Show on a page version opens View source at that version. Put back this version (for whoever may write in the channel, not on the newest) is `ws_canvas_restore` {message_id, part, version} → `ws_canvas_part_restore()`: a new version with source `restore`, every version kept; a drawing version still pending is refused.
 - A drawing version has no Show yet: its pictures are read through the image editor's file rights, not the channel's.

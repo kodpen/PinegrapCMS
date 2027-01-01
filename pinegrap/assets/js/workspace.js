@@ -21928,6 +21928,14 @@
                     items.push({ icon: 'pg-design-canvas', label: t('file_edit_image'), group: 'more', rank: 100, action: function () { self.editImage(message); } });
                 }
 
+                // A canvas's earlier versions, where the question of Undo
+                // says they are (ws_canvas_versions_offer()).
+                if (message.file.canvas_versions && window.PGWsPageCard) {
+                    items.push({ icon: 'bi-clock-history', label: t('page_versions'), group: 'more', rank: 102, action: function () {
+                        window.PGWsPageCard.versions(message, featureHelpers(), { replace: function (changed) { self.replaceMessage(changed); } });
+                    } });
+                }
+
                 if (message.file.text) {
                     items.push({ icon: 'bi-file-earmark-text', label: t('file_edit_text'), group: 'more', rank: 105, action: function () { self.openText(message); } });
                 }

@@ -226,7 +226,7 @@ function ws_page_card_js_strings()
         'page_edited_by'   => ws_js_template('Edited by @{var:1}', 1),
         'page_edited_app'  => ws_js_template('Edited through {var:1}', 1),
         'page_undo'        => lang('Undo'),
-        'page_undo_ask'    => lang('Put back the page as it was before this edit? The edit stays among the versions.'),
+        'page_undo_ask'    => lang(array('string' => 'Put back the page as it was before this edit? The edit stays among its versions: {var:1} › {var:2} in the message\'s menu.', 'vars' => array(lang('More'), lang('Versions')))),
         'page_undone'      => lang('The page is back as it was.'),
         // The joined card of a canvas with a drawing and a page
         // (canvas_card.php).
