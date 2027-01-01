@@ -2402,6 +2402,12 @@ function ws_step_run($run, $step, $node, $graph, $owner)
             ws_flow_step_settle($step, 'running', 'done', 'done', $told, array('sent' => 0) + (($kind === 'whatsapp') ? array('emailed' => 0) : array()));
             return;
         }
+
+        // Whether the run was asked about its start's status before the box.
+        if ((ws_flow_run_context($run)['event'] ?? '') === 'subscription.failed') {
+            $passed = (array) db_values("SELECT node_id FROM ws_flow_run_steps WHERE run_id = '" . (int) $run['id'] . "' AND status = 'done'");
+            $run['status_asked'] = ws_flow_status_asked($graph, (string) $node['id'], array_flip($passed));
+        }
     }
 
     // An e-mail to the person of the run's record: their address read now
@@ -2846,8 +2852,10 @@ function ws_flow_box_try($viewer, $flow, $data)
 
     // A trial's box reads what the trial carried to it.
     if ($trial !== null) {
-        $run = $trial['run'];
         $values = (array) $trial['values'];
+        $run = $trial['run'] + array('tried_reads' => array_map(function ($data) {
+            return (string) json_encode(array('data' => $data));
+        }, array_values($values)));
         $fill = $trial['fill'];
         $run_id = 0;
     } elseif ($run_id > 0) {
@@ -2912,6 +2920,10 @@ function ws_flow_box_try($viewer, $flow, $data)
             if ($told !== '') {
                 return array('outcome' => 'done', 'said' => $told, 'idle' => true) + $answer;
             }
+
+            // A trial goes by the boxes it came by; one box alone by the
+            // drawing, which may hold a Condition the chosen run had not.
+            $run['status_asked'] = ws_flow_status_asked($graph, (string) $node['id'], ($trial !== null) ? $values : null);
         }
 
         // The person of the run's record, as the run reads them: only a

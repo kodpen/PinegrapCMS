@@ -26,7 +26,7 @@ module: order_flow_starts, reviews, events
 - Asked when the box runs, so also after a Wait: `ws_flow_mail_review_refusal()`, then the links. Nothing left to review; reviews or the product page gone; the order cancelled or no longer counted as bought; everything refunded or every parcel back; no longer shipped; the customer's account disabled (`pg_email_campaign_account_disabled()`).
 - "No longer shipped" needs no numbered parcel as well: a shop that does not follow its parcels never hears that the carrier has them.
 - The box settles done with `sent` 0 and the reason, the run goes on.
-- A product's follow-up is not sent once its order is cancelled (e-mail, SMS and WhatsApp boxes), as a campaign profile's is withdrawn (#23958).
+- A product's follow-up once its order is cancelled: [[workspace-flows-customer-no-longer-due]].
 
 ## Who is written to?
 - The order's billing address. The event names no person, so a contact number given again to somebody else does not move the mail ([[core/contact-holders]]).
