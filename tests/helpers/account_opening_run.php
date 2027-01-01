@@ -72,6 +72,7 @@ function pg_session_sign_in($user_id, $username, $how) { state::$sign_ins++; $_S
 function pg_login_set_device_cookie($user_id, $remember, $cookie = true) { state::$cookies++; }
 function connect_user_to_order() {}
 function pg_ignore_user_abort($on) {}
+function pg_finish_request() { return false; }
 function pg_log_lang($text) { return ''; }
 function log_activity($text, $user = '') {}
 function email($mail) { state::$mails[] = array($mail['to'], $mail['subject'], $mail['body']); return true; }

@@ -23,7 +23,13 @@
 
 // Command line only, checked before anything loads: over HTTP this script
 // answers nothing, whoever asks.
-if (PHP_SAPI !== 'cli') {
+if (!defined('PG_FUNCTIONS_DIR')) {
+    define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+
+if (!pg_command_line()) {
     http_response_code(404);
     exit();
 }

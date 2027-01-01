@@ -141,13 +141,13 @@ $install_autostart = false;
 // does, and its steps are printed as lines of text.
 $install_cli = false;
 
-if ((PHP_SAPI === 'cli') && (isset($argv[1])) && ($argv[1] == 'automated_upgrade')) {
+if (pg_command_line() && (isset($argv[1])) && ($argv[1] == 'automated_upgrade')) {
 
 	$automated_upgrade = true;
 
 	$automated_upgrade_via = 'cli';
 
-} elseif ((PHP_SAPI === 'cli') && (isset($argv[1])) && ($argv[1] == 'install')) {
+} elseif (pg_command_line() && (isset($argv[1])) && ($argv[1] == 'install')) {
 
 	$install_cli = true;
 
@@ -457,6 +457,7 @@ require_once(dirname(__FILE__) . '/../includes/install/upgrade_watch.php');
 // or locks anything.  Only loaded: the firewall itself (waf_run()) does not run on this
 // screen.
 require_once (dirname(__FILE__) . '/../waf.php');
+waf_send_server_cache_header();
 
 // The upgrade runner: the version list, the migration files, the schema helpers and the
 // loop that applies them.  It lives under includes/ so that it survives the install
