@@ -384,6 +384,7 @@
 - coworking-year-hunt.md: Bug hunt of a coworking space's year (2026-12-25): day pass, membership, meeting rooms, members' pages, an office on invoices; how a guest reaches the membership they paid for; fixed, clean, left [decision: decisions-made-product-365.md]
 - craft-brewery-hunt.md: Bug hunt of a craft brewery's month (2026-12-25, #20582): bottles, a deposit, a small batch, the club, gift cards, bars on account, kegs brought back; fixed, read clean, left [decision: decisions-made-product-365.md]
 - craft-market-hunt.md: Bug hunt of a craft market that lets its stalls (2026-12-25, #20674): makers in a public list, stalls by date, the waiting list, a day called off, a copied season
+- credit-expiring-mail-not-due.md: A profile's Store Credit Expiring mail is not sent once its card is spent, taken back or ended, or its account is disabled; the campaign is cancelled and its recipient row says why [decision: here]
 - credit-name-in-totals.md: The totals line of an order paid with store credit, a gift card or both - its name on the checkout, the order page, the mails, the papers and the panel (#20976, #20996)
 - credit-reason-language.md: The reason the software writes on a store credit card (a refund, a referral, converted points): in which language it is stored, what a translated page and cards written before show
 - cross-sell-hunt.md: The cross-sell items bug hunt (2026-12-06, PR #13980): six faults fixed in the cards of products bought together and the public action, what read clean

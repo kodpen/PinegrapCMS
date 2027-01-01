@@ -1266,6 +1266,7 @@ description: Generated from the module field of the memory files: each includes/
 - `store_credit`: [[base-currency-amounts-balances]], [[credit-name-in-totals]], [[gift-card-store-credit-hunt]], [[gift-card-use-at-submit]], [[store-credit-checkout]], [[store-credit-model]], [[user-delete-store-credit]]
 - `store_credit_account`: [[account-subscription-credit-open-blocks]], [[reward-points-store-credit-hunt]], [[store-credit-screens]], [[storefront-whole-number-boxes]]
 - `store_credit_events`: [[api-customer-credit]], [[workspace-flows-cart-credit-starts]]
+- `store_credit_mail_not_due`: [[credit-expiring-mail-not-due]]
 - `store_credit_mails`: [[store-credit-mails]]
 - `store_credit_points`: [[cancelled-order-restored-hunt]], [[credit-reason-language]], [[loyal-customer-year-hunt]], [[order-cancel-points]], [[reward-points-store-credit-hunt]], [[store-credit-points]], [[store-credit-points-take-back]], [[storefront-whole-number-boxes]], [[three-decimal-typed-doors]], [[whole-units-renewal-expense-points-refund]]
 - `store_credit_refunds`: [[credit-reason-language]], [[erp-cancelled-order-store-credit]], [[erp-return-store-credit]], [[market-gift-card-credit]], [[order-cancel-erp-paid-back]], [[order-paid-three-ways-hunt]], [[order-part-whole-units]], [[refund-credit-after-till]], [[store-credit-refunds]], [[whole-units-gift-card-credit-invoice]]
