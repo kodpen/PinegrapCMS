@@ -563,8 +563,10 @@ function ws_assist_design_approvals($job, $id)
 {
     $settings = ws_assist_job_settings($job);
     $ids = ws_assist_approvals_of(ws_assist_log_lines((string) $job['log']), -(int) $id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
 
-    return array('ids' => $ids, 'label' => ws_assist_approvals_label(count($ids), ws_assist_approvals_need($settings['deciders']), array_map('ws_person_name', $ids), $settings['partial'] === 'none'));
+    return array('ids' => $ids, 'label' => ws_assist_approvals_label(count($ids), ws_assist_approvals_need($settings['deciders']), array_map('ws_person_name', $ids), $settings['partial'] === 'none',
+        ws_assist_decide_waits_label(ws_assist_decide_waits($job))));
 }
 
 /**
