@@ -1382,6 +1382,7 @@
 - legacy-content-tags-text.md: A region tag written inside page or common region content (an example such as <system>page</system>) stays text when the content moves into a tree; a style's region tags without a name in the move [decision: here]
 - legacy-converted-outside-flow.md: What a page converted from a classic page type answers outside its flow (shipping steps, set password, e-mail preferences) and a converted record, event or product page with no item [decision: here]
 - legacy-converted-rss-icon.md: The RSS icon under a page converted by the move's types step: its elements, the page fact __page_feed, the feed link in the head, the box around a list or calendar
+- legacy-converted-share-buttons.md: Share buttons (Social networking) of classic and converted pages: the one function, the element in the tree, what is read at draw time, the RSS icon inside them
 - legacy-design-framework.md: The legacy framework key of a classic style moved into the editor (LG3): registry entry and flags, who writes it, the 11.0.187 data step, the Legacy / Eski badge on Designs
 - legacy-design-theme-hunt.md: Bug hunt of the theme file of a design moved from a classic style and the style source viewer (2026-12-08): one fix (a site file name decoded to a path), what read clean, what is left
 - legacy-design-theme.md: The theme file of a design moved from a classic style: the activated theme the classic head printed, on the site, the canvas and the Theme file hint; the dry run's warning (LG1, #8694)
