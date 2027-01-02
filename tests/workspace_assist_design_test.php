@@ -243,3 +243,25 @@ function test_workspace_assist_design_tools_promise_no_press()
 	$told = array_column(array_column(pg_design_ai_tools(), 'function'), 'description', 'name');
 	pg_assert_same(false, strpos($told['replace_text_many'], 'before the person applies'));
 }
+
+// A proposal decided in the Studio or over the API, or found no longer to
+// fit its page, draws the channel answer it hangs under again.
+function test_workspace_assist_design_decided_elsewhere_draws_the_answer()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	$seen = pg_test_php_run('
+$GLOBALS["touched"] = array();
+function ws_message_touch($id) { $GLOBALS["touched"][] = $id; }
+function pg_design_ai_workspace() { return true; }
+function pg_design_ai_job_id($row) { return 0; }
+' . pg_test_function_source('pg_design_ai_job_told') . '
+pg_design_ai_job_told(array("id" => 7, "message_id" => "450"));
+pg_design_ai_job_told(array("id" => 8, "message_id" => "0"));
+pg_design_ai_job_told(array());
+echo json_encode($GLOBALS["touched"]);');
+
+	if ($seen !== null) {
+		pg_assert_same(array(450), $seen, 'the answer the proposal hangs under, and no other');
+	}
+}

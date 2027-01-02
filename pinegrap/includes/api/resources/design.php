@@ -1608,6 +1608,7 @@ function api_design_proposals_apply($params) {
 		if (!api_dry_run_requested()) {
 
 			pg_design_ai_mark_stale($row['id'], ($check['stale'] !== '') ? $check['stale'] : 'page changed');
+			pg_design_ai_job_told((array)pg_design_ai_proposal($row['id']));
 
 		}
 

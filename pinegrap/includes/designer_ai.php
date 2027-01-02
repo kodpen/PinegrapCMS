@@ -5984,12 +5984,18 @@ function pg_design_ai_job_undo($user, $row)
 }
 
 /**
- * Tells a flow's job that its proposal was decided, so the flow goes on.
+ * Tells the places that wait for a proposal that it was decided, wherever
+ * that was: the channel answer it hangs under is drawn again for everybody,
+ * and a flow's job goes on.
  *
  * @param array $row design_proposals
  */
 function pg_design_ai_job_told($row)
 {
+    if (((int) ($row['message_id'] ?? 0) > 0) && pg_design_ai_workspace()) {
+        ws_message_touch((int) $row['message_id']);
+    }
+
     $job = pg_design_ai_job_id($row);
 
     if (($job > 0) && pg_design_ai_workspace()) {
