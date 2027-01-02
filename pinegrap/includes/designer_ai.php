@@ -5092,8 +5092,8 @@ function pg_design_ai_apply_to_editor($user, $id, $tree_json, $details_json = ''
     $row = pg_design_ai_proposal($id);
 
     // Where the box asks for more than one yes, it is pressed under the card.
-    if ($row && (pg_design_ai_job_id($row) > 0) && (!pg_design_ai_decides($user, $row) || pg_design_ai_job_several($row))) {
-        return array('ok' => false, 'error' => lang('Only the people the job names decide on this change.'), 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array(), 'details' => null, 'place' => array());
+    if ($row && (pg_design_ai_job_id($row) > 0) && (!($decides = pg_design_ai_decides($user, $row)) || pg_design_ai_job_several($row))) {
+        return array('ok' => false, 'error' => $decides ? lang('This change needs more than one approval. Press "Apply to the page" under its card in the channel.') : lang('Only the people the job names decide on this change.'), 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array(), 'details' => null, 'place' => array());
     }
 
     $plan = pg_design_ai_apply_plan($user, $row, pg_design_ai_apply_target_editor($tree_json, $details_json));
@@ -5984,12 +5984,18 @@ function pg_design_ai_job_undo($user, $row)
 }
 
 /**
- * Tells a flow's job that its proposal was decided, so the flow goes on.
+ * Tells the places that wait for a proposal that it was decided, wherever
+ * that was: the channel answer it hangs under is drawn again for everybody,
+ * and a flow's job goes on.
  *
  * @param array $row design_proposals
  */
 function pg_design_ai_job_told($row)
 {
+    if (((int) ($row['message_id'] ?? 0) > 0) && pg_design_ai_workspace()) {
+        ws_message_touch((int) $row['message_id']);
+    }
+
     $job = pg_design_ai_job_id($row);
 
     if (($job > 0) && pg_design_ai_workspace()) {
@@ -6470,6 +6476,7 @@ function pg_design_ai_ws_strings()
         'design_title_ai'       => lang('Page change Pinegrap AI proposes'),
         'design_title_agent'    => lang('Page change {1} proposes'),
         'design_changes'        => lang('{1} changes'),
+        'design_changes_one'    => lang('1 change'),
         'design_whole'          => lang('Rewrites the whole page'),
         'design_removes'        => lang('Takes away: {1}'),
         'design_dropped'        => lang('Left out for safety: {1}'),

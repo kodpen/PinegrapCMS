@@ -426,9 +426,25 @@
             return String(words.ring_shows || "{k}").replace("{k}", (words[ringed.which] || "") + " " + ringed.percent + "%");
         }
 
+        // The open row and the popover are written again, with an answer too:
+        // what comes back puts the focus on the button that held it, or on
+        // the one that opens them where that button is gone.
+        function focusKept() {
+            var at = document.activeElement;
+            var box = kinds.contains(at) ? kinds : (pop.contains(at) ? pop : null);
+            var place = box ? Array.prototype.indexOf.call(box.querySelectorAll("button"), at) : -1;
+
+            return function () {
+                if (box) {
+                    (box.hidden ? ((box === pop) ? ring : rowButton) : (box.querySelectorAll("button")[place] || ((box === pop) ? pop : rowButton))).focus({preventScroll: true});
+                }
+            };
+        }
+
         function draw() {
             var percent = pct(context && context.percent);
             var tone = toneOf(percent, false);
+            var back = focusKept();
 
             rowButton.textContent = "";
             rowButton.className = "pg-assistant-context-row no-popover" + (tone ? " is-" + tone : "");
@@ -462,6 +478,7 @@
                 meters(pop);
                 actions(pop);
             }
+            back();
         }
 
         // The command list, above the box while the line is "/" and a word.

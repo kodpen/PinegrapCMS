@@ -132,6 +132,7 @@ function test_designer_ai_app_apply_marks_a_stale_proposal()
 
 	pg_assert_true($fail !== false, 'the stale refusal before the dry run stop');
 	pg_assert_contains('pg_design_ai_mark_stale(', substr($body, 0, $fail), 'marked stale before it answers');
+	pg_assert_contains('pg_design_ai_job_told(', substr($body, 0, $fail), 'the channel card is drawn again and the job goes on');
 	pg_assert_contains('api_dry_run_requested()', substr($body, 0, $fail), 'not on a dry run');
 	pg_assert_true(function_exists('pg_design_ai_mark_stale'), 'pg_design_ai_mark_stale()');
 }

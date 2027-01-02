@@ -25301,7 +25301,7 @@
 
                 head.appendChild(icon(proposal.status === 'applied' ? 'bi-check2-circle' : 'bi-palette'));
                 head.appendChild(el('b', 'ws-change-record', proposal.page_name || ('#' + proposal.page_id)));
-                head.appendChild(el('span', 'ws-change-type', t('design_changes', proposal.ops_count) + (proposal.whole_page ? ' · ' + t('design_whole') : '')));
+                head.appendChild(el('span', 'ws-change-type', (proposal.ops_count === 1 ? t('design_changes_one') : t('design_changes', proposal.ops_count)) + (proposal.whole_page ? ' · ' + t('design_whole') : '')));
                 card.appendChild(head);
 
                 // Where the change shows: the pages of a shared component,
@@ -25397,6 +25397,15 @@
                                 self.sync();
                             }).catch(function (error) {
                                 fail(error);
+                                // A refusal that leaves the proposal as it was
+                                // (the page is open in an editor) brings no new
+                                // card: this one is pressed again.
+                                buttons.forEach(function (other) { other.disabled = false; });
+
+                                if (!document.activeElement || (document.activeElement === document.body)) {
+                                    b.focus();
+                                }
+
                                 self.sync();
                             });
                         });

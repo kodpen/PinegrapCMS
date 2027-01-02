@@ -98,6 +98,23 @@ function test_workspace_assist_bulk_nothing_last_yes_writes_all()
 	pg_assert_same(array(0, 1), array($refused['done'], $refused['failed']), 'a press that was refused stays refused');
 }
 
+// Only a stale change says that its record changed meanwhile: one the write
+// refused, or that still waits, has its own reason on its row.
+function test_workspace_assist_bulk_nothing_refused_says_no_false_reason()
+{
+	$single = array('status' => 'failed', 'action' => 'update', 'snapshot' => '');
+
+	foreach (array(
+		'0 changes applied. 1 could not be applied.' => $single,
+		'0 changes applied. 1 could not be applied: the record changed meanwhile.' => array('status' => 'stale') + $single,
+	) as $sentence => $row) {
+		pg_assert_same($sentence, workspace_assist_bulk_nothing_said(workspace_assist_bulk_nothing_pressed(array(5 => $row), array(5 => false))));
+	}
+
+	$waits = workspace_assist_bulk_nothing_pressed(array(5 => array('status' => 'pending') + $single), array(5 => false));
+	pg_assert_same(array(1, 0), array($waits['refused'], $waits['failed']));
+}
+
 // The job counts it with what was not applied, and the card agrees.
 function test_workspace_assist_bulk_nothing_job()
 {

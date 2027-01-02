@@ -122,6 +122,8 @@ El.prototype = {
     dispatchEvent: function (event) { event.target = event.target || this; (this.heard[event.type] || []).slice().forEach(function (run) { run(event); }); return true; },
     click: function () { if (!this.disabled) { this.dispatchEvent({type: "click", preventDefault: function () {}, stopPropagation: function () {}}); } },
     focus: function () { if (this.isConnected && !this.disabled) { document.activeElement = this; } },
+    // Nothing is laid out here, so there is nothing to bring into sight.
+    scrollIntoView: function () {},
     setSelectionRange: function () {},
     closest: function (selector) { var n = this; while (n && n.tagName) { if (matches(n, selector)) { return n; } n = n.parentNode; } return null; },
     matches: function (selector) { return matches(this, selector); },

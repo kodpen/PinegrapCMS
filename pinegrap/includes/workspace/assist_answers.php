@@ -418,28 +418,67 @@ function ws_assist_answer($viewer, $job_id, $item_id, $answer, $leave)
         db("UPDATE ws_assist_jobs SET status = 'running', updated_at = '" . time() . "' WHERE id = '" . (int) $job['id'] . "' AND status = 'waiting'");
     }
 
-    db_q("UPDATE ws_assist_items SET answer = ?, status = ? WHERE id = ? AND status = 'question'",
-        array($input['answer'], $input['leave'] ? 'nothing' : 'answered', (int) $item['id']));
+    $written = ws_assist_answer_write($viewer, $job, $item, $input);
 
-    if ((int) mysqli_affected_rows(db::$con) !== 1) {
+    if ($written !== 'written') {
         ws_assist_job_settle((int) $job['id']);
 
-        return array('ok' => false, 'error' => lang('This question is no longer open.'));
+        return array('ok' => false, 'error' => ($written === 'closed') ? lang('This question is no longer open.') : lang('Sorry, we could not accept your request.'));
     }
-
-    ws_assist_log((int) $job['id'], 'answered', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'by' => (int) $viewer['id'], 'leave' => $input['leave']), (int) $item['id']);
 
     if ($input['leave']) {
         ws_assist_card_touch((int) $job['id']);
         ws_assist_job_settle((int) $job['id']);
-
-        return array('ok' => true, 'error' => '');
     }
 
-    $request = ws_assist_followup_add($job, (int) $job['message_id'], $input['answer'], (int) $viewer['id']);
-    db_q("UPDATE ws_assist_items SET request_id = ? WHERE id = ?", array($request, (int) $item['id']));
-
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Writes an answer and the further request that carries it in one
+ * transaction: a process that ends half way leaves the question open. An
+ * answer without its request would let the job end as if nothing was said.
+ *
+ * @param array $viewer
+ * @param array $job
+ * @param array $item
+ * @param array $input ws_assist_answer_input()
+ * @return string written | closed (no longer open) | failed
+ */
+function ws_assist_answer_write($viewer, $job, $item, $input)
+{
+    $throws = pg_error_throws();
+    pg_error_throws(true);
+
+    try {
+        db("START TRANSACTION");
+        db_q("UPDATE ws_assist_items SET answer = ?, status = ? WHERE id = ? AND status = 'question'",
+            array($input['answer'], $input['leave'] ? 'nothing' : 'answered', (int) $item['id']));
+
+        if ((int) mysqli_affected_rows(db::$con) !== 1) {
+            db("ROLLBACK");
+
+            return 'closed';
+        }
+
+        ws_assist_log((int) $job['id'], 'answered', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'by' => (int) $viewer['id'], 'leave' => $input['leave']), (int) $item['id']);
+
+        if (!$input['leave']) {
+            $request = ws_assist_followup_add($job, (int) $job['message_id'], $input['answer'], (int) $viewer['id']);
+            db_q("UPDATE ws_assist_items SET request_id = ? WHERE id = ?", array($request, (int) $item['id']));
+        }
+
+        db("COMMIT");
+    } catch (\Throwable $error) {
+        @mysqli_query(db::$con, "ROLLBACK");
+        error_log('Pinegrap: the answer to a question of job ' . (int) $job['id'] . ' was not written: ' . $error->getMessage());
+
+        return 'failed';
+    } finally {
+        pg_error_throws($throws);
+    }
+
+    return 'written';
 }
 
 /**

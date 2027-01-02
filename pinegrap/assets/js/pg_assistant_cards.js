@@ -564,6 +564,7 @@
     // A press begins (run() sends it): what stands for the same decision
     // beside the pressed node waits for the answer too.
     function begin(key, run, node) {
+        var held = document.activeElement;
         var way = run();
         var over = function () {
             if (presses[key] === way) {
@@ -572,6 +573,8 @@
         };
 
         presses[key] = way;
+        // The pressed button, which waits disabled and loses the focus.
+        way.pressed = (held && node.contains(held)) ? held : null;
         way.then(over, over);
         Array.prototype.forEach.call(document.querySelectorAll('[data-press="' + key + '"]'), function (one) {
             if (one !== node && one.pgFollow) {
@@ -612,6 +615,20 @@
     // Whether the focus is nowhere: the button that held it was drawn over.
     function focusLost() {
         return !document.activeElement || (document.activeElement === document.body);
+    }
+
+    // Why a press did nothing. The sentence takes room in the card: what it
+    // pushes under the writing box, the buttons too, comes back in sight, and
+    // the button pressed has the focus again, to be pressed once more.
+    function refused(trouble, sentence, buttons, pressed) {
+        trouble.textContent = sentence;
+        trouble.hidden = false;
+        [trouble].concat(buttons).forEach(function (one) {
+            one.scrollIntoView({block: "nearest"});
+        });
+        if (pressed && pressed.isConnected && focusLost()) {
+            pressed.focus();
+        }
     }
 
     // A proposal's card. decide(id, decision) answers with the card as it
@@ -894,8 +911,7 @@
                 buttons.forEach(function (one) {
                     one.disabled = false;
                 });
-                trouble.textContent = message || words.failed;
-                trouble.hidden = false;
+                refused(trouble, message || words.failed, buttons, way.pressed);
             });
         }
 
@@ -1135,8 +1151,7 @@
                 buttons.forEach(function (one) {
                     one.disabled = false;
                 });
-                trouble.textContent = message || words.failed;
-                trouble.hidden = false;
+                refused(trouble, message || words.failed, buttons, way.pressed);
             });
         }
 
@@ -1981,8 +1996,7 @@
                 focus.focus();
             }, function (message) {
                 busy(false);
-                trouble.textContent = message || words.failed;
-                trouble.hidden = false;
+                refused(trouble, message || words.failed, [], way.pressed);
             });
         }
 

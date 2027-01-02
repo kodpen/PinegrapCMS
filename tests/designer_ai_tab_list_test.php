@@ -254,3 +254,12 @@ function test_designer_ai_tab_list_look_carries_nothing()
 	pg_assert_same(array(0, 'running'), $run(true));
 	pg_assert_same(array(1, 'running'), $run(false));
 }
+
+function test_designer_ai_scope_buttons_take_the_width_of_their_words()
+{
+	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/style_designer.css');
+
+	// Equal shares cut the longest name, "Ganzes Design", while the others
+	// have room to spare.
+	pg_assert_same(1, preg_match('/\.sd-ai-scope-opt \{\s*flex: 1 1 auto;/', $css), 'a scope button starts from its own words');
+}

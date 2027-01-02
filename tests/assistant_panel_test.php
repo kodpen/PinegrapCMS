@@ -740,3 +740,78 @@ function test_assistant_panel_box_stays_open_while_it_works()
 	pg_assert_contains('takeMarks(got.added);', $talk, 'the marks are read again with the talk');
 	pg_assert_contains('if (began === asks) {', $talk, 'a reading older than the last line does not end its wait');
 }
+
+function test_assistant_panel_show_earlier_keeps_the_focus()
+{
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// The button is drawn again with the lines: a person at the keyboard
+	// goes on from it, and from the line under it once there is no more.
+	pg_assert_same(1, preg_match('/        function draw\(keepPlace\) \{.*?\n        \}\n/s', $talk, $found));
+	pg_assert_same(1, preg_match('/var onEarlier = .*?log\.contains\(document\.activeElement\)/', $found[0]), 'asked before the talk is emptied');
+	pg_assert_true(strpos($found[0], 'var onEarlier') < strpos($found[0], 'log.textContent = "";'));
+	pg_assert_same(1, preg_match('/if \(onEarlier\) \{\s+var next = .*?next\.focus\(\{preventScroll: true\}\);/s', $found[0]), 'the focus is put back');
+}
+
+function test_assistant_card_refused_press_stays_in_sight()
+{
+	$cards = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
+
+	// A card, the leave card and "Apply all" say it the same way.
+	pg_assert_same(3, preg_match_all('/refused\(trouble, message \|\| words\.failed, (?:buttons|\[\]), way\.pressed\);/', $cards));
+	pg_assert_same(1, preg_match('/    function refused\(.*?\n    \}\n/s', $cards, $found));
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	@exec('node --version 2>&1', $version, $status);
+
+	if ($status !== 0) {
+		return;
+	}
+
+	$script = 'var out = [], lost = true; function focusLost() { return lost; }'
+		. 'function node(name) { return {hidden: true, isConnected: true, scrollIntoView: function (how) { out.push(name + ":" + how.block); }, focus: function () { out.push(name + ":focus"); }}; }'
+		. $found[0]
+		. 'var said = node("said"), yes = node("yes"); refused(said, "No.", [yes], yes); out.push(said.textContent, said.hidden);'
+		. 'lost = false; refused(said, "No.", [], yes); lost = true; yes.isConnected = false; refused(said, "No.", [], yes); refused(said, "No.", [], null);'
+		. 'console.log(out.join());';
+	$out = array();
+	@exec('node -e ' . escapeshellarg($script) . ' 2>&1', $out);
+
+	pg_assert_same('said:nearest,yes:nearest,yes:focus,No.,false,said:nearest,said:nearest,said:nearest', implode("\n", $out), 'the sentence and the buttons are shown, a focus that went on is left');
+}
+
+function test_assistant_context_row_keeps_the_focus()
+{
+	$context = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_context.js');
+
+	// "New conversation" under the Context row writes the row again.
+	pg_assert_same(1, preg_match('/        function draw\(\) \{.*?\n        \}\n/s', $context, $draw));
+	pg_assert_true(strpos($draw[0], 'var back = focusKept();') < strpos($draw[0], 'textContent = "";'), 'asked before the row is emptied');
+	pg_assert_same(1, preg_match('/back\(\);\n        \}\n$/', $draw[0]), 'put back once it is written');
+	pg_assert_same(1, preg_match('/        function focusKept\(.*?\n        \}\n/s', $context, $found));
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	@exec('node --version 2>&1', $version, $status);
+
+	if ($status !== 0) {
+		return;
+	}
+
+	$script = 'var out = [], document = {}; function node(name) { return {focus: function () { out.push(name); }}; }'
+		. 'function box(name) { var b = node(name); b.hidden = false; b.all = [node(name + "0"), node(name + "1")]; b.contains = function (one) { return b.all.indexOf(one) >= 0; }; b.querySelectorAll = function () { return b.all; }; return b; }'
+		. 'var kinds = box("kinds"), pop = box("pop"), ring = node("ring"), rowButton = node("row");' . $found[0]
+		. 'function run(at, then) { document.activeElement = at; var back = focusKept(); then(); back(); }'
+		. 'run(kinds.all[1], function () { kinds.all = [node("new0"), node("new1")]; });'
+		. 'run(kinds.all[1], function () { kinds.all = [node("one")]; }); run(pop.all[0], function () { pop.hidden = true; }); run(node("field"), function () {});'
+		. 'console.log(out.join());';
+	$out = array();
+	@exec('node -e ' . escapeshellarg($script) . ' 2>&1', $out);
+
+	pg_assert_same('new1,row,ring', implode("\n", $out), 'the same button, the one that opens, and a focus elsewhere is left');
+}
