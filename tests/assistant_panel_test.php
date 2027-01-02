@@ -782,3 +782,36 @@ function test_assistant_card_refused_press_stays_in_sight()
 
 	pg_assert_same('said:nearest,yes:nearest,yes:focus,No.,false,said:nearest,said:nearest,said:nearest', implode("\n", $out), 'the sentence and the buttons are shown, a focus that went on is left');
 }
+
+function test_assistant_context_row_keeps_the_focus()
+{
+	$context = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_context.js');
+
+	// "New conversation" under the Context row writes the row again.
+	pg_assert_same(1, preg_match('/        function draw\(\) \{.*?\n        \}\n/s', $context, $draw));
+	pg_assert_true(strpos($draw[0], 'var back = focusKept();') < strpos($draw[0], 'textContent = "";'), 'asked before the row is emptied');
+	pg_assert_same(1, preg_match('/back\(\);\n        \}\n$/', $draw[0]), 'put back once it is written');
+	pg_assert_same(1, preg_match('/        function focusKept\(.*?\n        \}\n/s', $context, $found));
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	@exec('node --version 2>&1', $version, $status);
+
+	if ($status !== 0) {
+		return;
+	}
+
+	$script = 'var out = [], document = {}; function node(name) { return {focus: function () { out.push(name); }}; }'
+		. 'function box(name) { var b = node(name); b.hidden = false; b.all = [node(name + "0"), node(name + "1")]; b.contains = function (one) { return b.all.indexOf(one) >= 0; }; b.querySelectorAll = function () { return b.all; }; return b; }'
+		. 'var kinds = box("kinds"), pop = box("pop"), ring = node("ring"), rowButton = node("row");' . $found[0]
+		. 'function run(at, then) { document.activeElement = at; var back = focusKept(); then(); back(); }'
+		. 'run(kinds.all[1], function () { kinds.all = [node("new0"), node("new1")]; });'
+		. 'run(kinds.all[1], function () { kinds.all = [node("one")]; }); run(pop.all[0], function () { pop.hidden = true; }); run(node("field"), function () {});'
+		. 'console.log(out.join());';
+	$out = array();
+	@exec('node -e ' . escapeshellarg($script) . ' 2>&1', $out);
+
+	pg_assert_same('new1,row,ring', implode("\n", $out), 'the same button, the one that opens, and a focus elsewhere is left');
+}
