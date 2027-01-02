@@ -137,3 +137,17 @@ function test_import_platforms_decimal_comma_weight()
 
     pg_assert_same('', pg_import_shopify_weight(array('variant grams' => 'abc')), 'no number');
 }
+
+function test_import_platforms_apostrophe_before_a_code()
+{
+    pg_test_import_platforms_load();
+    $row = pg_import_contact_from_columns(
+        array('col_0' => "'50667", 'col_1' => "'+49 170 1234567", 'col_2' => "'0212 555 11 22", 'col_3' => "'s-Hertogenbosch"),
+        array('business_zip_code' => 'col_0', 'mobile_phone' => 'col_1', 'business_phone' => 'col_2', 'business_city' => 'col_3')
+    );
+    pg_assert_same(
+        array('50667', '+49 170 1234567', '0212 555 11 22', "'s-Hertogenbosch"),
+        array($row['business_zip_code'], $row['mobile_phone'], $row['business_phone'], $row['business_city']),
+        'the mark that keeps a number text is dropped, the letter of a name is not'
+    );
+}

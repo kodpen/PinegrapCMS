@@ -554,7 +554,7 @@ function pg_import_shopify_customer($row, $line)
             'business_city'      => $cell('default address city', 'city'),
             'business_state'     => $cell('default address province code', 'province code'),
             'business_country'   => $cell('default address country code', 'country code'),
-            'business_zip_code'  => $cell('default address zip', 'zip'),
+            'business_zip_code'  => ltrim($cell('default address zip', 'zip'), "'"),
             'business_phone'     => ltrim($cell('default address phone', 'phone'), "'"),
             'mobile_phone'       => ltrim((string) ($row['phone'] ?? ''), "'"),
             'description'        => (string) ($row['note'] ?? ''),

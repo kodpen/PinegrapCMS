@@ -697,7 +697,7 @@ function pg_import_squarespace_address($row)
             foreach ($parts as $part => $words) {
                 foreach ($words as $word) {
                     if (!isset($found[$part]) && (strpos($column, $word) !== false)) {
-                        $found[$part] = (string) $cell;
+                        $found[$part] = in_array($part, array('business_zip_code', 'business_phone'), true) ? ltrim((string) $cell, "'") : (string) $cell;
                         continue 3;
                     }
                 }

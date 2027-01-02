@@ -124,6 +124,12 @@ function pg_import_contact_from_columns($columns, $pairs)
 
     foreach (pg_import_contact_columns() as $column) {
         $data[$column] = $cell($column);
+
+        // The mark an export puts before a number so that a spreadsheet
+        // keeps it as text.
+        if (in_array($column, array('business_zip_code', 'business_phone', 'mobile_phone'), true)) {
+            $data[$column] = ltrim($data[$column], "'");
+        }
     }
 
     $data['email_address'] = mb_strtolower(pg_email_address_pasted($data['email_address']));
