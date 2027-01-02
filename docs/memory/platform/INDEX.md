@@ -419,6 +419,7 @@
 - list-excel-export.md: Export to Excel beside a panel list's CSV export (OS1, #10483): the capture helper, column types, the toolbar action, which lists have it, what passes through [decision: decisions-made-product-186.md]
 - list-replace-keeps-old-rows.md: Saves that write a record's list anew (field choices, offer conditions, filters, cut-offs, IP lists): new rows first, the old ones go after
 - list-replace-more-saves.md: Rights, taxes, options, pictures, answers, opt-ins, votes, ticks and theme settings written anew, new rows first and the old ones after; what a refused row or a part that was not sent leaves
+- lsphp-job-times.md: A job started by lsphp in a crontab line has a job's times, not a web request's: model calls, MCP servers, carried requests, the wait for the database and font files ask pg_command_line() (#24337)
 - mail-domain-change-hunt.md: Bug hunt of a firm that moves to a new e-mail domain and sending service in one week: other sender domains, last test, queued mail; fixed, clean, left
 - mail-domain-health-hunt.md: Bug hunt of the e-mail sending domain health card (2026-12-05, #13796): the SPF, DKIM and DMARC checks of Site Settings › E-mail sending › Sending domain; five fixes, what read clean, what is left
 - mail-domain-health.md: The "Sending domain" card of E-mail sending (SPF, DKIM, DMARC from DNS, the record to copy, 7-day bounce and complaint rates) and the mail_reputation operations alert
@@ -582,6 +583,7 @@
 - ops-alerts-wording.md: How an operations alert's detail names a moment (pg_ops_alert_moment(), day and hour in the site's zone) and why the alert mail_failures opens Sends on 30 days
 - ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-437.md, decisions-made-product-84.md]
 - organization-phone.md: The organization's phone number (Site Settings, General, Organization): where it is kept, the one function that reads it, when it is a link that dials, which papers, mails and structured data show it [decision: here]
+- other-platforms-import-hunt.md: Bug hunt of shops and sites brought in from Shopify, Squarespace, Webflow, Wix and WooCommerce (2027-01-02): what was fixed, what read clean, what was left
 - outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
 - outgoing-host-name.md: "The host name of an outgoing request: a name in letters of its own language is turned into its xn-- form once, and that form is checked and called; what a new caller does"
 - outside-call-double-press.md: The locks that keep a second press of a panel button from sending twice to an outside service: labels, marketplace packages, returns, questions, webhooks, connections, feeds, Cloudflare
