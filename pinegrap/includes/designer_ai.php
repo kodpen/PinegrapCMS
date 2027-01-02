@@ -5092,8 +5092,8 @@ function pg_design_ai_apply_to_editor($user, $id, $tree_json, $details_json = ''
     $row = pg_design_ai_proposal($id);
 
     // Where the box asks for more than one yes, it is pressed under the card.
-    if ($row && (pg_design_ai_job_id($row) > 0) && (!pg_design_ai_decides($user, $row) || pg_design_ai_job_several($row))) {
-        return array('ok' => false, 'error' => lang('Only the people the job names decide on this change.'), 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array(), 'details' => null, 'place' => array());
+    if ($row && (pg_design_ai_job_id($row) > 0) && (!($decides = pg_design_ai_decides($user, $row)) || pg_design_ai_job_several($row))) {
+        return array('ok' => false, 'error' => $decides ? lang('This change needs more than one approval. Press "Apply to the page" under its card in the channel.') : lang('Only the people the job names decide on this change.'), 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array(), 'details' => null, 'place' => array());
     }
 
     $plan = pg_design_ai_apply_plan($user, $row, pg_design_ai_apply_target_editor($tree_json, $details_json));
