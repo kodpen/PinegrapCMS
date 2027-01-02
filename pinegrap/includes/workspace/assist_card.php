@@ -1929,6 +1929,7 @@ function ws_assist_decide_each($ids, $may, $decide, $became = null)
 {
     $out = array('done' => 0, 'waiting' => 0, 'left' => 0, 'failed' => 0, 'nothing' => 0, 'writing' => 0, 'refused' => 0);
     $accepted = array();
+    $denied = array();
 
     foreach ((array) $ids as $id) {
         if (!$may((int) $id)) {
@@ -1941,8 +1942,17 @@ function ws_assist_decide_each($ids, $may, $decide, $became = null)
         if ($decided) {
             $accepted[(int) $id] = ($decided === 'waiting') ? 'waiting' : 'done';
         } else {
-            $out['failed']++;
+            $denied[] = (int) $id;
         }
+    }
+
+    // Only a stale row's record changed meanwhile. One the write refused, or
+    // that still waits, says no more than that it was not applied: its row
+    // gives the reason.
+    $now = ($denied && $became) ? $became($denied) : array();
+
+    foreach ($denied as $id) {
+        $out[in_array($now[$id] ?? '', array('refused', 'waiting'), true) ? 'refused' : 'failed']++;
     }
 
     // One yes can write the changes whose own yes only waited.
@@ -1966,8 +1976,6 @@ function ws_assist_decide_each($ids, $may, $decide, $became = null)
  */
 function ws_assist_decided_as($row)
 {
-    $bulk = ((string) ($row['action'] ?? '') === 'bulk');
-
     switch ((string) $row['status']) {
         case 'applied':
             return ws_assist_bulk_wrote_nothing($row) ? 'nothing' : 'done';
@@ -1980,9 +1988,12 @@ function ws_assist_decided_as($row)
 
         case 'pending':
             return 'waiting';
+
+        case 'failed':
+            return 'refused';
     }
 
-    return ($bulk && ((string) $row['status'] === 'failed')) ? 'refused' : 'failed';
+    return 'failed';
 }
 
 /**
