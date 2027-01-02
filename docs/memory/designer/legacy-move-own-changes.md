@@ -25,4 +25,10 @@ module: designer, legacy_to_designer_run, legacy_region_starters
 ## What did it look like before?
 - `coming-soon`: the form 24 px nearer to the text (the theme's rule for a last paragraph). Turkish site: each line with text beside an element 0.7 to 1.5 px taller (`i,span{vertical-align:middle}`), price tables 3 px to the left, the open menu's columns 3.7 and 7.3 px to the right, a title on `site-search` 3 px to the right.
 
+## What is left?
+- Measured 2027-01-02, signed out, every page of both starting sites, no type converted. The same: English site 180 of 180 at 1,440 px, 177 at 390; Turkish site 180 of 181 and 177.
+- On a phone: a picture's `srcset` file rounds to another height, 1 px or less, not counted as a change (home-agency, home-product, home-software on both sites, home-1 on the Turkish one).
+- At 1,440 px: home-giftshop (Turkish), whose parallax picture differs between two shots of one copy.
+- A closed menu's hidden columns stand at either of two places 4.4 px apart, in classic and moved alike: the theme's script measures them while the page loads.
+
 Related: docs/memory/designer/legacy-types-causes.md, docs/memory/designer/legacy-types-measured.md, docs/memory/designer/legacy-moved-look.md
