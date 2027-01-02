@@ -94,3 +94,22 @@ function test_import_platforms_translated_true_and_false()
         pg_assert_same(array(false, false), array(pg_import_contact_subscribed($status), pg_import_contact_unsubscribed($status)), 'no answer: ' . $status);
     }
 }
+
+function test_import_platforms_grouped_stock()
+{
+    pg_test_import_platforms_load();
+
+    foreach (array('1,000' => 1000, '1.000' => 1000, '12.345.678' => 12345678, '12' => 12, '2.0' => 2, '-3' => 0, '0' => 0) as $cell => $count) {
+        $cell = (string) $cell;
+        pg_assert_same($count, pg_import_shopify_stock(array('variant inventory tracker' => 'shopify', 'variant inventory qty' => $cell)), 'Shopify, ' . $cell);
+        pg_assert_same($count, pg_import_squarespace_stock(array('stock' => $cell)), 'Squarespace, ' . $cell);
+        pg_assert_same($count, pg_import_webflow_stock(array('variant inventory' => $cell)), 'Webflow, ' . $cell);
+        pg_assert_same($count, pg_import_wix_stock($cell), 'Wix, ' . $cell);
+    }
+
+    foreach (array('', 'Unlimited', '0.500', '1,00') as $cell) {
+        pg_assert_same(($cell === '0.500') ? 0 : null, pg_import_squarespace_stock(array('stock' => $cell)), 'no grouped count: ' . $cell);
+    }
+
+    pg_assert_same(0, pg_import_shopify_stock(array('variant inventory tracker' => 'shopify', 'variant inventory qty' => '')), 'tracked with an empty count');
+}

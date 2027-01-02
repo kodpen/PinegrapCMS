@@ -456,9 +456,7 @@ function pg_import_webflow_money($row)
  */
 function pg_import_webflow_stock($row)
 {
-    $cell = trim((string) ($row['variant inventory'] ?? ''));
-
-    return (($cell === '') || !is_numeric($cell)) ? null : max(0, (int) $cell);
+    return pg_import_stock_count($row['variant inventory'] ?? '');
 }
 
 /**

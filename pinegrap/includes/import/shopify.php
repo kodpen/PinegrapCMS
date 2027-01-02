@@ -359,7 +359,7 @@ function pg_import_shopify_stock($row)
         return null;
     }
 
-    return max(0, (int) ($row['variant inventory qty'] ?? 0));
+    return (int) pg_import_stock_count($row['variant inventory qty'] ?? '');
 }
 
 /**

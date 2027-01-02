@@ -471,13 +471,7 @@ function pg_import_squarespace_money($row)
  */
 function pg_import_squarespace_stock($row)
 {
-    $cell = mb_strtolower(trim((string) ($row['stock'] ?? '')));
-
-    if (($cell === '') || ($cell === 'unlimited') || !is_numeric($cell)) {
-        return null;
-    }
-
-    return max(0, (int) $cell);
+    return pg_import_stock_count($row['stock'] ?? '');
 }
 
 /**
