@@ -324,7 +324,7 @@ function pg_image_font_request_time($budget, $reserve, $started, $limit, $now)
 function pg_image_font_until($budget, $reserve)
 {
     $now = microtime(true);
-    $left = (php_sapi_name() === 'cli')
+    $left = pg_command_line()
         ? max(0, pg_cron_time_left((int) ($budget + $reserve)) - $reserve)
         : pg_image_font_request_time($budget, $reserve, isset($_SERVER['REQUEST_TIME_FLOAT']) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : $now, (int) ini_get('max_execution_time'), $now);
 

@@ -325,7 +325,7 @@ function ws_requests_carry()
 {
     static $carried = false;
 
-    $budget = ws_requests_carry_budget(pg_cron_time_left(2 * WS_CARRY_SECONDS), PHP_SAPI === 'cli');
+    $budget = ws_requests_carry_budget(pg_cron_time_left(2 * WS_CARRY_SECONDS), pg_command_line());
 
     if ($carried || ($budget < 1) || !ws_requests_open() || !ws_requests_carry_may(time())) {
         return false;

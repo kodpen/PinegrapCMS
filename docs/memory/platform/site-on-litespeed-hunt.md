@@ -20,13 +20,14 @@ module: ini_set
 - `ignore_user_abort()` works, and a script goes on after the browser left (OpenLiteSpeed).
 - A body over the server's limit (`maxReqBodySize`) is its own 413 page, as on nginx (#24237).
 - Jobs by command line leave files of the user that runs them.
+- The update from 2026.4.10 to 2026.11.0, by the panel and by hand, with the server's own cache on (2027-01-02): nothing old was served, no page broke; contact form, cart, member and panel sign-in, checkout to the receipt and the panel's screens were right.
 
 ## What was left?
 - Enterprise ends PHP when the browser leaves and does not know `ignore_user_abort()` (read): the `noabort` rule of `server-config-litespeed.md`.
 - `/.well-known/acme-challenge/` is answered by OpenLiteSpeed itself; an address with `%00`, `%0a` or a broken `%` is its own 400.
 - With several server workers and as few PHP children, requests stall ("possible dead lock" in its log): children must be at least workers x `maxConns`, a server setting.
 - Two more points: told off GitHub.
-- Not tried: Enterprise, HTTP/3, a real order through the checkout, an update or a backup under a time limit, OAuth's sign-in.
+- Not tried: Enterprise, HTTP/3, a real payment gateway, an update from a version before 2026.4.10, a backup under a time limit, OAuth's sign-in.
 
 ## How is the server set up again?
 - Repository `rpms.litespeedtech.com/debian` (`noble main`) with its two keys; `openlitespeed`, `lsphp85` and `-mysql -curl -intl -imagick`. OPcache is built in.

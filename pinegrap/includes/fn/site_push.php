@@ -1656,7 +1656,7 @@ function pg_site_push_queue_run($budget_seconds = 10)
             // The answers take seconds. A database restarted meanwhile would
             // leave the rows waiting, and the next pass would push them again.
             if (function_exists('pg_db_guard_wait_back')) {
-                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+                pg_db_guard_wait_back(pg_command_line() ? 120 : 20);
             }
 
             foreach ($due as $index => $row) {

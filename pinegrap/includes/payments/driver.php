@@ -1438,7 +1438,7 @@ function pg_payment_keep_record($key, $operation, $answer)
         return;
     }
 
-    if (!pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20)) {
+    if (!pg_db_guard_wait_back(pg_command_line() ? 120 : 20)) {
         @error_log('Pinegrap: the database was lost during a payment and its outcome could not be recorded: '
             . $key . ' ' . $operation . ', ' . (!empty($answer['success']) ? (string) ($answer['status'] ?? '') : 'unclear')
             . ', transaction ' . (string) ($answer['transaction_id'] ?? ''));

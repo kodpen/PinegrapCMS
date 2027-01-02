@@ -1252,7 +1252,7 @@ function erp_overdue_notify_customer($account_id, $documents, $now, $by_hand = f
     // A database restarted while the mail server answered would leave the
     // documents unstamped, and the next run would mail the customer again.
     if (function_exists('pg_db_guard_wait_back')) {
-        pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+        pg_db_guard_wait_back(pg_command_line() ? 120 : 20);
     }
 
     if (!$sent) {
@@ -2700,7 +2700,7 @@ function erp_overdue_send($result, $now)
             // As for the customers' mails: the stamps below have to find a
             // database, or the next run sends the digest again.
             if (function_exists('pg_db_guard_wait_back')) {
-                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+                pg_db_guard_wait_back(pg_command_line() ? 120 : 20);
             }
 
             if ($result['email']) {

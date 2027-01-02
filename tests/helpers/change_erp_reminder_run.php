@@ -57,6 +57,7 @@ function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8')
 function prepare_form_data_for_output($value, $type) { return $value; }
 function pg_config_text($name) { return ''; }
 function pg_db_guard_wait_back($seconds) {}
+function pg_command_line() { return true; }
 function pg_cron_claim($name, $seconds) { did('claim ' . $name); return !$GLOBALS['site']['locked']; }
 function pg_cron_release($name) { did('release ' . $name); }
 function ws_change_log($text) { did('log ' . $text); }

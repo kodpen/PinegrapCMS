@@ -39,6 +39,8 @@ function lang($text)
 	return $text['string'];
 }
 
+function pg_command_line() { return true; }
+
 function pg_curl_run($method, $url, $options)
 {
 	global $pg_mr_input, $pg_mr_sent;

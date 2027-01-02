@@ -119,6 +119,8 @@ function pg_short_time_text($time, $parts = '') { return date('H:i', $time); }
 function ws_site_keeper_offered() { return $GLOBALS['offered']; }
 function ws_ai_missing() { return $GLOBALS['missing']; }
 function ws_tokens($body) { return array(); }
+function pg_command_line() { return true; }
+
 /**
  * Pinegrap AI's gateway: its licence answer, and the stand-in as its model.
  * $gateway answers a call of the model in its place: its number => http, json.

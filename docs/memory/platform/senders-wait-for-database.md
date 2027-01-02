@@ -8,7 +8,7 @@ module: site_push, notify_channels
 - A mail server, push service or webhook receiver takes seconds to answer. A database restarted meanwhile left the row unmarked, and the next run sent the same thing again: a campaign mail came twice.
 
 ## Which senders wait now?
-- `pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20)` stands between the answer and the first write in:
+- `pg_db_guard_wait_back(pg_command_line() ? 120 : 20)` stands between the answer and the first write in:
 - `email_campaign_job.php`, both ways of sending, and `send_email_campaign.php` (the campaign's "Send now" window).
 - `pg_site_push_queue_run()` (visitor notifications), after each group of pushes; `pg_push_send_to_subscription()` (staff devices), after each device.
 - `pg_shipment_label_open()`, after the label service's answer (`commerce/shipment-label-asked-row.md`).

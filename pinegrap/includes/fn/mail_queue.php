@@ -1473,7 +1473,7 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
             // meanwhile would leave the row in 'sending', and the message
             // would be sent once more after fifteen minutes.
             if (function_exists('pg_db_guard_wait_back')) {
-                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+                pg_db_guard_wait_back(pg_command_line() ? 120 : 20);
             }
 
             db(

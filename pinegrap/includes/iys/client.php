@@ -905,7 +905,7 @@ function pg_iys_push($app, $limit = 500, $sms = false)
             // A database restarted while İYS answered would end the run before
             // the cursor is saved, and the row would be pushed again.
             if (function_exists('pg_db_guard_wait_back')) {
-                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+                pg_db_guard_wait_back(pg_command_line() ? 120 : 20);
             }
 
             if ($answer['outcome'] === 'stop') {

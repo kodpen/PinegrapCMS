@@ -93,6 +93,8 @@ function ws_talk_model_rows() { return array(); }
 // As assist_jobs.php reads it for Pinegrap AI.
 function ws_assist_tokens_spent($refusal, $quota) { return is_array($quota) && $quota['enabled'] && ($quota['limit'] > 0) && ($quota['used'] >= $quota['limit']); }
 
+function pg_command_line() { return true; }
+
 // The gateway: a call costs 100. A marked one is taken from the keeper's
 // extra allowance first, and is not shown in the day's count.
 function pg_curl_run($method, $url, $options = array())

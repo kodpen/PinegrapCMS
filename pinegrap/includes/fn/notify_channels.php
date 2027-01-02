@@ -679,7 +679,7 @@ function pg_notify_deliver($row, &$reached = null)
     // A database restarted while the chat service answered would leave the row
     // queued, and the same message would be posted again.
     if (function_exists('pg_db_guard_wait_back')) {
-        pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+        pg_db_guard_wait_back(pg_command_line() ? 120 : 20);
     }
 
     if ($outcome['ok']) {

@@ -1580,7 +1580,7 @@ function pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, 
     // A database restarted while the service answered would leave the label
     // unrecorded.
     if (function_exists('pg_db_guard_wait_back')) {
-        pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+        pg_db_guard_wait_back(pg_command_line() ? 120 : 20);
     }
 
     if (!$answer['success']) {

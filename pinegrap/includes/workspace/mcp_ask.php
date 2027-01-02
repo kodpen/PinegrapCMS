@@ -670,7 +670,7 @@ function ws_mcp_ask_tool_run($row, &$state, $function, $args)
     $state['mcp_turn_calls']++;
 
     // With the asker's own account when they connected one (OAuth servers).
-    $timeout = (PHP_SAPI === 'cli') ? WS_MCP_ASK_TIMEOUT_JOB : WS_MCP_ASK_TIMEOUT;
+    $timeout = pg_command_line() ? WS_MCP_ASK_TIMEOUT_JOB : WS_MCP_ASK_TIMEOUT;
     $conn = ws_mcp_connection($server, $timeout, (int) $row['requested_by']);
     $started = microtime(true);
     $now = time();

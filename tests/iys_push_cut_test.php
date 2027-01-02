@@ -46,6 +46,7 @@ function pg_iys_token($app) { return array('token' => 't', 'error' => ''); }
 function pg_iys_consent_request($app, $token, $consent) { return $consent['recipient']; }
 function pg_iys_state_save($state) { run::$place = $state['push_id']; }
 function pg_db_guard_wait_back($seconds) { }
+function pg_command_line() { return true; }
 function pg_audit_fetch_by($table, $column, $value) { return array(); }
 function pg_audit_record_many($action, $table, $before) { }
 function db($sql) { return true; }
