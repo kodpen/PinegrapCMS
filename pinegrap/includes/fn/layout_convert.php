@@ -33,6 +33,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_words.php');
 
 /**
  * The widget tree of a classic custom form layout.
@@ -807,8 +808,8 @@ function pg_layout_convert_types()
  * form's hidden fields), 'token:<name>' (the widget's value of that name,
  * bound where an element holds it alone), 'ctx:<key>' (markup the caller
  * reads from the page's settings, the header and footer), 'row' (the
- * record: the widget's row template), 'text:<words>' (those words, for a
- * control's name), 'form:<action>' (the attributes of a <form>: it is
+ * record: the widget's row template), 'text:<words>' (those words of the
+ * software, said in the page's language), 'form:<action>' (the attributes of a <form>: it is
  * bound to that action, or with 'strip' its tags go), 'section:<name>'
  * (the node bound to that section in its place), 'state:<key>' (the page
  * setting's words, pg_layout_convert_state()), 'drop:<code>' (no element:
@@ -1141,6 +1142,7 @@ function _pg_lc_catalog_map($none)
 {
     $count = 'token:__result_count';
     $vars = "'vars' => array(pg_format_number(\$number_of_items, 0), h(\$query))))";
+    $found_vars = array('^^__result_count^^', '^^__search_query^^');
     $found = "(\$number_of_items > 1) ? lang(array('string' => 'Found {var:1} items for: {var:2}', $vars : lang(array('string' => 'Found {var:1} item for: {var:2}', $vars";
     return array(
         'echo' => $none + array(
@@ -1148,7 +1150,7 @@ function _pg_lc_catalog_map($none)
             '$search_system' => 'none',
             '$currency_attributes' => 'form:strip',
             '$currency_system' => 'none',
-            '$page_id' => 'text:page',
+            '$page_id' => 'html:page',
             // The edit grids of edit mode: the designer's own.
             '$edit_start' => 'none',
             '$edit_end' => 'none',
@@ -1168,8 +1170,9 @@ function _pg_lc_catalog_map($none)
             "\$item['reference_price_info']" => 'html:<div class="reference_price"><span class="reference_price_label">^^__reference_label^^:</span> <span class="reference_price_amount">^^__reference_price^^</span></div>',
             'h($back_button_url)' => 'token:__back_url',
             'h($back_button_label)' => 'token:__back_label',
-            $found => 'html:<pg-vis data-flag="many_results"><span>Found ^^__result_count^^ items for: ^^__search_query^^</span></pg-vis><pg-vis data-flag="one_result"><span>Found ^^__result_count^^ item for: ^^__search_query^^</span></pg-vis>',
-            "lang(array('string' => 'No items were found for: {var:1}', 'vars' => array(h(\$query))))" => 'html:No items were found for: ^^__search_query^^',
+            $found => 'html:<pg-vis data-flag="many_results"><span>' . pg_cw_mark('Found {var:1} items for: {var:2}', $found_vars)
+                . '</span></pg-vis><pg-vis data-flag="one_result"><span>' . pg_cw_mark('Found {var:1} item for: {var:2}', $found_vars) . '</span></pg-vis>',
+            "lang(array('string' => 'No items were found for: {var:1}', 'vars' => array(h(\$query))))" => 'html:' . pg_cw_mark('No items were found for: {var:1}', array('^^__search_query^^')),
         ),
         'if' => array(
             '$items' => array('becomes' => 'flag', 'flag' => 'has_items'),
@@ -1248,7 +1251,7 @@ function _pg_lc_catalog_detail_map($none)
             // form after its own), the currency form's tags (its select is
             // the widget's currency picker).
             '$search_attributes' => 'form:search_form',
-            "\$catalog_page['id']" => 'text:page',
+            "\$catalog_page['id']" => 'html:page',
             '$currency_attributes' => 'form:strip',
             '$currency_system' => 'none',
             // The classic cross-sell script (the HTML converter leaves the
@@ -2379,7 +2382,7 @@ function _pg_lc_search_results_map($none)
     $heading = 'token:__results_heading';
     $echo = array(
         '$attributes' => 'form:search_form',
-        '$page_id' => 'text:page',
+        '$page_id' => 'html:page',
         'h($query)' => 'token:__search_query',
         'number_format($number_of_results)' => 'token:__result_count',
         'pg_format_number($number_of_results, 0)' => 'token:__result_count',
@@ -2834,11 +2837,11 @@ function pg_layout_convert($type, $code, $ctx = array())
         // Nothing the classic page does not draw (pg_sw_default_parts_apply()),
         // and its products bought together, as many as its script asks for.
         $out['cfg'] += array('classic_page' => true) + $map['classic'];
+        // The place on the page the layout's group links lead to.
+        if (preg_match('/\$product_group\[\'url\'\]\)?\s*;?\s*\?>#([\w-]+)/', (string)$code, $m)) $out['cfg']['group_anchor'] = $m[1];
         if (isset($map['cross_sell']) && _pg_lc_bound(array('children' => $nodes), 'section', 'cross_sell')) {
             $out['cfg']['cross_sell_items'] = preg_match('/\bnumber_of_items\s*:\s*(\d{1,2})\b/', (string)$code, $m) ? (int)$m[1] : 3;
         }
-        // The classic page writes its comments after its layout.
-        if (!empty($state['comments'])) $nodes[] = pg_di_mk('region', array('regionType' => 'comments_block', 'regionName' => ''));
     }
     // The classic page writes the order's proofs after its layout, which holds
     // no mark of them: the tree gets their card. Returns come by themselves
@@ -2847,7 +2850,8 @@ function pg_layout_convert($type, $code, $ctx = array())
         $nodes[] = pg_sw_part_el('div', 'container pb-4', 'Proofs', array('_bindings' => array('eo_visible_if' => 'has_proofs')), pg_sw_part_order_proofs());
     }
     $out['ok'] = true;
-    $out['tree'] = pg_di_root($nodes);
+    $out['cfg'] = pg_cw_store_cfg($out['cfg']);
+    $out['tree'] = pg_di_root(pg_cw_store($nodes));
     return $out;
 }
 
@@ -2969,7 +2973,8 @@ function _pg_lc_echo($src, $echo, $norm, $ctx, $at, $drop)
         if (strpos($v, 'token:') === 0) return '^^' . implode('^^ ^^', explode(',', substr($v, 6))) . '^^';
         if (strpos($v, 'submit:') === 0) return '^^' . substr($v, 7) . '^^';
         if (strpos($v, 'ctx:') === 0) return (string)($ctx[substr($v, 4)] ?? '');
-        if (strpos($v, 'text:') === 0) return h(substr($v, 5));
+        // The layout says it with lang(), a number aside.
+        if (strpos($v, 'text:') === 0) return is_numeric(substr($v, 5)) ? substr($v, 5) : pg_cw_mark(substr($v, 5));
         if (strpos($v, 'html:') === 0) return substr($v, 5);
         if (strpos($v, 'form:') === 0) return ' data-pg-form="' . h(substr($v, 5)) . '"';
         if (strpos($v, 'section:') === 0) return '<pg-section data-section="' . h(substr($v, 8)) . '"></pg-section>';
@@ -2991,10 +2996,10 @@ function _pg_lc_echo($src, $echo, $norm, $ctx, $at, $drop)
             return '<pg-cut></pg-cut>';
         }
     }
-    // Interface words the template prints: the words themselves, which
-    // the page's translation reads like any text.
+    // Interface words the template prints: said in the page's language at
+    // every draw, as the template says them (converted_words.php).
     if (preg_match('/^(?:h\()?lang\(\s*\'((?:[^\'\\\\]|\\\\.)*)\'\s*\)\)?$/s', $src, $m) && (strpos($src, 'h(') !== 0 || substr($src, -2) === '))')) {
-        return h(stripslashes($m[1]));
+        return pg_cw_mark(stripslashes($m[1]));
     }
     $drop($src, $at, 'value');
     return '';
@@ -3412,6 +3417,15 @@ function _pg_lc_text_flags($n, $map)
     $text = preg_replace('~%5[eE]%5[eE](__[a-z0-9_]+)%5[eE]%5[eE]~', '^^$1^^', (string)$n['props']['text']);
     // An "otherwise" branch's marker carries an attribute more.
     $re = '~<pg-vis data-flag="([a-z0-9_]+)"[^>]*>(.*?)</pg-vis>~s';
+    // A bold or italic word around flagged words alone goes inside each of
+    // them: the spans below would leave it empty beside them.
+    $moved = 0;
+    $text = preg_replace_callback('~<(strong|b|em|i|small)((?:\s[^>]*)?)>\s*((?:<pg-vis [^>]*>(?:(?!</?pg-vis).)*</pg-vis>\s*)+)</\1>~s', function ($w) {
+        return preg_replace_callback('~(<pg-vis [^>]*>)(.*?)(</pg-vis>)~s', function ($v) use ($w) {
+            $words = preg_replace('~^\s*<span>([^<]*)</span>\s*$~', '$1', $v[2]);
+            return $v[1] . '<' . $w[1] . $w[2] . '>' . $words . '</' . $w[1] . '>' . $v[3];
+        }, $w[3]);
+    }, $text, -1, $moved);
     preg_match_all($re, $text, $m);
     $flags = array_values(array_unique($m[1]));
     $opposite = (string)($map['opposite'][$flags[0]] ?? '');
@@ -3443,7 +3457,9 @@ function _pg_lc_text_flags($n, $map)
                 $k = _pg_lc_bind($k, $map);
                 return $bare ? _pg_lc_text_level($k, $map) : $k;
             }, _pg_lfc_parse($part)));
-        $span = _pg_lc_text_level($span, $map);
+        // The word moved inside its flag needs no span around it, which a
+        // theme may style (vertical-align).
+        $span = ($moved && $flag !== '' && count($span['children'] ?? array()) === 1) ? $span['children'][0] : _pg_lc_text_level($span, $map);
         $kids[] = ($flag !== '') ? _pg_lc_flag($span, $flag) : _pg_lc_bind($span, $map);
     }
     if (($n['type'] ?? '') === 'content') {

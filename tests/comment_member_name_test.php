@@ -141,7 +141,7 @@ function test_comment_member_name_callers()
 	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_comment.php');
 
 	pg_assert_contains('pg_comment_member_name(', $add, 'add_comment.php asks pg_comment_member_name()');
-	pg_assert_contains('pg_sw_page_is_visual($page_id)', $add, 'about the posted page');
+	pg_assert_contains('pg_comment_page_designed($page_id)', $add, 'about the posted page');
 	pg_assert_false(strpos($add, "\$name = \$_SESSION['sessionusername'];") !== false, 'add_comment.php no longer stores the username itself');
 	pg_assert_false(strpos($add, "case 'first_initial_last_name':") !== false, 'add_comment.php no longer builds the options itself');
 
@@ -149,7 +149,7 @@ function test_comment_member_name_callers()
 
 	pg_assert_contains('pg_comment_name_choices(', $page, 'the form builds the options from pg_comment_name_choices()');
 	pg_assert_contains('pg_comment_member_name(', $page, 'the form shows pg_comment_member_name()');
-	pg_assert_contains("pg_sw_page_is_visual(\$system_region_properties['page_id'])", $page, 'about the comment\'s page');
+	pg_assert_contains("pg_comment_page_designed(\$system_region_properties['page_id'])", $page, 'about the comment\'s page');
 	pg_assert_false(strpos($page, "h(\$user['username'])") !== false, 'the form no longer prints the username itself');
 
 	$seo = new ReflectionFunction('pg_submitted_form_author_name');

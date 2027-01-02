@@ -21,13 +21,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_classic_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_share_buttons.php');
 
 // The widget the move makes of a shop page: from its own file, or from the
 // stock layout without one.
-function _test_ccp_widget($type, $file, $comments = false)
+function _test_ccp_widget($type, $file)
 {
 	$kind = ($type === 'catalog') ? 'catalog_listing' : 'catalog_item_view';
-	$facts = array('type' => $type, 'cfg' => array(), 'tree' => array(), 'state' => array('comments' => $comments));
+	$facts = array('type' => $type, 'cfg' => array(), 'tree' => array(), 'state' => array());
 	$starters = array($kind => pg_sw_starters($kind)[0]['tree'] ?? array('type' => 'root', 'props' => array(), 'children' => array()));
 	return $file
 		? pg_ltd_type_file_widget(array('kind' => $kind), $facts, (string)file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/english_default/layouts/' . $file . '.php'), $starters)
@@ -50,9 +51,7 @@ function test_ccp_converted_pages_carry_only_classic_blocks()
 		foreach (array('catalog.crumbs', 'product.related', 'Frequently bought together', '__variant_picker', 'no_variant_choice') as $added) {
 			pg_assert_false(strpos($drawn, $added) !== false, $label . ': no ' . $added);
 		}
-		pg_assert_false(strpos($drawn, 'comments_block') !== false, $label . ': comments off, no block');
-		$blocks = json_decode(_test_ccp_drawn(_test_ccp_widget($case[0], $case[1], true)), true)['children'];
-		pg_assert_same('comments_block', end($blocks)['props']['regionType'] ?? '', $label . ': comments on, its block last');
+		pg_assert_false(strpos($drawn, 'comments_block') !== false, $label . ': the comments stand on the page, under the feed icon');
 	}
 }
 
@@ -185,4 +184,31 @@ function test_ccp_answers_on_the_converted_page_alone()
 	pg_assert_same(true, pg_converted_page_is(array('page_type' => 'catalog', 'page_home' => 'no'), 'catalog_listing'));
 	pg_assert_same(false, pg_converted_page_is(array('page_type' => 'standard', 'page_home' => 'no'), 'catalog_listing'));
 	pg_assert_same(false, pg_converted_page_is(array('page_type' => 'catalog detail', 'page_home' => 'no'), 'catalog_listing'));
+}
+
+// The classic page writes its feed icon, then its comments.
+function test_ccp_comments_stand_under_the_feed_icon()
+{
+	$region = array('type' => 'root', 'props' => array(), 'children' => array(array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array())));
+	foreach (array('catalog', 'catalog detail') as $type) {
+		$done = false;
+		$tree = pg_ltd_type_comments($region, $done);
+		$around = pg_page_type_around($type, 'bottom_left');
+		$count = 0;
+		$tree = pg_ltd_type_splice($tree, array('type' => 'shared_ref', 'props' => array('sharedId' => 5), 'children' => array()), $count, $around['after'], $around['before']);
+		$kinds = array_map(function ($node) {
+			return $node['props']['regionType'] ?? ($node['props']['_bindings']['href'] ?? ($node['props']['_bindings']['html'] ?? $node['type']));
+		}, $tree['children']);
+		pg_assert_same('shared_ref', $kinds[0], $type);
+		pg_assert_same('comments_block', end($kinds), $type . ': ' . json_encode($kinds));
+		pg_assert_contains('feed', json_encode($tree['children'][count($kinds) - 2]), $type . ': the icon right above');
+	}
+}
+
+// A layout that ends its group links with a place on the page keeps it.
+function test_ccp_group_links_keep_the_layouts_anchor()
+{
+	$file = '<ul><?php foreach($product_groups as $product_group): ?><li><a href="<?=h($product_group[\'url\'])?>#shelf-1"><?=h($product_group[\'name\'])?></a></li><?php endforeach ?></ul>';
+	pg_assert_same('shelf-1', pg_layout_convert('catalog', $file)['cfg']['group_anchor'] ?? null);
+	pg_assert_false(isset(pg_layout_convert('catalog', str_replace('#shelf-1', '', $file))['cfg']['group_anchor']));
 }

@@ -122,6 +122,37 @@ function test_shipping_address_widget_state_controls()
 	pg_assert_same('', shipping_address_widget_test_attr($without['children'][1], 'name'), 'the pick list posts nothing');
 }
 
+function test_shipping_address_widget_classic_state_pair()
+{
+	$label = function ($for, $style = null) {
+		$attrs = array(array('name' => 'for', 'value' => $for));
+		if ($style !== null) $attrs[] = array('name' => 'style', 'value' => $style);
+		return array('type' => 'semantic', 'props' => array('tag' => 'label', 'text' => 'State', '_attrs' => $attrs), 'children' => array());
+	};
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		$label('box'), shipping_address_widget_test_control('input', 'state', array(array('name' => 'id', 'value' => 'box'))),
+		$label('list', 'display: none'),
+		shipping_address_widget_test_control('select', 'state', array(array('name' => 'id', 'value' => 'list'), array('name' => 'style', 'value' => 'display: none'))),
+	));
+	$styles = function ($tree) {
+		return array_map(function ($n) { return shipping_address_widget_test_attr($n, 'style'); }, $tree['children']);
+	};
+	$with = $tree;
+	_pg_sa_state_controls($with, '', array(array('CA', 'California')));
+	pg_assert_same(array('display: none', 'display: none', null, null), $styles($with), 'a country with states shows the pick list and its label');
+	pg_assert_same('', shipping_address_widget_test_attr($with['children'][3], 'data-pg-sa-pair'), 'the script goes on with it');
+
+	$without = $tree;
+	_pg_sa_state_controls($without, '', array());
+	pg_assert_same(array(null, null, 'display: none', 'display: none'), $styles($without), 'another one the text box and its label');
+
+	$own = $tree;
+	$own['children'][3]['props']['_attrs'] = array_slice($own['children'][3]['props']['_attrs'], 0, -1);
+	_pg_sa_state_controls($own, '', array(array('CA', 'California')));
+	pg_assert_same(array(null, null, 'display: none', null), $styles($own), 'a list without the style is left to the hidden attribute');
+	pg_assert_same(null, shipping_address_widget_test_attr($own['children'][3], 'data-pg-sa-pair'), 'and is not marked');
+}
+
 function test_shipping_address_widget_state_script()
 {
 	$js = pg_sa_state_script('pg-sa-form-w3', array('US' => array(array('CA', 'Cal</script>'))), array('US'));

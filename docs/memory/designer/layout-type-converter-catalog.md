@@ -14,6 +14,7 @@ module: layout_convert
 - `$items` `has_items` (it may cover the list, `flag_list`), else `no_items`; `$mode == 'search'` and `$query != ''` `has_query`, `$mode == 'browse'` `no_query`; `$currency` / `!$currency` `has_currency_choice` / `no_currency_choice`.
 - `$full_description` `__active_cat_description`, `$code` `__active_cat_code` (both raw, empty in a search), `h($query)` `__search_query`, `number_format($number_of_items)` `__result_count`; `$page_id` the word `page`; edit grids nothing.
 - "product<s>" (`$number_of_items > 1` inside a line of text): the line drawn twice, under `many_results` with the "s" and under `one_result` without (map option `opposite`). A heading holding such a line becomes a semantic element (a `content` heading draws no children).
+- A bold or italic element around flagged words alone (`<strong><?= … 'Found {var:1} items for' … ?></strong>`) is written inside each flag, with no span around it: a theme may style spans.
 
 ## What did the widget gain?
 - `pg_catalog_listing_flags()`: the eight surround flags, resolved on the static part with the paging flags. With no item, `has_items` around the list's place cuts it with the body: the layout's own words stand for the widget's empty message.

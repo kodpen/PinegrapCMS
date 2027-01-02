@@ -559,7 +559,8 @@ function test_lc_catalog_starting_site_texts()
 		pg_assert_same(false, strpos($json, '<?'), $label . ': no PHP');
 		pg_assert_same(false, (bool)preg_match('/pg-(vis|loop|row|section|form)|"_list"/', $json), $label . ': no marker left');
 		pg_assert_same(1, count(_test_lc_of_type($r['tree'], 'loop_area')), $label . ': one list');
-		pg_assert_same(array('search_enabled' => true, 'classic_page' => true, 'order_by_field' => 'sort_order', 'order_by_direction' => 'ASC', 'items_per_page' => 120), $r['cfg'], $label . ': the search is on, the list as the classic page orders it');
+		pg_assert_same(array('search_enabled' => true, 'classic_page' => true, 'order_by_field' => 'sort_order', 'order_by_direction' => 'ASC', 'items_per_page' => 120)
+			+ ((strpos($code, '?>#catalog-top"') !== false) ? array('group_anchor' => 'catalog-top') : array()), $r['cfg'], $label . ': the search is on, the list as the classic page orders it');
 		// The full-width texts hold the search form once in each of the two
 		// columns the currency choice picks one of.
 		$twice = in_array(substr($label, -4), array('/999', '1000', '1001'), true) ? 2 : 1;
@@ -615,6 +616,10 @@ function test_lc_catalog_template()
 	pg_assert_same(array(), $r['dropped']);
 	$json = json_encode($r['tree']);
 	foreach (array('Found ^^__result_count^^ items for: ^^__search_query^^', 'Found ^^__result_count^^ item for: ^^__search_query^^', 'No items were found for: ^^__search_query^^') as $line) pg_assert_contains($line, $json);
+	// The count is bold as in the layout: its <strong> stands around the words
+	// in each flagged span, none is left empty beside them.
+	pg_assert_same(2, preg_match_all('~"tag":"strong"[^{}]*"text":"Found ~', $json), 'the count line is bold');
+	pg_assert_same(0, preg_match_all('~"tag":"strong"[^{}]*"text":""[^{}]*\}~', $json), 'no empty bold word');
 	pg_assert_contains('has_back_button', _test_lc_flags($r['tree']));
 }
 

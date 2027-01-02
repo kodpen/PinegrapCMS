@@ -288,7 +288,11 @@ function pg_sa_state_script($form_id, $states, $zip, $prefix = '')
         .   't=f.querySelector("[data-pg-sa-state=text][data-pg-sa-for=\""+d.name+"\"]"),'
         .   'l=f.querySelector("[data-pg-sa-state=list][data-pg-sa-for=\""+d.name+"\"]"),z=f.querySelector("input[name=' . $prefix . 'zip_code]");'
         . 'if(!c)return;'
-        . 'function lab(from,to){if(!from||!to||!from.id||!to.id)return;'
+        // A classic layout's pair: each control has its own label, and both
+        // are shown and hidden by the inline style (_pg_sa_pair_show()).
+        . 'var p=!!l&&l.hasAttribute("data-pg-sa-pair");'
+        . 'function see(o,on){if(!p||!o)return;o.style.display=on?"":"none";if(o.id)f.querySelectorAll("label[for=\""+o.id+"\"]").forEach(function(x){x.style.display=on?"":"none";});}'
+        . 'function lab(from,to){see(from,false);see(to,true);if(p||!from||!to||!from.id||!to.id)return;'
         .   'f.querySelectorAll("label[for=\""+from.id+"\"]").forEach(function(x){x.htmlFor=to.id;});}'
         . 'function star(o,on){if(!o||!o.id)return;f.querySelectorAll("label[for=\""+o.id+"\"]").forEach(function(x){'
         .   'x.querySelectorAll("span").forEach(function(y){if(y.textContent.trim()==="*")y.hidden=!on;});});}'
@@ -756,7 +760,9 @@ function _pg_sa_state_controls(&$tree, $value, $country_states, $name = 'state')
     $use_list = !empty($country_states);
     $chosen = pg_sa_state_pick((string)$value, (array)$country_states);
     $ids = array();
-    _pg_member_edit_control($tree, $name, function (&$node) use ($value, $country_states, $use_list, $chosen, $name, &$ids) {
+    $pair = false;
+    $shown = array();
+    _pg_member_edit_control($tree, $name, function (&$node) use ($value, $country_states, $use_list, $chosen, $name, &$ids, &$pair, &$shown) {
         $ids[] = _pg_sa_control_id($node);
         $is_list = strtolower((string)$node['props']['tag']) === 'select';
         _pg_member_set_attr($node, 'data-pg-sa-state', $is_list ? 'list' : 'text');
@@ -773,6 +779,11 @@ function _pg_sa_state_controls(&$tree, $value, $country_states, $name = 'state')
         } elseif ((string)$value !== '') {
             _pg_member_set_attr($node, 'value', (string)$value);
         }
+        if ($is_list && _pg_sa_style_hides($node)) {
+            _pg_member_set_attr($node, 'data-pg-sa-pair', '');
+            $pair = true;
+        }
+        $shown[_pg_sa_control_id($node)] = $is_list === $use_list;
         if ($is_list !== $use_list) {
             _pg_member_set_attr($node, 'name', '');
             _pg_member_set_attr($node, 'hidden', '');
@@ -783,7 +794,43 @@ function _pg_sa_state_controls(&$tree, $value, $country_states, $name = 'state')
             if (!$is_list) _pg_member_set_attr($node, 'required', null);
         }
     });
+    if ($pair) _pg_sa_pair_show($tree, $shown);
     _pg_sa_label_star($tree, $ids, $use_list);
+}
+
+// Whether a node's inline style is the `display: none` a classic layout
+// writes on the state pick list and its label.
+function _pg_sa_style_hides($node)
+{
+    $attrs = _pg_cf_node_attrs($node);
+    return preg_match('~^\s*display\s*:\s*none\s*;?\s*$~i', (string)($attrs['style'] ?? '')) === 1;
+}
+
+/**
+ * Shows the state control in use with its label and hides the other, by the
+ * inline style as the classic page's script does: a classic layout gives
+ * each control a label of its own, and a theme's `display: block` shows a
+ * box that is only marked hidden. pg_sa_state_script() goes on with it where
+ * the list carries data-pg-sa-pair. Pure.
+ *
+ * @param array $tree
+ * @param array $shown control id => whether it is the one in use
+ */
+function _pg_sa_pair_show(&$tree, array $shown)
+{
+    if (!is_array($tree)) return;
+    $tag = strtolower((string)($tree['props']['tag'] ?? ''));
+    $id = '';
+    if ($tag === 'label') {
+        $attrs = _pg_cf_node_attrs($tree);
+        $id = (string)($attrs['for'] ?? '');
+    } elseif ($tag === 'input' || $tag === 'select') {
+        $id = (string)_pg_sa_control_id($tree);
+    }
+    if ($id !== '' && isset($shown[$id])) _pg_member_set_attr($tree, 'style', $shown[$id] ? null : 'display: none');
+    if (empty($tree['children']) || !is_array($tree['children'])) return;
+    foreach ($tree['children'] as &$c) _pg_sa_pair_show($c, $shown);
+    unset($c);
 }
 
 /**

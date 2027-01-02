@@ -79,10 +79,10 @@ function pg_classic_record_tree($type, $record, $state)
     $nodes = array(pg_di_mk('loop_area', array(), $record['row']));
     if ((string)$type === 'form item view') {
         // The classic page ends with a line for its buttons, empty or not.
-        $edit = pg_di_mk('content', array('contentType' => 'link', 'text' => lang('Edit'), 'href' => '', 'cssClass' => 'software_button_primary',
+        $edit = pg_di_mk('content', array('contentType' => 'link', 'text' => pg_cw_mark('Edit'), 'href' => '', 'cssClass' => 'software_button_primary',
             '_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit')));
         $back = pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => '', '_bindings' => array('eo_visible_if' => 'has_back_button')), array(
-            pg_di_mk('content', array('contentType' => 'link', 'text' => lang('Back'), 'href' => '', 'cssClass' => 'software_button_primary back_button',
+            pg_di_mk('content', array('contentType' => 'link', 'text' => pg_cw_mark('Back'), 'href' => '', 'cssClass' => 'software_button_primary back_button',
                 '_bindings' => array('href' => '__back_url'))),
             pg_di_mk('content', array('contentType' => 'custom_html', 'html' => '&nbsp;&nbsp;&nbsp;'))));
         $nodes[] = pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => ''),
@@ -90,7 +90,7 @@ function pg_classic_record_tree($type, $record, $state)
         // The classic page's box: it also ends an element the layout leaves open.
         $nodes = array(pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => 'software_form_item_view'), $nodes));
     }
-    return pg_di_root($nodes);
+    return pg_di_root(pg_cw_store($nodes));
 }
 
 /**

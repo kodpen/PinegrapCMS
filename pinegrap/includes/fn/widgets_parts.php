@@ -369,13 +369,21 @@ function pg_sw_breadcrumb_label_at($node)
 // $tree_json with the label of each catalog path said in the page's
 // language. The attribute is named in the node's _softwareAttrs: words of
 // the software, which the translation neither looks up nor counts
-// (pg_tr_node_fields()). JSON without such a label comes back as it is.
+// (pg_tr_node_fields()). So are the words a converted classic page printed
+// with lang() (converted_words.php). JSON with neither comes back as it is.
 function pg_sw_say_labels($tree_json)
 {
     $tree_json = (string)$tree_json;
-    if (strpos($tree_json, '"breadcrumb"') === false) return $tree_json;
+    $words = strpos($tree_json, '"_words"') !== false;
+    if (!$words && strpos($tree_json, '"breadcrumb"') === false) return $tree_json;
     $tree = json_decode($tree_json, true);
-    if (!is_array($tree) || !pg_sw_say_labels_tree($tree)) return $tree_json;
+    if (!is_array($tree)) return $tree_json;
+    $changed = pg_sw_say_labels_tree($tree);
+    if ($words) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_words.php');
+        $changed = pg_cw_say($tree) || $changed;
+    }
+    if (!$changed) return $tree_json;
     $out = json_encode($tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     return ($out === false) ? $tree_json : $out;
 }

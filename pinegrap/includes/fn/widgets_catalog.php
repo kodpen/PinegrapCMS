@@ -3712,7 +3712,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     $group_tree_inner_html = '';
     $group_tree_html       = '';
     if ($_pg_classic) {
-        $group_tree_inner_html = pg_classic_page_groups($listing_root_url, (int)$product_group_id, $search_active ? array() : array($active_group_id));
+        $group_tree_inner_html = pg_classic_page_groups($listing_root_url, (int)$product_group_id, $search_active ? array() : array($active_group_id), (string)($cfg['group_anchor'] ?? ''));
     } elseif ($group_navigation !== 'none') {
         $_pg_tree_root = (int)$product_group_id;
         $group_tree_inner_html = _pg_render_catalog_group_tree(
@@ -8348,7 +8348,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // catalog's group tree with the product's group marked.
             '__keywords_html'         => pg_civ_keywords_html(isset($p['keywords']) ? $p['keywords'] : '', $_civ_search_url),
             '__group_tree_inner_html' => ($_civ_catalog && strpos((string)$tree_json, '"group_tree"') !== false)
-                ? ($_civ_classic ? pg_classic_page_groups($_civ_catalog['url'], (int)$_civ_catalog['root'], $is_select_group ? array($p['parent_id']) : db_values("SELECT product_group FROM products_groups_xref WHERE product = '" . $p_id . "'"))
+                ? ($_civ_classic ? pg_classic_page_groups($_civ_catalog['url'], (int)$_civ_catalog['root'], $is_select_group ? array($p['parent_id']) : db_values("SELECT product_group FROM products_groups_xref WHERE product = '" . $p_id . "'"), (string)($cfg['group_anchor'] ?? ''))
                     : _pg_render_catalog_group_tree((int)$_civ_catalog['root'], $_civ_catalog['url'] . '/', $_civ_catalog['url'], (int)$category_id,
                     (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path(explode('/', $_civ_page_full)[0]) . '/'))
                 : '',

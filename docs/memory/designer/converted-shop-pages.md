@@ -1,6 +1,6 @@
 ---
 name: converted-shop-pages
-description: A classic shop list or product page turned into a widget (setting classic_page) draws what classic drew: blocks, options, groups, comments; the measurement; what still differs
+description: A classic shop list or product page turned into a widget (setting classic_page) draws what classic drew: blocks, options, groups, comments; the measurement
 module: catalog_classic_page, layout_convert, widgets_catalog
 ---
 
@@ -11,7 +11,7 @@ module: catalog_classic_page, layout_convert, widgets_catalog
 
 ## What does classic_page change in the shop list?
 - Order by the shop's order then SKU, 120 a page, no filter chips, classic's price markup, `previous_url_id` in every card's address (the product page's back button reads it).
-- The category menu is one flat list in the theme's own `<ul>` (`pg_classic_page_groups()`), in both widgets; a search marks no group.
+- The category menu is one flat list in the theme's own `<ul>` (`pg_classic_page_groups()`), in both widgets; a search marks no group. The anchor a layout ends its group links with (`#catalog-top`) is the setting `group_anchor`.
 
 ## And in the product page?
 - A group shows its own words, picture and price range until one variant is chosen; a variant's own address shows that product alone.
@@ -21,7 +21,8 @@ module: catalog_classic_page, layout_convert, widgets_catalog
 - A page that does not sell (its "allow to add" setting off) gets `show_only`.
 
 ## Where are the comments?
-- With the page's comments on at the conversion, a comments block ends the tree; the site draws it after the widget's form (a form inside a form is dropped by browsers).
+- In the review form a signed-in member has the login name, as on the classic page (`pg_comment_page_designed()`).
+- With the page's comments on at the conversion, a comments block stands on the page behind the widget, the share buttons and the RSS icon, in the classic order. Pages converted before have the block at the end of the widget's tree; the site draws it after the widget's form (a form inside a form is dropped by browsers).
 - A footer's region of another page no longer keeps that block empty on a catalog or catalog detail page (`get_page_content.php`).
 
 ## What was measured? (2027-01-01)

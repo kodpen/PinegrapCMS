@@ -182,6 +182,15 @@ function pg_tr_node_fields($type, $props)
         }
     }
 
+    // So are the texts a converted page says by themselves
+    // (converted_words.php).
+    if (!empty($props['_softwareProps']) && is_array($props['_softwareProps'])) {
+        $software = $props['_softwareProps'];
+        $fields = array_values(array_filter($fields, function ($field) use ($software) {
+            return !in_array($field[0], $software, true);
+        }));
+    }
+
     return $fields;
 }
 
@@ -382,6 +391,12 @@ function pg_tr_walk_tree($node, &$segments, &$refs, &$position, $path = '0')
     // page's language at the draw (pg_sw_say_labels()): no text to translate.
     if (function_exists('pg_sw_breadcrumb_label_at') && (pg_sw_breadcrumb_label_at($node) !== -1)) {
         $props['_softwareAttrs'] = array('aria-label');
+    }
+
+    // So are the words a classic layout printed with lang().
+    if (!empty($props['_words'])) {
+        require_once dirname(__DIR__) . '/fn/converted_words.php';
+        $props = pg_cw_name_software($props, array_keys(pg_cw_node_words($node, true)));
     }
 
     // A placed component, a region and a custom HTML block draw no words of
