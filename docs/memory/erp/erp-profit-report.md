@@ -5,17 +5,17 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 
 ## Where is the profit and loss built?
 - `includes/erp/profit.php`, `erp_profit_report($from, $to, $options)`; screen `erp_profit.php` (`?export=xlsx` writes `erp_profit_workbook()`), the month card of `erp_dashboard.php`, and the API (`api_reports.php`, `orders` parameter). At most two years, 1970-2100 (`erp_profit_period()`); else this month and an error; reversed ones are swapped. The VAT report too.
-- Not the books: base currency, without VAT.
+- Base currency, without VAT.
 
 ## What counts?
 - Sales: the line base (line total less discount) of issued sales invoices of the period, less the returns issued in it; `draft` and `cancelled` are left out. Foreign documents: [[erp-profit-report-returns-rest]].
 - Cost of goods: from the stock moves of each line sold or taken back (`includes/erp/stock.php`). A line with a product but no move (invoiced before stock was kept), or a move of cost 0 (`erp_stock_record()` writes 0 when the product had no `erp_product_costs` row yet), is costed at today's average cost and counted as estimated; with no average, at the supplier feed's buy price of today; with neither it counts in `uncosted_lines` ("no cost known").
-- Feed's price: `erp_profit_supplier_units()`, one read for all products; counted in `supplier_cost_lines` too; no bundle or component (`commerce/supplier-feed-cost-api.md`).
+- Feed's price: `erp_profit_supplier_units()`, one read for all products, `erp-profit-goods-feed-price.md`; counted in `supplier_cost_lines` too; no bundle or component (`commerce/supplier-feed-cost-api.md`).
 - 0: a line without a product; a service without a cost (`erp-profit-service-without-cost.md`).
 - Purchase invoice lines without a product are costs (a service bought on an invoice), less what went back.
 - Expenses at cost: net plus the VAT not reclaimed (`total_base - tax_base` when `tax_deductible`).
 - Goods lost: `erp-profit-goods-lost.md`; sent again: `erp-profit-goods-sent-again.md`.
-- Small remainders closed: `given_up` ([[erp-close-remainder]]).
+- Remainders closed: `given_up` ([[erp-close-remainder]]).
 - Cash rounding: `cash_rounding`, above 0 a gain ([[counter-sale-cash-rounding]]).
 - A new source goes into `erp_profit_report()` AND `erp_profit_workbook()`.
 - An order's fees, deductions and shipping costs (`erp_order_costs`) are not in it (order-profit.md).
