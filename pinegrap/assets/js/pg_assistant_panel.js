@@ -724,8 +724,7 @@
                             return pgAssistantTalk.send(sent).done(told);
                         }) : null;
                     },
-                    // Lines asked in the Studio, the canvas or the dashboard
-                    // fold.
+                    // Lines asked in the Studio or the canvas fold.
                     here: "panel",
                     // The picker: that assistant's talk, kept for the session.
                     onPick: function (key) {
@@ -913,6 +912,7 @@
                 if ((other && state) || (fresh && (state === "drawn"))) {
                     if (talk) {
                         talk.pause();
+                        talk.keepBox();
                     }
                     talk = null;
                     state = null;

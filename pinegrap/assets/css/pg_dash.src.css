@@ -6535,6 +6535,7 @@
   :where(.pg-dash-cardbox[data-card="ai"]) .pg-dash-ai-open-talk {
     display: inline-flex;
     align-items: center;
+    margin-inline-start: -.25rem;
     padding: 0 .25rem;
     border: 0;
     background: none;

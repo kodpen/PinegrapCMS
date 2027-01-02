@@ -376,7 +376,19 @@
             : {action: "assistant_talk_send", assistant: one.key, body: text, place: "dashboard"};
     }
 
-    pgDash.assistantBox = {chosen: jobChosen, state: boxState, request: boxRequest};
+    // The field after "Ask about it": the words naming the digest, then what
+    // was typed already; pressed twice it says them once. Pure.
+    function boxAbout(text, typed) {
+        typed = String(typed || "").trim();
+
+        if (!text || (typed.indexOf(text) === 0)) {
+            return typed;
+        }
+
+        return text + " " + typed;
+    }
+
+    pgDash.assistantBox = {chosen: jobChosen, state: boxState, request: boxRequest, about: boxAbout};
 
     // The one last given a job, kept in the browser for the person; where
     // that is not allowed, for this page alone.
@@ -665,7 +677,7 @@
                 askOther(about.key);
             }
             turn("ask");
-            input.value = about.text ? about.text + " " : "";
+            input.value = boxAbout(about.text, input.value);
             input.focus();
             if (input.setSelectionRange) {
                 input.setSelectionRange(input.value.length, input.value.length);

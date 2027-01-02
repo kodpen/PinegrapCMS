@@ -6822,6 +6822,7 @@ body.toolbar {
   width: 100%;
   min-height: 40px;
   max-height: 10rem;
+  field-sizing: content;
   padding: 0;
   border: 0;
   outline: 0;
@@ -6848,6 +6849,7 @@ body.toolbar {
 /* The file "+" picked, above the field until it is sent. */
 .pg-assistant-file {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -6865,6 +6867,7 @@ body.toolbar {
   font-weight: var(--pg-weight-strong);
 }
 .pg-assistant-file-note {
+  flex: 1 0 100%;
   margin: 0;
 }
 /* "Think deeply" beside the picker; its holder carries the tip while the
@@ -21051,6 +21054,7 @@ button.pg-pill:disabled {
 /* Each option a soft bar the result fills, its count at the end. */
 .ws-poll-options {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .3125rem;
 }
 .ws-poll-option {

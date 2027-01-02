@@ -333,7 +333,7 @@ var window = { addEventListener: function (type, call) { (heard[type] = heard[ty
 JS;
 	$script .= "\n" . $source . "\n" . <<<'JS'
 var taken = [];
-var box = { pgTakeFile: function (file) { taken.push(file.name); } };
+var box = { pgTakeFile: function (file, others) { taken.push(file.name, !!others); } };
 function go(type, over, types, files) {
     var event = {
         stopped: false, preventDefault: function () { event.stopped = true; },
@@ -346,6 +346,7 @@ function go(type, over, types, files) {
 console.log(JSON.stringify({
     over: go('dragover', true, ['Files'], []),
     drop: go('drop', true, ['Files'], [{ name: 'offer.pdf' }, { name: 'second.pdf' }])[0],
+    one: go('drop', true, ['Files'], [{ name: 'alone.pdf' }])[0],
     words: go('drop', true, ['text/plain'], [])[0],
     picture: go('drop', true, ['text/uri-list', 'text/html', 'Files'], [{ name: 'page.webp' }])[0],
     beside: go('drop', false, ['Files'], [{ name: 'beside.pdf' }])[0],
@@ -362,13 +363,18 @@ JS;
 	pg_assert_same(array(
 		'over' => array(true, 'copy'),
 		'drop' => true,
+		'one' => true,
 		'words' => false,
 		'picture' => false,
 		'beside' => false,
-		'taken' => array('offer.pdf'),
+		'taken' => array('offer.pdf', true, 'alone.pdf', false),
 	), $answer, implode("\n", $lines));
 	pg_assert_true(strpos($source, 'form.pgTakeFile = takeFile;') !== false, 'the box takes it as "+" does');
 	pg_assert_true(strpos($source, 'takeFile((picker.files && picker.files[0])') !== false, 'one road for both');
+	// A line carries one file: of several let go together the person is told
+	// that the others were left out.
+	pg_assert_same(1, preg_match('/if \(others\) \{[^}]*words\.one_file/', $source), 'the others are named');
+	pg_assert_true(strpos((string) @pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php'), "'one_file'   => lang(") !== false, 'the column brings the sentence');
 }
 
 // One of several picked rows carries them all, in the list's order, ten at

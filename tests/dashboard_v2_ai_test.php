@@ -918,6 +918,7 @@ var say = function (x) { return [x.placeholder, x.off, x.mark]; };
 process.stdout.write(JSON.stringify({
 	chosen: [b.chosen(ones, 'agent:9'), b.chosen(ones, 'agent:77'), b.chosen(ones, 'claude'), b.chosen(ones, ''), b.chosen([{key: 'claude', off: true}], ''), b.chosen([], '')],
 	ask: say(b.state(box, 'ask', 'ai')), job: say(b.state(box, 'job', 'agent:9')), none: say(b.state(box, 'job', 'model:7')), off: say(b.state(box, 'job', 'claude')), only: say(b.state(only, 'ask', '')),
+	about: [b.about('About today:', ''), b.about('About today:', '  which order is late? '), b.about('About today:', 'About today: why'), b.about('', 'typed'), b.about('', '')],
 	posts: [b.request('ask', box.ask.ones[0], 'Hi'), b.request('job', ones[2], 'Count')]
 }));
 JS
@@ -933,6 +934,7 @@ JS
 	pg_assert_same(array('What should be done?', true, ''), $got['none'], 'no channel: Send is off');
 	pg_assert_same(true, $got['off'][1], 'nor to one that cannot take it');
 	pg_assert_same(true, $got['only'][1], 'nobody can be asked');
+	pg_assert_same(array('About today: ', 'About today: which order is late?', 'About today: why', 'typed', ''), $got['about'], 'Ask about it starts the question and keeps the words already typed');
 	pg_assert_same(array(
 		array('action' => 'assistant_talk_send', 'assistant' => 'ai', 'body' => 'Hi', 'place' => 'dashboard'),
 		array('action' => 'ws_send', 'channel_id' => 5, 'job_for' => 'agent:9', 'body' => 'Count'),

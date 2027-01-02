@@ -440,6 +440,8 @@ function test_assistant_panel_folds_lines_asked_elsewhere()
 		$line(7, 'workspace', 'Workspace'),
 		$line(8, 'workspace', 'Workspace', '2026-12-16'),
 		$line(9, '', '', '2026-12-16'),
+		$line(10, 'dashboard', 'Dashboard', '2026-12-17'),
+		$line(11, 'dashboard', 'Dashboard', '2026-12-17'),
 	);
 
 	file_put_contents($file, 'var window = {};' . "\n" . $talk . "\n"
@@ -460,8 +462,10 @@ function test_assistant_panel_folds_lines_asked_elsewhere()
 		array('line', 7),
 		array('line', 8),
 		array('line', 9),
-	), json_decode($out[0] ?? '', true), 'a run of one place is one row, a line with no place stays with its run, the panel\'s own lines and the Workspace\'s stand, a new day starts a new row');
-	pg_assert_same(9, json_decode($out[1] ?? '', true), 'a holder with no place of its own folds nothing');
+		array('line', 10),
+		array('line', 11),
+	), json_decode($out[0] ?? '', true), 'a run of one place is one row, a line with no place stays with its run, the panel\'s own lines, the Workspace\'s and the dashboard card\'s stand, a new day starts a new row');
+	pg_assert_same(11, json_decode($out[1] ?? '', true), 'a holder with no place of its own folds nothing');
 }
 
 function test_assistant_panel_talk_line_reply_and_reactions()
@@ -526,6 +530,12 @@ function test_assistant_panel_picker_keeps_the_draft()
 	pg_assert_contains('opts.onPick || function () {}', $talk, 'the holder\'s own pick still runs');
 	pg_assert_contains('cards.picker(data.assistants || [assistant], assistant, words, picture, picked)', $talk, 'the picker calls through it');
 	pg_assert_contains('var draft = drafts[opts.id || ""];', $talk, 'taken back by the new box');
+
+	// The dashboard card's question has the column read its talk again: what
+	// stood in the column's own box goes with it the same way.
+	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+	pg_assert_contains('keepBox: keepBox,', $talk, 'the talk lets its holder keep the box');
+	pg_assert_true(preg_match('/open: function \(from, fresh, key\) \{.*?talk\.pause\(\);\s+talk\.keepBox\(\);.*?talk = null;/s', $panel) === 1, 'kept before the talk is read again');
 }
 
 function test_assistant_panel_phone_keeps_the_focus()
@@ -669,6 +679,51 @@ function test_assistant_panel_box_says_that_the_question_waits()
 	if ($status !== 127) {
 		pg_assert_same('idle,works,waits,idle', implode('', $out));
 	}
+}
+
+function test_assistant_panel_newest_line_stays_over_a_taller_box()
+{
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	// The field shows what is written in it, up to its greatest height.
+	pg_assert_same(1, preg_match('/\.pg-assistant-box \.pg-assistant-field \{[^}]*\}/', $css, $rule));
+	pg_assert_contains('field-sizing: content;', $rule[0], 'the field grows with its words');
+
+	// A waiting file, a reply or the line "Watching this screen" takes room
+	// from the talk: read at its newest line it stays there.
+	pg_assert_same(1, preg_match('/    function holdFoot\(.*?\n    \}\n/s', $talk, $found), 'the talk watches its own height');
+	pg_assert_contains('holdFoot(talkBox, function () {', $talk);
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	@exec('node --version 2>&1', $version, $status);
+
+	if ($status !== 0) {
+		return;
+	}
+
+	$script = 'var tell, window = {ResizeObserver: function (told) { tell = told; this.observe = function () {}; }};'
+		. $found[0]
+		. 'var end = true, box = {scrollTop: 10, scrollHeight: 90, clientHeight: 40}; var settled = holdFoot(box, function () { return end; });'
+		. 'tell(); var out = [box.scrollTop, settled()]; box.clientHeight = 30; out.push(settled()); tell(); end = false; box.scrollTop = 20; tell(); out.push(box.scrollTop);'
+		. 'end = true; box.clientHeight = 0; tell(); out.push(box.scrollTop); window = {}; out.push(holdFoot(box, null)()); console.log(out.join());';
+	$out = array();
+	@exec('node -e ' . escapeshellarg($script) . ' 2>&1', $out);
+
+	pg_assert_same('90,true,false,20,20,true', implode("\n", $out), 'at its end it stays there, read further up or hidden it is left alone');
+}
+
+function test_assistant_question_choices_stay_inside_the_card()
+{
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	// A column of its own width is as wide as the longest word of a choice:
+	// the rows then run out of the card at its right edge.
+	pg_assert_same(1, preg_match('/\n\.ws-poll-options \{[^}]*\}/', $css, $rule));
+	pg_assert_contains('grid-template-columns: minmax(0, 1fr);', $rule[0], 'a long word breaks inside its row');
 }
 
 function test_assistant_panel_box_stays_open_while_it_works()

@@ -150,6 +150,32 @@
         return (status < 300) || (status === 502) || (status === 504) || ((status >= 520) && (status < 530));
     }
 
+    // What stands over or under the talk takes room from it: a waiting file,
+    // a reply, a field of several lines, "Watching this screen". Read at its
+    // newest line (atEnd() says so) the talk stays there; hidden, it has no
+    // height and no place. What comes back says whether the box still has the
+    // height last seen: in a row that opens by steps a scroll is told when
+    // the next step has already taken its room, and reads as scrolled up.
+    function holdFoot(box, atEnd) {
+        var seen = 0;
+
+        if (!window.ResizeObserver) {
+            return function () {
+                return true;
+            };
+        }
+        new window.ResizeObserver(function () {
+            seen = box.clientHeight;
+            if (seen && atEnd()) {
+                box.scrollTop = box.scrollHeight;
+            }
+        }).observe(box);
+
+        return function () {
+            return box.clientHeight === seen;
+        };
+    }
+
     // Sends lines, each under a key of its own (workspace_send_key.js):
     // without an answer a line goes once more by itself, and the same line
     // sent again by hand goes under the same key, so the server answers with
@@ -226,7 +252,8 @@
     // answers none of the run: an answer has its question's place, so this
     // one tells of a note or a task, and its cards are not hidden there. The
     // Workspace is a screen of the panel: its lines were asked in the same
-    // column. Pure.
+    // column. So is the dashboard: its card opens the column for the answer.
+    // Pure.
     function rows(lines, here) {
         var out = [];
         var fold = null;
@@ -244,7 +271,7 @@
                 fold = null;
             }
 
-            var origin = (item.origin === "workspace") ? "panel" : item.origin;
+            var origin = ((item.origin === "workspace") || (item.origin === "dashboard")) ? "panel" : item.origin;
             var away = !!(here && origin && (origin !== here));
 
             if (away || (fold && !item.origin)) {
@@ -567,9 +594,12 @@
         say.setAttribute("aria-live", "polite");
         talkBox.appendChild(log);
         talkBox.appendChild(say);
+        var settled = holdFoot(talkBox, function () {
+            return atEnd;
+        });
         talkBox.addEventListener("scroll", function () {
             // Hidden, it has no height and no place.
-            if (talkBox.clientHeight) {
+            if (talkBox.clientHeight && settled()) {
                 atEnd = (talkBox.scrollHeight - talkBox.scrollTop - talkBox.clientHeight) < 4;
             }
         }, {passive: true});
@@ -2146,8 +2176,11 @@
         }
         // The assistant's picture and name; with two, the picker. The other
         // talk is drawn afresh: the box's words and file go with it.
-        function picked(key) {
+        function keepBox() {
             drafts[opts.id || ""] = {text: field.value, staged: staged, guide: guiding};
+        }
+        function picked(key) {
+            keepBox();
             (opts.onPick || function () {})(key);
         }
         var who = cards ? cards.picker(data.assistants || [assistant], assistant, words, picture, picked) : el("span", "pg-assistant-who", assistant.name);
@@ -2512,7 +2545,9 @@
 
         // A file from the computer, chosen with "+" or let go over the box
         // (dropsFiles()): it waits for the next line.
-        function takeFile(file) {
+        // others: more were let go together; a line carries one, and the
+        // person is told which.
+        function takeFile(file, others) {
             if (!file) {
                 return;
             }
@@ -2524,6 +2559,11 @@
 
             staged = file;
             drawFile("");
+            if (others) {
+                var rest = el("span", "pg-text-meta pg-assistant-file-note", words.one_file);
+                rest.setAttribute("role", "alert");
+                chip.appendChild(rest);
+            }
             field.focus();
         }
 
@@ -3267,6 +3307,9 @@
                 draw(false);
             },
             pause: pause,
+            // The box's words and file wait for the talk the holder draws
+            // next in its place.
+            keepBox: keepBox,
             leave: function () {
                 pause();
                 gone = true;
@@ -3324,7 +3367,8 @@
 
             if (box) {
                 event.preventDefault();
-                box.pgTakeFile((event.dataTransfer.files || [])[0] || null);
+                var files = event.dataTransfer.files || [];
+                box.pgTakeFile(files[0] || null, files.length > 1);
             }
         });
     }
