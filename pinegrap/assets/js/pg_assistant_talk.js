@@ -226,7 +226,8 @@
     // answers none of the run: an answer has its question's place, so this
     // one tells of a note or a task, and its cards are not hidden there. The
     // Workspace is a screen of the panel: its lines were asked in the same
-    // column. Pure.
+    // column. So is the dashboard: its card opens the column for the answer.
+    // Pure.
     function rows(lines, here) {
         var out = [];
         var fold = null;
@@ -244,7 +245,7 @@
                 fold = null;
             }
 
-            var origin = (item.origin === "workspace") ? "panel" : item.origin;
+            var origin = ((item.origin === "workspace") || (item.origin === "dashboard")) ? "panel" : item.origin;
             var away = !!(here && origin && (origin !== here));
 
             if (away || (fold && !item.origin)) {

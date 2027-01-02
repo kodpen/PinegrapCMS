@@ -440,6 +440,8 @@ function test_assistant_panel_folds_lines_asked_elsewhere()
 		$line(7, 'workspace', 'Workspace'),
 		$line(8, 'workspace', 'Workspace', '2026-12-16'),
 		$line(9, '', '', '2026-12-16'),
+		$line(10, 'dashboard', 'Dashboard', '2026-12-17'),
+		$line(11, 'dashboard', 'Dashboard', '2026-12-17'),
 	);
 
 	file_put_contents($file, 'var window = {};' . "\n" . $talk . "\n"
@@ -460,8 +462,10 @@ function test_assistant_panel_folds_lines_asked_elsewhere()
 		array('line', 7),
 		array('line', 8),
 		array('line', 9),
-	), json_decode($out[0] ?? '', true), 'a run of one place is one row, a line with no place stays with its run, the panel\'s own lines and the Workspace\'s stand, a new day starts a new row');
-	pg_assert_same(9, json_decode($out[1] ?? '', true), 'a holder with no place of its own folds nothing');
+		array('line', 10),
+		array('line', 11),
+	), json_decode($out[0] ?? '', true), 'a run of one place is one row, a line with no place stays with its run, the panel\'s own lines, the Workspace\'s and the dashboard card\'s stand, a new day starts a new row');
+	pg_assert_same(11, json_decode($out[1] ?? '', true), 'a holder with no place of its own folds nothing');
 }
 
 function test_assistant_panel_talk_line_reply_and_reactions()
