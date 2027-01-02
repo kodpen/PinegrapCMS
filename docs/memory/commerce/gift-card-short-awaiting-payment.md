@@ -29,6 +29,6 @@ module: ecommerce, order_completion
 
 ## What does a cancellation do?
 - As every cancellation (`order-cancel-gift-cards.md`): the payment is voided or flagged by `paid_at`; what the cards gave is not put back by itself.
-- Known fault (#24342): a part paid afterwards is kept nowhere, so no cancel or return owes it.
+- A part paid afterwards is owed back with them: `gift-card-rest-paid-record.md`.
 
 Test: `tests/gift_card_short_test.php`. Related: `redeem-partly-spent-card.md`, `gift-card-use-at-submit.md`.

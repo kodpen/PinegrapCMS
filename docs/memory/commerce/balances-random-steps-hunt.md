@@ -11,7 +11,7 @@ module: store_credit, store_credit_points, store_credit_refunds, order_under_pay
 - An order whose payment got no answer, found paid when its buyer sent a form on the website again, stood complete without its points, receipt, stock, rights and mails, and the buyer read "An unexpected error occurred": `order-under-payment.md`.
 
 ## What was left?
-- #24342, needs a decision: the money a customer pays for what the gift cards left short (`gift-card-short-awaiting-payment.md`) is kept nowhere once it is recorded, so no cancel and no return gives it back.
+- Nothing: what a customer pays for the part the gift cards left short is kept and owed back since (`gift-card-rest-paid-record.md`).
 
 ## Which doors were mixed?
 - Storefront API: cart, confirm by transfer, by card, with nothing due, pressed twice, declined, an answer that is lost and comes later. The website's Express Order: codes of several cards, gift cards sold, pressed twice. The counter's `POST /orders`.
