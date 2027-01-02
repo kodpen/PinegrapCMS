@@ -10,7 +10,7 @@ module: returns_goods_report
 - Cells: fit for sale, not fit (how many at a location closed to sale, how many not put into stock), Not said yet (`fit_quantity` NULL), Lost on unfit goods, and on Returns the Money given back (`refund_amount` in the base currency).
 
 ## What does "lost" mean?
-- The unfit units at today's `erp_product_costs.avg_cost`, kept at a closed location or thrown away alike; units without a cost are counted apart. Goods repaired and moved back on sale later stay in it: a transfer does not say from which return they were.
+- The unfit units at today's `erp_product_costs.avg_cost`, kept at a closed location or thrown away alike; without one, at the supplier feed's buy price of today (`erp/erp-profit-goods-feed-price.md`); units without a cost are counted apart. Goods repaired and moved back on sale later stay in it: a transfer does not say from which return they were.
 - Each amount is in the base currency's smallest unit (a yen has no hundredth).
 - Profit and loss counts the same figure as its goods lost, less the units whose cost its cost of goods still holds: `erp/erp-profit-goods-lost.md`. One function for both, `pg_return_goods_figures()`; its `lines` say which return and order each unit is of.
 - Shown to who may open the ERP (`pg_return_goods_costs_shown()`; on the product card, who sees the margin).

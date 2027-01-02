@@ -7,7 +7,7 @@ description: Goods sent again in Profit and loss (includes/erp/profit_goods_sent
 - Architect (2026-12-26): the cost of an order sent again at no price (`orders.follows_kind` = `resend_*`), in a line of its own and never inside the cost of goods, so the margin of what was sold stays readable.
 - Stock tracked: the units the order's lines still hold as taken (`stock_taken`, a set by its parts).
 - Stock not tracked: the units of the order's line, by the ordinary sale's own reader `erp_profit_order_lines()`, so that the line and the order's Profit card agree. A cancelled order counts none, gift cards none.
-- Both at today's average cost in the base currency, whatever the order's currency.
+- Both at today's average cost in the base currency, whatever the order's currency; with none, `erp-profit-goods-feed-price.md`.
 - A product without a known cost counts 0, is in `uncosted_lines` and is named under its order; a service without one is in `zero_cost_lines`, as in a sale.
 - An exchange (`follows_kind` = `exchange`) is a sale and is not here. Nothing before the day the books start.
 

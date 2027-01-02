@@ -190,6 +190,35 @@ function erp_profit_supplier_units($product_ids)
 }
 
 /**
+ * The products of the goods lost and sent again that have no average cost and
+ * may take a supplier feed's price: a set's part has none. Pure.
+ *
+ * @param array $lost  lines of erp_profit_goods_lost_read()
+ * @param array $taken taken of erp_profit_goods_sent_again_read()
+ * @return int[]  product ids
+ */
+function erp_profit_goods_without_cost(array $lost, array $taken)
+{
+    $ids = array();
+
+    foreach ($lost as $line) {
+        if (($line['cost'] <= 0) && empty($line['part'])) {
+            $ids[(int) $line['product_id']] = true;
+        }
+    }
+
+    foreach ($taken as $products) {
+        foreach ($products as $product_id => $product) {
+            if (($product['cost'] <= 0) && empty($product['part'])) {
+                $ids[(int) $product_id] = true;
+            }
+        }
+    }
+
+    return array_keys($ids);
+}
+
+/**
  * Whether a return line is a kept part of its sold line's set, which came
  * back later (erp_return_part_sql()). Pure.
  *

@@ -128,17 +128,19 @@ if (isset($shop['sent_again']) || isset($shop['periods'])) {
     $tables['order_return_item_parts'] = 'id INTEGER PRIMARY KEY, return_id INTEGER, return_item_id INTEGER, product_id INTEGER, quantity INTEGER, kept_quantity INTEGER DEFAULT 0, fit_quantity INTEGER DEFAULT NULL';
 }
 
+// What pg_bundle_items() reads of a component.
+if (isset($shop['periods']) || isset($tables['product_bundle_items'])) {
+    $tables['products'] .= ', price INTEGER DEFAULT 0, backorder INTEGER DEFAULT 0, enabled INTEGER DEFAULT 1, recurring INTEGER DEFAULT 0';
+
+    foreach (array('add_comment', 'add_comment_page_id', 'email_page', 'grant_private_access', 'membership_renewal', 'submit_form', 'submit_form_create', 'submit_form_custom_form_page_id', 'submit_form_update') as $column) {
+        $tables['products'] .= ', ' . $column . ' DEFAULT 0';
+    }
+}
+
 // A site whose whole report is asked for keeps what each bundle line was sold
 // with, and can have its documents many times over.
 if (isset($shop['periods'])) {
     $tables['erp_invoice_item_components'] = 'id INTEGER PRIMARY KEY, line_id INTEGER, product_id INTEGER, quantity REAL DEFAULT 1';
-    $tables['products'] .= ', price INTEGER DEFAULT 0, backorder INTEGER DEFAULT 0, enabled INTEGER DEFAULT 1, recurring INTEGER DEFAULT 0';
-
-    // What pg_bundle_items() reads of a component.
-    foreach (array('add_comment', 'add_comment_page_id', 'email_page', 'grant_private_access', 'membership_renewal', 'submit_form', 'submit_form_create', 'submit_form_custom_form_page_id', 'submit_form_update') as $column) {
-        $tables['products'] .= ', ' . $column . ' DEFAULT 0';
-    }
-
     foreach (array('erp_invoices', 'erp_invoice_items', 'erp_stock_moves', 'erp_invoice_item_components') as $name) {
         $rows = $shop[$name];
 
@@ -315,9 +317,11 @@ if (isset($shop['from'])) {
 // the same days, and what the API and the workbook say.
 if (isset($shop['lost'])) {
     foreach (array('invoices' => false, 'all' => true) as $name => $orders) {
+        $GLOBALS['pg_test_feed_reads'] = 0;
         $report = erp_profit_report($shop['lost'][0], $shop['lost'][1], array('orders' => $orders));
         $out['lost'][$name] = array('totals' => $report['totals'], 'months' => $report['months'], 'parts' => $report['goods_lost'], 'uncosted' => $report['uncosted_lines'],
-            'sent' => $report['goods_sent_again'] ?? null, 'orders' => $report['orders'], 'products' => array_column($report['products'], 'cost', 'product_id'));
+            'sent' => $report['goods_sent_again'] ?? null, 'orders' => $report['orders'], 'products' => array_column($report['products'], 'cost', 'product_id'),
+            'feed_reads' => $GLOBALS['pg_test_feed_reads'], 'estimated_lines' => $report['estimated_lines'], 'supplier_lines' => $report['supplier_cost_lines']);
     }
 
     // The workbook of a shop with gift cards loads the whole module.
@@ -332,7 +336,10 @@ if (isset($shop['lost'])) {
         unlink($path);
     }
 
-    $out['returns_screen'] = pg_return_goods_figures(strtotime($shop['lost'][0] . ' 00:00:00'), true, '', strtotime($shop['lost'][1] . ' 23:59:59'))['lost'];
+    $period = array(strtotime($shop['lost'][0] . ' 00:00:00'), true, '', strtotime($shop['lost'][1] . ' 23:59:59'));
+    $goods = pg_return_goods_fed(pg_return_goods_figures(...$period) + array('not_back' => pg_return_goods_not_back(...$period)));
+    $out['returns_screen'] = $goods['lost'];
+    $out['returns_goods'] = array($goods['lost'], $goods['uncosted'], $goods['supplier'] ?? 0, $goods['not_back']['lost'], $goods['not_back']['uncosted'], $goods['not_back']['supplier'] ?? 0);
     $out['api'] = erp_api_profit_report_present($report, 50);
 }
 
