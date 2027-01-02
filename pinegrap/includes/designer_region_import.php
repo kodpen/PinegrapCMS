@@ -575,7 +575,9 @@ function pg_di_page_region_rows($contents, $count)
  * The tree of a shared component drawing a common region's content: the
  * content converted as a designer region's is, inside one block marked
  * `_editable`, so the managers and the users granted the region keep editing
- * all of it at content level. PHP and region tags written in it stay text
+ * all of it at content level. The block is the editor's: the page prints its
+ * content without a <div> around it (_pg_node_is_bare()), as the classic page
+ * does. PHP and region tags written in it stay text
  * (pg_di_content_code_as_text(), pg_di_content_tags_as_text()).
  *
  * @param string $content  cregion_content
@@ -589,7 +591,7 @@ function pg_di_common_region_tree($content, $opts = array())
     $res = pg_di_designer_region_tree($text, null);
     if (strpos((string)$content, '<?') !== false) $res['php'] = 'text';
     pg_di_content_tree_as_text($res['tree']);
-    $block = pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => '', '_editable' => 1), $res['tree']['children']);
+    $block = pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => '', '_editable' => 1, '_bare' => 1), $res['tree']['children']);
     $res['tree'] = pg_di_root(array($block));
     return $res;
 }

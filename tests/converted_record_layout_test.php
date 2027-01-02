@@ -70,10 +70,10 @@ function test_crl_the_records_link_decides_no_condition_of_a_list()
 
 function test_crl_what_has_no_element_stays_as_written()
 {
-	// Words beside an element on one line: a wrapper of their own would be
-	// markup the site did not write.
-	$nodes = pg_classic_layout_nodes('<ul><li>By ^^name^^ <b>now</b></li></ul>', array_keys(_test_crl_fields()));
-	pg_assert_same(array('By ^^name^^ <b>now</b>'), _test_crl_blocks($nodes));
+	// Two elements with nothing between them, one of them conditional: each
+	// would be written on a line of its own, a space the site did not write.
+	$nodes = pg_classic_layout_nodes('<ul><li>[[<b>^^name^^</b>]]<b>now</b></li></ul>', array_keys(_test_crl_fields()));
+	pg_assert_same(array('[[<b>^^name^^</b>||]]<b>now</b>'), _test_crl_blocks($nodes));
 	pg_assert_same('ul', $nodes[0]['props']['tag'], 'the list around them is an element');
 
 	// A condition that ends an element opened before it, and "{if}".
@@ -163,4 +163,70 @@ function test_crl_conditions_ask_the_stored_value()
 	pg_assert_contains('3-->1<!--/pg-cv', $say($mark('price', 'not_empty')));
 	pg_assert_contains('3--><!--/pg-cv', $say($mark('number_of_views', 'empty'), array('number_of_views' => null)));
 	pg_assert_contains('^^price^^', $say($mark('price', 'eq')), 'another comparison reads what is shown');
+}
+
+// What a widget prints of a layout's nodes with ^^name^^ filled: drawn with
+// the conditions in place, then answered by the finish pass.
+function _test_crl_printed($nodes, $value)
+{
+	pg_sw_finish_open(array('sid' => 1, 'kind' => 'form_item_view'));
+	$html = '';
+	foreach ($nodes as $n) $html .= _render_tree_node($n, 0, 0);
+	pg_sw_finish_close();
+	$nonce = pg_sw_marker_nonce();
+	$cut = false;
+	$html = pg_sw_finish_strip_carriers(pg_sw_finish_resolve(str_replace('^^name^^', $value, $html), $nonce, $cut), $nonce);
+	return trim(str_replace(pg_sw_finish_cut_mark($nonce), '', $html));
+}
+
+// What the classic page prints of it.
+function _test_crl_classic($layout, $value)
+{
+	return str_replace('^^name^^', $value, preg_replace('/\[\[(.*?)(?:\|\|(.*?))?\]\]/s', ($value === '') ? '$2' : '$1', $layout));
+}
+
+function test_crl_a_conditional_text_is_printed_without_added_space()
+{
+	// The third value: whether the layout is wholly elements.
+	foreach (array(
+		array('<div>[[No.<b>^^name^^</b>]]</div>', '<div>No.<b>X</b></div>', true),
+		array('<div>[[By <b>^^name^^</b>, ok]]</div>', '<div>By <b>X</b>, ok</div>', true),
+		array('<div>By [[<b>^^name^^</b>]], ok</div>', '<div>By <b>X</b>, ok</div>', true),
+		array('<div>[[No.<b>^^name^^</b>||None<i>yet</i>]]</div>', '<div>No.<b>X</b></div>', true),
+		array('<div>a[[<img src="a.png" alt="^^name^^">]]b</div>', null, null),
+		array('<div><i>a</i>[[b<u>^^name^^</u>]]<i>c</i></div>', null, null),
+		array('<p><em>x[[y<b>^^name^^</b>]]</em>z</p>', null, null),
+		array('<p><em>x[[<b>^^name^^</b>]]</em>z</p>', null, null),
+		array('<div>[[(<b>^^name^^</b>)]]<a href="/x">go</a>.</div>', null, null),
+		array('<div>[[<b>(</b>^^name^^]]<b>x</b></div>', null, null),
+		array('<div>[[<b>^^name^^</b>]]<b>x</b></div>', null, null),
+		array('<div> [[No.<b>^^name^^</b>]] <p>x</p></div>', null, null),
+		array('<ul><li>By ^^name^^ <b>now</b></li></ul>', null, true),
+	) as $case) {
+		list($layout, $exact, $elements) = $case;
+		$nodes = pg_classic_layout_nodes($layout, array('name'));
+		$blocks = _test_crl_blocks($nodes);
+		if ($elements !== null) pg_assert_same($elements, !$blocks, $layout);
+		// A condition inside an HTML block is filled by the row's own pass.
+		foreach (array('X', '') as $value) {
+			$printed = _test_crl_classic(_test_crl_printed($nodes, $value), $value);
+			pg_assert_same(_pg_crl_canon(_test_crl_classic($layout, $value)), _pg_crl_canon($printed), $layout . ' with "' . $value . '"');
+			if ($exact !== null && $value === 'X') pg_assert_same($exact, preg_replace('/\n\s*(?=<\/?div)|(?<=<div>)\n\s*/', '', $printed), 'to the letter');
+		}
+	}
+}
+
+function test_crl_a_condition_beside_text_in_an_element_written_without_spaces()
+{
+	$layout = '<div><span>No.</span><b>^^name^^</b>, ok</div>';
+	$nodes = pg_classic_layout_nodes($layout, array('name'));
+	pg_assert_same(3, $nodes[0]['props']['_tight']);
+	pg_assert_same('<div><span>No.</span><b>X</b>, ok</div>', _test_crl_printed($nodes, 'X'));
+	// The same with "Show only when" chosen in the editor for one part.
+	foreach (array(1 => '<div><span>No.</span>, ok</div>', 2 => '<div><span>No.</span><b></b></div>') as $i => $without) {
+		$some = $nodes;
+		$some[0]['children'][$i] = _pg_crl_when(array($some[0]['children'][$i]), 'name', 'not_empty')[0];
+		pg_assert_same('<div><span>No.</span><b>X</b>, ok</div>', _test_crl_printed($some, 'X'));
+		pg_assert_same($without, _test_crl_printed($some, ''));
+	}
 }
