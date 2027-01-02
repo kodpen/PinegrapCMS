@@ -3755,6 +3755,7 @@
     "Products with a fixed price in this market: {var:1}, typed in {var:2}. To charge in {var:3}, clear those prices first (Edit Product, \"Prices by market\", or the import's price:{var:4} column with 0), or add a market in {var:3} and move the countries to it.": "Productos con un precio fijo en este mercado: {var:1}, introducido en {var:2}. Para cobrar en {var:3}, borre primero esos precios (Editar producto, \"Precios por mercado\", o la columna price:{var:4} de la importación con 0), o añada un mercado en {var:3} y pase los países a él.",
     "Products with a rhythm": "Productos con un ritmo",
     "Products with stock": "Productos con existencias",
+    "Products without a purchase invoice are at the supplier's list price today.": "Los productos sin factura de compra se valoran al precio de lista actual del proveedor.",
     "Products, blog posts, breadcrumbs and your organization, in machine-readable form. The fields below apply while this is on.": "Productos, publicaciones del blog, rutas de navegación y su organización, en un formato legible por máquinas. Los campos de abajo se aplican mientras esto está activado.",
     "Products, cart and orders. Opens in its own category.": "Productos, carrito y pedidos. Se abre en su propia categoría.",
     "Products, cart and orders; turned on and set up in its own category.": "Productos, carrito y pedidos; se activa y configura en su propia categoría.",

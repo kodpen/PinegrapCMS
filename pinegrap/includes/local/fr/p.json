@@ -3755,6 +3755,7 @@
     "Products with a fixed price in this market: {var:1}, typed in {var:2}. To charge in {var:3}, clear those prices first (Edit Product, \"Prices by market\", or the import's price:{var:4} column with 0), or add a market in {var:3} and move the countries to it.": "Produits avec un prix fixe sur ce marché : {var:1}, saisis en {var:2}. Pour facturer en {var:3}, effacez d’abord ces prix (Modifier le produit, « Prix par marché », ou la colonne price:{var:4} de l’import avec 0), ou ajoutez un marché en {var:3} et déplacez-y les pays.",
     "Products with a rhythm": "Produits à rythme régulier",
     "Products with stock": "Produits en stock",
+    "Products without a purchase invoice are at the supplier's list price today.": "Les produits sans facture d’achat sont évalués au prix catalogue actuel du fournisseur.",
     "Products, blog posts, breadcrumbs and your organization, in machine-readable form. The fields below apply while this is on.": "Produits, articles de blog, fil d’Ariane et votre organisation, sous une forme lisible par les machines. Les champs ci-dessous s’appliquent tant que c’est activé.",
     "Products, cart and orders. Opens in its own category.": "Produits, panier et commandes. S’ouvre dans sa propre catégorie.",
     "Products, cart and orders; turned on and set up in its own category.": "Produits, panier et commandes ; s’active et se configure dans sa propre catégorie.",

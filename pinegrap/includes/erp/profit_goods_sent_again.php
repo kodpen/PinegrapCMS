@@ -25,8 +25,10 @@
  *   it then. The orders without an invoice the report can count leave these
  *   orders out as well (erp_profit_order_open_sql()).
  *
- * All at the average cost of today, in the base currency's smallest unit,
- * whatever the order's currency. Nothing before the day the books start.
+ * All at the average cost of today, or without one at the buy price a supplier
+ * feed gives today (erp_profit_supplier_units()), but for a set's part, which
+ * has none as on the order's Profit card; in the base currency's smallest
+ * unit, whatever the order's currency. Nothing before the day the books start.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -62,13 +64,13 @@ function erp_profit_goods_sent_again_sql()
 }
 
 /**
- * The goods sent again in a period.
+ * What the goods sent again in a period are worked out from.
  *
  * @param string $from Y-m-d
  * @param string $to   Y-m-d
- * @return array erp_profit_goods_sent_again_fold()
+ * @return array orders, taken, moves, back, start, end: erp_profit_goods_sent_again_fold()'s
  */
-function erp_profit_goods_sent_again($from, $to)
+function erp_profit_goods_sent_again_read($from, $to)
 {
     $start = (int) strtotime($from . ' 00:00:00');
     $end = (int) strtotime($to . ' 23:59:59');
@@ -96,14 +98,15 @@ function erp_profit_goods_sent_again($from, $to)
         }
     }
 
-    return erp_profit_goods_sent_again_fold($orders, $taken, $moves, $back, $start, $end, BASE_CURRENCY_CODE);
+    return array('orders' => $orders, 'taken' => $taken, 'moves' => $moves, 'back' => $back, 'start' => $start, 'end' => $end);
 }
 
 /**
  * The units these orders' lines hold as taken from stock, a set by its parts.
  *
  * @param int[] $ids order ids, not empty
- * @return array order id => product id => units, cost (of one, 0: not known)
+ * @return array order id => product id => units, cost (of one, 0: not known),
+ *               part (some of them are in a set)
  */
 function erp_profit_goods_sent_again_taken(array $ids)
 {
@@ -126,6 +129,7 @@ function erp_profit_goods_sent_again_taken(array $ids)
             $taken[$order_id][$product_id] = array(
                 'units' => ($taken[$order_id][$product_id]['units'] ?? 0) + (int) $row['units'],
                 'cost' => pg_stock_cost_number($row['cost']),
+                'part' => ($table === 'order_item_components') || !empty($taken[$order_id][$product_id]['part']),
             );
         }
     }
@@ -141,8 +145,8 @@ function erp_profit_goods_sent_again_taken(array $ids)
  *
  * @param int[] $ids   order ids, not empty
  * @param array $taken erp_profit_goods_sent_again_taken()
- * @return array $taken with order id => product id => units 0, cost, sold
- *               (units), costless ('' or erp_profit_costless_kind())
+ * @return array $taken with order id => product id => units 0, cost, part,
+ *               sold (units), costless ('' or erp_profit_costless_kind())
  */
 function erp_profit_goods_sent_again_untracked(array $ids, array $taken)
 {
@@ -151,8 +155,8 @@ function erp_profit_goods_sent_again_untracked(array $ids, array $taken)
     $products = array();
 
     foreach ((array) db_items("SELECT line.id, line.order_id, " . ($sets
-            ? "COALESCE(part.product_id, line.product_id) AS product_id, COALESCE(part.quantity, 1) AS each_set"
-            : "line.product_id, 1 AS each_set") . "
+            ? "COALESCE(part.product_id, line.product_id) AS product_id, COALESCE(part.quantity, 1) AS each_set, part.product_id AS part_id"
+            : "line.product_id, 1 AS each_set, NULL AS part_id") . "
         FROM order_items line
         INNER JOIN orders ON orders.id = line.order_id" . ($sets ? "
         LEFT JOIN order_item_components part ON part.order_item_id = line.id" : '') . "
@@ -189,6 +193,7 @@ function erp_profit_goods_sent_again_untracked(array $ids, array $taken)
         foreach ($lines[$line['order_id']][$line['order_item_id']] ?? array() as $row) {
             $product_id = (int) $row['product_id'];
             $entry = $taken[$line['order_id']][$product_id] ?? ($products[$product_id] + array('units' => 0, 'sold' => 0));
+            $entry['part'] = !empty($entry['part']) || ($row['part_id'] !== null);
             $entry['sold'] += (int) round($line['quantity'] * max(1, (int) $row['each_set']));
             $taken[$line['order_id']][$product_id] = $entry;
         }
@@ -381,14 +386,16 @@ function erp_profit_goods_sent_again_left($units, array $moves, $at)
  * @param int    $start    the period's first second
  * @param int    $end      its last
  * @param string $currency the books' currency code
+ * @param array  $suppliers erp_profit_supplier_units()
  * @return array months ('Y-m' => amount), total, uncosted (products of an
- *               order without a cost, counted as nothing), zero_cost (services
+ *               order without a cost, counted as nothing), supplier (those
+ *               costed at a supplier feed's price), zero_cost (services
  *               and digital products among them, which need none), orders (list
  *               of id, number, amount, uncosted; the period's, oldest first)
  */
-function erp_profit_goods_sent_again_fold(array $orders, array $taken, array $moves, array $back, $start, $end, $currency)
+function erp_profit_goods_sent_again_fold(array $orders, array $taken, array $moves, array $back, $start, $end, $currency, array $suppliers = array())
 {
-    $sent = array('months' => array(), 'total' => 0, 'uncosted' => 0, 'zero_cost' => 0, 'orders' => array());
+    $sent = array('months' => array(), 'total' => 0, 'uncosted' => 0, 'supplier' => 0, 'zero_cost' => 0, 'orders' => array());
     $step = pg_currency_minor_step($currency);
 
     foreach ($orders as $order_id => $order) {
@@ -417,6 +424,11 @@ function erp_profit_goods_sent_again_fold(array $orders, array $taken, array $mo
             }
 
             $units = array_filter($units);
+
+            if ($units && ($product['cost'] <= 0) && empty($product['part']) && isset($suppliers[$product_id])) {
+                $product['cost'] = pg_stock_cost_number($suppliers[$product_id] / 10000);
+                $sent['supplier']++;
+            }
 
             if ($units && ($product['cost'] <= 0)) {
                 $costless = (string) ($product['costless'] ?? '');

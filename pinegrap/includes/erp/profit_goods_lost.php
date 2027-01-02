@@ -31,7 +31,10 @@
  * delivery or a sale made elsewhere, so what it lost cannot be told apart.
  *
  * All at the average cost of today, as both screens work it out, in the base
- * currency's smallest unit. Nothing before the day the books start counts:
+ * currency's smallest unit. Returned goods without one are at the buy price a
+ * supplier feed gives today, as their sale is (pg_return_goods_line_fed());
+ * counts and short picks are not: what a feed's product holds at the default
+ * location is the supplier's. Nothing before the day the books start counts:
  * the sales and purchases of that time are not in the report either.
  *
  * @author      Erdal Güral (Kodpen)
@@ -51,15 +54,15 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_sent_again.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept_later.php');
 
 /**
- * The goods lost in a period.
+ * What the goods lost in a period are worked out from.
  *
  * @param string $from   Y-m-d
  * @param string $to     Y-m-d
  * @param bool   $orders the report counts the completed orders without an
  *                       invoice, their cost of goods included
- * @return array erp_profit_goods_lost_fold()
+ * @return array lines, counts, picks: erp_profit_goods_lost_fold()'s
  */
-function erp_profit_goods_lost($from, $to, $orders)
+function erp_profit_goods_lost_read($from, $to, $orders)
 {
     $start = max((int) strtotime($from . ' 00:00:00'), function_exists('erp_books_start_time') ? erp_books_start_time(erp_books_start_date()) : 0);
     $end = (int) strtotime($to . ' 23:59:59');
@@ -104,7 +107,7 @@ function erp_profit_goods_lost($from, $to, $orders)
                 AND NOT " . pg_stock_supplier_held_where('m.product_id', 'm.location_id'));
     }
 
-    return erp_profit_goods_lost_fold($lines, $counts, $picks, BASE_CURRENCY_CODE);
+    return array('lines' => $lines, 'counts' => $counts, 'picks' => $picks);
 }
 
 /**
@@ -115,7 +118,7 @@ function erp_profit_goods_lost($from, $to, $orders)
  * invoice, the returned units its cost of goods leaves out.
  *
  * @param int[] $order_ids
- * @param bool  $orders   erp_profit_goods_lost()'s
+ * @param bool  $orders   erp_profit_goods_lost_read()'s
  * @return array ['sales' => order id => erp_profit_goods_lost_sale(), or 'o' and the order's id,
  *                'taken' => the same => product id => units]
  */
@@ -367,18 +370,21 @@ function erp_profit_goods_lost_held(array $lines, array $sales)
  * @param array  $counts   the counts applied: id, at, and erp_stock_count_value_totals()
  * @param array  $picks    the moves of short picks: delta, created_at, avg_cost
  * @param string $currency the books' currency code
+ * @param array  $suppliers erp_profit_supplier_units(), for the lines alone
  * @return array months ('Y-m' => amount), total, uncosted (lines of products
- *               without a cost, counted as nothing), returns (amount, rows:
+ *               without a cost, counted as nothing), supplier (lines costed
+ *               at a supplier feed's price, but for those the cost of goods
+ *               sold holds in full), returns (amount, rows:
  *               returns, unfit: all of them as Returns shows it, held: the
  *               part of it left to the cost of goods sold), not_back (the
  *               same of the returns refunded without the goods), counts (amount,
  *               rows: counts, id: of the only one, else 0), picks (amount,
  *               rows: moves)
  */
-function erp_profit_goods_lost_fold(array $lines, array $counts, array $picks, $currency)
+function erp_profit_goods_lost_fold(array $lines, array $counts, array $picks, $currency, array $suppliers = array())
 {
     $lost = array(
-        'months' => array(), 'total' => 0, 'uncosted' => 0,
+        'months' => array(), 'total' => 0, 'uncosted' => 0, 'supplier' => 0,
         'returns' => array('amount' => 0, 'rows' => 0, 'unfit' => 0, 'held' => 0),
         'not_back' => array('amount' => 0, 'rows' => 0, 'unfit' => 0, 'held' => 0),
         'counts' => array('amount' => 0, 'rows' => 0, 'id' => 0),
@@ -392,16 +398,19 @@ function erp_profit_goods_lost_fold(array $lines, array $counts, array $picks, $
     };
 
     $returns = array();
+    $step = pg_currency_minor_step($currency);
 
     foreach ($lines as $line) {
+        $line = pg_return_goods_line_fed($line, $suppliers, $step);
         $held = ($line['held'] >= $line['units']) ? $line['lost']
-            : (int) pg_round_to_step(is_int($line['held']) ? pg_stock_cost_total($line['cost'], $line['held']) : round($line['lost'] * $line['held'] / $line['units']), pg_currency_minor_step($currency));
+            : (int) pg_round_to_step(is_int($line['held']) ? pg_stock_cost_total($line['cost'], $line['held']) : round($line['lost'] * $line['held'] / $line['units']), $step);
         $part = empty($line['without_goods']) ? 'returns' : 'not_back';
         $returns[$part][$line['return_id']] = true;
         $lost[$part]['rows'] = count($returns[$part]);
         $lost[$part]['unfit'] += $line['lost'];
         $lost[$part]['held'] += $held;
         $lost['uncosted'] += ($line['cost'] > 0) ? 0 : 1;
+        $lost['supplier'] += (!empty($line['supplier']) && ($line['lost'] !== $held)) ? 1 : 0;
         $add($part, $line['received_at'], $line['lost'] - $held);
     }
 

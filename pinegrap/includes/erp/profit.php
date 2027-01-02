@@ -24,9 +24,9 @@
  *   (includes/erp/profit_costless.php). A line with no product (shipping, a
  *   text typed by hand) has no cost of goods.
  * - Goods lost: goods thrown away or missing, at their cost
- *   (includes/erp/profit_goods_lost.php). They belong to no product and no
- *   account of the report: By product and By account say what was earned on
- *   what was sold.
+ *   (includes/erp/profit_goods_lost.php), returned ones by the same rule as
+ *   their sale. They belong to no product and no account of the report: By
+ *   product and By account say what was earned on what was sold.
  * - Goods sent again: what the orders made at no price by "Send again" took
  *   out of the stock (includes/erp/profit_goods_sent_again.php), beside the
  *   cost of what was sold and, like the goods lost, of no product and no
@@ -829,6 +829,18 @@ function erp_profit_month_note($margin, $uncosted_lines, $supplier_lines = 0)
 }
 
 /**
+ * How many of the lines at a supplier's list price are in the cost of goods
+ * sold: the rest are goods lost and goods sent again. Pure.
+ *
+ * @param array $report erp_profit_report()
+ * @return int
+ */
+function erp_profit_cogs_supplier_lines($report)
+{
+    return (int) ($report['supplier_cost_lines'] ?? 0) - (int) ($report['goods_lost']['supplier'] ?? 0) - (int) ($report['goods_sent_again']['supplier'] ?? 0);
+}
+
+/**
  * The ERP accounts among the By account rows. Pure.
  *
  * @param array $accounts  rows with account_id, 0 for a customer without an account
@@ -1004,9 +1016,15 @@ function erp_profit_report($from, $to, $options = array())
     $orders_info['included'] = !empty($options['orders']);
     $with_orders = $orders_info['included'] && ($orders_info['count'] > 0);
 
-    // Read together for the lines below and for the orders' lines.
+    // Goods thrown away or missing (includes/erp/profit_goods_lost.php), and
+    // what the orders at no price took (includes/erp/profit_goods_sent_again.php).
+    $lost_read = erp_profit_goods_lost_read($from, $to, $orders_info['included']);
+    $sent_read = erp_profit_goods_sent_again_read($from, $to);
+
+    // Read together for the lines below, the orders' lines and these goods.
     $sources = $stock ? erp_profit_cost_sources(array_unique(array_merge(
         erp_profit_products_to_cost($sales_lines, $parents, $move_rows, $contents),
+        erp_profit_goods_without_cost($lost_read['lines'], $sent_read['taken']),
         $with_orders ? erp_profit_order_products($from, $to) : array()
     ))) : array();
     $suppliers = $sources['suppliers'] ?? array();
@@ -1417,8 +1435,7 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
-    // Goods thrown away or missing (includes/erp/profit_goods_lost.php).
-    $goods_lost = erp_profit_goods_lost($from, $to, $orders_info['included']);
+    $goods_lost = erp_profit_goods_lost_fold($lost_read['lines'], $lost_read['counts'], $lost_read['picks'], BASE_CURRENCY_CODE, $suppliers);
     $totals['goods_lost'] = $goods_lost['total'];
 
     foreach ($goods_lost['months'] as $month => $amount) {
@@ -1427,8 +1444,8 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
-    // What the orders at no price took (includes/erp/profit_goods_sent_again.php).
-    $sent_again = erp_profit_goods_sent_again($from, $to);
+    $sent_again = erp_profit_goods_sent_again_fold($sent_read['orders'], $sent_read['taken'], $sent_read['moves'], $sent_read['back'],
+        $sent_read['start'], $sent_read['end'], BASE_CURRENCY_CODE, $suppliers);
     $totals['goods_sent_again'] = $sent_again['total'];
 
     foreach ($sent_again['months'] as $month => $amount) {
@@ -1492,8 +1509,8 @@ function erp_profit_report($from, $to, $options = array())
         'accounts' => array_values($accounts),
         'expenses' => $expenses,
         'purchase_cost_lines' => $purchase_cost_lines,
-        'estimated_lines' => $estimated_lines,
-        'supplier_cost_lines' => $supplier_lines,
+        'estimated_lines' => $estimated_lines + $goods_lost['supplier'] + $sent_again['supplier'],
+        'supplier_cost_lines' => $supplier_lines + $goods_lost['supplier'] + $sent_again['supplier'],
         'uncosted_lines' => array_sum(array_column($products, 'uncosted')) + $goods_lost['uncosted'] + $sent_again['uncosted'],
         'zero_cost_lines' => $zero_cost_lines + $sent_again['zero_cost'],
         'goods_lost' => $goods_lost,
@@ -1515,7 +1532,7 @@ function erp_profit_report($from, $to, $options = array())
  * as profit. An order invoiced outside Pinegrap stays in: the mark says who
  * wrote its invoice, not that nothing was sold, and what it cost is here.
  * Goods sent again at no price are no sale: their cost has a line of its own
- * (erp_profit_goods_sent_again()).
+ * (erp_profit_goods_sent_again_read()).
  *
  * @param string $from
  * @param string $to
@@ -1942,7 +1959,7 @@ function erp_profit_summary_rows($report, $gift_cards_sold)
     $rows[] = array(lang('Cost of goods sold'), -$totals['cogs']);
 
     if ((int) $totals['cogs_estimated'] !== 0) {
-        $rows[] = array($detail . (((int) ($report['supplier_cost_lines'] ?? 0) > 0)
+        $rows[] = array($detail . ((erp_profit_cogs_supplier_lines($report) > 0)
             ? lang('Of the cost of goods, estimated at today\'s average cost or a supplier\'s list price')
             : lang('Of the cost of goods, estimated at today\'s average cost')), $totals['cogs_estimated']);
     }

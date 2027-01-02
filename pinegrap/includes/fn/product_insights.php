@@ -666,7 +666,9 @@ function pg_product_insights_goods($product_id, $window, $costs)
 
     $where = pg_product_insights_sales_where($product_id, (int) $window['start']);
 
-    return pg_return_goods_figures(0, $costs, $where) + array('not_back' => pg_return_goods_not_back(0, $costs, $where));
+    $goods = pg_return_goods_figures(0, $costs, $where) + array('not_back' => pg_return_goods_not_back(0, $costs, $where));
+
+    return $costs ? pg_return_goods_fed($goods) : $goods;
 }
 
 /**

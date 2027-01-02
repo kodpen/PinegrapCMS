@@ -181,14 +181,14 @@ function pg_return_goods_not_back($from, $costs, $where = '', $to = 0)
         LEFT JOIN order_item_components ON order_item_components.order_item_id = order_items.id" : '') . $open . ($sets ? " AND (order_item_components.id IS NULL)" : ''));
 
     if ($sets) {
-        $rows = array_merge($rows, (array) db_items($head . $units . " * GREATEST(1, order_item_components.quantity) AS units, " . $cost . " AS cost" . $came . "
+        $rows = array_merge($rows, (array) db_items($head . $units . " * GREATEST(1, order_item_components.quantity) AS units, 1 AS part, " . $cost . " AS cost" . $came . "
         INNER JOIN order_item_components ON order_item_components.order_item_id = order_items.id
         INNER JOIN products ON products.id = order_item_components.product_id" . $join . $open));
     }
 
     // Kept parts of a set returned later stand on a line of no units.
     if (pg_return_stock_parts_ready()) {
-        $rows = array_merge($rows, (array) db_items($head . "(order_return_item_parts.quantity - order_return_item_parts.kept_quantity) AS units, " . $cost . " AS cost" . $came . "
+        $rows = array_merge($rows, (array) db_items($head . "(order_return_item_parts.quantity - order_return_item_parts.kept_quantity) AS units, 1 AS part, " . $cost . " AS cost" . $came . "
         INNER JOIN order_return_item_parts ON order_return_item_parts.return_item_id = order_return_items.id
         INNER JOIN products ON products.id = order_return_item_parts.product_id" . $join
             . str_replace("(" . $units . " > 0)", "(order_return_items.quantity = 0) AND (order_return_item_parts.quantity > order_return_item_parts.kept_quantity)", $open)));
@@ -217,7 +217,8 @@ function pg_return_goods_not_back($from, $costs, $where = '', $to = 0)
  *                     (units) in place of the sets
  * @param array $moves return_id, item_id, fit, product_id, units
  * @param array $plain the lines that are no set and have unfit units:
- *                     return_id, order_id, received_at, product_id, units, cost
+ *                     return_id, order_id, received_at, product_id, units, cost,
+ *                     part (it is a set's part)
  * @param int   $step  the smallest amount of the base currency in minor units
  * @return array came, fit, unfit, kept (the unfit ones that went to a
  *               location closed to sale), unsaid, lost (minor units, at the
@@ -225,7 +226,8 @@ function pg_return_goods_not_back($from, $costs, $where = '', $to = 0)
  *               it came back in sets, counted by their parts), lines (what
  *               unfit, lost and uncosted add up, one entry a product of a
  *               return's line: return_id, order_id, received_at, product_id,
- *               units, cost of a unit (pg_stock_cost_number()), lost)
+ *               units, cost of a unit (pg_stock_cost_number()), lost, part
+ *               (true, of a set's part alone))
  */
 function pg_return_goods_fold(array $sums, array $parts, array $moves, array $plain = array(), $step = 1)
 {
@@ -249,7 +251,7 @@ function pg_return_goods_fold(array $sums, array $parts, array $moves, array $pl
             'units' => (int) $units,
             'cost' => $cost,
             'lost' => $lost,
-        );
+        ) + (empty($row['part']) ? array() : array('part' => true));
     };
 
     foreach ($plain as $row) {
@@ -287,7 +289,7 @@ function pg_return_goods_fold(array $sums, array $parts, array $moves, array $pl
         $bad = $units - max(0, min($units, $good));
 
         if ($bad > 0) {
-            $lose($part, $bad);
+            $lose($part + array('part' => true), $bad);
         }
     }
 
@@ -295,6 +297,64 @@ function pg_return_goods_fold(array $sums, array $parts, array $moves, array $pl
     $figures['fit'] = $figures['came'] - $figures['unfit'] - $figures['unsaid'];
 
     return $figures;
+}
+
+/**
+ * A lost line of a product without an average cost, at the buy price a supplier
+ * feed gives today, as its sale is costed. A set's part stays without one: so
+ * does the sale of its set. Pure.
+ *
+ * @param array $line      one of pg_return_goods_fold()'s lines
+ * @param array $suppliers erp_profit_supplier_units()
+ * @param int   $step      the smallest amount of the base currency in minor units
+ * @return array the line, supplier (true) on it when it took the price
+ */
+function pg_return_goods_line_fed(array $line, array $suppliers, $step)
+{
+    if (($line['cost'] > 0) || !empty($line['part']) || !isset($suppliers[$line['product_id'] ?? 0])) {
+        return $line;
+    }
+
+    $cost = pg_stock_cost_number($suppliers[$line['product_id']] / 10000);
+
+    return array('cost' => $cost, 'lost' => (int) pg_round_to_step(pg_stock_cost_total($cost, $line['units']), $step), 'supplier' => true) + $line;
+}
+
+/**
+ * The goods that came back with the lost ones priced as Profit and loss does,
+ * for the screens that show them: the feeds are read once for both groups.
+ *
+ * @param array $goods pg_return_goods_figures() read with costs, not_back
+ *                     (pg_return_goods_not_back()) in it
+ * @return array $goods, lost and uncosted corrected, supplier (units at a
+ *               supplier's price) on each group that has some
+ */
+function pg_return_goods_fed(array $goods)
+{
+    if (($goods['uncosted'] + $goods['not_back']['uncosted'] === 0) || !function_exists('erp_stock_ready') || !erp_stock_ready()) {
+        return $goods;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
+
+    $suppliers = erp_profit_supplier_units(erp_profit_goods_without_cost(array_merge($goods['lines'], $goods['not_back']['lines']), array()));
+    $step = pg_currency_minor_step(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+    $price = function ($group) use ($suppliers, $step) {
+        foreach ($group['lines'] as $key => $line) {
+            $line = pg_return_goods_line_fed($line, $suppliers, $step);
+
+            if (!empty($line['supplier'])) {
+                $group['lines'][$key] = $line;
+                $group['lost'] += $line['lost'];
+                $group['uncosted'] -= $line['units'];
+                $group['supplier'] = ($group['supplier'] ?? 0) + $line['units'];
+            }
+        }
+
+        return $group;
+    };
+
+    return array('not_back' => $price($goods['not_back'])) + $price($goods);
 }
 
 /**
@@ -362,9 +422,9 @@ function pg_return_goods_cells(array $goods, $costs, $symbol)
             . ($goods['sets'] ? ', ' . lang('sets counted by their parts') : ''))
         . pg_figure_grid_cell(lang('Came back not fit'), h($number($goods['unfit'])), implode(', ', $where))
         . (($goods['unsaid'] > 0) ? pg_figure_grid_cell(lang('Not said yet'), h($number($goods['unsaid'])), lang('Fit or not is said on the return')) : '')
-        . ($costs ? pg_figure_grid_cell(lang('Lost on unfit goods'), pg_format_money($goods['lost'] / 100, $symbol), ($goods['uncosted'] > 0)
-            ? lang(array('string' => 'At average cost; {var:1} without a cost', 'vars' => array($number($goods['uncosted']))))
-            : lang('At average cost')) : '')
+        . ($costs ? pg_figure_grid_cell(lang('Lost on unfit goods'), pg_format_money($goods['lost'] / 100, $symbol), !empty($goods['supplier'])
+            ? lang('At average cost or a supplier\'s list price') . (($goods['uncosted'] > 0) ? '; ' . lang(array('string' => '{var:1} without a cost', 'vars' => array($number($goods['uncosted'])))) : '')
+            : (($goods['uncosted'] > 0) ? lang(array('string' => 'At average cost; {var:1} without a cost', 'vars' => array($number($goods['uncosted'])))) : lang('At average cost'))) : '')
         . pg_return_goods_not_back_cell($goods['not_back'] ?? array(), $costs, $symbol);
 }
 
@@ -400,6 +460,7 @@ function pg_return_goods_card($user, $now)
     $from = (int) strtotime('-12 months', (int) $now);
     $costs = pg_return_goods_costs_shown($user);
     $goods = pg_return_goods_figures($from, $costs) + array('not_back' => pg_return_goods_not_back($from, $costs));
+    $goods = $costs ? pg_return_goods_fed($goods) : $goods;
 
     if (($goods['came'] <= 0) && ($goods['not_back']['units'] <= 0)) {
         return '';

@@ -109,6 +109,9 @@ foreach ((array) $report['expenses']['categories'] as $category) {
         </tr>';
 }
 
+// Said of the goods lost and sent again that have no average cost.
+$supplier_price = lang('Products without a purchase invoice are at the supplier\'s list price today.');
+
 // The goods lost, opened to their parts, each with the screen that holds them
 // for whoever may open it: Returns and the stock history are e-commerce's.
 $output_goods_lost = '';
@@ -137,7 +140,7 @@ if ($has_lost) {
         return 'goods_lost_' . $key;
     }, array_keys($lost_parts));
     $output_goods_lost = '<tr><th scope="row" class="fw-normal">' . lang('Goods lost') . ' <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="collapse" data-bs-target="#' . implode(', #', $lost_ids) . '" aria-expanded="false" aria-controls="' . implode(' ', $lost_ids) . '">' . lang('Details') . '</button>'
-        . '<div class="pg-text-meta fg-secondary text-wrap">' . lang('Returned goods not fit for sale and pieces missing in stock counts, at today\'s average cost.') . '</div></th><td class="text-end">' . $money(-$totals['goods_lost']) . '</td></tr>' . $output_goods_lost;
+        . '<div class="pg-text-meta fg-secondary text-wrap">' . lang('Returned goods not fit for sale and pieces missing in stock counts, at today\'s average cost.') . (($report['goods_lost']['supplier'] > 0) ? ' ' . $supplier_price : '') . '</div></th><td class="text-end">' . $money(-$totals['goods_lost']) . '</td></tr>' . $output_goods_lost;
 }
 
 // The goods sent again, opened to the orders that took them, each a link for
@@ -161,7 +164,7 @@ if ($has_sent_again) {
     }
 
     $output_goods_sent_again = '<tr><th scope="row" class="fw-normal">' . lang('Goods sent again') . ' <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="collapse" data-bs-target="#' . implode(', #', $sent_ids) . '" aria-expanded="false" aria-controls="' . implode(' ', $sent_ids) . '">' . lang('Details') . '</button>'
-        . '<div class="pg-text-meta fg-secondary text-wrap">' . lang('What the goods cost that were sent to a customer again at no price, for a broken, lost or wrong parcel; units that came back for sale are taken off. At today\'s average cost.') . '</div></th><td class="text-end">' . $money(-$totals['goods_sent_again']) . '</td></tr>' . $output_goods_sent_again;
+        . '<div class="pg-text-meta fg-secondary text-wrap">' . lang('What the goods cost that were sent to a customer again at no price, for a broken, lost or wrong parcel; units that came back for sale are taken off. At today\'s average cost.') . (($report['goods_sent_again']['supplier'] > 0) ? ' ' . $supplier_price : '') . '</div></th><td class="text-end">' . $money(-$totals['goods_sent_again']) . '</td></tr>' . $output_goods_sent_again;
 }
 
 $output_statement = '
@@ -174,7 +177,7 @@ $output_statement = '
             ' . (($gift_cards_sold !== 0) ? '<tr class="pg-report-detail"><th scope="row" class="ps-7 fg-secondary fw-normal">' . h(lang('Gift cards sold, not in net sales')) . '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang('A gift card counts as a sale when it is spent. The Order Report shows the same amount; its net sales leave out the shipping charged, which is in the net sales here.')) . '</div></th><td class="text-end fg-secondary">' . $money($gift_cards_sold) . '</td></tr>' : '') . '
             ' . erp_profit_on_behalf_row($report['on_behalf'], $money) . '
             <tr><th scope="row" class="fw-normal">' . lang('Cost of goods sold')
-                . (((int) $totals['cogs_estimated'] !== 0) ? '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang(array('string' => ((int) $report['supplier_cost_lines'] > 0) ? 'of which {var:1} estimated at today\'s average cost or a supplier\'s list price' : 'of which {var:1} estimated at today\'s average cost', 'vars' => erp_money_out((int) $totals['cogs_estimated'])))) . '</div>' : '')
+                . (((int) $totals['cogs_estimated'] !== 0) ? '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang(array('string' => (erp_profit_cogs_supplier_lines($report) > 0) ? 'of which {var:1} estimated at today\'s average cost or a supplier\'s list price' : 'of which {var:1} estimated at today\'s average cost', 'vars' => erp_money_out((int) $totals['cogs_estimated'])))) . '</div>' : '')
                 . '</th><td class="text-end">' . $money(-$totals['cogs']) . '</td></tr>
             ' . $output_goods_lost . '
             ' . $output_goods_sent_again . '
