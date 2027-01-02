@@ -222,6 +222,24 @@ function pg_import_redirect_record_url($page_name, $reference_code, $address_nam
 }
 
 /**
+ * The group a product's variations are chosen in, 0 for a product without
+ * one. The page of a single variation offers no other one.
+ *
+ * @param int $product_id
+ * @return int
+ */
+function pg_import_redirect_product_set($product_id)
+{
+    return (int) db_value("SELECT product_groups.id
+        FROM products_groups_xref
+        JOIN product_groups ON product_groups.id = products_groups_xref.product_group
+        WHERE products_groups_xref.product = '" . (int) $product_id . "'
+            AND product_groups.display_type = 'select'" . pg_catalog_bin_live_sql('product_groups') . "
+        ORDER BY product_groups.id DESC
+        LIMIT 1");
+}
+
+/**
  * The short link columns that lead to what an item became, or a reason
  * string when nothing can lead there.
  *
@@ -244,7 +262,11 @@ function pg_import_redirect_destination($kind, $id)
             return lang('The site has no catalog detail page to show the product on.');
         }
 
-        return array('destination_type' => 'product', 'product_id' => $id, 'page_id' => $page_id);
+        $group_id = pg_import_redirect_product_set($id);
+
+        return ($group_id > 0)
+            ? array('destination_type' => 'product_group', 'product_group_id' => $group_id, 'page_id' => $page_id)
+            : array('destination_type' => 'product', 'product_id' => $id, 'page_id' => $page_id);
     }
 
     if ($kind === 'record') {
@@ -609,6 +631,7 @@ function pg_import_redirect_add($import, $name, $destination)
         "name = '" . e($name) . "'",
         "destination_type = '" . e($destination['destination_type']) . "'",
         "page_id = '" . (int) ($destination['page_id'] ?? 0) . "'",
+        "product_group_id = '" . (int) ($destination['product_group_id'] ?? 0) . "'",
         "product_id = '" . (int) ($destination['product_id'] ?? 0) . "'",
         "file_id = '" . (isset($destination['file_id']) ? (int) $destination['file_id'] : '') . "'",
         "url = '" . e((string) ($destination['url'] ?? '')) . "'",
@@ -803,11 +826,13 @@ function pg_import_redirect_links($import_id)
             short_links.redirect_code,
             short_links.file_id,
             page.page_name,
+            product_groups.address_name AS product_group_address_name,
             products.address_name AS product_address_name,
             files.name AS file_name
         FROM import_items
         JOIN short_links ON short_links.id = import_items.item_id
         LEFT JOIN page ON short_links.page_id = page.page_id
+        LEFT JOIN product_groups ON short_links.product_group_id = product_groups.id
         LEFT JOIN products ON short_links.product_id = products.id
         LEFT JOIN files ON short_links.file_id = files.id
         WHERE import_items.import_id = '" . (int) $import_id . "' AND import_items.kind = 'redirect'

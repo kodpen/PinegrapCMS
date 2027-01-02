@@ -14,7 +14,7 @@ module: importers
 
 ## Where does it lead?
 - Page: destination page (it follows a later rename; an imported page is a draft until it is published).
-- Product: destination product on the page `pg_import_product_page()` gives, designed or classic (`import-record-page.md`); with none it is skipped with a reason.
+- Product: the select group its variations are chosen in (`pg_import_redirect_product_set()`), a product without one its own page, on the page `pg_import_product_page()` gives, designed or classic (`import-record-page.md`); with none it is skipped with a reason.
 - Record: a URL to its address on the form's record page, designed or classic (`import-record-page.md`; its name, else `?r=<code>`; a classic record page answers for no name, so the name stands under its list: `/blog/<name>`, `pg_import_item_named_page()`), with the site's `PATH` in front: a short link's `/x` is read from the host's root, and before #15156 a site at `/cms/` sent it out of the site. An incomplete record gets no redirect.
 - 301, link mode permanent, `created_user_id` the importing person.
 
