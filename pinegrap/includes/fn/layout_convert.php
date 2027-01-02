@@ -1739,7 +1739,7 @@ function _pg_lc_order_preview_map($none)
         'h($surcharge_percentage)' => 'token:__surcharge_percentage',
         // Two sentences with a value in them, said by the page that draws them.
         "h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(str_replace('.', pg_number_separators()['decimal'], (string) \$surcharge_percentage)))))" => 'token:__surcharge_message',
-        "lang(array('string' => 'I agree to the <a href=\"{var:1}\" target=\"_blank\">terms and conditions</a>.', 'vars' => array(h(\$terms_url))))" => 'token:__terms_sentence_html',
+        'lang(array(\'string\' => \'I agree to the <a href="{var:1}" target="_blank">terms and conditions</a>.\', \'vars\' => array(h($terms_url))))' => 'token:__terms_sentence_html',
         '$total_info' => 'token:__cart_total',
         '$total_with_surcharge_info' => 'token:__cart_total_with_surcharge',
         '$base_currency_total_info' => 'token:__cart_total_charged',

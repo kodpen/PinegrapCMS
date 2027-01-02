@@ -81853,7 +81853,7 @@ const StyleDesigner = (function () {
                 ['__ship_to_method_description', _sdT('Description of the shipping method')],
                 ['__ship_to_method_alone', _sdT('The shipping method has no description (1 or empty)')],
                 ['__ship_to_form', _sdT('Has a custom shipping form (1 or empty)')],
-                ['__ship_to_form_title', _sdT('Title of the custom shipping form')],
+                ['__ship_to_form_title', _sdT('Custom shipping form title')],
                 ['__ship_to_answered', _sdT('The custom shipping form is answered (1 or empty)')],
                 ['__answers_key', _sdT('Form in the order')]
             ]

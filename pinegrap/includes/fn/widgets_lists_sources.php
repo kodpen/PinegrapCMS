@@ -897,7 +897,7 @@ function pg_sw_list_checkout_sources()
                 array('__ship_to_method_description', lang('Description of the shipping method')),
                 array('__ship_to_method_alone', lang('The shipping method has no description (1 or empty)')),
                 array('__ship_to_form', lang('Has a custom shipping form (1 or empty)')),
-                array('__ship_to_form_title', lang('Title of the custom shipping form')),
+                array('__ship_to_form_title', lang('Custom shipping form title')),
                 array('__ship_to_answered', lang('The custom shipping form is answered (1 or empty)')),
                 array('__answers_key', lang('Form in the order')),
             ),
