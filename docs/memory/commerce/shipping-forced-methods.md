@@ -12,6 +12,6 @@ module: shipping_forced_methods
 - Before #18564 such a line counted as 0 transit days: placed after a line whose method has 0 days it was ordered with that method, placed before it the order was refused without a product name (#18565).
 
 ## Where does the shopper read it?
-- The Shipping Method step prints it above the shop's own "No shipping methods message", which names no product. `get_shipping_methods()` answers it with the code `line_without_method`: the shipping method widget shows it instead of the shop's message, the express order in its "We cannot ship to this address" notice.
+- The Shipping Method step prints it above the shop's own "No shipping methods message", which names no product. `get_shipping_methods()` answers it with the code `line_without_method`: the shipping method widget shows it instead of the shop's message (a converted page prints both, as the classic one), the express order in its "We cannot ship to this address" notice.
 
 Test: `tests/shipping_forced_methods_test.php`. Related: docs/memory/commerce/address-not-shipped-to-hunt.md

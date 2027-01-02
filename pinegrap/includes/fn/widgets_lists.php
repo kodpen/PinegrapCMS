@@ -174,7 +174,8 @@ function pg_sw_kind_lists($kind)
                       // The express order lists its own offers (checkout.offers).
                       'express_order' => array('cart.item_gift_cards' => true, 'cart.item_schedule' => true,
                           'cart.item_forms' => true, 'cart.item_form_fields' => true, 'cart.item_form_field_options' => true,
-                          'cart.offers' => true, 'cart.periods' => true, 'checkout.periods' => true, 'checkout.ship_tos' => true, 'checkout.lines' => true, 'checkout.line_gift_cards' => true),
+                          'cart.offers' => true, 'cart.periods' => true, 'checkout.periods' => true, 'checkout.ship_tos' => true, 'checkout.lines' => true, 'checkout.line_gift_cards' => true,
+                          'checkout.line_cards' => true, 'checkout.line_forms' => true, 'checkout.answers' => true),
                       // The order preview lists its recipients with its own
                       // lists (checkout.ship_tos); it suggests no offer.
                       'order_preview' => array('checkout.suggestions' => true, 'checkout.recipients' => true));

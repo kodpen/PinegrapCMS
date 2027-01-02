@@ -558,7 +558,7 @@ $account_widgets = array(
             $field('sc-news-title', lang('Title'), pg_cf_with_role($input('sc-news-title', 'text', 'title', 'off'), 'title')),
             $field('sc-news-summary', lang('Summary'), pg_cf_with_role($textarea('sc-news-summary', 'summary', 3), 'description')),
             $field('sc-news-cover', lang('Cover Image'), pg_cf_with_role($file('sc-news-cover', 'cover_image', 'public'), 'media')),
-            $field('sc-news-content', lang('Content'), $textarea('sc-news-content', 'content', 14)),
+            $field('sc-news-content', lang('Content'), $textarea('sc-news-content', 'content', 14, true, array('wysiwyg' => true))),
             $submit(lang('Publish')),
             $loop(array()),
         )),

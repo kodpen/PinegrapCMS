@@ -29,6 +29,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 define('WS_ASSISTANT_MEMORY_TEXTS_MAX', 4500);
 
+/** How many records' texts are read at once while those that fit are looked for. */
+define('WS_ASSISTANT_MEMORY_TEXTS_READ', 50);
+
 /** The most records a search or a project's index gives of each memory. */
 define('WS_ASSISTANT_MEMORY_FOUND_MAX', 50);
 
@@ -158,40 +161,67 @@ function ws_assistant_memory_reach($viewer, $place)
 /**
  * The pinned records' texts that fit, or every record's: whole ones only, in the order given,
  * each under its line. One that does not fit is left to the index and the
- * next, shorter one is tried. Pure.
+ * next, shorter one is tried. Rows without their texts are asked of $read a
+ * few at a time, each few dropped once tried, so the texts of a large memory
+ * never stand in memory together; one whose line alone no longer fits is not
+ * asked for. Pure but for $read.
  *
- * @param array[] $rows ws_memory_rows(): pinned first, then the newest
- * @param int     $now
- * @param int     $max  characters
- * @param bool    $all  the unpinned ones too
+ * @param array[]       $rows ws_memory_rows(): pinned first, then the newest
+ * @param int           $now
+ * @param int           $max  characters
+ * @param bool          $all  the unpinned ones too
+ * @param callable|null $read ws_memory_texts(), for rows without text
  * @return array text, ids
  */
-function ws_assistant_memory_texts($rows, $now, $max = WS_ASSISTANT_MEMORY_TEXTS_MAX, $all = false)
+function ws_assistant_memory_texts($rows, $now, $max = WS_ASSISTANT_MEMORY_TEXTS_MAX, $all = false, $read = null)
 {
+    $heads = array();
+    $texts = array();
+
+    foreach ((array) $rows as $row) {
+        $expires_at = (int) ($row['expires_at'] ?? 0);
+
+        if ((!$all && empty($row['pinned'])) || (($expires_at > 0) && ($expires_at <= (int) $now))) {
+            continue;
+        }
+
+        $id = (int) $row['id'];
+        $project = ws_memory_project($row['project'] ?? '');
+        $title = ws_memory_project((($project !== '') ? $project . ': ' : '') . ($row['title'] ?? ''));
+        $heads[$id] = '- #' . $id . ' ' . $title . "\n  ";
+
+        if ($read === null) {
+            $texts[$id] = (string) ($row['text'] ?? '');
+        }
+    }
+
     $out = array();
     $ids = array();
     $used = 0;
 
-    foreach ((array) $rows as $row) {
-        $expires_at = (int) ($row['expires_at'] ?? 0);
-        $text = trim(str_replace(array("\r\n", "\r"), "\n", (string) ($row['text'] ?? '')));
+    foreach (array_chunk($heads, WS_ASSISTANT_MEMORY_TEXTS_READ, true) as $few) {
+        // A line, one character of text and the line break after it.
+        $few = array_filter($few, function ($head) use ($used, $max) {
+            return $used + mb_strlen($head) + 2 <= (int) $max;
+        });
 
-        if ((!$all && empty($row['pinned'])) || ($text === '') || (($expires_at > 0) && ($expires_at <= (int) $now))) {
-            continue;
+        if ($few && ($read !== null)) {
+            $texts = $read(array_keys($few));
         }
 
-        $project = ws_memory_project($row['project'] ?? '');
-        $title = ws_memory_project((($project !== '') ? $project . ': ' : '') . ($row['title'] ?? ''));
-        // Set in, so no line of a text reads as a record's own line.
-        $told = '- #' . (int) $row['id'] . ' ' . $title . "\n  " . str_replace("\n", "\n  ", $text);
+        foreach ($few as $id => $head) {
+            $text = trim(str_replace(array("\r\n", "\r"), "\n", (string) ($texts[$id] ?? '')));
+            // Set in, so no line of a text reads as a record's own line.
+            $told = $head . str_replace("\n", "\n  ", $text);
 
-        if ($used + mb_strlen($told) + 1 > (int) $max) {
-            continue;
+            if (($text === '') || ($used + mb_strlen($told) + 1 > (int) $max)) {
+                continue;
+            }
+
+            $out[] = $told;
+            $ids[] = $id;
+            $used += mb_strlen($told) + 1;
         }
-
-        $out[] = $told;
-        $ids[] = (int) $row['id'];
-        $used += mb_strlen($told) + 1;
     }
 
     return array('text' => implode("\n", $out), 'ids' => $ids);
@@ -269,9 +299,9 @@ function ws_memory_brief($viewer, $place, $reader = '', $decide = true)
     $reach = ws_assistant_memory_reach($viewer, $place);
     $channel_id = (int) ($reach['channel']['id'] ?? 0);
     $rows = array(
-        'general' => $reach['general'] ? ws_memory_rows(0, false) : array(),
-        'person'  => ($reach['person'] > 0) ? ws_memory_rows(0, false, $reach['person']) : array(),
-        'memory'  => ($channel_id > 0) ? ws_memory_rows($channel_id, false) : array(),
+        'general' => $reach['general'] ? ws_memory_rows(0, false, 0, false) : array(),
+        'person'  => ($reach['person'] > 0) ? ws_memory_rows(0, false, $reach['person'], false) : array(),
+        'memory'  => ($channel_id > 0) ? ws_memory_rows($channel_id, false, 0, false) : array(),
     );
     $told = ($decide && ($channel_id > 0)) ? ws_assistant_memory_decisions($viewer, $reach['channel']) : array('decisions' => array(), 'total' => 0, 'across' => false);
     $projects = array();
@@ -285,14 +315,18 @@ function ws_memory_brief($viewer, $place, $reader = '', $decide = true)
     }
 
     $job = !empty($place['job']);
-    $texts = ws_assistant_memory_texts($rows['general'], time(), $job ? WS_ASSIST_MEMORY_MAX : WS_ASSISTANT_MEMORY_TEXTS_MAX, $job);
+    // The rows come without their texts, which are read only where one may be given whole.
+    $read = function ($ids) {
+        return ws_memory_texts($ids);
+    };
+    $texts = ws_assistant_memory_texts($rows['general'], time(), $job ? WS_ASSIST_MEMORY_MAX : WS_ASSISTANT_MEMORY_TEXTS_MAX, $job, $read);
     $here = array('text' => '', 'ids' => array());
 
     if ($job) {
         $rows['memory'] = array_filter($rows['memory'], function ($row) {
             return !ws_assist_notes_is($row);
         });
-        $here = ws_assistant_memory_texts($rows['memory'], time(), WS_ASSIST_MEMORY_MAX - mb_strlen($texts['text']), true);
+        $here = ws_assistant_memory_texts($rows['memory'], time(), WS_ASSIST_MEMORY_MAX - mb_strlen($texts['text']), true, $read);
     }
 
     $ids = array_merge($texts['ids'], $here['ids']);

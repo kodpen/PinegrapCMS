@@ -16,8 +16,12 @@ description: Memory search (search= on the two memory lists) and GET /workspace/
 - In a Turkish site (`pg_list_search_turkish_charset()`) a word holding I, İ, ı or i is matched folded on both sides only (`REPLACE(REPLACE(CONVERT(col USING cs), 'İ','i'), 'ı','i') LIKE` the folded word): under the case-insensitive collation it finds what the plain `LIKE` finds, so the plain pass and the `turkish_ci` pass of `pg_list_search_where()` are left out.
 
 ## Why is there no index?
-- Measure (2026-11-26, MariaDB 10.11, one memory of 5000 records of 4000 characters, a word found nowhere so every row is read): plain word about 120 ms; a Turkish word with an I letter about 180 ms; the projects read 4 ms. Under the 300 ms the plan allowed, so no FULLTEXT index was asked for.
-- With `pg_list_search_where()`'s three passes a Turkish I word took about 420 ms; that is why the memory search has its own builder. A new pass per column needs the measure again.
+- Worst case, a word found nowhere so every row is read, MariaDB 10.11, one memory, plain word / Turkish word with an I letter; the bound is 300 ms:
+  - 5,000 records of 4,000 characters (2027-01-02): 140 / 229 ms.
+  - 15,000 records (2027-01-02): of 4,000 characters 405 / 677 ms, of 2,000 characters 218 / 348 ms; the index 1.2 ms, the count by project 21 ms, a word found often 2 ms (#24401).
+- Architect (2027-01-02): no index and no schema step before the release; the search is its own work after it.
+- `tools/memory_mirror.php` is not run on any site until this search is solved.
+- `pg_list_search_where()`'s three passes took about 420 ms at 5,000 records; that is why the memory search has its own builder.
 
 ## How are a memory's projects listed?
 - `workspace.memory.projects` (`GET /workspace/memory/projects`, `channel_id` for a channel the owner may read, none for the general memory, `expired`): `{project, count}` rows, alphabetical, '' (no project) last; a project in another case or spacing counts with the first one met (`ws_memory_project_counts()`, the Memory tab's heading fold). `project=` compares under the column's case-insensitive collation, so it lists what a count holds.

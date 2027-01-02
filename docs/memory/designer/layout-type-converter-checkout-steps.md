@@ -18,7 +18,7 @@ module: layout_convert
 - `$custom_shipping_form` → section `custom_shipping_form` under `has_custom_form`, `__custom_form_title` above it: the hand-written custom form fields inside the block are the widget's rows.
 
 ## Shipping method?
-- The methods loop is the widget's list; a protected method's row opener is skipped (`widget`), the plain `<tr>` kept. The items loop → section `recipient_items`: the items table and its heading row are replaced by the widget's items list.
+- The methods loop is the widget's list; a protected method's row opener is skipped (`widget`), the plain `<tr>` kept. The items table stays, its rows the list `shipping.items`: [[legacy-converted-shipping-method-items]].
 - New tokens: the address's parts `__recipient_salutation`, `__recipient_first_name`, `__recipient_last_name`, `__recipient_company`, `__recipient_address_1/2`, `__recipient_city`, `__recipient_state`, `__recipient_zip`, `__recipient_country` (the address book's names). New flags in `pg_sm_flags()`: `has_several_shipping_methods`, `recipient_has_company`, `recipient_has_address_2`.
 
 ## Which converter rules came with it?
@@ -26,11 +26,10 @@ module: layout_convert
 - A table holding a list section beside heading rows is replaced by the section (`_pg_lc_listed()`). A token percent-encoded in a text's link is read back. Section option `inner`: markup inside its flags.
 
 ## Known differences
-- Shipping method: address and arrival date always in two columns (classic: one column with no date); the items are the widget's list; a protected method's notice style is not drawn.
 - Custom shipping and billing forms are the widget's rows, not the hand-written fields.
 
 ## Starting sites and tests?
-- 8 file pages, 7 texts: billing information en/tr 179, 1076 (en the same text), shipping address and arrival en/tr 144, shipping method en/tr 145. All convert with nothing dropped. The stock templates drop the "for <name>" words built in PHP, the plural heading built in PHP and the SMS label.
+- 8 file pages, 7 texts: billing information en/tr 179, 1076 (en the same text), shipping address and arrival en/tr 144, shipping method en/tr 145. All convert with nothing dropped. The stock templates drop words built in PHP ("for <name>", the plural heading) and the SMS label: such a page stays classic.
 - `tests/layout_convert_test.php`, `tests/checkout_steps_layout_test.php`.
 
 Related: docs/memory/designer/layout-type-overview.md

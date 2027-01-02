@@ -25,6 +25,10 @@
 //   checkout.ship_tos, checkout.lines, checkout.line_gift_cards
 //                         the order preview's recipients, their items and
 //                         each item's gift cards (its only);
+//   checkout.line_cards, checkout.line_forms, checkout.answers
+//                         every gift card of an item, its product forms and
+//                         a form's answers, a recipient's or an item's: what
+//                         a classic page's own tables print (its only);
 //   shipping.items        the items of the one recipient the Shipping
 //                         Method widget is about, a family of its own.
 //
@@ -169,6 +173,7 @@ function pg_sw_list_checkout_rows($data)
             // another shipping method can make it pay.
             '__gift_card_amount'     => ((int)$g['amount'] > 0) ? $fmt($g['amount']) : '',
             '__gift_card_balance'    => $fmt($g['left']),
+            '__gift_card_balance_html' => '<span style="white-space: nowrap">' . h($fmt($g['left'])) . '</span>',
             '__gift_card_remove_url' => ($remove_base === '') ? '' : $remove_base . (int)$g['id'] . $remove_tail,
         );
     }
@@ -251,8 +256,10 @@ function pg_sw_list_checkout_cart_items($items, $fmt, $remove_url, $detail = nul
 }
 
 // The rows of the list, as pg_sw_list_publish('shipping') files them, from
-// pg_sm_items_shown(). Raw values; amounts as text. The link that removes
-// an item stands on a restricted one alone, as in the section.
+// pg_sm_items_shown(). Raw values; amounts as text, but for the *_html ones.
+// __item_remove_url stands on a restricted item alone, as in the section;
+// __item_take_out_url on every item, as in the classic page's table, whose
+// other values follow it.
 function pg_sm_list_rows($items)
 {
     pg_widget_load('cart_lists');
@@ -264,6 +271,19 @@ function pg_sm_list_rows($items)
             '__item_total'             => _pg_op_price_text($item['total']),
             '__item_restriction'       => (string)$item['restriction'],
             '__item_remove_url'        => (string)$item['remove_url'],
+            '__item_take_out_url'      => (string)$item['take_out_url'],
+            '__item_name'              => (string)$item['product_name'],
+            '__item_short_text'        => (string)$item['short_text'],
+            '__item_description_html'  => (string)$item['description_html'],
+            '__item_image'             => (string)$item['image_url'],
+            '__item_no_image'          => ((string)$item['image_url'] === '') ? '1' : '',
+            '__item_price_html'        => (string)$item['price_html'],
+            '__item_amount_html'       => (string)$item['total'],
+            '__item_stock_html'        => (string)$item['stock_html'],
+            '__item_preorder_label'    => (string)$item['preorder_label'],
+            '__item_event'             => (string)$item['event'],
+            '__item_event_dates_html'  => (string)$item['event_dates_html'],
+            '__item_row_class'         => ((string)$item['restriction'] !== '') ? 'danger' : '',
         );
     }
     return array('shipping.items' => array(0 => $rows));

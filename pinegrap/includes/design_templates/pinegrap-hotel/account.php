@@ -581,7 +581,7 @@ $account_widgets = array(
             $field('ht-post-title', lang('Title'), pg_cf_with_role($input('ht-post-title', 'text', 'title', 'off'), 'title')),
             $field('ht-post-summary', lang('Summary'), pg_cf_with_role($textarea('ht-post-summary', 'summary', 3), 'description')),
             $field('ht-post-cover', lang('Cover Image'), pg_cf_with_role($file('ht-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
-            $field('ht-post-content', lang('Content'), $textarea('ht-post-content', 'content', 14)),
+            $field('ht-post-content', lang('Content'), $textarea('ht-post-content', 'content', 14, true, array('wysiwyg' => true))),
             $submit(lang('Publish')),
             $loop(array()),
         )),

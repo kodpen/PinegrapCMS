@@ -18842,25 +18842,30 @@ const StyleDesigner = (function () {
         'checkout.lines': [
             { __line_key: '2', __line_title_html: _sdT('Ceramic Mug'), __line_name: 'PRD-1002', __line_qty: '1',
               __line_price_html: _sdMoneyNowrap(150), __line_has_price: '1',
-              __line_amount_html: _sdMoneyNowrap(150), __line_forms_html: '', __line_has_forms: '' }
+              __line_amount_html: _sdMoneyNowrap(150), __line_forms_html: '', __line_has_forms: '', __line_form: '',
+              __line_short_text: _sdT('Ceramic Mug'), __line_description_html: _sdT('Ceramic Mug') }
         ],
         // The checkout's gift cards after the first (_SD_LIST_ROW_PREVIEWS):
         // 25 + 40 + 10 make the sample order's gift card discount.
         'checkout.gift_cards': [
-            { __gift_card_code: '************5678', __gift_card_amount: _sdMoney(40), __gift_card_balance: _sdMoney(0), __gift_card_remove_url: '#' },
-            { __gift_card_code: '************9012', __gift_card_amount: _sdMoney(10), __gift_card_balance: _sdMoney(90), __gift_card_remove_url: '#' }
+            { __gift_card_code: '************5678', __gift_card_amount: _sdMoney(40), __gift_card_balance: _sdMoney(0), __gift_card_balance_html: _sdMoneyNowrap(0), __gift_card_remove_url: '#' },
+            { __gift_card_code: '************9012', __gift_card_amount: _sdMoney(10), __gift_card_balance: _sdMoney(90), __gift_card_balance_html: _sdMoneyNowrap(90), __gift_card_remove_url: '#' }
         ],
         // The second line of the sample order again: an item that may go to
         // the address, under the card's restricted one. Its amount is read when
         // the row is drawn, in the currency known by then.
         'shipping.items': [
-            { __item_short_description: _sdT('Ceramic Mug'), __item_qty: '1', get __item_total() { return _sdMoney(_sdOrderAmounts().total2); }, __item_restriction: '', __item_remove_url: '' }
+            { __item_short_description: _sdT('Ceramic Mug'), __item_qty: '1', get __item_total() { return _sdMoney(_sdOrderAmounts().total2); }, __item_restriction: '', __item_remove_url: '',
+              __item_name: 'PRD-1002', __item_short_text: _sdT('Ceramic Mug'), __item_description_html: _sdT('Ceramic Mug'),
+              __item_price_html: _sdMoneyNowrap(150), __item_amount_html: _sdMoneyNowrap(150), __item_stock_html: '',
+              __item_event: '', __item_event_dates_html: '', __item_row_class: '' }
         ],
         'cart.offers': [
             { __offer_code: 'SHIP500', __offer_text: _sdT('Free shipping over 500') }
         ],
         'checkout.periods': [
-            { __period_name: _sdT('Yearly'), __period_subtotal: _sdMoney(499), __period_tax: _sdMoney(99.8), __period_total: _sdMoney(598.8) }
+            { __period_name: _sdT('Yearly'), __period_subtotal: _sdMoney(499), __period_tax: _sdMoney(99.8), __period_total: _sdMoney(598.8),
+              __period_stored: _sdT('Yearly'), __period_subtotal_html: _sdMoneyNowrap(499), __period_tax_html: _sdMoneyNowrap(99.8), __period_total_html: _sdMoneyNowrap(598.8) }
         ],
         'order.steps': [
             { __step_kind: 'paid', __step_label: _sdT('Payment Received'), __step_date: '20.10.2026 10:05' },
@@ -18950,7 +18955,7 @@ const StyleDesigner = (function () {
     // sample row is the order's second line (_sdOrderSampleLineTwo()).
     var _SD_ONE_ROW_LISTS = {
         'order.item_forms': 1, 'cart.item_forms': 1, 'order.shipments': 1, 'checkout.recipients': 1,
-        'checkout.ship_tos': 1, 'checkout.line_gift_cards': 1,
+        'checkout.ship_tos': 1, 'checkout.line_gift_cards': 1, 'checkout.line_cards': 1, 'checkout.line_forms': 1, 'checkout.answers': 1,
         'order.item_gift_cards': 1, 'cart.item_gift_cards': 1, 'cart.item_schedule': 1, 'cart.periods': 1,
         'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1, 'order.offers': 1, 'order.proofs': 1,
         'order.withdrawals': 1, 'order.withdrawal_lines': 1
@@ -21611,7 +21616,9 @@ const StyleDesigner = (function () {
     // drawn as such rather than as their tags.
     var _SD_OP_MARKUP_ROWS = {
         __ship_to_cost_html: 1, __ship_to_form_html: 1, __line_title_html: 1, __line_price_html: 1,
-        __line_amount_html: 1, __line_stock_html: 1, __line_forms_html: 1, __product_line_price_html: 1
+        __line_amount_html: 1, __line_stock_html: 1, __line_forms_html: 1, __product_line_price_html: 1,
+        __line_description_html: 1, __line_event_dates_html: 1, __line_gift_message_html: 1, __answer_info_html: 1, __answer_html: 1,
+        __answer_label_html: 1, __period_subtotal_html: 1, __period_tax_html: 1, __period_total_html: 1, __gift_card_balance_html: 1
     };
 
     function _sdIsHtmlPreviewToken(tok) {
@@ -23504,6 +23511,9 @@ const StyleDesigner = (function () {
             __applied_offers_count: '2', __special_offer_code_message: _sdT('10% off your first order'),
             __empty_message: _sdT('Your cart is empty.'), __has_shippable_item: '1', __has_recurring_items: '',
             __currency_disclaimer: _sdT('Your card is charged in Turkish Lira; the amounts in other currencies are estimates.'),
+            __gift_card_label: _sdT('Gift Cards'), __applied_gift_cards_label: _sdT('Applied Gift Cards'),
+            __surcharge_message: _sdT('{var:1}% surcharge has been added.').replace('{var:1}', '2'),
+            __terms_sentence_html: _sdT('I agree to the <a href="{var:1}" target="_blank">terms and conditions</a>.').replace('{var:1}', '#'),
             // Payment.
             __po_number: 'PO-7781',
             __vat_note: _sdT('Reverse charge: VAT id {var:1} confirmed by VIES.').replace('{var:1}', 'DE123456789'),
@@ -23532,6 +23542,7 @@ const StyleDesigner = (function () {
             __ship_to_key: '1', __ship_to_name: _sdT('Myself'), __ship_to_item_count: '2',
             __recipient_id: '1', __recipient_count: '1', __recipient_name: _sdT('Myself'),
             __recipient_full_name: ship[0] + ' ' + ship[1], __recipient_salutation: _sdT('Ms.'),
+            __recipient_salutation_printed: _sdT('Ms.'), __recipient_country_printed: ship[8],
             __recipient_first_name: ship[0], __recipient_last_name: ship[1], __recipient_address_1: ship[3],
             __recipient_address_2: ship[4], __recipient_city: ship[5], __recipient_state: ship[6], __recipient_zip: ship[7],
             __recipient_country: ship[8], __recipient_address_type: _sdT('Residential'),
@@ -35005,6 +35016,9 @@ const StyleDesigner = (function () {
                 { label: _sdT('Recipients to ship to'), type: 'loop_area', icon: 'bi-people', extra: { listSource: 'checkout.ship_tos' } },
                 { label: _sdT('Items of the recipient'), type: 'loop_area', icon: 'bi-box', extra: { listSource: 'checkout.lines' } },
                 { label: _sdT('Gift cards of the item'), type: 'loop_area', icon: 'bi-gift', extra: { listSource: 'checkout.line_gift_cards' } },
+                { label: _sdT('All gift cards of the item'), type: 'loop_area', icon: 'bi-gift', extra: { listSource: 'checkout.line_cards' } },
+                { label: _sdT('Forms of the item'), type: 'loop_area', icon: 'bi-ui-checks', extra: { listSource: 'checkout.line_forms' } },
+                { label: _sdT('Answers of the form'), type: 'loop_area', icon: 'bi-card-list', extra: { listSource: 'checkout.answers' } },
                 { label: _sdT('Items of the recipient'), type: 'loop_area', icon: 'bi-box', extra: { listSource: 'shipping.items' } },
                 { label: _sdT('Sub-items of a menu item'), type: 'loop_area', icon: 'bi-diagram-3', extra: { listSource: 'menu.children' } },
                 { label: _sdT('Entries of a folder'), type: 'loop_area', icon: 'bi-folder2', extra: { listSource: 'folder_view.children' } },
@@ -48522,6 +48536,9 @@ const StyleDesigner = (function () {
             'checkout.ship_tos':  _sdT('One row for every recipient with items in the order: where it ships, how and when. Put a list of the recipient\'s items inside the row.'),
             'checkout.lines':     _sdT('One row for every item of the recipient the row stands in: outside a list of recipients, the items that ship nowhere. Put a list of the item\'s gift cards inside the row.'),
             'checkout.line_gift_cards': _sdT('One row for every gift card of the item the row stands in that has a recipient.'),
+            'checkout.line_cards': _sdT('One row for every gift card of the item the row stands in, with or without a recipient: its number, recipient, message and delivery date.'),
+            'checkout.line_forms': _sdT('One row for every product form of the item the row stands in: one per unit when the product asks for a form per quantity. Put a list of the form\'s answers inside the row.'),
+            'checkout.answers':   _sdT('One row for every field of the form the row stands in: an item\'s form, or the custom shipping form of the recipient.'),
             'shipping.items':     _sdT('One row for every item sent to the recipient of the page. One that cannot go to the address carries the reason and a link that removes it from the cart.'),
             'security.passkeys':  _sdT('One row for every passkey of the signed-in member, oldest first. Put a form holding a Rename or Remove button in the row: the button carries its passkey.'),
             'menu.children':      _sdT('One row for every item under the menu item of the row it stands in, as the visitor may see them; outside the loop the top-level items. Put another list inside its row for the level below. The items are edited under Menus.'),
@@ -54492,12 +54509,15 @@ const StyleDesigner = (function () {
         '__comment_message_html', '__comment_seller_reply_html',
         '__field_value_html', '__field_info_html', '__gift_card_message_html',
         '__return_customer_note_html', '__return_decision_note_html', '__return_exchange_html', '__return_actions_html',
+        '__item_description_html', '__item_price_html', '__item_amount_html', '__item_stock_html', '__item_event_dates_html',
         '__proof_note_html', '__proof_answer_note_html', '__withdrawal_reason_html',
         '__volunteer_shift_actions_html', '__volunteer_offer_actions_html', '__volunteer_hours_form_html',
         '__volunteer_document_form_html', '__volunteer_calls_form_html', '__volunteer_moves_html',
         '__subscription_actions_html', '__schedule_period_options_html', '__field_options_html', '__return_reason_options_html',
         '__return_item_pieces_html', '__ship_to_cost_html', '__ship_to_form_html', '__line_title_html', '__line_price_html', '__line_amount_html',
         '__line_stock_html', '__line_forms_html',
+        '__line_description_html', '__line_event_dates_html', '__line_gift_message_html', '__answer_info_html', '__answer_html',
+        '__answer_label_html', '__period_subtotal_html', '__period_tax_html', '__period_total_html', '__gift_card_balance_html',
         '__ad_content_html', '__ad_caption_html', '__series_mark_html'
     ];
     // Twin of pg_sw_attr_name_ok().
@@ -56137,6 +56157,8 @@ const StyleDesigner = (function () {
             ['__recipient_country',          _sdT('Country')],
             ['__requested_arrival_date',     _sdT('Requested arrival date')],
             ['__no_shipping_methods_message', _sdT('Why no shipping method can be offered')],
+            ['__recipient_salutation_printed', _sdT('Salutation, in capitals once the address is verified')],
+            ['__recipient_country_printed',  _sdT('Country, in capitals once the address is verified')],
             ['__recipient_items_count',      _sdT('Number of items')]
         ]},
         { label: _sdT('Shipping Method (loop_area)'), tokens: [
@@ -56273,6 +56295,10 @@ const StyleDesigner = (function () {
             ['__cart_store_credit',         _sdT('Store credit in the gift card discount (currency); placed, the discount is the other cards alone')],
             ['__cart_surcharge',            _sdT('Card surcharge (currency)')],
             ['__surcharge_percentage',      _sdT('Card surcharge percentage')],
+            ['__surcharge_message',         _sdT('Card surcharge sentence')],
+            ['__gift_card_label',           _sdT('Gift card line\'s name (Gift Card or Gift Cards)')],
+            ['__applied_gift_cards_label',  _sdT('Applied gift cards heading (one or several)')],
+            ['__terms_sentence_html',       _sdT('Terms sentence with its link (HTML)')],
             ['__cart_total',                _sdT('Total — without the surcharge (currency)')],
             ['__cart_total_with_surcharge', _sdT('Total — with the surcharge (currency)')],
             ['__cart_total_charged',        _sdT('Amount charged — base currency and code')],
@@ -57213,6 +57239,7 @@ const StyleDesigner = (function () {
             out.push(['billing_form',       _sdT('Custom billing form answers')]);
             out.push(['card_installments',  _sdT('Installment choice (filled as the card number is typed)')]);
             out.push(['installment_table',  _sdT('Installment table by card family')]);
+            out.push(['store_credit_box',   _sdT('Store credit check box (hidden when there is none to use)')]);
         } else if (type === 'billing_information') {
             out.push(['custom_billing_form',  _sdT('Custom billing form fields (hidden when the page has none)')]);
         } else if (type === 'order_form') {
@@ -59407,6 +59434,10 @@ const StyleDesigner = (function () {
             return _sdOpPeriodsHtml([{ name: _sdT('Monthly'), subtotal: money(49.9), tax: money(9.98), total: money(59.88) }]);
         }
         if (section === 'order_recipients') return _sdOpRecipientsHtml(_sdOrderPreviewRecipientRows());
+        if (section === 'store_credit_box') {
+            return '<div class="form-group store_credit"><div class="form-check form-check-inline"><input type="checkbox" class="form-check-input"> <label class="form-check-label">'
+                + esc(_sdT('Use my store credit')) + ' (' + money(50) + ')</label></div> <button type="button" class="btn btn-default btn-secondary btn-sm">' + esc(_sdT('Update')) + '</button></div>';
+        }
         var limit = _sdInstallmentLimit();
         if (!limit) return '';
         var steps = _sdInstallmentSteps(limit);
@@ -59452,7 +59483,8 @@ const StyleDesigner = (function () {
             recurring_payments: _sdT('The site lists a row for each payment period of the order\'s recurring products.'),
             order_recipients: _sdT('The site lists each recipient of the visitor\'s order with where it ships and its items.'),
             card_installments: _sdT('The site lists the plans of the card as the visitor types its number; the plan chosen is charged.'),
-            installment_table: _sdT('The site lists the plans of each card family for the order\'s total, as the payment provider gives them.')
+            installment_table: _sdT('The site lists the plans of each card family for the order\'s total, as the payment provider gives them.'),
+            store_credit_box: _sdT('The site shows this check box to a member with store credit to use.')
         };
         if (!notes[section]) return null;
         var html = _sdOrderPreviewSectionHtml(section);
@@ -62160,7 +62192,17 @@ const StyleDesigner = (function () {
             ['billing_has_country',        _sdT('The billing address has a country')],
             ['billing_has_phone',          _sdT('The billing address has a phone number')],
             ['billing_has_fax',            _sdT('The billing address has a fax number')],
-            ['billing_has_email',          _sdT('The billing address has an email address')]
+            ['billing_has_email',          _sdT('The billing address has an email address')],
+            ['has_nonrecurring',           _sdT('The order has items charged today')],
+            ['no_nonrecurring',            _sdT('The order has no items charged today')],
+            ['has_start_date',             _sdT('The site asks for the start date of recurring payments')],
+            ['has_arrival_dates',          _sdT('An arrival date can be requested')],
+            ['is_multi_recipient',         _sdT('The shop ships to several recipients per order')],
+            ['has_store_credit',           _sdT('The member has store credit to use')],
+            ['has_many_gift_cards',        _sdT('More than one gift card is applied')],
+            ['has_one_gift_card',          _sdT('Exactly one gift card is applied')],
+            ['has_many_offers',            _sdT('More than one offer is applied')],
+            ['has_one_offer',              _sdT('Exactly one offer is applied')]
         ],
         billing_information: [
             ['has_custom_field_1',   _sdT('Custom field 1 has a label')],
@@ -62207,8 +62249,12 @@ const StyleDesigner = (function () {
             ['has_shipping_methods',       _sdT('At least one shipping method can be chosen')],
             ['no_shipping_methods',        _sdT('No shipping method can ship to this recipient')],
             ['has_arrival_date',           _sdT('The recipient asked for an arrival date')],
+            ['no_arrival_date',            _sdT('The recipient asked for no arrival date')],
             ['shipping_method_discounted', _sdT('Row: an offer lowers the shipping cost')],
+            ['shipping_method_protected',  _sdT('Row: the shipping method is offered to some members only')],
+            ['shipping_method_not_protected', _sdT('Row: the shipping method is offered to everyone')],
             ['has_several_shipping_methods', _sdT('More than one shipping method can be chosen')],
+            ['no_several_shipping_methods', _sdT('At most one shipping method can be chosen')],
             ['recipient_has_company',      _sdT('The recipient\'s address has a company')],
             ['recipient_has_address_2',    _sdT('The recipient\'s address has a second line')],
             ['has_currency_choice', _sdT('The site offers more than one currency')]
@@ -81694,7 +81740,20 @@ const StyleDesigner = (function () {
                 ['__item_qty',               _sdT('Quantity')],
                 ['__item_total',             _sdT('Row total')],
                 ['__item_restriction',       _sdT('Why the item cannot be sent to the address (empty when it can)')],
-                ['__item_remove_url',        _sdT('Remove from cart URL')]
+                ['__item_remove_url',        _sdT('Remove from cart URL')],
+                ['__item_take_out_url',      _sdT('Remove from cart URL, on every item')],
+                ['__item_name',              _sdT('Product name (products.name)')],
+                ['__item_short_text',        _sdT('Short description, as stored')],
+                ['__item_description_html',  _sdT('Full description (HTML)')],
+                ['__item_image',             _sdT('Image URL')],
+                ['__item_no_image',          _sdT('Has no image (1 or empty)')],
+                ['__item_price_html',        _sdT('Price (HTML)')],
+                ['__item_amount_html',       _sdT('Amount (HTML)')],
+                ['__item_stock_html',        _sdT('Out of stock message (HTML)')],
+                ['__item_preorder_label',    _sdT('Pre-order note')],
+                ['__item_event',             _sdT('Event')],
+                ['__item_event_dates_html',  _sdT('Event dates')],
+                ['__item_row_class',         _sdT('Row class (danger when the item cannot be sent to the address)')]
             ]
         },
         'checkout.offers': {
@@ -81724,6 +81783,7 @@ const StyleDesigner = (function () {
                 ['__gift_card_code',       _sdT('Gift card code (masked)')],
                 ['__gift_card_amount',     _sdT('Amount taken from the card')],
                 ['__gift_card_balance',    _sdT('Remaining Balance')],
+                ['__gift_card_balance_html', _sdT('Remaining balance (HTML)')],
                 ['__gift_card_remove_url', _sdT('Remove gift card URL')]
             ]
         },
@@ -81757,7 +81817,11 @@ const StyleDesigner = (function () {
                 ['__period_name',     _sdT('Payment Period')],
                 ['__period_subtotal', _sdT('Subtotal')],
                 ['__period_tax',      _sdT('Tax')],
-                ['__period_total',    _sdT('Total')]
+                ['__period_total',    _sdT('Total')],
+                ['__period_stored', _sdT('Payment period, as stored')],
+                ['__period_subtotal_html', _sdT('Subtotal (HTML)')],
+                ['__period_tax_html', _sdT('Tax (HTML)')],
+                ['__period_total_html', _sdT('Total (HTML)')]
             ]
         },
         // The order preview's recipients, their items and each item's gift
@@ -81779,7 +81843,19 @@ const StyleDesigner = (function () {
                 ['__ship_to_has_cost',   _sdT('Has a shipping cost (1 or empty)')],
                 ['__ship_to_update_url', _sdT('Change address URL')],
                 ['__ship_to_form_html',  _sdT('Custom shipping form answers (HTML)')],
-                ['__ship_to_has_form',   _sdT('Has custom shipping form answers (1 or empty)')]
+                ['__ship_to_has_form',   _sdT('Has custom shipping form answers (1 or empty)')],
+                ['__ship_to_today', _sdT('Has items charged today (1 or empty)')],
+                ['__ship_to_today_products', _sdT('Has products charged today, not donations alone (1 or empty)')],
+                ['__ship_to_recurring', _sdT('Has recurring items (1 or empty)')],
+                ['__ship_to_recurring_products', _sdT('Has recurring products, not donations alone (1 or empty)')],
+                ['__ship_to_recurring_only', _sdT('Has recurring items and none charged today (1 or empty)')],
+                ['__ship_to_complete', _sdT('Its shipping is chosen (1 or empty)')],
+                ['__ship_to_method_description', _sdT('Description of the shipping method')],
+                ['__ship_to_method_alone', _sdT('The shipping method has no description (1 or empty)')],
+                ['__ship_to_form', _sdT('Has a custom shipping form (1 or empty)')],
+                ['__ship_to_form_title', _sdT('Custom shipping form title')],
+                ['__ship_to_answered', _sdT('The custom shipping form is answered (1 or empty)')],
+                ['__answers_key', _sdT('Form in the order')]
             ]
         },
         'checkout.lines': {
@@ -81802,7 +81878,28 @@ const StyleDesigner = (function () {
                 ['__line_event_dates',    _sdT('Event dates')],
                 ['__line_recurring',      _sdT('Payment schedule')],
                 ['__line_forms_html',     _sdT('Product form answers (HTML)')],
-                ['__line_has_forms',      _sdT('Has product form answers (1 or empty)')]
+                ['__line_has_forms',      _sdT('Has product form answers (1 or empty)')],
+                ['__line_today', _sdT('Charged today (1 or empty)')],
+                ['__line_in_recurring', _sdT('Charged again in each period (1 or empty)')],
+                ['__line_recurring_only', _sdT('Recurring and not charged today (1 or empty)')],
+                ['__line_short_text', _sdT('Short description, as stored')],
+                ['__line_description_html', _sdT('Full description (HTML)')],
+                ['__line_image', _sdT('Image URL')],
+                ['__line_no_image', _sdT('Has no image (1 or empty)')],
+                ['__line_event_dates_html', _sdT('Event dates (HTML)')],
+                ['__line_schedule', _sdT('Shows its payment schedule (1 or empty)')],
+                ['__line_period', _sdT('Payment period, as stored')],
+                ['__line_product_period', _sdT('Payment period of the product, as stored')],
+                ['__line_payments', _sdT('Number of Payments')],
+                ['__line_no_limit', _sdT('No limit of payments (1 or empty)')],
+                ['__line_start', _sdT('Start Date')],
+                ['__line_gift_card', _sdT('Is a gift card (1 or empty)')],
+                ['__line_card_count', _sdT('Number of gift cards')],
+                ['__line_several_cards', _sdT('Has several gift cards (1 or empty)')],
+                ['__line_form', _sdT('Has a product form (1 or empty)')],
+                ['__line_form_title', _sdT('Form name')],
+                ['__line_form_count', _sdT('Number of forms')],
+                ['__line_several_forms', _sdT('Has several forms (1 or empty)')]
             ]
         },
         'checkout.line_gift_cards': {
@@ -81813,6 +81910,45 @@ const StyleDesigner = (function () {
                 ['__line_card_number', _sdT('Gift card number')],
                 ['__line_card_email',  _sdT('Recipient Email')],
                 ['__line_card_from',   _sdT('From')]
+            ]
+        },
+        // Every gift card of an item, its forms, and the answers of a form: a
+        // recipient's or an item's, whose row carries their key.
+        'checkout.line_cards': {
+            label: _sdT('All gift cards of the item'),
+            arg: '', argRequired: false,
+            kinds: ['order_preview'],
+            rows: [
+                ['__line_gift_number', _sdT('Gift card number')],
+                ['__line_gift_number_text', _sdT('Number of the gift card among the item\'s')],
+                ['__line_gift_email', _sdT('Recipient Email')],
+                ['__line_gift_from', _sdT('From')],
+                ['__line_gift_message_html', _sdT('Message (HTML)')],
+                ['__line_gift_now', _sdT('Delivered at once (1 or empty)')],
+                ['__line_gift_delivery', _sdT('Delivery Date')]
+            ]
+        },
+        'checkout.line_forms': {
+            label: _sdT('Forms of the item'),
+            arg: '', argRequired: false,
+            kinds: ['order_preview'],
+            rows: [
+                ['__answers_key', _sdT('Form in the order')],
+                ['__line_form_number', _sdT('Number of the form')],
+                ['__line_form_number_text', _sdT('Number of the form among the item\'s')]
+            ]
+        },
+        'checkout.answers': {
+            label: _sdT('Answers of the form'),
+            arg: '', argRequired: false,
+            kinds: ['order_preview'],
+            rows: [
+                ['__answer_is_info', _sdT('Information field (1 or empty)')],
+                ['__answer_is_field', _sdT('Answered field (1 or empty)')],
+                ['__answer_info_html', _sdT('Information (HTML)')],
+                ['__answer_label', _sdT('Label')],
+                ['__answer_label_html', _sdT('Label (HTML)')],
+                ['__answer_html', _sdT('Answer (HTML)')]
             ]
         },
         // The menu source (pg_sw_list_menu_sources()): the items under the
@@ -81933,6 +82069,60 @@ const StyleDesigner = (function () {
         __period_subtotal:     _sdMoney(49.9),
         __period_tax:          _sdMoney(9.98),
         __period_total:        _sdMoney(59.88),
+        __ship_to_name:        _sdT('Sam Carter'),
+        __ship_to_today:       '1',
+        __ship_to_today_products: '1',
+        __ship_to_recurring:   '',
+        __ship_to_recurring_products: '',
+        __ship_to_recurring_only: '',
+        __ship_to_complete:    '1',
+        __ship_to_method_description: '',
+        __ship_to_method_alone: '1',
+        __ship_to_form:        '',
+        __ship_to_form_title:  '',
+        __ship_to_answered:    '',
+        __answers_key:         '',
+        __line_today:          '1',
+        __line_in_recurring:   '',
+        __line_recurring_only: '',
+        __line_short_text:     _sdT('Linen Shirt'),
+        __line_description_html: _sdT('Linen Shirt'),
+        __line_image:          '',
+        __line_no_image:       '1',
+        __line_event_dates_html: '',
+        __line_schedule:       '',
+        __line_period:         _sdT('Monthly'),
+        __line_product_period: _sdT('Monthly'),
+        __line_payments:       '12',
+        __line_no_limit:       '',
+        __line_start:          '',
+        __line_gift_card:      '',
+        __line_card_count:     '1',
+        __line_several_cards:  '',
+        __line_form:           '1',
+        __line_form_title:     _sdT('Monogram'),
+        __line_form_count:     '1',
+        __line_several_forms:  '',
+        __line_gift_number:    '1',
+        __line_gift_number_text: '1 / 1',
+        __line_gift_email:     _sdT('sample@example.com'),
+        __line_gift_from:      _sdT('Alex Morgan'),
+        __line_gift_message_html: _sdT('Happy birthday!'),
+        __line_gift_now:       '1',
+        __line_gift_delivery:  '',
+        __line_form_number:    '1',
+        __line_form_number_text: '1 / 1',
+        __answer_is_info:      '',
+        __answer_is_field:     '1',
+        __answer_info_html:    '',
+        __answer_label:        _sdT('Monogram'),
+        __answer_label_html:   _sdT('Monogram'),
+        __answer_html:         'A.M.',
+        __period_stored:       _sdT('Monthly'),
+        __period_subtotal_html: _sdMoneyNowrap(49.9),
+        __period_tax_html:     _sdMoneyNowrap(9.98),
+        __period_total_html:   _sdMoneyNowrap(59.88),
+        __gift_card_balance_html: _sdMoneyNowrap(50),
         __recipient_index:     '1',
         __value_text:  _sdT('Example'),
         __value_param: 'example',
@@ -82231,7 +82421,10 @@ const StyleDesigner = (function () {
     var _SD_LIST_CARD_SAMPLES = {
         'cart.offers': { __offer_code: 'SHIRTS10', __offer_text: _sdT('10% off all shirts') },
         'cart.periods': { __period_name: _sdT('Monthly'), __period_subtotal: _sdMoney(19.9) },
-        'shipping.items': { __item_restriction: _sdT('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.'), __item_remove_url: '#' },
+        'shipping.items': { __item_restriction: _sdT('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.'), __item_remove_url: '#' ,
+            __item_short_text: _sdT('Linen Shirt'), __item_description_html: _sdT('Linen Shirt'),
+            __item_price_html: _sdMoneyNowrap(450), __item_amount_html: _sdMoneyNowrap(900),
+            __item_stock_html: _sdT('This product is out of stock right now.'), __item_event: _sdT('Yoga Workshop'), __item_event_dates_html: '30.06.2026', __item_row_class: 'danger' },
         'account.past_bookings': {
             __booking_id: '4', __booking_service: _sdT('Haircut'), __booking_status: 'done', __booking_status_label: _sdT('Done'),
             __booking_tone: 'secondary', __booking_details: '22.09.2026 10:00 – 10:45 (Europe/Istanbul) · ' + _sdT('Sam Carter'), __booking_manage_url: '',
@@ -82552,6 +82745,35 @@ const StyleDesigner = (function () {
         if (source === 'checkout.ship_tos') return _sdOrderPreviewRecipientsPart()[0];
         if (source === 'checkout.lines') return _sdOrderPreviewRecipientsPart()[0].children[0].children[2];
         if (source === 'checkout.line_gift_cards') return _sdListIn(_sdOrderPreviewRecipientsPart()[0], source);
+        if (source === 'checkout.line_cards') {
+            return sem('div', 'small', _sdT('All gift cards of the item'), {}, [list([
+                sem('div', 'mb-2', _sdT('Gift Card'), {}, [
+                    text('div', 'fw-semibold', _sdT('Number of the gift card among the item\'s'), '1 / 1', '__line_gift_number_text'),
+                    text('div', '', _sdT('Recipient Email'), _sdT('sample@example.com'), '__line_gift_email'),
+                    text('div', '', _sdT('From'), _sdT('Alex Morgan'), '__line_gift_from'),
+                    text('div', '', _sdT('Message (HTML)'), _sdT('Happy birthday!'), '__line_gift_message_html')
+                ])
+            ])]);
+        }
+        if (source === 'checkout.line_forms') {
+            return sem('div', 'small', _sdT('Forms of the item'), {}, [list([
+                sem('div', 'mb-2', _sdT('Product form'), {}, [
+                    text('div', 'fw-semibold', _sdT('Number of the form among the item\'s'), '1 / 1', '__line_form_number_text'),
+                    _sdOrderListStarter('checkout.answers', bs)
+                ])
+            ])]);
+        }
+        if (source === 'checkout.answers') {
+            return sem('div', 'small', _sdT('Answers of the form'), {}, [list([
+                sem('div', '', _sdT('Answers of the form'), {}, [
+                    sem('div', '', _sdT('Information (HTML)'), { _bindings: { text: '__answer_info_html', show_if: '__answer_is_info' }, _bindParams: { show_if: { op: 'not_empty' } } }),
+                    sem('div', '', _sdT('Answer (HTML)'), { _bindings: { show_if: '__answer_is_field' }, _bindParams: { show_if: { op: 'not_empty' } } }, [
+                        text('span', 'fw-semibold me-1', _sdT('Label'), _sdT('Monogram'), '__answer_label'),
+                        text('span', '', _sdT('Answer (HTML)'), 'A.M.', '__answer_html')
+                    ])
+                ])
+            ])]);
+        }
         if (source === 'checkout.gift_cards') {
             return sem('ul', 'list-group mb-3', _sdT('Gift cards applied to the order'), {}, [list([
                 sem('li', 'list-group-item d-flex flex-wrap justify-content-between gap-2 small', _sdT('Gift Card'), {}, [
@@ -82589,8 +82811,12 @@ const StyleDesigner = (function () {
     function _sdOrderListKeyless(source, node) {
         // An item's gift cards read the item: outside a list of the items
         // they list nothing.
-        if (source === 'checkout.line_gift_cards') {
+        if (source === 'checkout.line_gift_cards' || source === 'checkout.line_cards' || source === 'checkout.line_forms') {
             return !_sdListsAbove(node).some(function (l) { return l.props.source === 'checkout.lines'; });
+        }
+        // A form's answers read the form: the recipient's or one of the item's.
+        if (source === 'checkout.answers') {
+            return !_sdListsAbove(node).some(function (l) { return l.props.source === 'checkout.ship_tos' || l.props.source === 'checkout.line_forms'; });
         }
         if (source.indexOf('checkout.') === 0) {
             return _sdListsAbove(node).some(function (l) { return l.props.source === 'checkout.recipients'; });
@@ -112413,6 +112639,12 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each item of the recipient, with its quantity, price and amount.') },
             'l:checkout.line_gift_cards': { v: 'l-gift-cards', k: 'gift cards item recipient email order preview checkout list repeat loop',
                                     d: _sdT('Repeats its row for each gift card of the item, with who receives it.') },
+            'l:checkout.line_cards': { v: 'l-gift-cards', k: 'all gift cards item message delivery order preview checkout list repeat loop',
+                                    d: _sdT('Repeats its row for every gift card of the item, with its message and delivery date.') },
+            'l:checkout.line_forms': { v: 'l-item-forms', k: 'product forms item order preview checkout list repeat loop',
+                                    d: _sdT('Repeats its row for each product form of the item.') },
+            'l:checkout.answers': { v: 'l-form-fields', k: 'answers fields form shipping item order preview checkout list repeat loop',
+                                    d: _sdT('Repeats its row for each answer of the form.') },
             'l:checkout.periods': { v: 'l-periods', k: 'recurring payments periods subscription checkout order preview list repeat loop',
                                     d: _sdT('Repeats its row for each payment period of the order\'s recurring products.') },
             'l:menu.children': { v: 'l-menu-children', k: 'menu sub items children submenu list repeat loop',
@@ -113333,6 +113565,14 @@ const StyleDesigner = (function () {
                     return R(22, y, 34, 21, '#d63384', 3) + R(36, y, 3, 21, '#f7d6e6') + R(22, y + 9, 34, 3, '#f7d6e6') +
                         L(64, y + 4, 60, D) + L(64, y + 13, 40) + Hd(146, y + 7, 30, '#198754');
                 });
+            },
+            'l-item-forms': function () {
+                return R(0, 0, 200, 110, W) + Rows(8, 46, 42, function (y) {
+                    return R(22, y, 156, 40, G, 3) + L(30, y + 7, 46, D) + L(30, y + 18, 34) + L(76, y + 18, 60, P) + L(30, y + 28, 34) + L(76, y + 28, 48, P);
+                });
+            },
+            'l-form-fields': function () {
+                return R(0, 0, 200, 110, W) + Rows(12, 22, 16, function (y) { return L(24, y + 4, 44, D) + L(84, y + 4, 90); });
             },
             'l-periods': function () {
                 return R(0, 0, 200, 110, W) + L(24, 14, 46, D) + L(112, 14, 22, D) + L(150, 14, 28, D) +

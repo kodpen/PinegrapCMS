@@ -2112,6 +2112,7 @@
     "Forms do not send anything in a prototype.": "Les formulaires n’envoient rien dans un prototype.",
     "Forms do not use it now.": "Les formulaires ne l’utilisent pas actuellement.",
     "Forms left: {var:1}": "Formulaires abandonnés : {var:1}",
+    "Forms of the item": "Formulaires de l’article",
     "Forms on pages, their submissions gathered in the panel. Switching it off deletes nothing.": "Formulaires sur les pages, leurs envois réunis dans le panneau. Les désactiver ne supprime rien.",
     "Forms people finish": "Des formulaires que les gens terminent",
     "Forms run as an application: a period, criteria, reviewers and decisions.": "Des formulaires menés comme un appel à candidatures : une période, des critères, des évaluateurs et des décisions.",

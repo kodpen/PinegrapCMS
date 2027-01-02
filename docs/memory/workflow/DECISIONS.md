@@ -1376,6 +1376,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-502.md: Do two faults of the released version get an interim release? (owner, 2027-01-02, agent channel poll, message 14807)
 - decisions-made-product-503.md: Where does the Site keeper put a news item it adds to a standing article? (owner, 2027-01-01, agent channel poll 712, message 14706)
 - decisions-made-product-503.md: Do the keeper's two small fixes wait for their runs with a real assistant? (owner, 2027-01-02, agent channel poll, message 14832)
+- decisions-made-product-504.md: Is a program told when money of an order is given back? (owner, 2027-01-02, agent channel poll, message 14914, #24148)
+- decisions-made-product-504.md: Is a program told when a customer is deleted, merged or erased on the panel? (owner, 2027-01-02, agent channel poll, message 14922, #24149)
+- decisions-made-product-504.md: Can several orders stand on one ERP invoice? (owner, 2027-01-02, agent channel poll, message 14927, #20545)
 - decisions-made-product-51.md: Is a Pinegrap plugin published in Claude's directory? (owner, 2026-11-14, in the architect's window)
 - decisions-made-product-52.md: What does deleting a user do with the account's open store credit? (owner, 2026-11-14, channel message 2638)
 - decisions-made-product-52.md: May a store credit card whose account is gone be voided on Edit Gift Card? (architect, 2026-11-14, the owner's #6688 applied)
@@ -2881,7 +2884,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/design-delete-template-parts.md: What a deleted design takes to the Recycle Bin besides its pages (TF7): its template's components and folders left empty, how they are told apart, how a restore brings them back
 - designer/design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame): the box, the frame queue (two at a time), the template still's browser cache, the preview address
 - designer/design-template-bikeshop-trial.md: What the architect saw on the installed Bike Shop template (2026-12-20, two looks): what held, the two kinds of fault no test caught, what the second look found, what was not looked at
-- designer/design-template-blog-post-rich-text.md: The text of a blog post in the Store, Hello, Cafe, Clinic, Boutique, Bookshop and Playground templates is a rich text field; sample posts, which templates still have a plain one, older sites
+- designer/design-template-blog-post-rich-text.md: The text of a blog post is a rich text field in every shipped template with a blog form; the test that holds a new one to it, sample posts, wide pictures, older sites
 - designer/design-template-bookshop-events.md: Bookshop template (1.3.0) events as records of a collection form, the Café way: New Event page, sample events dated from today, home and events lists from today on, no fixed dates
 - designer/design-template-brief.md: What a design template's brief holds and who writes it: first screen, the home in order, signature pages, type, motion, widgets, what it is unlike; the worker opens no other template
 - designer/design-template-feature-requirements.md: A template part whose `requires` its own `features` switch on opens with the template for a role 0 to 2 user (shop pages on a shop-off site)
@@ -3940,6 +3943,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job
 - workspace/assistant-leaves-statement-box.md: A required box a person ticks about themselves ("I wrote this article myself") is left empty when an assistant or the Site keeper completes a record; which box, which doors ask, where it is said
 - workspace/assistant-looks-in-the-past.md: An assistant finds what was said in the person's earlier conversations: search_past_talks, Claude's /talk/past, when it is offered, of which conversations it gives a word, the marks it takes over
+- workspace/assistant-memory-outside.md: Words from outside the team and an assistant's memory: when a request counts as knowing them, why each of the three memories then asks, and which flow jobs count as knowing them
 - workspace/assistant-memory-overview.md: The three kinds of lasting memory for assistants and MCP agents (a channel's, a person's, the general one), start here: why, the rules, which file holds what, ME1 to ME10 with PRs
 - workspace/assistant-memory-writes.md: How an assistant writes the three memories: remember, correct_memory, forget_memory, what goes at once and what a card asks, the line with Undo, the Site Log line
 - workspace/assistant-own-memory-stays.md: A person's memory is never read for an answer in a channel: what of the asker's own talk a channel request is not given after "Remember", by a mark, a title or a kind
@@ -4014,6 +4018,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/channel-members-agents.md: A channel's agents and guests among its members (#8936, GV2, #11617): agent faces in the head; People, the agents block, Guests in Channel info; last seen for a manager
 - workspace/channel-memory-general.md: A memory record's project (ws_channel_memory.project) and the general memory (channel_id 0) the agent channels share: who keeps it, the checks, the routes, the sweep
 - workspace/channel-memory-note.md: The system note when a channel's or the general memory changes (#10546): text, writer, the burst rule, the write path, no agent woken
+- workspace/channel-memory-search.md: Memory search (search= on the two memory lists) and GET /workspace/memory/projects: word match, page, snippet, the measure that kept it without an index
 - workspace/channel-memory-secrets.md: What no Workspace memory keeps (passwords, keys, card numbers; where others read, e-mails and phones): the doors, where each line is drawn, the code memory_not_kept, the System Status tile
 - workspace/channel-memory.md: A channel's memory (ws_channel_memory) and the decision mark by a person or an agent (ws_messages.marked_by_kind): rows, routes, the index in the brief, the Memory tab
 - workspace/channel-note-move.md: Move to this channel (ws_note_move(), POST /workspace/notes/{id}/move) makes a person's note the channel's; Copy to my notes (ws_note_copy_mine()) is the way back

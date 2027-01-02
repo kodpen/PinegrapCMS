@@ -50,7 +50,9 @@ function test_shipping_method_widget_flags()
 {
 	$f = pg_sm_flags(true, false, 0, true);
 	pg_assert_true($f['no_shipping_methods'] && !$f['has_shipping_methods'] && $f['has_arrival_date'], 'a recipient without methods');
+	pg_assert_false($f['no_arrival_date']);
 	$f = pg_sm_flags(false, true, 3, true);
+	pg_assert_true($f['no_arrival_date'], 'the opposite of has_arrival_date');
 	pg_assert_true($f['no_recipient'] && $f['is_multi_recipient'], 'no recipient');
 	pg_assert_false($f['has_shipping_methods'] || $f['no_shipping_methods'] || $f['has_arrival_date'], 'the form blocks need a recipient');
 }
@@ -60,6 +62,9 @@ function test_shipping_method_widget_row_flags()
 	$sm = pg_sm_flags(true, true, 2, true);
 	$row = pg_sm_row_flags($sm, array('id' => 5, 'discounted' => true));
 	pg_assert_true($row['shipping_method_discounted'], 'the row flag');
+	pg_assert_true($row['shipping_method_not_protected'] && !$row['shipping_method_protected'], 'offered to everyone');
+	$row = pg_sm_row_flags($sm, array('id' => 5, 'discounted' => true, 'protected' => '1'));
+	pg_assert_true($row['shipping_method_protected'] && !$row['shipping_method_not_protected'], 'offered to some members');
 	pg_assert_true($row['has_arrival_date'] && $row['is_multi_recipient'] && $row['has_several_shipping_methods'], 'the widget flags hold inside a row too');
 	$row = pg_sm_row_flags($sm, array('id' => 6, 'discounted' => false));
 	pg_assert_false($row['shipping_method_discounted'], 'a method no offer lowers');

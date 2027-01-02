@@ -606,7 +606,7 @@ $account_widgets = array(
             $field('rx-post-topic', lang('Topic'), $select('rx-post-topic', 'topic', lang('Choose a topic…'), $topic_titles)),
             $field('rx-post-summary', lang('Summary'), pg_cf_with_role($textarea('rx-post-summary', 'summary', 3), 'description')),
             $field('rx-post-cover', lang('Cover Image'), pg_cf_with_role($file('rx-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
-            $field('rx-post-content', lang('Content'), $textarea('rx-post-content', 'content', 14)),
+            $field('rx-post-content', lang('Content'), $textarea('rx-post-content', 'content', 14, true, array('wysiwyg' => true))),
             $submit(lang('Publish')),
             $loop(array()),
         )),

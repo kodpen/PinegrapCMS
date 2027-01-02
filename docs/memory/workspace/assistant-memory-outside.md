@@ -1,6 +1,6 @@
 ---
 name: assistant-memory-outside
-description: Words from outside the team and an assistant's memory: when a request counts as knowing them, why a channel's memory then asks, and when a flow job given a record or a note counts as knowing them too
+description: Words from outside the team and an assistant's memory: when a request counts as knowing them, why each of the three memories then asks, and which flow jobs count as knowing them
 ---
 
 ## What did this close?
@@ -11,8 +11,9 @@ description: Words from outside the team and an assistant's memory: when a reque
 - `ws_memory_outside_seen()` sets the mark after each tool call in `ws_ai_step()`: a tool that reads, by the list of the jobs (`ws_outside_words_tool()`); `read_channel`, `read_task` and `search_messages` by an author named "outside the team" in the answer.
 - Not seen: words in a picture or a file the person sends with their own line.
 
-## Who sees the text then?
-- Whoever presses Add on the card. The person's own memory is not touched by this: no job reads it.
+## Which memories ask then, and who sees the text?
+- All three, a channel's, the general and the person's own (architect, 2027-01-02): only what the person said is written at once, asked for or not. Whoever presses Add on the card sees the rest.
+- Without a channel (a note, a task of no channel) the requests beside it are the person's own of that note or task; where there is none, the request's own mark alone. `channel_id IN (0)` would read everybody's.
 
 ## Which jobs count as knowing them by what they are given?
 - A record last written by an application (`updated_by_kind` app: the memory permission of the Site API), as nobody pressed for it (`ws_assist_memory_outside()`). With the General choice one such record in the general or the report channel's memory is enough, as the job lists and opens them all.
