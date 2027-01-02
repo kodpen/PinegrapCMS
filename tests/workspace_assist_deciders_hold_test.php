@@ -189,8 +189,8 @@ echo json_encode($out);');
 }
 
 // The order the races rest on: an approval is in the log before the job is
-// asked what it has in hand, a job waits before its log is read, and it works
-// again before its question is taken.
+// asked what it has in hand, a job waits before its log is read, and its
+// question is seen as taken only once it works again.
 function test_workspace_assist_deciders_hold_order()
 {
 	$before = function ($name, $first, $second) {
@@ -205,7 +205,9 @@ function test_workspace_assist_deciders_hold_order()
 	$before('ws_assist_job_settle', 'ws_assist_job_at_work(', 'ws_assist_decide_refused_aside($job)');
 	$before('ws_assist_job_settle', 'ws_assist_decide_refused_aside($job)', 'ws_assist_counts(');
 	$before('ws_assist_decide_apply', 'ws_assist_decide_written(true);', 'ws_assist_job_settle(');
-	$before('ws_assist_answer', "SET status = 'running'", 'UPDATE ws_assist_items SET answer');
+	$before('ws_assist_answer_write', 'START TRANSACTION', 'UPDATE ws_assist_items SET answer');
+	$before('ws_assist_answer_write', 'ws_assist_followup_add(', 'COMMIT');
+	pg_assert_contains("SET status = 'running'", pg_test_function_source('ws_assist_followup_add'), 'the job works again in the same transaction');
 	pg_assert_contains('ws_assist_decide_refused_aside($job)', pg_test_function_source('ws_assist_answered'), 'of a stopped job whose request ended');
 }
 
