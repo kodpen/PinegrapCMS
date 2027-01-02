@@ -174,7 +174,7 @@ $output_statement = '
             ' . (($gift_cards_sold !== 0) ? '<tr class="pg-report-detail"><th scope="row" class="ps-7 fg-secondary fw-normal">' . h(lang('Gift cards sold, not in net sales')) . '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang('A gift card counts as a sale when it is spent. The Order Report shows the same amount; its net sales leave out the shipping charged, which is in the net sales here.')) . '</div></th><td class="text-end fg-secondary">' . $money($gift_cards_sold) . '</td></tr>' : '') . '
             ' . erp_profit_on_behalf_row($report['on_behalf'], $money) . '
             <tr><th scope="row" class="fw-normal">' . lang('Cost of goods sold')
-                . (((int) $totals['cogs_estimated'] !== 0) ? '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang(array('string' => 'of which {var:1} estimated at today\'s average cost', 'vars' => erp_money_out((int) $totals['cogs_estimated'])))) . '</div>' : '')
+                . (((int) $totals['cogs_estimated'] !== 0) ? '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang(array('string' => ((int) $report['supplier_cost_lines'] > 0) ? 'of which {var:1} estimated at today\'s average cost or a supplier\'s list price' : 'of which {var:1} estimated at today\'s average cost', 'vars' => erp_money_out((int) $totals['cogs_estimated'])))) . '</div>' : '')
                 . '</th><td class="text-end">' . $money(-$totals['cogs']) . '</td></tr>
             ' . $output_goods_lost . '
             ' . $output_goods_sent_again . '
@@ -246,7 +246,7 @@ foreach (array_slice($report['products'], 0, $list_limit) as $product) {
             <td class="text-end" data-sort="' . h((string) $product['quantity']) . '">' . h(erp_quantity_text($product['quantity'])) . '</td>
             <td class="text-end" data-sort="' . (int) $product['revenue'] . '">' . $money($product['revenue']) . '</td>
             <td class="text-end" data-sort="' . (int) $product['cost'] . '">' . $money($product['cost'])
-                . (((int) $product['estimated'] > 0) ? ' <i class="bi bi-info-circle fg-secondary" title="' . h(lang('Partly estimated at today\'s average cost')) . '"></i>' : '') . '</td>
+                . (((int) $product['estimated'] > 0) ? ' <i class="bi bi-info-circle fg-secondary" title="' . h(((int) $product['supplier'] > 0) ? lang('Estimated at a supplier\'s list price, in part or whole') : lang('Partly estimated at today\'s average cost')) . '"></i>' : '') . '</td>
             <td class="text-end fw-semibold" data-sort="' . (int) $product['profit'] . '">' . $money($product['profit']) . '</td>
             <td class="text-end" data-sort="' . h((string) ($product['margin'] ?? '')) . '">' . $margin($product['margin']) . '</td>
         </tr>';
@@ -273,10 +273,17 @@ if ($output_accounts === '') {
 
 // What the reader should know about the figures.
 $notes = array();
-if ((int) $report['estimated_lines'] > 0) {
+$average_lines = (int) $report['estimated_lines'] - (int) $report['supplier_cost_lines'];
+if ($average_lines > 0) {
     $notes[] = h(lang(array(
         'string' => '{var:1} line(s) sold before the ERP knew their cost are costed at the product\'s average cost today.',
-        'vars' => (int) $report['estimated_lines'],
+        'vars' => $average_lines,
+    )));
+}
+if ((int) $report['supplier_cost_lines'] > 0) {
+    $notes[] = h(lang(array(
+        'string' => '{var:1} line(s) of products without a purchase invoice are costed at the supplier\'s list price today, from the supplier feed.',
+        'vars' => (int) $report['supplier_cost_lines'],
     )));
 }
 if ((int) $report['uncosted_lines'] > 0) {

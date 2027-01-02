@@ -4,7 +4,7 @@ description: Supplier feeds (SF6, #11121, F11 and F14): the feed's buy price as 
 ---
 
 ## When does an order line take the feed's buy price? (F11)
-- `includes/erp/order_profit.php`: a plain line whose product has no `erp_product_costs.avg_cost` takes the feed's buy price × quantity, one row `item:<order_item_id>` with source `supplier`. A bundle's components do not.
+- `includes/erp/order_profit.php`: a plain line whose product has no `erp_product_costs.avg_cost` takes the feed's buy price × quantity, one row `item:<order_item_id>` with source `supplier`. A bundle's components do not. Profit and loss costs such a line the same way, at today's price (`erp/erp-profit-report.md`).
 - The row is kept like an `average` row (`erp_order_profit_kept_sources()`): a later average or buy price never rewrites it. A `supplier` row makes the order `estimate`.
 - `erp_order_profit_supplier_costs()` reads `supplier_feed_items` only: `buy_price > 0`, not dismissed, the item in use (`active`) first, else the newest `changed_at`. Nothing in the feed's or ERP tables is written.
 - The item's buy price is net of VAT in the feed's currency; `erp_order_profit_supplier_unit()` (pure) converts it with `erp_to_base()` at 1 / `currencies.exchange_rate`. No rate: no feed cost, the line stays incomplete until the rate is added (`erp/erp-order-profit-cost-came-later.md`).

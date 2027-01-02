@@ -147,6 +147,49 @@ function erp_profit_products($product_ids)
 }
 
 /**
+ * The products of the completed orders the report counts without an invoice
+ * (erp_profit_orders_where()).
+ *
+ * @param string $from
+ * @param string $to
+ * @return int[]  product ids
+ */
+function erp_profit_order_products($from, $to)
+{
+    return array_map('intval', (array) db_values("SELECT DISTINCT order_items.product_id FROM orders
+        INNER JOIN order_items ON order_items.order_id = orders.id
+        WHERE " . erp_profit_orders_where($from, $to) . " AND order_items.saved_for_later = 0 AND order_items.product_id > 0"));
+}
+
+/**
+ * What a unit of each of these products costs at the buy price of a supplier
+ * feed today, in millionths. The order's Profit card picks the item and turns
+ * its currency (erp_order_profit_supplier_costs()), so the two reports cannot
+ * disagree. A product whose cost is its contents' has none.
+ *
+ * @param int[] $product_ids  products without an average cost
+ * @return array  product id => millionths, only for those with a price
+ */
+function erp_profit_supplier_units($product_ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
+
+    $units = array();
+
+    foreach (array_chunk(array_values((array) $product_ids), ERP_PROFIT_READ_IDS) as $chunk) {
+        foreach (erp_order_profit_supplier_costs($chunk) as $product_id => $buy) {
+            $units[(int) $product_id] = (int) $buy * 10000;
+        }
+    }
+
+    if ($units && function_exists('pg_bundle_items_of')) {
+        $units = array_diff_key($units, array_filter(pg_bundle_items_of(array_keys($units))));
+    }
+
+    return $units;
+}
+
+/**
  * Whether a return line is a kept part of its sold line's set, which came
  * back later (erp_return_part_sql()). Pure.
  *
@@ -208,11 +251,13 @@ function erp_profit_products_to_cost($lines, $parents, $moves, $contents)
 /**
  * What the average cost of these products is worked out from, read together:
  * their costs, the contents of those without one that are bundles, with the
- * costs of these, and which of the products without a cost cost nothing.
+ * costs of these, and what is known of the products without one: which cost
+ * nothing, and the buy price a supplier feed gives.
  *
  * @param int[] $product_ids
  * @return array  costs => product id => cost row or null, bundles => product id =>
- *                pg_bundle_items() rows, kinds => product id => erp_profit_costless_kind()
+ *                pg_bundle_items() rows, kinds => product id => erp_profit_costless_kind(),
+ *                suppliers => erp_profit_supplier_units()
  */
 function erp_profit_cost_sources($product_ids)
 {
@@ -255,5 +300,6 @@ function erp_profit_cost_sources($product_ids)
         'costs' => $costs,
         'bundles' => $bundles,
         'kinds' => erp_profit_costless_products($open) + array_fill_keys($open, ''),
+        'suppliers' => erp_profit_supplier_units($open),
     );
 }

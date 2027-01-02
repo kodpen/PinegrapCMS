@@ -1400,6 +1400,8 @@
     "Lines 8 and 21 stop in front of the theatre.": "Die Linien 8 und 21 halten vor dem Theater.",
     "Lines are added only to a request asked in a talk or a channel.": "Zeilen werden nur einer in einem Gespräch oder Kanal gestellten Anfrage hinzugefügt.",
     "Lines are added only to a request of a person's own talk with Claude.": "Zeilen werden nur einer Anfrage aus dem eigenen Gespräch einer Person mit Claude hinzugefügt.",
+    "Lines costed at a supplier's list price (estimated)": "Zeilen, bewertet zum Listenpreis eines Lieferanten (geschätzt)",
+    "Lines costed at today's average cost (estimated)": "Zeilen, bewertet zu heutigen Durchschnittskosten (geschätzt)",
     "Lines filled from the template {var:1}.": "Zeilen aus der Vorlage {var:1} gefüllt.",
     "Lines in another currency than the bank account are left out.": "Zeilen in einer anderen Währung als der des Bankkontos werden ausgelassen.",
     "Lines in the file": "Zeilen in der Datei",
