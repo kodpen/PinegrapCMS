@@ -366,7 +366,25 @@ function pg_oauth_authorize_grant_note($scope) {
 // What a preset's connection writes at once and what it only proposes as a
 // card, one sentence shown under the preset. A card needs the read of its
 // record (ws_proposal_scopes()), so each names the records the preset reads.
-function pg_oauth_authorize_preset_sentence($preset) {
+// $ticked is the boxes it ticked on this screen, null when not asked. With none
+// but the Workspace's, the Tasks' and the two reads every account has, which
+// no kind of card asks for - the person has no right to the preset's records,
+// or the site lacks their module - no card can come.
+function pg_oauth_authorize_preset_sentence($preset, $ticked = null) {
+
+	if ($ticked !== null) {
+
+		$without_card = array_merge(pg_oauth_consent_base_groups(), array('meta', 'content_review'));
+
+		$records = array_filter($ticked, function ($scope) use ($without_card) {
+
+			return !in_array(strtok($scope, ':'), $without_card, true);
+
+		});
+
+		$preset = empty($records) ? 'workspace' : $preset;
+
+	}
 
 	switch ($preset) {
 
@@ -627,7 +645,7 @@ function pg_oauth_authorize_consent($client, $owner, $asked, $redirect_uri, $hid
 
 	if (($preset_note === '') && pg_oauth_consent_base_on($groups)) {
 
-		$preset_note = '<p class="small fg-secondary mb-3">' . h(pg_oauth_authorize_preset_sentence((($preset === 'writes') && !$writes) ? 'all' : $preset)) . '</p>';
+		$preset_note = '<p class="small fg-secondary mb-3">' . h(pg_oauth_authorize_preset_sentence((($preset === 'writes') && !$writes) ? 'all' : $preset, $ticked)) . '</p>';
 
 	}
 

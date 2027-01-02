@@ -2404,6 +2404,23 @@ function ws_api_assistants_carry_on($asked, $here = false)
 }
 
 /**
+ * Ends the request when a file with a picture's name was cut off on its way:
+ * it would be posted and open half empty.
+ *
+ * @param string       $name
+ * @param string|false $bytes false when they could not be decoded, which the
+ *                            caller refuses
+ * @param string       $field
+ * @return void
+ */
+function ws_api_upload_whole($name, $bytes, $field)
+{
+    if (($bytes !== false) && (ws_file_kind($name) === 'image') && pg_image_bytes_cut($bytes)) {
+        api_fail_validation(pg_image_cut_refusal(), $field);
+    }
+}
+
+/**
  * The file a call posts: a form part named file, or content_base64 with a
  * name. A form part is read only off a request of its own; a route run by
  * the MCP endpoint has none.
@@ -2440,11 +2457,15 @@ function ws_api_upload_input($params)
             api_fail_validation($refusal, 'file');
         }
 
-        return array(
+        $upload = array(
             'name'  => ($name !== '') ? $name : (string) $part['name'],
             'bytes' => (string) @file_get_contents((string) $part['tmp_name']),
             'field' => 'file',
         );
+
+        ws_api_upload_whole($upload['name'], $upload['bytes'], 'file');
+
+        return $upload;
     }
 
     // A form larger than the server takes arrives with nothing in it.
@@ -2468,7 +2489,11 @@ function ws_api_upload_input($params)
     }
 
     // Line breaks some encoders add are still the file.
-    return array('name' => $name, 'base64' => preg_replace('/[\r\n\t]+/', '', $base64), 'field' => 'content_base64');
+    $base64 = preg_replace('/[\r\n\t]+/', '', $base64);
+
+    ws_api_upload_whole($name, ws_upload_decode($base64), 'content_base64');
+
+    return array('name' => $name, 'base64' => $base64, 'field' => 'content_base64');
 }
 
 /**

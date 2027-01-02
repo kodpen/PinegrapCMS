@@ -390,7 +390,23 @@ function api_files_content_matches($extension, $path, &$why = '') {
 
 		$info = @getimagesize($path);
 
-		return (is_array($info) && isset($info[2]) && in_array($info[2], $images[$extension], true));
+		if (!is_array($info) || !isset($info[2]) || !in_array($info[2], $images[$extension], true)) {
+
+			return false;
+
+		}
+
+		// The size is read from the first bytes, so a picture that lost its
+		// rest on the way passes as whole.
+		if (pg_image_bytes_cut((string)@file_get_contents($path))) {
+
+			$why = pg_image_cut_refusal();
+
+			return false;
+
+		}
+
+		return true;
 
 	}
 

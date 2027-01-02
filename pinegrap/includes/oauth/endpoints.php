@@ -698,18 +698,6 @@ function pg_oauth_register() {
 // as section 2 allows.
 function pg_oauth_registration_validate($body) {
 
-	$text = function ($value, $length) {
-
-		if (!is_string($value)) {
-
-			return '';
-
-		}
-
-		return mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $value)), 0, $length);
-
-	};
-
 	$redirect_uris = isset($body['redirect_uris']) ? $body['redirect_uris'] : null;
 
 	if (!is_array($redirect_uris) || (count($redirect_uris) === 0) || (count($redirect_uris) > 10)) {
@@ -770,7 +758,7 @@ function pg_oauth_registration_validate($body) {
 
 	}
 
-	$client_uri = $text(isset($body['client_uri']) ? $body['client_uri'] : '', 255);
+	$client_uri = pg_oauth_client_text(isset($body['client_uri']) ? $body['client_uri'] : '', 255);
 
 	if (($client_uri !== '') && (stripos($client_uri, 'https://') !== 0)) {
 
@@ -782,10 +770,10 @@ function pg_oauth_registration_validate($body) {
 		'redirect_uris'              => $clean,
 		'token_endpoint_auth_method' => $method,
 		'grant_types'                => array('authorization_code', 'refresh_token'),
-		'client_name'                => $text(isset($body['client_name']) ? $body['client_name'] : '', 100),
+		'client_name'                => pg_oauth_client_text(isset($body['client_name']) ? $body['client_name'] : '', 100),
 		'client_uri'                 => $client_uri,
-		'software_id'                => $text(isset($body['software_id']) ? $body['software_id'] : '', 100),
-		'software_version'           => $text(isset($body['software_version']) ? $body['software_version'] : '', 40)
+		'software_id'                => pg_oauth_client_text(isset($body['software_id']) ? $body['software_id'] : '', 100),
+		'software_version'           => pg_oauth_client_text(isset($body['software_version']) ? $body['software_version'] : '', 40)
 	);
 
 }

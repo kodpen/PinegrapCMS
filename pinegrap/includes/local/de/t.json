@@ -9170,6 +9170,7 @@
     "The picture or PDF kept with each expense. An expense with no file kept is not listed here.": "Das bei jeder Ausgabe aufbewahrte Bild oder PDF. Eine Ausgabe ohne aufbewahrte Datei wird hier nicht aufgeführt.",
     "The picture plays with the play bar in the Animate tool. A saved picture shows its frame at the source in.": "Das Bild spielt mit der Wiedergabeleiste im Werkzeug „Animieren“. Ein gespeichertes Bild zeigt seinen Frame am Quell-In-Punkt.",
     "The picture this file had before is no longer kept, so it cannot be put back.": "Das vorherige Bild dieser Datei wird nicht mehr aufbewahrt, daher kann es nicht zurückgesetzt werden.",
+    "The picture was cut off: its bytes end before the picture does. Send the whole file again.": "Das Bild wurde abgeschnitten: Die Datei endet, bevor das Bild vollständig ist. Senden Sie die ganze Datei noch einmal.",
     "The picture was not attached to the task: {var:1}": "Das Bild wurde nicht an die Aufgabe angehängt: {var:1}",
     "The picture was placed.": "Das Bild wurde platziert.",
     "The picture was saved with other texts meanwhile: these are its texts now. What you wrote for the ones still there is kept. Look them over and save again.": "Das Bild wurde inzwischen mit anderen Texten gespeichert: Das sind jetzt seine Texte. Was Sie für die noch vorhandenen geschrieben haben, bleibt erhalten. Sehen Sie sie durch und speichern Sie erneut.",

@@ -45,8 +45,10 @@
  *   layers were kept beside the picture, and the reason when not, which the
  *   screen that opened the editor shows.
  *   workspace_file_save.php?message=<id>   { token, action: 'canvas' }
- *     -> { status, doc }: the canvas document the message's picture was
- *     drawn from, or null
+ *     -> { status, file_id, version, doc }: the canvas document the
+ *     message's picture was drawn from, or null. &opened=<file_id>&version=
+ *     on the save with as=replace: refused when the message holds another
+ *     file or a newer version of it by then
  *   workspace_file_save.php?message=<id>   { token, action: 'canvas_data' }
  *     -> { status, reads }: the rows of each table the canvas's data layers
  *     name, read with the reader's rights (a card drawing it again)
@@ -279,8 +281,21 @@ if (($request['action'] ?? '') === 'canvas_picture') {
 // Before the editor opens a picture of the conversation: the canvas it was
 // drawn from, if it was one.
 if (($request['action'] ?? '') === 'canvas') {
-    echo encode_json(array('status' => 'success', 'doc' => ws_canvas_open_doc((int) $message['file_id'])));
+    // The version is read first: a change landing between the two is then
+    // refused at the save, not covered by it.
+    $opened = ws_canvas_version((int) $message['file_id']);
+
+    echo encode_json(array('status' => 'success', 'file_id' => (int) $message['file_id'], 'version' => $opened, 'doc' => ws_canvas_open_doc((int) $message['file_id'])));
     exit();
+}
+
+$as = (($_GET['as'] ?? '') === 'replace') ? 'replace' : 'send';
+$newest = ws_canvas_version((int) $message['file_id']);
+
+// Saved over a newer version than the editor was opened on (a connected
+// application, an agent, another tab), the edit would replace it unseen.
+if (($as === 'replace') && ws_file_edit_stale($message, (int) ($_GET['opened'] ?? 0), (int) ($_GET['version'] ?? 0), $newest)) {
+    ws_file_save_refuse(lang('This file was changed meanwhile. Open it again to see its newest version.'));
 }
 
 // The rows a canvas card's data layers show, each table read with this
@@ -319,7 +334,6 @@ $data = 'data:image/' . $mime[$extension] . ';base64,' . base64_encode($picture[
 unset($picture);
 
 $name = ws_file_edit_name($message['file_name'], $extension);
-$as = (($_GET['as'] ?? '') === 'replace') ? 'replace' : 'send';
 
 if ($as === 'replace') {
     $result = ws_message_file_replace($viewer, $message, $channel, $name, $data, $redacted);
@@ -336,7 +350,7 @@ if (!$result['ok']) {
 $saved = ws_message($message_id);
 $stored = $saved ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $saved['file_id'] . "'") : '';
 
-$kept = ($canvas && $saved) ? ws_canvas_keep((int) $saved['file_id'], $doc_object, $viewer['id'], $pictures, $turns) : ws_canvas_kept_answer(array(), '');
+$kept = ($canvas && $saved) ? ws_canvas_keep((int) $saved['file_id'], $doc_object, $viewer['id'], $pictures, $turns, ($as === 'replace') ? $newest : 0) : ws_canvas_kept_answer(array(), '');
 
 echo encode_json(array(
     'status'     => 'success',

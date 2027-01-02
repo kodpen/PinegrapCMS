@@ -358,6 +358,21 @@ function test_oauth_metadata_document_accepts_a_public_client()
 	pg_assert_same('https://app.example.com', $read['client']['client_uri']);
 }
 
+// A name with characters that turn the reading direction, or that nobody sees,
+// reads on the consent screen and in Connected applications as it is stored.
+function test_oauth_client_name_reads_as_it_is()
+{
+	$name = "Note\u{202E}pad \u{200B}\u{2066}One\u{2069}\u{FEFF}\u{2028}x";
+	$id = 'https://app.example.com/oauth/client.json';
+	$document = pg_oauth_metadata_document_client($id, json_encode(array('client_id' => $id, 'client_name' => $name, 'redirect_uris' => array('https://app.example.com/callback'))));
+	$registered = pg_oauth_registration_validate(array('client_name' => $name, 'redirect_uris' => array('https://app.example.com/callback')));
+
+	pg_assert_same('Notepad One x', $document['client']['name'], 'a metadata document');
+	pg_assert_same('Notepad One x', $registered['client_name'], 'a registration');
+	pg_assert_same("\u{1F469}\u{200D}\u{1F4BB} Dev", pg_oauth_client_text("\u{1F469}\u{200D}\u{1F4BB} Dev", 100), 'a joined emoji stays');
+	pg_assert_same('', pg_oauth_client_text(array('x'), 100), 'not a text');
+}
+
 function test_oauth_metadata_document_refusals()
 {
 	$id = 'https://app.example.com/oauth/client.json';

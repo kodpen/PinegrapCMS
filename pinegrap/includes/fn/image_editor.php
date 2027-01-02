@@ -3120,9 +3120,11 @@ function pg_file_versions_matches_file($row, $path)
  * @param int    $after     the version the write was made against: when
  *                          another version came since, nothing is written
  *                          (0 writes over whatever is newest)
+ * @param int    $from      the newest version of the file this new one took
+ *                          the place of: the numbers go on after it
  * @return array|null the row written
  */
-function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_id, $redacted = false, $animation = '', $after = 0)
+function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_id, $redacted = false, $animation = '', $after = 0, $from = 0)
 {
     $size = @getimagesize($source_path);
     $bytes = (int) @filesize($source_path);
@@ -3149,7 +3151,7 @@ function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_
         return null;
     }
 
-    $version_no = pg_file_versions_next_no((int) db_value("SELECT MAX(version_no) FROM file_versions WHERE file_id = '" . (int) $file_id . "'"), $after);
+    $version_no = pg_file_versions_next_no((int) db_value("SELECT MAX(version_no) FROM file_versions WHERE file_id = '" . (int) $file_id . "'"), $after, $from);
 
     if ($version_no === 0) {
         return null;
@@ -3186,15 +3188,18 @@ function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_
  *
  * @param int $max   the newest version_no, 0 for none
  * @param int $after the version the write was made against, 0 for any
+ * @param int $from  for a file without a version yet, the newest version of
+ *                   the file it took the place of: a change made against
+ *                   that one must not fit the new file
  * @return int
  */
-function pg_file_versions_next_no($max, $after = 0)
+function pg_file_versions_next_no($max, $after = 0, $from = 0)
 {
     if (((int) $after > 0) && ((int) $max !== (int) $after)) {
         return 0;
     }
 
-    return (int) $max + 1;
+    return (((int) $max > 0) ? (int) $max : max(0, (int) $from)) + 1;
 }
 
 function pg_file_versions_delete_row($row)
@@ -4961,16 +4966,17 @@ function pg_image_editor_canvas_doc_json($doc)
  *                        versions table here), a code of
  *                        pg_image_editor_canvas_unkept_why(), or failed (the
  *                        version was not written)
+ * @param int    $from    pg_file_versions_add()
  * @return bool kept (a .pptx too, under its own format)
  */
-function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', $words = false, $after = 0, &$why = null)
+function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', $words = false, $after = 0, &$why = null, $from = 0)
 {
     $json = pg_image_editor_canvas_doc_json($doc);
     $stored = ($json !== '') ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'") : '';
     // A presentation's .pptx is kept under its own extension, without a size.
     $format = (pg_image_editor_canvas_kind_of($stored) === 'pptx') ? 'pptx' : '';
     $kept = ($stored !== '') && pg_file_versions_ready()
-        && (bool) pg_file_versions_add((int) $file_id, FILE_DIRECTORY_PATH . '/' . basename($stored), $json, $source, $user_id, false, $format, (int) $after);
+        && (bool) pg_file_versions_add((int) $file_id, FILE_DIRECTORY_PATH . '/' . basename($stored), $json, $source, $user_id, false, $format, (int) $after, (int) $from);
     $why = '';
 
     if (!$kept) {

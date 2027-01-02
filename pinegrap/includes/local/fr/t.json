@@ -9170,6 +9170,7 @@
     "The picture or PDF kept with each expense. An expense with no file kept is not listed here.": "L’image ou le PDF conservé avec chaque dépense. Une dépense sans fichier n’est pas listée ici.",
     "The picture plays with the play bar in the Animate tool. A saved picture shows its frame at the source in.": "L’image se lit avec la barre de lecture de l’outil Animer. Une image enregistrée montre sa trame au point d’entrée de la source.",
     "The picture this file had before is no longer kept, so it cannot be put back.": "L’image précédente de ce fichier n’est plus conservée ; elle ne peut donc pas être rétablie.",
+    "The picture was cut off: its bytes end before the picture does. Send the whole file again.": "L’image a été coupée : le fichier se termine avant la fin de l’image. Renvoyez le fichier entier.",
     "The picture was not attached to the task: {var:1}": "L’image n’a pas été jointe à la tâche : {var:1}",
     "The picture was placed.": "L’image a été placée.",
     "The picture was saved with other texts meanwhile: these are its texts now. What you wrote for the ones still there is kept. Look them over and save again.": "L’image a été enregistrée entre-temps avec d’autres textes : voici ses textes actuels. Ce que vous avez écrit pour ceux qui sont encore là est conservé. Relisez-les et enregistrez à nouveau.",

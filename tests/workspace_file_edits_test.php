@@ -190,3 +190,44 @@ function test_workspace_file_edits_line_patterns_read_letters()
 
 	pg_assert_same(array(), $found);
 }
+
+// A canvas an application changed stays the same file: its version tells.
+function test_workspace_file_edits_stale_canvas_version()
+{
+	$message = array('id' => 5, 'file_id' => 42);
+
+	pg_assert_same(true, ws_file_edit_stale($message, 42, 1, 2), 'changed since it was opened');
+	pg_assert_same(false, ws_file_edit_stale($message, 42, 2, 2), 'the version opened is the newest');
+	pg_assert_same(false, ws_file_edit_stale($message, 42, 0, 2), 'no version named');
+	pg_assert_same(true, ws_file_edit_stale($message, 41, 2, 2), 'another file');
+}
+
+// The image editor on a message names what it opened, and the save checks it
+// before anything is drawn or stored.
+function test_workspace_file_edits_image_save_wiring()
+{
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_file_save.php');
+	$check = strpos($save, "ws_file_edit_stale(\$message, (int) (\$_GET['opened'] ?? 0), (int) (\$_GET['version'] ?? 0), \$newest)");
+
+	pg_assert_true($check !== false, 'the save checks the version opened');
+	pg_assert_true($check < strpos($save, '$picture = pg_image_editor_render('), 'before the picture is drawn');
+	pg_assert_contains("'version' => \$opened, 'doc' =>", $save, 'the open answer names it');
+
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_contains("url += '&opened=' + (doc ? loaded[1].file_id : message.file.id) + '&version=' + loaded[1].version;", $script, 'the panel sends it');
+}
+
+// A canvas a person saves in its message becomes a new file: its versions go
+// on after the old file's, so a change made against the old one is refused.
+function test_workspace_file_edits_versions_go_on()
+{
+	pg_picture_load();
+
+	pg_assert_same(1, pg_file_versions_next_no(0), 'a new file');
+	pg_assert_same(5, pg_file_versions_next_no(0, 0, 4), 'a file in the place of one at version 4');
+	pg_assert_same(8, pg_file_versions_next_no(7, 0, 4), 'a file with versions of its own counts on from them');
+	pg_assert_same(0, pg_file_versions_next_no(5, 4, 4), 'a change made against the old file does not fit');
+
+	$save = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_file_save.php');
+	pg_assert_contains("(\$as === 'replace') ? \$newest : 0)", $save, 'the replace hands the old number on');
+}

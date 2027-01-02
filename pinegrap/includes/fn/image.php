@@ -104,6 +104,108 @@ function pg_image_heic_refusal($name)
 }
 
 /**
+ * Whether a picture's bytes stop before its format says the picture ends: an
+ * upload that was cut off, which still tells its width and height and opens
+ * half empty. What stands after the end is not looked at. False for bytes of
+ * another kind. Pure.
+ *
+ * @param string $bytes the whole file
+ * @return bool
+ */
+function pg_image_bytes_cut($bytes)
+{
+    $bytes = (string) $bytes;
+    $length = strlen($bytes);
+
+    if (strncmp($bytes, "\x89PNG\r\n\x1A\n", 8) === 0) {
+        $at = strrpos($bytes, 'IEND');
+
+        // The checksum of the last chunk follows its name.
+        return ($at === false) || ($at + 8 > $length);
+    }
+
+    if ((strncmp($bytes, 'RIFF', 4) === 0) && (substr($bytes, 8, 4) === 'WEBP')) {
+        $size = unpack('V', substr($bytes, 4, 4));
+
+        return $size[1] + 8 > $length;
+    }
+
+    if (strncmp($bytes, "\xFF\xD8\xFF", 3) === 0) {
+        // Past the segments before the picture, one of which may hold a
+        // thumbnail with an end of its own.
+        $at = 2;
+
+        while ($at + 4 <= $length) {
+
+            if ($bytes[$at] !== "\xFF") {
+                return false;
+            }
+
+            $marker = ord($bytes[$at + 1]);
+
+            if ($marker === 0xFF) {
+                $at++;
+                continue;
+            }
+
+            if ($marker === 0xDA) {
+                return strpos($bytes, "\xFF\xD9", $at) === false;
+            }
+
+            $size = unpack('n', substr($bytes, $at + 2, 2));
+            $at += 2 + $size[1];
+        }
+
+        return true;
+    }
+
+    if ((strncmp($bytes, 'GIF8', 4) === 0) && ($length >= 13)) {
+        $colors = function ($flags) {
+            return ($flags & 0x80) ? 3 * (2 << ($flags & 7)) : 0;
+        };
+        $at = 13 + $colors(ord($bytes[10]));
+
+        while ($at < $length) {
+
+            if ($bytes[$at] === "\x21") {
+                $at += 2;
+            } elseif (($bytes[$at] === "\x2C") && ($at + 10 <= $length)) {
+                $at += 11 + $colors(ord($bytes[$at + 9]));
+            } else {
+                // The end mark, or something this does not know.
+                return $bytes[$at] === "\x2C";
+            }
+
+            // The blocks of data, each after its length, a zero closing them.
+            while (($at < $length) && ($bytes[$at] !== "\0")) {
+                $at += 1 + ord($bytes[$at]);
+            }
+
+            if ($at >= $length) {
+                return true;
+            }
+
+            $at++;
+        }
+
+        // Only the end mark is missing, which some programs leave out.
+        return $at > $length;
+    }
+
+    return false;
+}
+
+/**
+ * What an application that sent such a picture is told.
+ *
+ * @return string plain text
+ */
+function pg_image_cut_refusal()
+{
+    return lang('The picture was cut off: its bytes end before the picture does. Send the whole file again.');
+}
+
+/**
  * Takes the HEIC photos out of a multipart file[] field, so the rest of a
  * batch is stored and each of them is named with its reason.
  *

@@ -474,11 +474,19 @@ function ws_file_can_replace($viewer, $message, $channel)
  * @param array $message      as read now (ws_file_edit_target())
  * @param int   $opened_file_id the file id the editor was opened on; 0 when
  *                            the caller does not name one
+ * @param int   $opened       the canvas version it was opened on, 0 when none
+ *                            is named: a canvas changed by an application
+ *                            stays the same file
+ * @param int   $newest       the file's newest version now
  * @return bool
  */
-function ws_file_edit_stale($message, $opened_file_id)
+function ws_file_edit_stale($message, $opened_file_id, $opened = 0, $newest = 0)
 {
-    return ((int) $opened_file_id > 0) && ((int) $opened_file_id !== (int) $message['file_id']);
+    if (((int) $opened_file_id > 0) && ((int) $opened_file_id !== (int) $message['file_id'])) {
+        return true;
+    }
+
+    return ((int) $opened > 0) && ((int) $opened !== (int) $newest);
 }
 
 /**
