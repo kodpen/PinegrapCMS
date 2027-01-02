@@ -6,7 +6,7 @@ module: page_feed_icon, page_facts, legacy_to_designer_run
 
 ## Where does the icon of a converted page come from?
 - The types step writes it as elements right behind the widget (`pg_page_feed_icon_nodes()`): a `div` with the class `software_rss_link`, in it a link, in it the picture. A designer can move them or take them away. No palette element was made for it.
-- The box has the condition `show_if` `__page_feed` not empty, the link `_bindings.href` `__page_feed`. Only these elements ask for the feed: a page built in the designer has none of them, so it gets no icon.
+- The box has the conditions `__page_feed` not empty and `__page_share` empty, the link `_bindings.href` `__page_feed`. Only these elements ask for the feed: a page built in the designer has none of them, so it gets no icon.
 
 ## When is it shown?
 - When the classic page shows its icon: a form list (with an RSS field), calendar, order form, catalog, or a catalog detail at a product group's address, open to everyone. Not with the shop off, at an item that is gone, or on search results.
@@ -23,10 +23,12 @@ module: page_feed_icon, page_facts, legacy_to_designer_run
 ## Why does a list or calendar widget stand in a box?
 - Themes space the icon by the classic box before it (`.software_calendar_view ~ .software_rss_link`, 48 px for 6.5 on both starting sites). `pg_page_type_box()` puts the widget of a form list or calendar page in a `div` of that class.
 
+## And with share buttons, and in the editor?
+- While the page shows share buttons the icon stands in them, on both pages: [[legacy-converted-share-buttons]].
+- "Convert to design elements" in the editor puts the same elements and the box (`pg_page_type_arounds()`).
+
 ## What is not covered?
-- "Convert to design elements" in the editor, by hand: it puts the widget alone.
 - The icon's title is a text of the page: another language shows it once it is translated, the classic page took it from the software's words.
-- Social networking buttons: the classic page puts the icon inside them. A converted page loses the buttons altogether, and the icon stands alone under the content. When the buttons come back, the icon belongs in them.
 
 Tests: `tests/page_feed_icon_test.php`.
 

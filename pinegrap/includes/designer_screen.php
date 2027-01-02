@@ -342,6 +342,7 @@ function pg_designer_screen_render($ctx)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_design_theme.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_share_buttons.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/ffmpeg.php');
 
@@ -412,6 +413,9 @@ function pg_designer_screen_render($ctx)
         // custom layout or not, in the same shape: "Convert to design
         // elements" on its own system region puts that widget in its place.
         'classicWidgets' => ((int)$user['role'] <= 1) ? pg_classic_widget_offers($tab_page_ids, $sd_layout_override) : array(),
+        // What the classic page prints around that region (share buttons,
+        // RSS icon), as the elements that follow the widget in its place.
+        'classicAround' => ((int)$user['role'] <= 1) ? pg_page_type_arounds($tab_page_ids, (string)($style['social_networking_position'] ?? '')) : array(),
         // Of those, the pages whose classic type has no widget: a muted line
         // in the System region's panel instead of a converter.
         'classicNoWidget' => ((int)$user['role'] <= 1) ? pg_classic_no_widget_page_ids($tab_page_ids) : array(),

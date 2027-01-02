@@ -24442,6 +24442,9 @@ const StyleDesigner = (function () {
             var richText = node.type === 'content' && _SD_RICH_TEXT_CONTENT[node.props.contentType];
             for (var prop in b) {
                 if (!b[prop]) continue;
+                // The share buttons of the site settings: the canvas shows
+                // the picture of them the element holds.
+                if (b[prop] === '__page_share') continue;
                 var shown = (prop === 'text') ? _sdBoundText(node) : _displayValueForBinding(prop, b[prop], node);
                 if (richText && prop === 'text' && _sdCommentsTextToken(b[prop])) shown = esc(shown);
                 out[prop] = (richText && prop === 'text') ? _sdBindTextSlot(node.props.text, shown) : shown;
@@ -54610,7 +54613,8 @@ const StyleDesigner = (function () {
         ['__visit_cart_has_items', _sdT('Cart has products')],
         ['__visit_cart_count',     _sdT('Number of products in the cart')],
         ['__shop_withdrawal_online', _sdT('Buyers can withdraw from an order online')],
-        ['__page_feed',            _sdT('Page has an RSS feed')]
+        ['__page_feed',            _sdT('Page has an RSS feed')],
+        ['__page_share',           _sdT('Page shows its share buttons')]
     ];
 
     // The page's record (pg_page_record_tokens()): whether the record the
@@ -68260,6 +68264,12 @@ const StyleDesigner = (function () {
                     '<div class="sd-ai-alt-slot d-none"></div>');
             } else if (key === 'width' || key === 'height') {
                 h += row(_sdPropLabel(key), '<input type="text" class="form-control form-control-sm" data-prop="' + key + '" value="' + esc(String(val)) + '" placeholder="' + esc(_sdT('e.g. 100% or 50px')) + '">');
+            } else if (key === 'html' && (n.props._bindings || {}).html === '__page_share') {
+                // What the tree holds is a picture for the canvas; the page
+                // prints the site's own buttons (pg_page_share_node()).
+                h += '<div class="sd-prop-row"><div style="font-size:.66rem;color:#888;line-height:1.3">' +
+                        esc(_sdT('The page prints the share buttons of the site settings here (Features, Social Networking).')) +
+                    '</div></div>';
             } else if (key === 'html' || key === 'php') {
                 // No visible input — hidden textarea holds the value; "Edit" opens the code editor dialog.
                 var _lineCount = String(val).split('\n').length;
@@ -68806,6 +68816,28 @@ const StyleDesigner = (function () {
     // Dropped pieces listed before "Show all N".
     var SD_CLASSIC_DROPPED_SHOWN = 5;
 
+    // What the classic region printed around the page's content stays when a
+    // widget (`ref`) takes its place: the share buttons above or under it and
+    // the RSS icon, as elements, and the box a list or calendar stands in
+    // (_design.classicAround, pg_page_type_arounds()), in the same undo step.
+    // Twin of the move's run (pg_ltd_type_splice()).
+    function _sdClassicKeepAround(ref) {
+        var p = _pgActivePage();
+        var around = (_design && _design.classicAround && p) ? _design.classicAround[p.page_id] : null;
+        var parent = (around && ref) ? findParent(ref, tree) : null;
+        if (!parent) return;
+        var fresh = function (nodes) {
+            return (Array.isArray(nodes) ? nodes : []).map(function (n) {
+                var c = JSON.parse(JSON.stringify(n));
+                _backfillIds(c);
+                return c;
+            });
+        };
+        var node = around.box ? { _id: gid(), type: 'semantic', props: JSON.parse(JSON.stringify(around.box)), children: [ref] } : ref;
+        parent.children.splice.apply(parent.children, [parent.children.indexOf(ref), 1].concat(fresh(around.before), [node], fresh(around.after)));
+        render();
+    }
+
     // A page with a setting whose loss would let more people see or do
     // something (o.refused, pg_layout_held_refused()) gets no widget: says
     // which setting and answers true.
@@ -68861,6 +68893,7 @@ const StyleDesigner = (function () {
         if (!window.confirm(ask)) return;
         _sdRegionToWidget(regionNode, o.kind, _sdLayoutWidgetCfg(o), function () {
             _sdClassicKeepComments(selectedNode);
+            _sdClassicKeepAround(selectedNode);
             sdToast(esc(_sdT('The page is now drawn by a "{var}" widget; save the page to keep it.', label)), 'success', 7000);
         }, _sdClassicTreeSeed(_buildStarterTree(o.kind), o.tree));
     }
@@ -68897,6 +68930,7 @@ const StyleDesigner = (function () {
                 Object.keys(own).forEach(function (k) { cfg[k] = own[k]; });
                 _sdRegionToWidget(regionNode, o.kind, cfg, function () {
                     _sdClassicKeepComments(selectedNode);
+                    _sdClassicKeepAround(selectedNode);
                     sdToast(esc(_sdT('The page is now drawn by a "{var}" widget built from its layout; save the page to keep it.', label)), 'success', 7000);
                     var left = (Array.isArray(data.dropped) ? data.dropped : []).map(function (r) { return r && r.text ? r.text : ''; }).filter(Boolean);
                     if (left.length) sdToast(esc(_sdT('Left out of the widget: {var}', left.join('; '))), 'warning', 12000);

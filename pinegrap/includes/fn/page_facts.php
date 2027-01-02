@@ -45,12 +45,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // the shop, the same for everyone: whether buyers can withdraw from an order
 // online (read only when a condition names it); and one of the page: the
 // address of the feed it has by its page type (page_feed_icon.php), which a
-// link may also open (pg_page_record_bind_props()). A yes is
+// link may also open (pg_page_record_bind_props()), and whether the page
+// shows share buttons where its element for them stands
+// (page_share_buttons.php). A yes is
 // '1', a no and a count of zero are '' (as an entity's yes/no and zero,
 // widgets_entity_fields.php), so not_empty / empty read them.
 function pg_page_fact_tokens()
 {
-    return array('__visit_signed_in', '__visit_cart_has_items', '__visit_cart_count', '__shop_withdrawal_online', '__page_feed');
+    return array('__visit_signed_in', '__visit_cart_has_items', '__visit_cart_count', '__shop_withdrawal_online', '__page_feed', '__page_share');
 }
 
 // The record a page opens by its address: the product of a product page,
@@ -178,7 +180,7 @@ function pg_page_record_mark($html, $nonce = null)
     if (strpos($html, '{pg-r') === false) return $html;
     if ($nonce === null) $nonce = pg_page_record_nonce();
     if (!preg_match('/^[0-9a-f]{12}$/', (string)$nonce)) return $html;
-    return preg_replace('/\{pg-r([vu]):(__record__[a-z0-9_]+|__page_feed)\}/', '{pg-r$1.' . $nonce . ':$2}', $html);
+    return preg_replace('/\{pg-r([vuh]):(__record__[a-z0-9_]+|__page_feed|__page_share)\}/', '{pg-r$1.' . $nonce . ':$2}', $html);
 }
 
 // The record tokens with the published record's values: every token is
@@ -216,7 +218,8 @@ function pg_page_record_value_tokens()
 // value of the page's record (a text, a link's address, a picture's address
 // or its alt text) turned into a placeholder the stored body keeps:
 // {pg-rv:TOKEN} for a text, {pg-ru:TOKEN} for an address. A link's address
-// may also name the page's own feed (__page_feed). Every request
+// may also name the page's own feed (__page_feed), and a Custom HTML
+// element the page's share buttons: {pg-rh:__page_share}. Every request
 // fills it (pg_page_record_fill()); the binding is taken off, so the
 // widget's own binding pass never sees it. Plain characters, so they pass
 // h() in an attribute as they are. $rich: the node prints its text as
@@ -229,6 +232,11 @@ function pg_page_record_bind_props($props, $rich = false)
     $tokens = null;
     foreach ($props['_bindings'] as $prop => $token) {
         $feed = ($prop === 'href' && $token === '__page_feed');
+        if ($prop === 'html' && $token === '__page_share') {
+            $props['html'] = '{pg-rh:__page_share}';
+            unset($props['_bindings'][$prop]);
+            continue;
+        }
         if (!isset($slots[$prop]) || !is_string($token) || (!$feed && strpos($token, '__record__') !== 0)) continue;
         if ($tokens === null) $tokens = pg_page_record_value_tokens();
         $token = strtolower($token);
@@ -249,15 +257,20 @@ function pg_page_record_bind_props($props, $rich = false)
 // when it is an http(s) or site address, else empty. A placeholder of a
 // token not in $values is emptied. With $nonce only the placeholders marked
 // with it are filled (pg_page_record_mark()); an unmarked one is text a
-// visitor typed and stays as it is.
+// visitor typed and stays as it is. The share buttons' placeholder stays
+// when the page shows them: get_page_content.php prints them in it.
 function pg_page_record_fill($html, $values, $nonce = null)
 {
     if (strpos($html, '{pg-r') === false) return $html;
     $mark = ($nonce === null) ? '' : '\.' . preg_quote((string)$nonce, '/');
-    if (!preg_match_all('/\{pg-r([vu])' . $mark . ':(__record__[a-z0-9_]+|__page_feed)\}/', $html, $m, PREG_SET_ORDER)) return $html;
+    if (!preg_match_all('/\{pg-r([vuh])' . $mark . ':(__record__[a-z0-9_]+|__page_feed|__page_share)\}/', $html, $m, PREG_SET_ORDER)) return $html;
     $map = array();
     foreach ($m as $hit) {
         $value = isset($values[$hit[2]]) ? (string)$values[$hit[2]] : '';
+        if ($hit[1] === 'h') {
+            $map[$hit[0]] = ($hit[2] === '__page_share' && $value !== '') ? $hit[0] : '';
+            continue;
+        }
         if ($hit[1] === 'u' && !preg_match('#^(https?://|/)#i', $value)) $value = '';
         $map[$hit[0]] = h($value);
     }
@@ -466,11 +479,12 @@ function pg_year_live($html, $keep = true, $year = null)
 // years renewed, then the record's values filled in; the facts are read only when the page holds a
 // condition, the audience values (page_audience.php) only those its
 // conditions name. $page: the facts of the drawn page itself, token => value
-// (__page_feed); a drawing that gives none has no feed.
+// (__page_feed, __page_share); a drawing that gives none has no feed and no
+// share buttons.
 function pg_page_facts_apply($html, $email = false, $page = array())
 {
     $background = pg_page_fact_background($email);
-    $page += array('__page_feed' => '');
+    $page += array('__page_feed' => '', '__page_share' => '');
     if (strpos($html, '<!--pg-pf:') !== false) {
         $html = pg_page_facts_resolve($html, $page + pg_page_fact_values($email) + pg_page_shop_values_for($html) + pg_audience_values_for($html, $background));
     }
