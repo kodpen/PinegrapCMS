@@ -225,6 +225,49 @@ function test_maintenance_tools_fixes_for_the_dashboard_chips()
 	pg_assert_same(array(), array_values(array_intersect($fix_ids[1], $other_ids[1])), 'no id shared with the widget or the row');
 }
 
+// The guide for connecting by sign-in warns while the web root's file hides
+// dot files and has no rule that lets /.well-known/ through, and only then.
+function test_maintenance_tools_sign_in_refused_by_the_rules_file()
+{
+	$scan = array('exists' => true, 'readable' => true, 'valid' => true, 'present' => array('data', 'hidden'), 'missing' => array(array('key' => 'well-known')));
+
+	pg_assert_true(pg_maintenance_tools_sign_in_refused($scan), 'the rule is missing');
+	pg_assert_same(false, pg_maintenance_tools_sign_in_refused(array('present' => array('hidden', 'well-known'), 'missing' => array()) + $scan), 'the rules are complete');
+	pg_assert_same(false, pg_maintenance_tools_sign_in_refused(array('missing' => array(array('key' => 'charset'))) + $scan), 'another rule is missing');
+	pg_assert_same(false, pg_maintenance_tools_sign_in_refused(array('present' => array('data')) + $scan), 'nothing hides dot files');
+
+	foreach (array('exists', 'readable', 'valid') as $field) {
+		pg_assert_same(false, pg_maintenance_tools_sign_in_refused(array($field => false) + $scan), 'not ' . $field);
+	}
+}
+
+// An administrator gets the dashboard's Fix, anyone else the way to one; the
+// guide draws it only when the screen says so.
+function test_maintenance_tools_sign_in_notice_in_the_guide()
+{
+	if (!defined('PG_API_PANEL')) {
+		define('PG_API_PANEL', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/app_guides.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/app_drawer_view.php');
+
+	$guide = array('intro' => '', 'acts' => 'person', 'steps' => array(), 'clients' => array(), 'notes' => array());
+
+	pg_assert_same(false, strpos(api_app_guide_body_html($guide, 'dg'), 'server_config_repair'), 'rules complete: no notice');
+
+	$drawn = api_app_guide_body_html($guide + array('rules_role' => 0), 'dg');
+	pg_assert_contains('(403)', $drawn, 'the notice stands');
+	pg_assert_contains('id="dg_tool_server_config_repair" data-pg-tool="server_config_repair"', $drawn, 'with the dashboard\'s Fix');
+	pg_assert_contains('every missing rule', $drawn, 'which says what it writes');
+
+	foreach (array(1, 2) as $role) {
+		$drawn = api_app_guide_body_html($guide + array('rules_role' => $role), 'dg');
+		pg_assert_contains('Only an administrator can add it', $drawn, 'role ' . $role . ' reads who can');
+		pg_assert_same(false, strpos($drawn, 'data-pg-tool'), 'role ' . $role . ' gets no button');
+	}
+}
+
 // The Tools row's "Notifications on this device" line is drawn hidden and
 // shown by the push script's paint, which looks for .pg-push-row once, when
 // the page loads. The Site Settings pane arrives later, so the dialog asks

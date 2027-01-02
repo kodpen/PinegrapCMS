@@ -239,7 +239,8 @@ function api_app_guide_body_html($guide, $prefix, $skip = array()) {
 		$notes .= '<li>' . h($note) . '</li>';
 	}
 
-	return ((isset($guide['intro']) && ($guide['intro'] !== '')) ? '
+	return (isset($guide['rules_role']) ? pg_maintenance_tools_sign_in_notice($guide['rules_role'], $prefix . '_tool_') : '')
+		. ((isset($guide['intro']) && ($guide['intro'] !== '')) ? '
 			<p class="pg-text-meta mb-2">' . h($guide['intro']) . '</p>' : '') . '
 			<p class="pg-text-2 mb-3"><i class="bi ' . (($guide['acts'] === 'person') ? 'bi-person' : 'bi-box') . ' me-1" aria-hidden="true"></i>'
 				. lang('Acts as:') . ' <b>' . h(api_app_acts_text($guide['acts'])) . '</b></p>

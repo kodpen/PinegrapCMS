@@ -35,6 +35,8 @@ if (!defined('PG_API_PANEL')) {
 // link_label), clients (api_app_mcp_clients(), only the sign-in guide),
 // notes (lines under the steps). The agent guide has 'ways' in place of its
 // steps (api_app_agent_ways()): where the agent runs, each with its own steps.
+// The screen adds rules_role, the reader's role, to the sign-in guide while the
+// web server refuses the sign-in (pg_maintenance_tools_sign_in_notice()).
 function api_app_guides($at) {
 
 	$at = array_merge(array(

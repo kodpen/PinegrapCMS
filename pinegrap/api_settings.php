@@ -1713,6 +1713,14 @@ $guides = api_app_guides(array(
 		? array('computer' => ws_agent_start_text($api_base_url, 'computer'), 'cloud' => ws_agent_start_text($api_base_url, 'cloud')) : array()
 ));
 
+// The sign-in guide says so while the web server's own file refuses the
+// sign-in. Reads that file alone; nothing is asked of the server.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
+
+if (pg_maintenance_tools_sign_in_refused(pg_server_config_scan())) {
+	$guides['mcp_signin']['rules_role'] = (int)$user['role'];
+}
+
 // New application's "Automation platform" starting point: the rows it ticks
 // (the contract's scopes, api_app_start_choices()) and the line naming them.
 // Nothing about the choice is stored; the application is an integration.

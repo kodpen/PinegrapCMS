@@ -1179,6 +1179,7 @@
     "Fix": "Beheben",
     "Fix 1 problem": "1 Problem beheben",
     "Fix 1 problem?": "1 Problem beheben?",
+    "Fix adds every missing rule to the file, not only this one.": "Beheben fügt der Datei alle fehlenden Regeln hinzu, nicht nur diese.",
     "Fix the date": "Datum korrigieren",
     "Fix the details": "Die Details festlegen",
     "Fix the flow before it is published: {var:1}": "Beheben Sie den Ablauf, bevor er veröffentlicht wird: {var:1}",
