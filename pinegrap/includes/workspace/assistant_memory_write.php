@@ -504,7 +504,8 @@ function ws_memory_record_denies_alike($said, $kept)
  * Whether the person said what is to be kept: its words are theirs, but for
  * one in four, and every number, address and short word of meaning in it is;
  * it denies where they do; and what they only asked is not said. Once words
- * from outside the team were read, no word may differ. Pure.
+ * from outside the team were read, no word may differ, and of two words one
+ * is the beginning of the other ("cuma", "cumaları"). Pure.
  *
  * @param string $words   what the person wrote
  * @param string $text    what is to be kept
@@ -536,6 +537,20 @@ function ws_memory_record_said($words, $text, $outside = false)
         }
     }
 
+    if ($outside) {
+        // Four letters are not enough then: one word begins the other.
+        preg_match_all('/\p{L}{4,}/u', $words, $theirs);
+        preg_match_all('/\p{L}{4,}/u', $text, $asked);
+
+        foreach ($asked[0] as $one) {
+            if (!array_filter($theirs[0], function ($word) use ($one) {
+                return (strpos($word, $one) === 0) || (strpos($one, $word) === 0);
+            })) {
+                return false;
+            }
+        }
+    }
+
     return $of['stems'] && (count(array_diff($of['stems'], $own['stems'])) <= ($outside ? 0 : (int) floor(count($of['stems']) / 4)))
         && ws_memory_record_denies_alike($said, $kept);
 }
@@ -545,11 +560,11 @@ function ws_memory_record_said($words, $text, $outside = false)
  * channel's memory and a person's own: when they asked, or said it
  * themselves; the general one: when they asked for it in so many words and
  * said it. What an assistant claims of it counts for nothing. Once words from
- * outside the team were read, asking is not enough for a channel's memory
- * either: the person said the content themselves, every word. Pure.
+ * outside the team were read, asking is enough for none of the three: the
+ * person said the content themselves, every word. Pure.
  *
  * @param string $text    what is to be kept: the new title, text and project
- * @param bool   $outside ws_memory_record_outside(), of a channel's memory
+ * @param bool   $outside ws_memory_record_outside()
  */
 function ws_memory_record_goes($words, $action, $general, $text, $outside = false)
 {
@@ -594,7 +609,7 @@ function ws_memory_record_at_once($request, $change)
 
     return ws_memory_record_goes(ws_memory_record_own_words($request), (string) $change['action'], ws_memory_kind($of) === 'general',
         implode("\n", array_filter(array($to['title'] ?? '', $to['text'] ?? '', $to['tags'] ?? '', $to['project'] ?? ''), 'strlen')),
-        ($of['channel_id'] > 0) && ws_memory_record_outside($request));
+        ws_memory_record_outside($request));
 }
 
 /**
@@ -626,7 +641,9 @@ function ws_memory_outside_seen($request_id, $name, $args, $result)
  * Whether a request knows words from outside the team: it read them, one of
  * the last requests answered beside it did, whose answer it is told, its
  * channel or its task holds a guest's line, an e-mail or a copy of one, or
- * it is asked of an assistant that reads where the site does not see.
+ * it is asked of an assistant that reads where the site does not see. Without
+ * a channel the requests beside it are the person's own of the same task or
+ * note alone: nobody else's conversation counts.
  *
  * @param array $request ws_ai_requests
  * @return bool
@@ -643,16 +660,30 @@ function ws_memory_record_outside($request)
     $task_id = (int) ($request['task_id'] ?? 0);
     $task = ($task_id > 0) ? ws_task($task_id) : null;
     $parent = ws_thread_parent_channel(ws_channel((int) ($request['channel_id'] ?? 0)));
-    $channels = implode(', ', array_unique(array_filter(array((int) ($request['channel_id'] ?? 0), (int) ($task['channel_id'] ?? 0), (int) ($parent['id'] ?? 0))))) ?: '0';
+    $channels = implode(', ', array_unique(array_filter(array((int) ($request['channel_id'] ?? 0), (int) ($task['channel_id'] ?? 0), (int) ($parent['id'] ?? 0)))));
+    $note_id = (int) ($request['note_id'] ?? 0);
+    $beside = '';
 
-    foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE channel_id IN (" . $channels . ")" . (($task_id > 0) ? " AND task_id = '" . $task_id . "'" : '') . "
+    if ($channels !== '') {
+        $beside = "channel_id IN (" . $channels . ")" . (($task_id > 0) ? " AND task_id = '" . $task_id . "'" : '');
+    } elseif (($task_id > 0) || ($note_id > 0)) {
+        $beside = "channel_id = '0' AND requested_by = '" . (int) ($request['requested_by'] ?? 0) . "' AND " . (($task_id > 0) ? "task_id = '" . $task_id . "'" : "note_id = '" . $note_id . "'");
+    }
+
+    foreach (($beside === '') ? array() : (array) db_values("SELECT id FROM ws_ai_requests WHERE " . $beside . "
         AND id < '" . $id . "' AND status = 'answered' ORDER BY id DESC LIMIT 40") as $before) {
         if (!empty(ws_talk_work_file((int) $before)['outside_words_read'])) {
             return true;
         }
     }
 
-    return (bool) db_value("SELECT id FROM ws_messages WHERE (channel_id IN (" . $channels . ") OR id = '" . (int) ($task['source_message_id'] ?? 0) . "') AND sender_kind IN ('guest', 'mail') LIMIT 1")
+    $source = (int) ($task['source_message_id'] ?? 0);
+
+    if ($channels === '') {
+        return ($source > 0) && (bool) db_value("SELECT id FROM ws_messages WHERE id = '" . $source . "' AND sender_kind IN ('guest', 'mail') LIMIT 1");
+    }
+
+    return (bool) db_value("SELECT id FROM ws_messages WHERE (channel_id IN (" . $channels . ") OR id = '" . $source . "') AND sender_kind IN ('guest', 'mail') LIMIT 1")
         || (bool) db_value("SELECT f.message_id FROM ws_message_forwards f JOIN ws_messages m ON m.id = f.message_id WHERE m.channel_id IN (" . $channels . ") AND f.source_sender_kind IN ('guest', 'mail') LIMIT 1");
 }
 
