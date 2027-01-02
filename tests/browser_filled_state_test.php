@@ -57,21 +57,23 @@ globalThis.Option = function (text, value) { this.text = text; this.value = valu
 globalThis.Event = function (type) { this.type = type; };
 function control(name, value) {
 	return { name: name, value: value, hidden: false, required: false, on: {}, options: [],
-		marks: {}, setAttribute: function (k, v) { this.marks[k] = v; }, removeAttribute: function (k) { delete this.marks[k]; },
+		marks: {}, style: {}, hasAttribute: function (k) { return k in this.marks; }, setAttribute: function (k, v) { this.marks[k] = v; }, removeAttribute: function (k) { delete this.marks[k]; },
 		addEventListener: function (t, f) { (this.on[t] = this.on[t] || []).push(f); },
 		dispatchEvent: function (e) { (this.on[e.type] || []).forEach(function (f) { f(e); }); },
 		appendChild: function (o) { this.options.push(o); },
 		set innerHTML(v) { this.options = []; } };
 }
-function page(country) {
+function page(country, pair) {
 	var c = control("country", country), t = control("state", ""), l = control("", ""), z = control("zip_code", "");
 	var held = ""; Object.defineProperty(l, "value", { get: function () { return held; },
 		set: function (v) { held = l.options.some(function (o) { return o.value === v; }) ? v : ""; } });
-	var star = { textContent: "*", hidden: false }, label = { htmlFor: "t", querySelectorAll: function () { return [star]; } };
+	var star = { textContent: "*", hidden: false }, label = { htmlFor: "t", style: {}, querySelectorAll: function () { return [star]; } };
 	var zipStar = { textContent: "*", hidden: false }, zipLabel = { htmlFor: "z", querySelectorAll: function () { return [zipStar]; } };
 	z.id = "z"; z.required = true; z.setAttribute("data-pg-eo-req", "1");
 	t.id = "t"; l.id = "l"; c.required = true; t.required = true; t.setAttribute("data-pg-eo-req", "1"); l.setAttribute("data-pg-eo-req", "1");
-	var form = { addEventListener: function () {}, querySelectorAll: function (s) { return s.indexOf("\"z\"") > 0 ? [zipLabel] : s.indexOf("\"" + label.htmlFor + "\"") > 0 ? [label] : []; },
+	var listLabel = { htmlFor: "l", style: {}, querySelectorAll: function () { return []; } };
+	if (pair) l.setAttribute("data-pg-sa-pair", "");
+	var form = { addEventListener: function () {}, querySelectorAll: function (s) { return pair && s.indexOf("\"l\"") > 0 ? [listLabel] : s.indexOf("\"z\"") > 0 ? [zipLabel] : s.indexOf("\"" + label.htmlFor + "\"") > 0 ? [label] : []; },
 		querySelector: function (s) { return s.indexOf("=text]") > 0 ? t : s.indexOf("=list]") > 0 ? l : s.indexOf("zip_code") > 0 ? z : c; } };
 	globalThis.document = { getElementById: function () { return form; } };
 	run();
@@ -79,6 +81,7 @@ function page(country) {
 	return { country: function (v) { fill(c, v); }, text: function (v) { fill(t, v); }, list: function (v) { fill(l, v); },
 		asks: function () { return [t.required, l.required, "data-pg-eo-req" in t.marks, "data-pg-eo-req" in l.marks, !star.hidden].map(Number).join(""); },
 		zip: function () { return [z.required, "data-pg-eo-req" in z.marks, !zipStar.hidden].map(Number).join(""); },
+		seen: function () { return [t, label, l, listLabel].map(function (o) { return Number(o.style.display !== "none"); }).join("") + label.htmlFor + listLabel.htmlFor; },
 		posted: function () { return l.name === "state" ? l.value : t.value; } };
 }
 var r = {}, p;
@@ -91,6 +94,7 @@ p = page("FR"); p.text("Bretagne"); now += 5000; p.country("DE"); r.left = p.pos
 p = page("US"); p.list("WA"); p.country("AU"); r.other = p.posted();
 p = page("DE"); r.none = p.asks(); p.country("US"); r.some = p.asks(); p.country("FR"); r.back = p.asks();
 p = page("DE"); r.zipNone = p.zip(); p.country("US"); r.zipSome = p.zip().charAt(0) + p.zip().charAt(2); p.country("DE"); r.zipBack = p.zip();
+p = page("US", true); r.pairList = p.seen(); p.country("DE"); r.pairText = p.seen(); p.country("US"); p.list("WA"); r.pairBack = p.seen() + p.posted();
 console.log(JSON.stringify(r));
 JS;
 
@@ -107,6 +111,11 @@ JS;
 	pg_assert_same('CA', $r['same'], 'the same country again keeps the state');
 	pg_assert_same('', $r['left'], 'a state typed for the country left behind is emptied');
 	pg_assert_same('', $r['other'], 'a code two countries share is not carried over');
+
+	// A classic layout's pair: text box, its label, pick list, its label.
+	pg_assert_same('0011tl', $r['pairList'], 'a country with states shows the pick list and its own label');
+	pg_assert_same('1100tl', $r['pairText'], 'another one the text box and its own label');
+	pg_assert_same('0011tlWA', $r['pairBack'], 'and back, the chosen state posted');
 
 	// The zip code required, its mark, its label's star.
 	pg_assert_same('000', $r['zipNone'], 'a country without postcodes marks the box with no star');
