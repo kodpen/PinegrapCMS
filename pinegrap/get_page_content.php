@@ -4786,7 +4786,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // username. The comment's own page decides, also in a region that shows
                         // another page's comments.
                         } else {
-                            $comments_designed = pg_sw_page_is_visual($system_region_properties['page_id']);
+                            $comments_designed = pg_comment_page_designed($system_region_properties['page_id']);
                             $contact = (($system_region_properties['comments_allow_user_to_select_name'] == 1) || $comments_designed)
                                 ? pg_comment_member_contact($user['id'])
                                 : array();

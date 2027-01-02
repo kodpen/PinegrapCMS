@@ -21,7 +21,7 @@ module: catalog_classic_page, layout_convert, widgets_catalog
 - A page that does not sell (its "allow to add" setting off) gets `show_only`.
 
 ## Where are the comments?
-- With the page's comments on at the conversion, a comments block ends the tree; the site draws it after the widget's form (a form inside a form is dropped by browsers).
+- With the page's comments on at the conversion, a comments block stands on the page behind the widget, the share buttons and the RSS icon, in the classic order. Pages converted before have the block at the end of the widget's tree; the site draws it after the widget's form (a form inside a form is dropped by browsers).
 - A footer's region of another page no longer keeps that block empty on a catalog or catalog detail page (`get_page_content.php`).
 
 ## What was measured? (2027-01-01)

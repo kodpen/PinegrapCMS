@@ -1074,6 +1074,12 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
         $configs[$c_sid]['_tree_json'] = pg_sw_say_labels(pg_sw_default_parts_apply(
             $c_cfg['_tree_json'], isset($c_cfg['regionType']) ? (string)$c_cfg['regionType'] : '', $c_cfg, $email
         ));
+        // The texts of a converted page's settings, as its classic layout
+        // said them.
+        if (!empty($c_cfg['words'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_words.php');
+            $configs[$c_sid] = pg_cw_say_cfg($configs[$c_sid]);
+        }
     }
 
     // A widget's records show their pictures through bound ^^tokens^^, so

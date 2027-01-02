@@ -559,7 +559,8 @@ function test_lc_catalog_starting_site_texts()
 		pg_assert_same(false, strpos($json, '<?'), $label . ': no PHP');
 		pg_assert_same(false, (bool)preg_match('/pg-(vis|loop|row|section|form)|"_list"/', $json), $label . ': no marker left');
 		pg_assert_same(1, count(_test_lc_of_type($r['tree'], 'loop_area')), $label . ': one list');
-		pg_assert_same(array('search_enabled' => true, 'classic_page' => true, 'order_by_field' => 'sort_order', 'order_by_direction' => 'ASC', 'items_per_page' => 120), $r['cfg'], $label . ': the search is on, the list as the classic page orders it');
+		pg_assert_same(array('search_enabled' => true, 'classic_page' => true, 'order_by_field' => 'sort_order', 'order_by_direction' => 'ASC', 'items_per_page' => 120)
+			+ ((strpos($code, '?>#catalog-top"') !== false) ? array('group_anchor' => 'catalog-top') : array()), $r['cfg'], $label . ': the search is on, the list as the classic page orders it');
 		// The full-width texts hold the search form once in each of the two
 		// columns the currency choice picks one of.
 		$twice = in_array(substr($label, -4), array('/999', '1000', '1001'), true) ? 2 : 1;

@@ -27,7 +27,6 @@ module: catalog_classic_page, classic_catalog_pages, widgets_catalog
 - 1. A search that matches a group and a set with its variants, one that finds over 100, one at a group's address. 2. The mixed group, the long one's two pages. 3. A missing, a switched-off product and set, on both page types. 4. `/<list>?<page id>_query=word`. 5. A browse group with and without products, the top group, a set. 6. The product page alone.
 
 ## What still differs?
-- With comments on, a group's address shows the RSS icon under the comments, classic above them: the move puts the icon behind the widget, which ends with the comments.
 - A shop page on the stock layout keeps that layout's English words on a site in another language ("Found 3 items for"): the converter writes them as they stand in the file.
 - Signed in, the review form names a person without a display name "Member", classic by the login name: the rule of every page in a visual design (`pg_comment_member_name()`).
 - A layout that ends its group links with an anchor (`#catalog-top`) loses it.

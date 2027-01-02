@@ -1111,10 +1111,28 @@ function pg_comment_form_signed_in($session_user, $user)
     return $session_user && is_array($user) && isset($user['id']) && (string)$user['id'] !== '';
 }
 
+// Whether the comments of a page name their members as a page of a visual
+// design does. A shop page converted from its classic layout names them as the
+// classic page did.
+function pg_comment_page_designed($page_id)
+{
+    if (!pg_sw_page_is_visual($page_id)) {
+        return false;
+    }
+
+    foreach (pg_sw_page_widgets($page_id) as $widget) {
+        if (!empty($widget['cfg']['classic_page'])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /**
  * The name a signed-in member who may not type one comments under. Pure.
  *
- * On a page of a visual design ($designed, pg_sw_page_is_visual()) it is the
+ * On a page of a visual design ($designed, pg_comment_page_designed()) it is the
  * account contact's display name (pg_contact_display_name()), else
  * lang('Member'); on any other page the login username. With the page's name
  * select on ($select), the posted name_type picks one of

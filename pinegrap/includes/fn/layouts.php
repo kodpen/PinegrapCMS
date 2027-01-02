@@ -1183,9 +1183,6 @@ function pg_layout_widget_tree_apply(array $tree, array $seed)
  */
 function pg_layout_convert_state($type, $row)
 {
-    if ((string)$type === 'catalog' || (string)$type === 'catalog detail') {
-        return array('comments' => !empty($row['comments']));
-    }
     if ((string)$type === 'shopping cart') {
         // The description the rows show, and the site's ship-to headings
         // ('multi_recipient', put in the row by the caller).
@@ -1487,11 +1484,6 @@ function _pg_widget_type_facts(array $page_ids, array $kinds, $style_layout_type
             // A heading per recipient: only a site that ships to several.
             $row['multi_recipient'] = (!defined('ECOMMERCE_SHIPPING') || ECOMMERCE_SHIPPING)
                 && defined('ECOMMERCE_RECIPIENT_MODE') && ECOMMERCE_RECIPIENT_MODE === 'multi-recipient';
-        }
-
-        // A shop page with its comments on draws them under its layout.
-        if ($type === 'catalog' || $type === 'catalog detail') {
-            $row['comments'] = (int) db_value("SELECT comments FROM page WHERE page_id = '" . $page_id . "'");
         }
 
         $record = in_array($type, array('form list view', 'form item view'), true);

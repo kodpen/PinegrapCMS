@@ -655,15 +655,16 @@ if (
     $name = $name;
 
 // A signed-in member who may not type a name gets the name
-// pg_comment_member_name() decides: on a page of a visual design the
-// contact's display name, elsewhere the login username. The posted name
+// pg_comment_member_name() decides: on a page of a visual design
+// (pg_comment_page_designed()) the contact's display name, elsewhere the login
+// username. The posted name
 // field is never read for them, and with the page's name select on, a
 // name_type the form does not offer this member counts as no choice.
 } else {
     $name = pg_comment_member_name(
         (string) ($_SESSION['sessionusername'] ?? ''),
         pg_comment_member_contact($user_id),
-        pg_sw_page_is_visual($page_id),
+        pg_comment_page_designed($page_id),
         ($comments_allow_user_to_select_name == 1),
         $name_type
     );

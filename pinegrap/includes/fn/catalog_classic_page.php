@@ -318,12 +318,13 @@ function pg_classic_page_groups_read($groups)
  * @param string $url      the catalog page's address
  * @param int    $root     the catalog's group, 0 for the top one
  * @param array  $current  group ids
+ * @param string $anchor   the place on the page the links lead to, '' for none
  * @return string the list's <li> elements
  */
-function pg_classic_page_groups($url, $root, $current)
+function pg_classic_page_groups($url, $root, $current, $anchor = '')
 {
     return pg_classic_page_groups_html(get_product_groups(array('id' => pg_classic_page_root($root), 'display_type' => 'browse', 'status' => 'enabled', 'address' => true)),
-        rtrim($url, '/') . '/', '?previous_url_id=' . urlencode(pg_catalog_back_id()), $current);
+        rtrim($url, '/') . '/', '?previous_url_id=' . urlencode(pg_catalog_back_id()) . (($anchor !== '') ? '#' . $anchor : ''), $current);
 }
 
 // pg_classic_page_groups() for the groups read. Pure.
