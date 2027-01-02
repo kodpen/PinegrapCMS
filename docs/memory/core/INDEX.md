@@ -674,7 +674,7 @@
 - staff-who-is-customer-hunt.md: Bug hunt of a member of staff who also buys from the shop (2026-12-23): counter sales read as the cashier's own purchases, the readers fixed and what reads clean
 - start-page-passed-over.md: A start page the person cannot open now (private access or membership ended, binned, deleted) is passed over at every sign-in and link: pg_user_start_page_name(), who is asked
 - stored-names-language.md: The language of a name or a text a visitor's request stores for the shop's people (an automatic send's name, a flow box's result, the log's "this address"), and how to find one that takes the page's
-- street-market-stalls-hunt.md: Bug hunt of a street market's office over one season (2026-12-28, #22983): applications, places, the public list by day, the weekly programme's calendar file; fixed, clean, left, what was not walked
+- street-market-stalls-hunt.md: Bug hunt of a street market's office over one season (2026-12-28, #22983): applications, places, the public list by day, the weekly programme's calendar file; fixed, clean, left, what was not walked [decision: decisions-made-product-504.md]
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
 - submission-file-translation-texts.md: The texts of a picture that belongs to a submission (translation store, owner type file) are read by whoever may read the file, and leave the store when the file is deleted [decision: here]
