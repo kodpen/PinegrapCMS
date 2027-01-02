@@ -109856,6 +109856,9 @@ const StyleDesigner = (function () {
     function _pgSavedMessage(data) {
         var pages  = (data && Array.isArray(data.pages)) ? data.pages : [];
         var drafts = pages.filter(function (m) { return m && m.draft; }).length;
+        // Kept as the editor's waiting change: the site did not change, and the
+        // server's own message says what the page waits for.
+        if (pages.some(function (m) { return m && m.held; })) return _sdT('Saved.');
         if (drafts && drafts === pages.length) return _sdT('Saved. Drafts stay off the site.');
         if (drafts) return _sdT('Published — the changes are live. Drafts stay off the site.');
         return _sdT('Published — the changes are live.');

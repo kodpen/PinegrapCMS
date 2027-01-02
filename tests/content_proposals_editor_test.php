@@ -258,3 +258,31 @@ function test_content_proposals_studio_marks_climb()
 	pg_assert_same('wait', $out['wait']['kind']);
 	pg_assert_same(null, $out['empty']);
 }
+
+// The save's own sentence: with a page kept as a waiting change in the answer
+// it never says the changes are live, beside the message that they wait.
+function test_content_proposals_studio_saved_message()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$a = strpos($js, '    function _pgSavedMessage(data) {');
+	$b = ($a !== false) ? strpos($js, "\n    }\n", $a) : false;
+	pg_assert_true($b !== false, '_pgSavedMessage() is in style_designer.src.js');
+
+	$out = _content_proposals_editor_node(
+		'var _sdT = String;' . "\n" . substr($js, (int) $a, $b - (int) $a + 7)
+		. 'out = {'
+		. ' held: _pgSavedMessage({ pages: [{ key: "a", draft: 0 }, { key: "b", draft: 0, held: "insert" }] }),'
+		. ' same: _pgSavedMessage({ pages: [{ key: "b", draft: 0, held: "none" }] }),'
+		. ' live: _pgSavedMessage({ pages: [{ key: "a", draft: 0 }] }),'
+		. ' draft: _pgSavedMessage({ pages: [{ key: "a", draft: 1 }] }) };'
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('Saved.', $out['held'], 'a waiting change is not live');
+	pg_assert_same('Saved.', $out['same'], 'nothing was written');
+	pg_assert_same('Published — the changes are live.', $out['live']);
+	pg_assert_same('Saved. Drafts stay off the site.', $out['draft']);
+}
