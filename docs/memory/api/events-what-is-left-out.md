@@ -1,16 +1,16 @@
 ---
 name: events-what-is-left-out
-description: What no webhook event tells (money given back without a return, a customer merged, erased or deleted on the panel), where the catalogue says so, and the line beside the erase confirmation
+description: What no webhook event tells (a payment recorded or taken back, a customer merged, erased or deleted on the panel), where the catalogue says so, and the line beside the erase confirmation
 module: privacy_webhook_queue
 ---
 
 ## What can a program not learn from an event?
-- Money of an order: a payment recorded as arrived or taken back, a refund without a return, a held refund settled as paid, and refunded money that the payment service gives back to the shop later. `GET /orders?modified_since=` lists the order each time. A refund through a return sends `order.return.refunded`. (confirmed 2, 2027-01-01)
+- Money of an order: a payment recorded as arrived or taken back. `GET /orders?modified_since=` lists the order each time. Money given back, and refunded money that came back, is told by `order.refunded` ([[order-refunded-event]]).
 - A customer merged, erased in the Privacy centre, or deleted on the panel (the Contacts list and the contact's own screen): `customer.deleted` is sent for a delete through the API alone. `GET /customers/{id}` answers 404; `GET /changes/deleted` does not cover customers and `GET /customers` has no "changed since", so a program reads the list whole. (confirmed 1, 2027-01-01)
-- Architect (2027-01-01): new events for both (#24148, #24149) come after the release; until then the catalogue says so. A PR that adds one of them takes its sentence out.
+- Architect (2027-01-01): an event for a customer (#24149) comes after the release; until then the catalogue says so. The PR that adds it takes its sentence out.
 
 ## Where is it said?
-- In the event catalogue (`api_webhook_core_events()`), at `order.created` and `customer.deleted`, and at the field `amount` of `order.return.refunded` (`webhook_payloads.php`). The API documentation, `GET /webhooks/events` and the panel's New subscription read them from there. The OpenAPI output does not carry the catalogue.
+- In the event catalogue (`api_webhook_core_events()`), at `order.created` and `customer.deleted`. The API documentation, `GET /webhooks/events` and the panel's New subscription read them from there. The OpenAPI output does not carry the catalogue.
 - A catalogue line is a `lang()` key: a changed one is replaced in the four packs.
 
 ## What does staff read when they erase somebody?

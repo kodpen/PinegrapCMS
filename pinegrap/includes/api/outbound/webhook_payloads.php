@@ -359,6 +359,16 @@ function api_webhook_event_payloads() {
 			'sample' => $order_sample + array('reason' => 'Customer asked to cancel', 'refund_status' => 'refunded') + $follows_sample
 		),
 
+		'order.refunded' => array(
+			'fields' => $order + array(
+				'amount'          => array('integer', 'What this booking gave back, in minor units (cents) of the order\'s currency; below 0 for money that came back to the shop.'),
+				'refunded_amount' => array('integer', 'The order\'s refunded amount after it, in the same units (refunded_amount of GET /orders/{id}).'),
+				'return_id'       => array('integer?', 'The return it came through (GET /returns/{id}), null for a refund of its own.'),
+				'items'           => array('object[]', 'The order lines it names: order_item_id and quantity; empty for a refund by amount. Money that came back, or was sent again, names the lines of its refund.')
+			),
+			'sample' => $order_sample + array('amount' => 34900, 'refunded_amount' => 34900, 'return_id' => 77, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1)))
+		),
+
 		'order.return.requested' => array('fields' => $return, 'sample' => $return_sample('requested')),
 		'order.return.approved'  => array('fields' => $return, 'sample' => $return_sample('approved')),
 		'order.return.received'  => array('fields' => $return, 'sample' => $return_sample('received')),
@@ -373,7 +383,7 @@ function api_webhook_event_payloads() {
 
 		'order.return.refunded' => array(
 			'fields' => $return + array(
-				'amount'        => array('integer', 'The amount refunded, in minor units (cents). No event follows when the payment service gives it back to the shop later: GET /orders with modified_since lists the order.'),
+				'amount'        => array('integer', 'The amount refunded, in minor units (cents). order.refunded tells the same money, and tells it again below 0 when it comes back to the shop: do not add the two.'),
 				'refund_method' => array('string', 'How it went back: driver (the payment service), manual or credit (store credit).'),
 				'unclear'       => array('boolean', 'Always false: a refund without a clear answer from the payment service is announced once it is known to be paid.')
 			),

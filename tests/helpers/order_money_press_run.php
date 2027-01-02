@@ -112,6 +112,7 @@ function lang($text)
 }
 
 function log_activity($text) { db("INSERT INTO log (text) VALUES ('" . e($text) . "')"); }
+function pg_order_refund_announce($order_id, $amount, $units = array()) {}
 function ws_change_log($text) { log_activity($text); }
 // The sale's books are not in this database: no payment out of a till.
 function pg_schema_has($table, $column = '') { return $table !== 'erp_cash_transactions'; }

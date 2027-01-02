@@ -543,6 +543,7 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     }
 
     $plan['refunded_total'] = (int) db_value("SELECT COALESCE(refunded_amount, 0) FROM orders WHERE id = '" . $order_id . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_event.php');
 
     // The ratings, the review request and the delivery survey; read after the
     // refund row above, whose note names the lines.
@@ -554,6 +555,7 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     if (!$stays) {
         $unlock_rights();
         pg_refund_attempt_order_paid_back($order_id, $plan['reference']);
+        pg_order_refund_announce($order_id, $plan['cents'], $plan['units']);
 
         return $plan;
     }
@@ -585,6 +587,9 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     // arrival.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
     pg_delivery_told_order($order_id);
+
+    // Before the cancellation a full refund leads to, which tells its own.
+    pg_order_refund_announce($order_id, $plan['cents'], $plan['units']);
 
     return $plan;
 }
