@@ -255,6 +255,7 @@
 - content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows [decision: here]
 - converted-page-content-blocks.md: What a classic page converted to a widget keeps once it has content or a signed-in member: the account's security block, the comments; what the move must not do to the comment e-mails
 - converted-page-type-settings.md: A page converted to design elements keeps its page type's settings; a page with a setting its widget cannot hold is not converted and stays classic; the flag of the checkout's two tax boxes [decision: here]
+- converted-record-edit-link.md: Who sees the Edit link, the edit form and an incomplete record on a converted record page: the people its classic page shows them to; a hand-made record widget keeps its own rule
 - converted-record-own-layout.md: A converted form list or form item view page draws each record with the page's own layout: elements where they fit, its own HTML where not; what the widget's setting classic_row does
 - converted-shop-answers.md: What a shop list or product page built from its classic page (classic_page) lists and answers: searches, mixed groups, missing items, old and group addresses; the trials, what still differs
 - converted-shop-pages.md: A classic shop list or product page turned into a widget (setting classic_page) draws what classic drew: blocks, options, groups, comments; the measurement; what still differs

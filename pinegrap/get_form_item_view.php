@@ -218,69 +218,33 @@ function get_form_item_view($properties) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
         $submitted_form = is_array($submitted_form) ? pg_account_opening_record_shown($submitted_form) : $submitted_form;
 
-        // assume that the visitor does not have edit access until we find out otherwise
-        $edit_access = false;
-        
-        // assume that the visitor does not have delete access until we find out otherwise
-        $delete_access = false;
-        
-        // if submitted form is editable by registered user and the visitor is
-        // signed in, the visitor has access to edit and delete submitted form.
-        // The setting means any registered user, not any visitor: the edit
-        // form below is filled with every stored value, and
-        // edit_submitted_form.php requires a signed-in user anyway.
-        if (($submitted_form_editable_by_registered_user == '1') && (USER_LOGGED_IN == true)) {
-            $edit_access = true;
-            $delete_access = true;
-            
-        // else if user is logged in, then check if user has access to edit submitted form
-        } elseif (isset($user['id']) == TRUE) {
-            // if the user is greater than a user role,
-            // or if the user is the submitter and the form is incomplete,
-            // or if the user is the submitter and the form item view page allows users to edit their submissions,
-            // or if the user is the form editor
-            // or if user has access to manage forms and can edit the folder the form is in,
-            // then the user has access to edit and delete submitted form
-            if (
-                ($user['role'] < 3)
-                || (($user['id'] == $submitted_form['submitter_id']) and !$submitted_form['complete'])
-                || (($user['id'] == $submitted_form['submitter_id']) && ($submitted_form_editable_by_submitter == '1'))
-                || ((pg_page_edit_access($custom_form_page_id, $folder_id) == true) && ($user['manage_forms'] == true))
-            ) {
-                $edit_access = true;
-                $delete_access = true;
-                
-            // else if the user is the form editor, then the user has access to edit the submitted form, but not delete it
-            } else if ($user['id'] == $submitted_form['form_editor_user_id']) {
-                $edit_access = true;
-            }
-        }
+        // Who may change or delete this record; a converted page asks the same
+        // rule, and Edit Submitted Form asks its own before it saves. A form that
+        // is switched off keeps its sent answers from everybody but staff.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_shown.php');
 
-        // A form that is switched off keeps its sent answers from everybody but
-        // staff; Edit Submitted Form refuses the post by the same rule.
+        $record_edits = pg_classic_record_edits(
+            array(
+                'submitted_form_editable_by_registered_user' => $submitted_form_editable_by_registered_user,
+                'submitted_form_editable_by_submitter'       => $submitted_form_editable_by_submitter,
+            ),
+            array(
+                'complete'            => $submitted_form['complete'] ?? 0,
+                'submitter_id'        => $submitted_form['submitter_id'] ?? 0,
+                'form_editor_user_id' => $submitted_form['form_editor_user_id'] ?? 0,
+                'form_page_id'        => $custom_form_page_id,
+                'form_folder_id'      => $folder_id,
+                'form_enabled'        => $form_enabled,
+            ));
+        $edit_access = $record_edits['edit'];
+        $delete_access = $record_edits['delete'];
         $output_answers_closed = '';
 
-        if (
-            $edit_access
-            && !(isset($user['id']) && (($user['role'] < 3) || ($user['manage_forms'] && pg_page_edit_access($custom_form_page_id, $folder_id))))
-        ) {
+        if ($record_edits['closed']) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers_closed.php');
-
-            $answer = array(
-                'complete'            => $submitted_form['complete'] ?? 0,
-                'form_editor_user_id' => $submitted_form['form_editor_user_id'] ?? 0,
-            );
-
-            if (pg_form_answers_closed($form_enabled, $answer, $user['id'] ?? 0, true)) {
-                $delete_access = false;
-            }
-
-            if (pg_form_answers_closed($form_enabled, $answer, $user['id'] ?? 0)) {
-                $edit_access = false;
-                $output_answers_closed = '<p class="software_answers_closed">' . h(pg_form_answers_closed_sentence()) . '</p>';
-            }
+            $output_answers_closed = '<p class="software_answers_closed">' . h(pg_form_answers_closed_sentence()) . '</p>';
         }
-        
+
         // if user has access to edit submitted form and chose to edit submitted form, then output form
         if (($edit_access == true) && ((isset($_GET['edit_submitted_form'])) && ($_GET['edit_submitted_form'] == 'true'))) {
             require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');

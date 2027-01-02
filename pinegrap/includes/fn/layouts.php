@@ -784,6 +784,13 @@ function pg_layout_widget_seed($page_type, array $row, array $field_names = arra
             if ($int('submitter_security') === 1) {
                 $cfg['access_control'] = 'submitter_only';
             }
+            // Read beside classic_row alone (classic_record_shown.php).
+            if ($int('submitted_form_editable_by_registered_user') === 1) {
+                $cfg['edit_by_members'] = true;
+            }
+            if ($int('submitted_form_editable_by_submitter') === 1) {
+                $cfg['edit_by_submitter'] = true;
+            }
             break;
 
         case 'calendar view':
@@ -990,15 +997,6 @@ function pg_layout_widget_held($page_type, array $row, array $field_names = arra
             }
             break;
 
-        case 'form item view':
-            if ($int('submitted_form_editable_by_registered_user') === 1) {
-                $held[] = 'edit_by_members';
-            }
-            if ($int('submitted_form_editable_by_submitter') === 1) {
-                $held[] = 'edit_by_submitter';
-            }
-            break;
-
         case 'calendar view':
         case 'calendar event view':
             if (isset($row['calendar_ids']) && !$row['calendar_ids']) {
@@ -1084,10 +1082,6 @@ function pg_layout_held_label($code)
             return lang('Browse');
         case 'results_on_search':
             return lang('Results shown only after a search');
-        case 'edit_by_members':
-            return lang('Allow any registered user to edit submitted form(s)');
-        case 'edit_by_submitter':
-            return lang('Allow submitter to edit his/her submitted form(s)');
         case 'hook_code':
             return lang('Hook Code');
         case 'record_layout':

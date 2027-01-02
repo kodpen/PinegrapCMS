@@ -116,6 +116,8 @@ function test_crl_the_row_goes_into_the_lists_own_layout()
 	$tree = pg_classic_record_tree('form item view', array('row' => $row, 'header' => '', 'footer' => ''), array());
 	pg_assert_same('software_form_item_view', $tree['children'][0]['props']['cssClass']);
 	pg_assert_same('loop_area', $tree['children'][0]['children'][0]['type']);
+	$buttons = json_encode($tree['children'][0]['children'][1]);
+	pg_assert_true((strpos($buttons, 'has_back_button') > 0) && (strpos($buttons, '__back_url') < strpos($buttons, '__edit_url')), 'Back, then Edit, under the record');
 }
 
 function test_crl_the_settings_a_converted_list_carries()

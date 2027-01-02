@@ -25,8 +25,7 @@ module: classic_record_layout, classic_record_row, layouts
 - The list also keeps its page's order: numbers as numbers (`order_by_numeric`), equal records oldest first, oldest first with no order set; its links (`/<list>/<name>?send_to=…`); its words for an empty list (an element shown under `no_records`); no staff pencil on a record.
 
 ## What is not done?
-- Who sees the Edit link and an incomplete record: a page with "Allow submitter to edit" stays classic ([[converted-page-type-settings]]). The Edit link of a converted record page opens the panel's screen, for staff.
-- The Back button a classic record page shows for `send_to`.
 - The Advanced Search layout (`search_advanced_layout`): such a page stays classic.
+- Done elsewhere: the Edit link, the Back button and who sees an incomplete record, [[converted-record-edit-link]].
 
 Related: docs/memory/designer/legacy-types-causes.md, docs/memory/designer/layout-type-converter.md, docs/memory/ui/form-item-view-variables.md
