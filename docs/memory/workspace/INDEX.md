@@ -154,6 +154,7 @@
 - approval-guests-wait-send.md: An approval request an application makes to people outside the team is sent when a person of the staff presses Send; the card, the states of an e-mail, the API's fields, the bell (#21615)
 - approval-line-who-decided.md: The inbox and bell line of an approval request: what a reader who answered already sees, and the sentence naming who decided a closed one (#21088)
 - approvals-hunt.md: Bug hunt of Workspace approval requests (2026-12-19, #16624): a deadline past the column, Take back after the deadline, a deleted request message
+- assist-answer-with-request.md: A person's answer to a question of a flow's assistant job and the request that carries it to the assistant are written in one transaction (#24431)
 - assist-apply-none-whole-job.md: "Apply none" of a flow's assistant box holds approved changes for an open question and a request at work; a refusal closes what a later answer brings; whose that proposal is [decision: here]
 - assist-deciders-days-hunt.md: Bug hunt of a flow's assistant job that waits for days while its deciders change: what each change does to the card, the bell line and the decision; fixed, tried, left
 - assist-diff-record-picture.md: The drawer ("See the difference") and the work card of a flow's job show the picture an upload field gets - site file, canvas, made picture, photo - by the reader's right on it
@@ -332,6 +333,7 @@
 - assistant-profit-which-report.md: Which read answers "how much did we earn" in the assistant (read_report profit, not read_module profitability): the words that offer it, what each description and the note say (#22918)
 - assistant-prompt-cache-hunt.md: Bug hunt of the assistant prompt cache (cached tokens, stable start, Anthropic's cache marks, use screens), 2026-12-17, #15922: what was fixed and what read clean
 - assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site [decision: decisions-made-schema-70.md]
+- assistant-proposals-untried-hunt.md: Bug hunt (2027-01-02) over what the Assistant column, design proposal and cut-answer work of 2 January named as not tried: what was fixed, what was walked and read clean, what is left
 - assistant-public-channel-told.md: What a request tells an assistant "public" means (the team, and whether a guest reads it), and what to do there when asked for a contact's telephone or address (#22359, #22427)
 - assistant-question-stack.md: The questions an assistant asks before a job, as a stack of cards above the field of a talk (AS3): the code shared with the channel, the one Send, answers kept over a reload, the answered line [decision: here]
 - assistant-reach-census-contact-file.md: Census AR2, contact and file: Edit Contact (groups, photo, affiliate) and the file window (rename, design flag, office files, SVG) parts no kind writes
