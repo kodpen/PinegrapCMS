@@ -300,7 +300,7 @@ if ((int) $report['zero_cost_lines'] > 0) {
 }
 if ($report['orders']['included'] && ((int) $report['orders']['count'] > 0)) {
     $notes[] = h(lang(array(
-        'string' => '{var:1} completed order(s) without an invoice are counted as sales, by their order date; their goods are costed at the average cost today.',
+        'string' => '{var:1} completed order(s) without an invoice are counted as sales, by their order date; their goods are costed at the average cost today, or at a supplier\'s list price where there is none.',
         'vars' => (int) $report['orders']['count'],
     )));
 }
