@@ -12,6 +12,7 @@ description: OAuth consent screen presets (Workspace, Design, Content, Store, Ac
 - Workspace: only those. Design (#10709): the reads of `pg_oauth_consent_design_groups()`: design, pages, files, experiments. Content (#10709): the reads of `pg_oauth_consent_content_groups()`: pages, files, calendars, forms, seo, content_review, comments, translations (a module's group).
 - Store: the reads of `pg_oauth_consent_store_groups()`. Accounting: `erp:read`, `erp_cash:read`. All: `api_assistant_scopes()` without `api_assistant_scopes_left_out()` (no account, key code, gift card, Site Log, system or memory reads).
 - A group the site lacks (module switched off) adds nothing.
+- The sentence under the presets promises an approval card only when the preset ticked a record's permission: with none beyond the Workspace, the Tasks, `meta` and `content_review`, it is the Workspace preset's sentence (`pg_oauth_authorize_preset_sentence()`).
 - The presets are the MCP tool profiles (#2422): no per-connection tool groups, no schema.
 
 ## Which preset ticks the record writes too?
