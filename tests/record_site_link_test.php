@@ -124,5 +124,5 @@ function test_record_site_edit_url()
 	pg_assert_same('', pg_rec_site_edit_url('', ''), 'no link at all');
 
 	$widgets = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
-	pg_assert_contains("'__edit_url'             => h(pg_rec_site_edit_url(\$designer_url, \$panel_edit_url)),", $widgets, 'the design\'s Edit button follows the record link');
+	pg_assert_contains("'__edit_url'             => h(\$classic_buttons === null ? pg_rec_site_edit_url(\$designer_url, \$panel_edit_url) : \$classic_buttons['edit_url']),", $widgets, 'the design\'s Edit button follows the record link');
 }

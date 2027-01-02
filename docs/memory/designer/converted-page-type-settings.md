@@ -9,7 +9,7 @@ module: layouts
 - Carried: into the widget's config (`pg_layout_widget_seed()`) or its layout (`pg_layout_widget_tree_seed()`, editor twin `_sdClassicTreeSeed()`).
 - Read from the page's type row, which stays: by the checkout and form widgets and the handlers they post to.
 - Held: `pg_layout_widget_held()` names it, and the move leaves the page classic, whatever kinds are on the measured list.
-- Counted on the 16 classic types that have such settings: 52, of them 18 carried, 20 read from the row, 14 held. Starting sites: 5 pages stay classic for one.
+- Counted on the 16 classic types that have such settings: 52, of them 20 carried, 20 read from the row, 12 held. On the starting site 17 pages hold a setting, all form lists (browse, advanced search, header, sort); no record page.
 - A new setting of a classic type gets one of the three and a line in `tests/converted_page_settings_test.php`.
 
 ## And in the editor?

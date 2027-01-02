@@ -28,13 +28,15 @@ function test_converted_record_page_keeps_its_settings()
 		pg_layout_widget_seed('form item view', array('custom_form_page_id' => '5', 'submitter_security' => '1')), 'the setting is carried');
 	pg_assert_same(array('classic_row' => true, 'form_page_id' => 5),
 		pg_layout_widget_seed('form item view', array('custom_form_page_id' => '5', 'submitter_security' => '0')), 'without it the widget\'s own: public');
+	pg_assert_same(array('classic_row' => true, 'form_page_id' => 5, 'edit_by_members' => true, 'edit_by_submitter' => true),
+		pg_layout_widget_seed('form item view', array('custom_form_page_id' => '5', 'submitted_form_editable_by_registered_user' => '1', 'submitted_form_editable_by_submitter' => '1')), 'who may edit is carried');
 
 	$off = array('submitter_security' => '1', 'submitted_form_editable_by_registered_user' => '0', 'submitted_form_editable_by_submitter' => '0', 'hook_code' => '');
 	pg_assert_same(array(), pg_layout_widget_held('form item view', $off));
-	pg_assert_same(array('edit_by_members', 'edit_by_submitter', 'hook_code'), pg_layout_widget_held('form item view',
+	pg_assert_same(array('hook_code'), pg_layout_widget_held('form item view',
 		array('submitted_form_editable_by_registered_user' => '1', 'submitted_form_editable_by_submitter' => '1', 'hook_code' => '$a = 1;') + $off));
 
-	$facts = array('kind' => 'form_item_view', 'held' => array('edit_by_submitter'));
+	$facts = array('kind' => 'form_item_view', 'held' => array('hook_code'));
 	pg_assert_same('held', pg_ltd_type_target('record', $facts, false, array('form_item_view'))['state'], 'the page is not converted, whatever kinds are');
 }
 
@@ -143,7 +145,7 @@ function test_converted_shop_pages_keep_their_settings()
 
 function test_converted_page_held_settings_have_words()
 {
-	foreach (array('filters', 'browse', 'results_on_search', 'edit_by_members', 'edit_by_submitter', 'hook_code', 'calendars', 'search_folder',
+	foreach (array('filters', 'browse', 'results_on_search', 'hook_code', 'calendars', 'search_folder',
 		'ordering_off', 'custom_fields', 'po_number', 'quick_add', 'billing_form', 'shipping_form') as $code) {
 		pg_assert_true(pg_layout_held_label($code) !== $code, $code . ' is named on the screens');
 	}
@@ -191,7 +193,7 @@ function test_converted_page_by_hand_is_refused_where_it_would_open_more()
 		pg_assert_same(array(pg_layout_held_label($code)), $offer(array('columns', $code))['refused'], $code);
 	}
 	$narrows = array('featured_items', 'new_items', 'columns', 'advanced_search', 'sort', 'sort_3', 'header', 'footer', 'browse', 'results_on_search',
-		'edit_by_members', 'edit_by_submitter', 'hook_code', 'search_folder', 'custom_fields', 'po_number', 'quick_add', 'billing_form', 'shipping_form');
+		'hook_code', 'search_folder', 'custom_fields', 'po_number', 'quick_add', 'billing_form', 'shipping_form');
 	pg_assert_same(array(), $offer($narrows)['refused'], 'the designer decides');
 	pg_assert_same(count($narrows), count($offer($narrows)['held']), 'and is told');
 

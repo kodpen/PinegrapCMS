@@ -991,11 +991,13 @@ function pg_layout_piece_map($type)
                     '$content' => 'row',
                     'h($auto_registration_email_address)' => 'token:__new_account_email',
                     'h($auto_registration_set_password_url)' => 'token:__new_account_set_password_url',
+                    'h($back_button_url)' => 'token:__back_url',
                     'h($edit_button_url)' => 'token:__edit_url',
                 ),
                 'if' => array(
                     '$auto_registration' => array('becomes' => 'flag', 'flag' => 'has_new_account'),
                     '$auto_registration_set_password_url' => array('becomes' => 'flag', 'flag' => 'has_set_password_link'),
+                    '$back_button_url' => array('becomes' => 'flag', 'flag' => 'has_back_button'),
                     '$edit_button_url' => array('becomes' => 'flag', 'flag' => 'can_edit'),
                 ),
                 'else' => array(),
