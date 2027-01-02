@@ -358,21 +358,36 @@ function pg_booking_agenda_check($fields, $services, $staff)
     $contact_error = pg_booking_agenda_contact_error($fields['email'] ?? '', $fields['phone'] ?? '');
 
     if ($contact_error !== '') {
-        $errors['email'] = $contact_error;
+        $errors[pg_booking_agenda_contact_box($fields['email'] ?? '', $fields['phone'] ?? '')] = $contact_error;
     }
 
     return $errors;
 }
 
 /**
+ * The box the contact error belongs to: the phone when only that is filled
+ * in, else the e-mail address. Pure.
+ *
+ * @param string $email
+ * @param string $phone
+ * @return string email or phone
+ */
+function pg_booking_agenda_contact_box($email, $phone)
+{
+    return ((trim((string) $email) === '') && (trim((string) $phone) !== '')) ? 'phone' : 'email';
+}
+
+/**
  * The error of a booking's contact fields, '' when they are fine: a typed
  * e-mail address must be valid, and an address or a phone must be there,
- * or no confirmation, reminder or cancellation can reach the customer.
+ * or no confirmation, reminder or cancellation can reach the customer. A
+ * phone that stands alone must hold a number, as the contact of Settings,
+ * Bookings does (pg_booking_contact_posted()).
  * Shared by a new booking and a change to one.
  *
  * @param string $email
  * @param string $phone
- * @return string the message for the e-mail field, or ''
+ * @return string the message for pg_booking_agenda_contact_box(), or ''
  */
 function pg_booking_agenda_contact_error($email, $phone)
 {
@@ -386,6 +401,10 @@ function pg_booking_agenda_contact_error($email, $phone)
 
     if (($email === '') && ($phone === '')) {
         return lang('Enter an e-mail address or a phone number.');
+    }
+
+    if (($email === '') && (pg_phone_call_address($phone) === '')) {
+        return lang('Type a phone number of at least three digits.');
     }
 
     return '';
@@ -434,9 +453,16 @@ function pg_booking_agenda_change_errors($booking, $status, $name, $email, $phon
 
     $erased = pg_privacy_is_person_token($booking['email'] ?? '') && (trim((string) $email . $phone) === '');
     $contact_error = $erased ? '' : pg_booking_agenda_contact_error($email, $phone);
+    $box = pg_booking_agenda_contact_box($email, $phone);
+
+    // A booking that was made with a phone box without a number keeps it, or
+    // its visit could not be marked as done.
+    if (($box === 'phone') && (trim((string) $phone) === trim((string) ($booking['phone'] ?? '')))) {
+        $contact_error = '';
+    }
 
     if (($contact_error !== '') && (!$spared || (trim((string) $email) !== ''))) {
-        $errors['email'] = $contact_error;
+        $errors[$box] = $contact_error;
     }
 
     return $errors;

@@ -117,3 +117,39 @@ function test_money_box_settles_before_a_save()
 	pg_assert_contains("['pointerdown', 'submit'].forEach(", $source, 'before a press and a sent form');
 	pg_assert_contains("event.key === 'Enter'", $source, 'before Return');
 }
+
+// A box that holds only its zero stands at the right edge, so a click in the
+// empty part of it put the cursor before the zero: 25 became 250.
+function test_money_box_gives_its_lone_zero_up_at_a_click()
+{
+	$out = array();
+	$code = 1;
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$source = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js'));
+	$from = strpos($source, '    var loneZero = function (text) {');
+	$to = ($from === false) ? false : strpos($source, "\n    };\n", $from);
+
+	if (!pg_assert_true($to !== false, 'the money box knows a lone zero')) {
+		return;
+	}
+
+	$texts = array('0', '0,00', '0.00', '-0', '0,000', '', '0,50', '10', '12,50', '0,05', '-');
+	$file = tempnam(sys_get_temp_dir(), 'pgzero');
+	file_put_contents($file, substr($source, $from, $to - $from) . "\n};\nconsole.log(JSON.stringify(" . json_encode($texts) . '.map(loneZero)));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(array(true, true, true, true, true, false, false, false, false, false, false), json_decode(implode("\n", $out), true), implode("\n", $out));
+	pg_assert_contains("window.addEventListener('click', function (event) {\n        var box = event.target;\n        var mask = box && box.inputmask;", $source, 'a click is listened to');
+}

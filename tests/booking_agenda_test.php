@@ -205,6 +205,17 @@ function test_booking_agenda_contact_error()
 	pg_assert_same('', pg_booking_agenda_contact_error(' ayse@example.com ', '555'));
 	pg_assert_same(lang('Enter an e-mail address or a phone number.'), pg_booking_agenda_contact_error(' ', ' '), 'neither');
 	pg_assert_same(lang('Enter a valid e-mail address.'), pg_booking_agenda_contact_error('ayse@', '555'), 'a bad address with a phone');
+	pg_assert_same(lang('Type a phone number of at least three digits.'), pg_booking_agenda_contact_error('', 'abc'), 'a phone box without a number reaches nobody');
+	pg_assert_same('', pg_booking_agenda_contact_error('ayse@example.com', 'abc'), 'an address is enough');
+
+	$services = array(2 => array('id' => 2));
+	$staff = array(4 => array('service_ids' => array(2)));
+	$typed = array('service_id' => 2, 'staff_id' => 4, 'start_at' => 1800000000, 'name' => 'Ayşe', 'email' => '', 'phone' => 'abc');
+	pg_assert_same(array('phone'), array_keys(pg_booking_agenda_check($typed, $services, $staff)), 'said at the phone box');
+
+	$booking = array('status' => 'confirmed', 'name' => 'Ayşe', 'email' => '', 'phone' => 'see notes');
+	pg_assert_same(array(), pg_booking_agenda_change_errors($booking, 'completed', 'Ayşe', '', 'see notes'), 'one booked that way before can still be closed');
+	pg_assert_same(array('phone'), array_keys(pg_booking_agenda_change_errors($booking, 'confirmed', 'Ayşe', '', 'abc')), 'a number typed now is read');
 
 	pg_assert_contains('pg_booking_agenda_contact_error($email, $phone)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php'), 'a change to a booking applies it (pg_booking_agenda_change_errors())');
 }

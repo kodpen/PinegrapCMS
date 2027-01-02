@@ -106,7 +106,7 @@ function test_classic_record_page_answers_a_held_record_as_an_unknown_one()
 	pg_assert_true($held !== false, 'the page asks the rule');
 	pg_assert_true($held < strpos($page, 'The submitted form could not be found. Please check'), 'before the answer of an unknown record');
 	pg_assert_true($held < strpos($page, "pg_track_content('form'"), 'and before the record is counted');
-	pg_assert_contains('if (($editable == false) && !$submitted_form) {', $page, 'one answer for both');
+	pg_assert_contains('if (!$edit_mode && !$submitted_form) {', $page, 'one answer for both');
 }
 
 function test_classic_record_comments_and_watching_follow_the_page()

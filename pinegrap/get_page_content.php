@@ -3182,12 +3182,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     
                 case 'photo gallery':
                     
-                    $editable = false;
-                    
-                    // if mode is edit then edit container should be outputted
-                    if ($mode == 'edit') {
-                        $editable = true;
-                    }
+                    // The edit container is for the people who may edit what it opens.
+                    $editable = pg_region_editable($mode, $edit_access);
 
                     require_once(dirname(__FILE__) . '/get_photo_gallery.php');
                     
@@ -3347,12 +3343,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                     $properties = get_page_type_properties($system_region_properties['page_id'], $system_region_properties['page_type']);
                     
-                    $editable = false;
-                    
-                    // if mode is edit then edit container should be outputted
-                    if ($mode == 'edit') {
-                        $editable = true;
-                    }
+                    // The edit container is for the people who may edit what it opens.
+                    $editable = pg_region_editable($mode, $edit_access);
                     
                     require_once(dirname(__FILE__) . '/get_custom_form_screen_content.php');
 
@@ -3402,12 +3394,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                 case 'form list view':
                     
-                    $editable = false;
-                    
-                    // if mode is edit then edit container should be outputted
-                    if ($mode == 'edit') {
-                        $editable = true;
-                    }
+                    // The edit container is for the people who may edit what it opens.
+                    $editable = pg_region_editable($mode, $edit_access, $system_region_properties['page_type'], $system_region_properties['page_id']);
 
                     require_once(dirname(__FILE__) . '/get_form_list_view.php');
 
@@ -3420,19 +3408,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                 case 'form item view':
                     
-                    $editable = false;
-                    
-                    // if mode is edit then edit container should be outputted
-                    if ($mode == 'edit') {
-                        $editable = true;
-                    }
+                    // The edit container is for the people who may edit what it opens.
+                    $editable = pg_region_editable($mode, $edit_access, $system_region_properties['page_type'], $system_region_properties['page_id']);
 
                     require_once(dirname(__FILE__) . '/get_form_item_view.php');
                     
                     $output_form_item_view = get_form_item_view(array(
                         'page_id' => $system_region_properties['page_id'],
                         'form_id' => (isset($dynamic_properties['form_id']) ? $dynamic_properties['form_id'] : ''),
-                        'editable' => $editable));
+                        'editable' => $editable,
+                        'edit_mode' => ($mode == 'edit')));
                     
                     // if this form item view page is editable, then add edit buttons to images in content
                     if ($editable == true) {
@@ -3729,12 +3714,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                 case 'shipping address and arrival':
                     
-                    // If mode is edit then edit container should be outputted.
-                    if ($mode == 'edit') {
-                        $editable = true;
-                    } else {
-                        $editable = false;
-                    }
+                    // The edit container is for the people who may edit what it opens.
+                    $editable = pg_region_editable($mode, $edit_access);
 
                     require_once(dirname(__FILE__) . '/get_shipping_address_and_arrival.php');
 
@@ -3757,12 +3738,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                 case 'billing information':
                     
-                    // If mode is edit then edit container should be outputted.
-                    if ($mode == 'edit') {
-                        $editable = true;
-                    } else {
-                        $editable = false;
-                    }
+                    // The edit container is for the people who may edit what it opens.
+                    $editable = pg_region_editable($mode, $edit_access);
 
                     require_once(dirname(__FILE__) . '/get_billing_information.php');
 

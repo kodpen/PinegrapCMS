@@ -22,6 +22,10 @@ function get_form_item_view($properties) {
     $form_id = $properties['form_id'];
     $editable = $properties['editable'];
 
+    // A page in edit mode is drawn without a record too, whoever may edit
+    // this view: the page around it is what is being edited.
+    $edit_mode = !empty($properties['edit_mode']) || $editable;
+
     $properties = get_page_type_properties($page_id, 'form item view');
 
     $custom_form_page_id = $properties['custom_form_page_id'];
@@ -143,7 +147,7 @@ function get_form_item_view($properties) {
         }
 
         // if page is not being edited and a form was not found for reference code, then determine what to do.
-        if (($editable == false) && !$submitted_form) {
+        if (!$edit_mode && !$submitted_form) {
             // If a form id was passed into this function, then that means a system is calling this like an API
             // (e.g. confirmation for a custom form, site search indexing), so just return an empty string.
             if ($form_id != '') {

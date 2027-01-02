@@ -1510,6 +1510,25 @@ $(function () {
         }
     }, true);
 
+    // Whether a figure is nothing but its zero: 0, 0,00 or -0.
+    var loneZero = function (text) {
+        return /^-?0(?:[.,]0*)?$/.test(text);
+    };
+
+    // A box's figure stands at its right edge, so a click in the empty part
+    // puts the cursor before the zero, and 25 typed there became 250. The
+    // zero is selected instead, as the Tab key leaves it, and the first digit
+    // takes its place. The mask leaves a selection as it finds it.
+    window.addEventListener('click', function (event) {
+        var box = event.target;
+        var mask = box && box.inputmask;
+
+        if (mask && !box.readOnly && !box.disabled && (['currency', 'decimal', 'integer'].indexOf(mask.opts.alias) !== -1)
+            && (document.activeElement === box) && loneZero(box.value)) {
+            box.setSelectionRange(0, box.value.length);
+        }
+    }, true);
+
     // An iPhone leaves the focus in the box when a button is tapped, and
     // Return sends the form from it, so leaving the box is not enough.
     window.addEventListener('focusout', function (event) {

@@ -2681,6 +2681,36 @@ function pg_page_edit_access($page_id, $page_folder)
 }
 
 /**
+ * Whether a page type's region is drawn with its edit button. The button
+ * opens a screen that asks the right to edit the region's own page, which
+ * may be another page than the one being edited; a form list or form item
+ * view's screen asks the right to edit its custom form's page too.
+ *
+ * @param string $mode        get_page_content()'s mode
+ * @param bool   $edit_access pg_page_edit_access() of the region's page
+ * @param string $page_type   the region's page type
+ * @param int    $page_id     the region's page
+ * @return bool
+ */
+function pg_region_editable($mode, $edit_access, $page_type = '', $page_id = 0)
+{
+    if (($mode != 'edit') || !$edit_access) return false;
+
+    $views = array('form list view' => 'form_list_view_pages', 'form item view' => 'form_item_view_pages');
+
+    if (!isset($views[$page_type])) return true;
+
+    $form = db_item(
+        "SELECT view.custom_form_page_id AS id, page.page_folder AS folder_id
+         FROM " . $views[$page_type] . " AS view
+         LEFT JOIN page ON page.page_id = view.custom_form_page_id
+         WHERE (view.page_id = '" . (int) $page_id . "') AND (view.collection = 'a')");
+
+    // A view saved before its first edit has no row yet.
+    return pg_page_edit_access($form['id'] ?? '', $form['folder_id'] ?? '') == true;
+}
+
+/**
  * pg_page_edit_access() asked of a named person, not of whoever is signed in.
  *
  * @param int $page_id
