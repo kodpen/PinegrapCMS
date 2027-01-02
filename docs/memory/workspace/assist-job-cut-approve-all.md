@@ -15,6 +15,8 @@ description: A change of a flow's assistant job that was cut while it was being 
 - From the job's log, `ws_assist_cut_ids()` in `assist_jobs.php`: the line `not_applied`, why `cut`, with the change's id (a page design's is negative). The `cut` list in the request's `ai_state` goes with the finish, so it cannot be read later. No column and no state of its own.
 - `ws_assist_log_decides()` keeps that line when a long log is shortened. The line is written before the change goes back to `pending`, so no moment shows it waiting without its mark.
 
+- A page design has no "being applied" state: between the cut and the next look of the general job (about a minute) nothing marks it, and the Studio's "Apply all" would take it in that time. This stays so until after the release. The Studio draws "Apply all" only for a request about the whole design, never for a job's, so today only a direct call meets this.
+
 ## When does the mark end?
 - With the first person's approval after it (`approved`, or a `not_applied` that waits for another press): from then on it is as an uncut change, also for the job that writes it once the others said yes and for the end of the decision time. A refused one is closed.
 - Undecided, it is never applied by the job or by the end of the decision time.

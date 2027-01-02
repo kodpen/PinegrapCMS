@@ -4,7 +4,7 @@ description: The area "Page design" of a flow's assistant job: its page tools, t
 ---
 
 ## What does the area "Page design" do?
-- On the box's Permissions tab: Off, Reads, Proposes, Applies (`page_design`), narrowed to a folder. Code: `includes/workspace/assist_design.php`, tests `tests/workspace_assist_design_test.php`.
+- On the box's Permissions tab: Off, Reads, Proposes, Applies (`page_design`), narrowed to a folder. Code: `includes/workspace/assist_design.php`.
 - The job gets the windows' own page tools (`pg_design_ai_tool_run()`), each behind `ws_assist_gate(…, 'page_design')`, by the instruction's words or `load_tools` (group `design`). Only when the person the flow runs for has the Designer role.
 - What they change is one page proposal (`design_proposals`) a page, under the work card.
 
@@ -27,7 +27,7 @@ description: The area "Page design" of a flow's assistant job: its page tools, t
 - "Take it back" and "Undo this run" for 7 days, by who may change the page, while nobody saved over it.
 
 ## How are several approvals counted?
-- "Everyone approves" and "Apply none" count a press with the job's other changes (`ws_assist_decide_count()`), the design under its negative number. The last yes writes it in that person's name; under "Apply none" one refusal closes everything. The editor applies none of these.
+- "Everyone approves" and "Apply none" count a press with the job's other changes (`ws_assist_decide_count()`), the design under its negative number. The last yes writes it in that person's name; under "Apply none" one refusal closes everything. The editor applies none of these; it tells a named person where to approve.
 
 ## How is it counted and closed?
 - `ws_assist_design_rows()` gives the proposals as rows of the job's changes, with a negative id: they count wherever a change does, one a page.
