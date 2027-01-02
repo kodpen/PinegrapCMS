@@ -13,6 +13,8 @@ module: widgets_calendar
 - The site then fills the lists (`pg_sw_list_calendar_rows()`); a tree with no `month_grid` section draws no classic grid. A page saved with the section keeps printing it until its user converts it.
 - The designed grid differs from the classic one in what a tree cannot carry: no fixed table layout or cell height (inline styles), today as a badge instead of `table-active`, a padding day as a dimmed number instead of a dimmed cell.
 
+- The section `classic_calendar` (the whole classic calendar, which a converted classic page holds: [[legacy-converted-calendar-order-form]]) opens by the same button into the starter layout.
+
 ## What does the site build the picker and the button with?
 - Pure builders in `includes/fn/widgets_calendar.php`: `pg_sw_calendar_picker_html($action, $hidden, $calendars, $calendar_id, $view)` and `pg_sw_calendar_reserve_form_html($action, $token, $send_to, $page_id, $event_id, $recurrence, $label)`. The renderers' output is unchanged: the code moved out of `_render_system_widget_calendar_view()` and `_render_system_widget_calendar_event_view()`.
 

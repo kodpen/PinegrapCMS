@@ -294,17 +294,18 @@ function test_lc_order_form_template()
 	pg_assert_same(false, (bool)preg_match('/pg-(vis|loop|row|section)/', $json), 'no marker left');
 	pg_assert_same(false, (bool)preg_match('/"tag":"form"/', $json), 'the widget draws its own form');
 	pg_assert_same(1, count(_test_lc_of_type($r['tree'], 'loop_area')), 'the products loop is the list');
-	pg_assert_same(array('recurring_schedule'), _test_lc_bound($r['tree'], 'section'), 'the schedule is the widget\'s section');
+	pg_assert_same(array(), _test_lc_bound($r['tree'], 'section'), 'the schedule is the layout\'s own fields');
 	pg_assert_same('is_list_layout', $r['tree']['children'][0]['props']['_bindings']['eo_visible_if'] ?? '', 'the table goes with the drop-down layout');
 	$names = _test_lc_names($r['tree']);
-	foreach (array('product', 'donation', 'product_id', 'ship_to', 'add_name', 'quantity', 'currency_id', 'submit_skip') as $want) {
+	foreach (array('product', 'donation', 'product_id', 'ship_to', 'add_name', 'quantity', 'currency_id', 'submit_skip',
+	               'recurring_payment_period', 'recurring_number_of_payments', 'recurring_start_date') as $want) {
 		pg_assert_contains($want, $names, 'control ' . $want);
 	}
-	pg_assert_same(array(), array_values(array_filter($names, function ($n) { return strpos($n, '^^') !== false || strpos($n, 'recurring_') === 0; })), 'no row name left for the server to rename');
+	pg_assert_same(array(), array_values(array_filter($names, function ($n) { return strpos($n, '^^') !== false; })), 'no row name left for the server to rename');
 	pg_assert_same(array(), _test_lc_bound($r['tree'], 'href'), 'the skip address is the skip button');
 	$flags = _test_lc_flags($r['tree']);
 	foreach (array('only_donations', 'not_only_donations', 'selects_by_checkbox_and_quantity', 'selects_by_checkbox_only', 'selects_by_quantity_only',
-	               'order_form_has_image', 'order_form_donation', 'order_form_checkbox', 'order_form_quantity', 'has_currency_code',
+	               'order_form_has_image', 'order_form_no_image', 'has_recurring_schedule', 'schedule_payments_required', 'schedule_start_shown', 'order_form_donation', 'order_form_checkbox', 'order_form_quantity', 'has_currency_code',
 	               'is_dropdown_layout', 'has_recipient_choice', 'has_quantity', 'has_products', 'has_skip_button', 'no_products', 'has_currency_choice') as $want) {
 		pg_assert_contains($want, $flags, 'flag ' . $want);
 	}
@@ -368,7 +369,7 @@ function test_lc_order_form_starting_site_texts()
 		$json = json_encode($r['tree']);
 		pg_assert_same(false, strpos($json, '<?'), $label . ': no PHP');
 		pg_assert_same(1, count(_test_lc_of_type($r['tree'], 'loop_area')), $label . ': one list');
-		pg_assert_same(array('recurring_schedule'), _test_lc_bound($r['tree'], 'section'), $label . ': the schedule');
+		pg_assert_contains('recurring_start_date', _test_lc_names($r['tree']), $label . ': the schedule');
 	}
 }
 
@@ -384,9 +385,45 @@ function test_lc_order_form_row_through_the_widget()
 	           'selection_type' => 'quantity', 'default_quantity' => 2);
 	$html = pg_of_row_html($row, $p, array(), true, '', 3);
 	pg_assert_true(strpos($html, 'name="product_5" value="2"') !== false, 'named and filled');
-	pg_assert_true(strpos($html, 'responsive_table_image_1') === false, 'no image: its column goes');
+	pg_assert_true(strpos($html, 'responsive_table_image_1') === false && strpos($html, 'col-xs-6') === false, 'no image: no columns');
+	pg_assert_same(1, substr_count($html, 'Big mug'), 'the description once');
 	pg_assert_true(strpos($html, '<p>Big mug</p>') !== false && strpos($html, 'mobile_stacked') === false, 'the description, the row alone');
 	pg_assert_true(strpos($html, 'type="checkbox"') === false && strpos($html, 'donation_5') === false, 'one control');
+	pg_assert_true(strpos($html, 'recurring_') === false && strpos($html, 'fieldset') === false, 'no schedule');
+
+	$html = pg_of_row_html($row, array('image_name' => 'mug.jpg') + $p, array(), true, '', 3);
+	pg_assert_same(array(2, 1, 1), array(substr_count($html, 'col-xs-6'), substr_count($html, 'Big mug'), substr_count($html, 'mug.jpg')), 'an image: two columns');
+}
+
+// A block that opens wrappers and a later one that closes them: the whole
+// under the flag, what stands between alone under the opposite; a pair the
+// layout never closes keeps its text.
+function test_lc_order_form_image_pair()
+{
+	$open = '<?php foreach ($products as $product): ?><?php if ($product[\'image_url\']): ?><div class="row"><div class="col-6"><img src="<?=h($product[\'image_url\'])?>"></div><div class="col-6"><?php endif ?>'
+		. '<p><?=h($product[\'short_description\'])?></p>';
+	$close = '<?php if ($product[\'image_url\']): ?></div></div><?php endif ?><?php endforeach ?>';
+	$r = pg_layout_convert('order form', $open . $close, array());
+	pg_assert_same(array(), $r['dropped']);
+	$kids = _test_lc_of_type($r['tree'], 'loop_area')[0]['children'];
+	pg_assert_same(array('order_form_has_image', 'order_form_no_image'), array_map(function ($n) { return $n['props']['_bindings']['eo_visible_if'] ?? ''; }, $kids));
+	pg_assert_same(array('row', 2), array($kids[0]['props']['cssClass'], count($kids[0]['children'])));
+	pg_assert_same('__short_description', $kids[1]['props']['_bindings']['text'] ?? '', 'the description alone');
+	pg_assert_same(false, strpos(json_encode($r['tree']), 'pg-pair'));
+
+	$r = pg_layout_convert('order form', $open . '<?php endforeach ?>', array());
+	pg_assert_same(false, strpos(json_encode($r['tree']), 'pg-pair'), 'no marker left');
+	pg_assert_same(false, in_array('order_form_no_image', _test_lc_flags($r['tree']), true), 'never closed');
+}
+
+// Words with no element of their own take the font of the element around
+// them; a span the layout writes keeps its style.
+function test_lc_order_form_bare_words()
+{
+	$r = pg_layout_convert('order form', '<table><tr><th><?php if ($available_donations and !$available_non_donations): ?>Amount<?php else: ?>Price<?php endif ?></th><th><span style="color:red">Own</span></th></tr></table>', array());
+	$json = str_replace(' ', '', json_encode($r['tree']));
+	pg_assert_same(2, substr_count($json, 'font:inherit;vertical-align:baseline'));
+	pg_assert_contains('color:red', $json);
 }
 
 function test_lc_type_file_convert_keeps_the_dropped_list()

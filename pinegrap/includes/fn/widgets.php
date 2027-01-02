@@ -12300,7 +12300,8 @@ function pg_sw_calendar_empty_message($stored)
 // Row tokens: see _pg_sw_calendar_event_values().
 // The daily view ("Day with times", widgets_calendar_day.php) shows one day:
 // its entries in the loop, the seven days of its week in calendar.days.
-// Sections: calendar_picker (calendar + view select), month_grid.
+// Sections: calendar_picker (calendar + view select), month_grid,
+// classic_calendar (the whole calendar as the classic page draws it).
 // Visibility (eo_visible_if): has_navigation, has_events, no_events.
 function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = array())
 {
@@ -12312,6 +12313,13 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     // Nothing posts to the calendar (the legacy page prints no messages); the
     // name keeps the node from taking the messages of a form beside it.
     _pg_inject_messages_node($tree, 'calendar_view');
+
+    pg_widget_load('calendar');
+    $classic = pg_sw_classic_calendar_drawn($tree_json);
+    if ($classic === 'alone') {
+        pg_cf_apply_section_bindings($tree, array('classic_calendar' => pg_sw_classic_calendar_html($cfg, _pg_sw_calendars($cfg))));
+        return trim(_render_tree_node($tree, 0, 0));
+    }
 
     // The event page's "back" link returns here.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
@@ -12526,7 +12534,13 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     if ($view !== 'upcoming' && !$daily) {
         $grid = _pg_sw_calendar_grid_html($grid_start, $grid_end, $focus_month, $by_day, $week_start, $link_base);
     }
-    pg_cf_apply_section_bindings($tree, array('calendar_picker' => $picker, 'month_grid' => $grid));
+    $classic_html = '';
+    if ($classic !== '') {
+        // It brings the script that remembers the calendar's address.
+        $classic_html = pg_sw_classic_calendar_html($cfg, $calendars);
+        $back_script = '';
+    }
+    pg_cf_apply_section_bindings($tree, array('calendar_picker' => $picker, 'month_grid' => $grid, 'classic_calendar' => $classic_html));
     // Each day and week is an address of its own, without an end: robots
     // are not sent along them.
     pg_sw_stamp_nofollow($tree, $daily ? array('__day_url', '__prev_url', '__next_url') : array('__day_url'));

@@ -3114,6 +3114,7 @@
     "Row: the payment gateway requires the number of payments": "Zeile: Das Zahlungsgateway verlangt die Anzahl der Zahlungen",
     "Row: the product has a rating from verified reviews": "Zeile: das Produkt hat eine Bewertung aus verifizierten Rezensionen",
     "Row: the product has an image": "Zeile: das Produkt hat ein Bild",
+    "Row: the product has no image": "Zeile: Das Produkt hat kein Bild",
     "Row: the product has no rating yet": "Zeile: das Produkt hat noch keine Bewertung",
     "Row: the product is a bundle": "Zeile: das Produkt ist ein Bundle",
     "Row: the product is a donation of the visitor's amount": "Zeile: das Produkt ist eine Spende in Höhe des Betrags des Besuchers",

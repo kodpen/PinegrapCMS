@@ -166,6 +166,7 @@ function pg_of_row_flags($product)
         'order_form_donation'    => $on && $type === 'donation',
         'order_form_unavailable' => !$on,
         'order_form_has_image'   => trim((string)($p['image_name'] ?? '')) !== '',
+        'order_form_no_image'    => trim((string)($p['image_name'] ?? '')) === '',
         'has_recurring_schedule' => $on && !empty($p['recurring']) && !empty($p['recurring_schedule_editable_by_customer']),
     );
     $rules = _pg_of_schedule_rules();
@@ -761,7 +762,7 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
 
     // A row's own flags are decided per row, below.
     $row_flags = array('order_form_checkbox' => true, 'order_form_quantity' => true, 'order_form_donation' => true,
-        'order_form_unavailable' => true, 'order_form_has_image' => true, 'has_recurring_schedule' => true,
+        'order_form_unavailable' => true, 'order_form_has_image' => true, 'order_form_no_image' => true, 'has_recurring_schedule' => true,
         'schedule_payments_required' => true, 'schedule_start_shown' => true);
     _eo_apply_visibility_bindings($tree, $of_flags + $row_flags);
     if (!$of_flags['has_products']) {
@@ -849,7 +850,11 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, $static) . _pg_qty_stepper_inline_js();
     $lf->remove();
     if ($of_flags['is_dropdown_layout'] && $amount['html'] !== '') {
-        $rendered = pg_product_donation_place($rendered, $amount['html'], '/<(?:button|input)\b[^>]*\sname="submit_add"/i');
+        // A layout converted from a classic page has a button without a name:
+        // the first one after the pick list, as on that page.
+        $from = preg_match('/<(?:button|input)\b[^>]*\sname="submit_add"/i', $rendered) ? 0 : (int)strpos($rendered, ' name="product_id"');
+        $rendered = pg_product_donation_place($rendered, $amount['html'], ($from === 0)
+            ? '/<(?:button|input)\b[^>]*\sname="submit_add"/i' : '/<(?:button|input)\b[^>]*\stype=["\']?submit\b/i', $from);
     }
 
     $rendered = _pg_member_apply_tokens($rendered, $tokens);

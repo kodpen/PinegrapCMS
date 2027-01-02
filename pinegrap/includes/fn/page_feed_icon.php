@@ -167,10 +167,11 @@ function pg_page_own_feed_address($page, $gone)
 
 /**
  * A converted page's widget in the box the classic page prints around its
- * list or calendar. A theme spaces the RSS icon by that box
+ * list, calendar or order form. A theme spaces the RSS icon by that box
  * (.software_calendar_view ~ .software_rss_link), so without it the icon
- * stands closer to what follows. Any other type's widget is returned as it
- * is.
+ * stands closer to what follows, and an order form's check boxes by theirs
+ * (.software_order_form .checkbox). Any other type's widget is returned as
+ * it is.
  *
  * @param string $page_type
  * @param array  $node  the widget's shared_ref
@@ -178,7 +179,7 @@ function pg_page_own_feed_address($page, $gone)
  */
 function pg_page_type_box($page_type, $node)
 {
-    $classes = array('form list view' => 'software_form_list_view', 'calendar view' => 'software_calendar_view');
+    $classes = array('form list view' => 'software_form_list_view', 'calendar view' => 'software_calendar_view', 'order form' => 'software_order_form');
 
     return isset($classes[$page_type])
         ? array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => $classes[$page_type]), 'children' => array($node))
