@@ -4,6 +4,9 @@ description: Waiting content changes, the editor's side in the Page Design Studi
 module: content_proposals
 ---
 
+## What does Publish say when the change waits?
+- "Saved." and the server's line that it waits for a designer. The save's answer marks each such page with `held`; `_pgSavedMessage()` reads it. Before #24432 it said "Published — the changes are live." beside that line.
+
 ## What does the page's tab show?
 - Its mark on the page strip and in every list of pages: `content-proposals-editor-strip.md` (PA3, #10188).
 

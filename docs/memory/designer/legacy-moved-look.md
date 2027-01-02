@@ -22,6 +22,8 @@ module: legacy_region_starters, widgets_menu
 - A theme's script reads `.background-image-holder`'s direct child `<img>`; the Image element stood in a `<picture>` (`url(undefined)`). Images read from a classic page carry `_bare`: `srcset` only, `sizes` 30 px over the window (a classic row stands 15 px out on each side; a masonry tile came out narrower).
 - libxml percent-encodes `href`, `src` and `action`, so `{path}` in kept markup was never filled, and closes `<source>`, `<track>`, `<wbr>` it takes for containers: `pg_di_dom_html()`, `pg_di_settle_voids()`. A `<picture>` with a `media` file stays whole. A no-break space is text.
 
+- On the canvas alone the Studio's wrapper still stands between, so the theme's script finds no picture: the header photo is missing in the editor and the console shows one 404 for `/undefined`. The site is right.
+
 ## What does an owner who moved earlier do?
 - A save, Rebuild Page HTML or a second move mends nothing: the parts made then are taken again (tried: 254 rows before and after). Back to classic, delete the set's shared components and system widgets (`shared-components-panel.md`), move again. Edits made in them are lost.
 
