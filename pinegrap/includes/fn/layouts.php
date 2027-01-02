@@ -1216,9 +1216,10 @@ function pg_layout_convert_state($type, $row)
             'custom_field_2_required' => !empty($row['custom_field_2_required']),
         );
     }
-    if (in_array((string)$type, array('billing information', 'shipping address and arrival', 'shipping method'), true)) {
+    if (in_array((string)$type, array('billing information', 'shipping address and arrival', 'shipping method', 'order preview'), true)) {
         // The button's words, the billing step's required marks and which
-        // description the shipping method step's items show.
+        // description the items of the shipping method and the order preview
+        // page show.
         return array(
             'full_description'        => (string)($row['product_description_type'] ?? '') === 'full_description',
             'submit_button_label'     => trim((string)($row['submit_button_label'] ?? '')),
@@ -1319,12 +1320,13 @@ function pg_layout_type_code($page_id, $facts)
     return pg_layout_type_stock_code($facts['type']);
 }
 
-// The stock layout of the shop list, the product page, the order form and the
-// shipping method page, whose widgets are built from it as from a page's own file: the starter
-// layout holds blocks the classic page has not. Null for another type.
+// The stock layout of the shop list, the product page, the order form, the
+// shipping method and the order preview page, whose widgets are built from it
+// as from a page's own file: the starter layout holds blocks the classic page
+// has not. Null for another type.
 function pg_layout_type_stock_code($type)
 {
-    if (!in_array((string) $type, array('catalog', 'catalog detail', 'order form', 'shipping method'), true)) {
+    if (!in_array((string) $type, array('catalog', 'catalog detail', 'order form', 'shipping method', 'order preview'), true)) {
         return null;
     }
 
@@ -1461,6 +1463,7 @@ function _pg_widget_type_facts(array $page_ids, array $kinds, $style_layout_type
         'billing information'          => array('billing_information_pages', ''),
         'shipping address and arrival' => array('shipping_address_and_arrival_pages', ''),
         'shipping method'              => array('shipping_method_pages', ''),
+        'order preview'                => array('order_preview_pages', ''),
         'update address book'          => array('update_address_book_pages', ''),
         'folder view'                  => array('folder_view_pages', ''),
         'calendar view'                => array('calendar_view_pages', ''),

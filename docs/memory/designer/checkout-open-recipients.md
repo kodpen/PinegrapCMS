@@ -6,7 +6,7 @@ module: widgets_order_preview
 
 ## What did CB6d2 open?
 - The order preview's `order_recipients` section, step CB6d2 (#9966) of the closed-blocks opening ([[canvas-closed-blocks]]); CB6d1 opened the rest ([[checkout-open-blocks]]). The order preview is then settled: every section is open or drawn true, but the custom billing form's answers (`billing_form`), which stay as their form draws them.
-- Three lists, the order preview's only: `checkout.ship_tos` (recipients with items, key `__ship_to_key` 0), `checkout.lines` (a recipient's items under its id; outside a recipients list the items that ship nowhere), `checkout.line_gift_cards` (an item's gift cards with a recipient, key `__line_key`).
+- Three lists, the order preview's only (three more serve a converted page's tables: [[legacy-converted-order-preview-items]]): `checkout.ship_tos` (recipients with items, key `__ship_to_key` 0), `checkout.lines` (a recipient's items under its id; outside a recipients list the items that ship nowhere), `checkout.line_gift_cards` (an item's gift cards with a recipient, key `__line_key`).
 
 ## Where do the rows come from?
 - `pg_op_recipient_rows($d)`: one row per recipient with items from `get_order_preview()`'s data, each with its lines and their gift cards. `pg_op_recipients_html($rows)` builds the section from it (byte for byte what development printed, `_pg_op_recipients_html()` its wrapper), `pg_op_list_rows()` files the list rows from it.

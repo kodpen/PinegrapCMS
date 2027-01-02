@@ -1074,8 +1074,9 @@ function test_lc_order_preview_starting_site_texts()
 	$texts = _test_lc_order_preview_texts();
 	pg_assert_same(4, count(array_unique($texts)), 'four distinct texts');
 	$want = array('cart_empty', 'has_items', 'has_recurring', 'shows_subtotal', 'has_discount', 'has_shipping_cost', 'has_surcharge',
-		'has_currency_disclaimer', 'has_applied_offers', 'can_purchase_in_totals', 'shows_custom_field_1', 'billing_has_name',
-		'billing_has_city_line', 'billing_has_city', 'has_billing_form', 'has_billing_form_title', 'has_applied_gift_cards',
+		'has_currency_disclaimer', 'can_purchase_in_totals', 'shows_custom_field_1', 'billing_has_name',
+		'billing_has_city_line', 'billing_has_city', 'has_billing_form', 'has_billing_form_title', 'has_many_gift_cards', 'has_one_gift_card',
+		'has_many_offers', 'has_one_offer', 'has_nonrecurring', 'line_today', 'line_in_recurring',
 		'has_payment', 'has_gift_card_code', 'pays_by_card', 'one_payment_method', 'many_payment_methods', 'pays_by_paypal',
 		'pays_offline', 'has_card_verification_help', 'surcharge_message', 'has_terms', 'can_purchase');
 	foreach ($texts as $label => $code) {
@@ -1086,10 +1087,18 @@ function test_lc_order_preview_starting_site_texts()
 		pg_assert_same(false, strpos($json, '<?'), $label . ': no PHP');
 		pg_assert_same(false, (bool)preg_match('/pg-(vis|loop|row|section|form|source)|"_list"|%5E/i', $json), $label . ': no marker left');
 		$sections = _test_lc_bound($r['tree'], 'section');
-		pg_assert_same(1, count(array_keys($sections, 'order_recipients')), $label . ': the recipients once');
-		foreach (array('recurring_payments', 'billing_form') as $s) pg_assert_contains($s, $sections, $label . ': section ' . $s);
+		pg_assert_same(false, in_array('order_recipients', $sections, true), $label . ': the layout\'s own items tables, not the widget\'s list');
+		pg_assert_contains('billing_form', $sections, $label . ': section billing_form');
 		$sources = array_map(function ($n) { return $n['props']['source'] ?? ''; }, _test_lc_of_type($r['tree'], 'loop_area'));
-		pg_assert_same(array('checkout.offers', 'checkout.gift_cards'), $sources, $label . ': the lists');
+		// Today's table and the recurring one, each with its recipients (a card's
+		// own rows in today's alone); the offers and the gift cards once as a list and once for a single one.
+		$count = array_count_values($sources);
+		$offers = (int)($count['checkout.offers'] ?? 0);
+		unset($count['checkout.offers']);
+		ksort($count);
+		pg_assert_same(array('checkout.answers' => 4, 'checkout.gift_cards' => 2, 'checkout.line_cards' => 1, 'checkout.line_forms' => 2,
+			'checkout.lines' => 2, 'checkout.periods' => 1, 'checkout.ship_tos' => 2), $count, $label . ': the lists');
+		pg_assert_same(true, $offers >= 2 && $offers % 2 === 0, $label . ': the offers, ' . $offers);
 		$flags = _test_lc_flags($r['tree']);
 		foreach ($want as $flag) pg_assert_contains($flag, $flags, $label . ': flag ' . $flag);
 		$names = _test_lc_names($r['tree']);
@@ -1117,10 +1126,12 @@ function test_lc_order_preview_template()
 {
 	$r = pg_layout_convert('order preview', _test_lc_template('order preview'), array());
 	pg_assert_same(true, $r['ok']);
-	pg_assert_same(array('condition', 'value', 'value'), _test_lc_codes($r['dropped']));
+	pg_assert_same(array(), _test_lc_codes($r['dropped']));
+	pg_assert_contains('store_credit_box', _test_lc_bound($r['tree'], 'section'), 'the store credit box');
 	pg_assert_contains('has_vat_note', _test_lc_flags($r['tree']), 'the reverse-charge note under its flag');
 	pg_assert_contains('pays_by_iyzico', _test_lc_flags($r['tree']));
-	pg_assert_contains('Applied Gift Cards', json_encode($r['tree'], JSON_UNESCAPED_UNICODE), 'the plural heading');
+	$json = json_encode($r['tree'], JSON_UNESCAPED_UNICODE);
+	foreach (array('__applied_gift_cards_label', '__gift_card_label', '__surcharge_message', '__terms_sentence_html') as $token) pg_assert_contains($token, $json, $token);
 }
 
 // -- view order ---------------------------------------------------------------
@@ -1162,7 +1173,8 @@ function test_lc_gift_card_line_of_an_older_layout()
 		$layout = "<?php if (\$gift_card_discount_info): ?><p><?=h(\$number_of_applied_gift_cards > 1 ? lang('Gift Cards') : lang('Gift Card'))?>: -<?=\$gift_card_discount_info?></p><?php endif ?>";
 		$r = pg_layout_convert($type, $layout, array('state' => pg_layout_convert_state($type, array())));
 		$json = json_encode($r['tree']);
-		pg_assert_contains('has_gift_card_discount', $json, $type);
+		// The preview writes the line twice, for one card and for several.
+		foreach ($type === 'order preview' ? array('has_many_gift_cards', 'has_one_gift_card') : array('has_gift_card_discount') as $flag) pg_assert_contains($flag, $json, $type);
 		pg_assert_contains($token, $json, $type);
 	}
 }
