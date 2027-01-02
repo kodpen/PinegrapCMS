@@ -7,6 +7,7 @@ description: The booking screen (edit_booking.php, new and existing) draws every
 - `$booking_field()` in `edit_booking.php` prints one `<div class="form-field mb-5">` with `<label class="form-label" for>` and the liveform field; its fifth argument is a help text, printed as `<div class="form-text" id="<name>_help">` and added to the field's `aria-describedby`.
 - The Service and time card (new booking) puts Staff, Service and Date in `form-field` boxes on a `row g-5`.
 - The hint that an e-mail address or a phone number is needed is one `form-text` (`#booking_reach_help`) both fields name.
+- A phone alone must hold a number of three digits (`pg_booking_agenda_contact_error()`, #24407), as Settings › Bookings asks; "abc" was taken as the only way to reach the customer. The API and the assistant share the rule. A phone the booking already holds is left alone, so an old visit can still be closed.
 - The cancel reason's help text goes through the fifth argument, so it is a `form-text` in the same box.
 
 ## What stayed?
