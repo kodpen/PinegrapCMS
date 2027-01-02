@@ -1125,6 +1125,10 @@ function pg_di_node($node, $ctx)
             $n = pg_di_node($cn, $ctx);
             if ($n !== null) $children[] = $n;
         }
+        // Written without a space between its parts, a classic page's element
+        // is printed so: a line break is a space beside an inline part, or
+        // after an icon its theme puts in front (_pg_node_is_tight()).
+        if ($children && !empty($ctx->bare_img) && !pg_di_has_white_space($node)) $props['_tight'] = count($children);
     }
     return pg_di_mk('semantic', $props, $children);
 }
@@ -1173,6 +1177,16 @@ function pg_di_only_links($node)
         $links++;
     }
     return $links > 0;
+}
+
+// Whether white space stands on its own between an element's children, or
+// before the first or after the last one.
+function pg_di_has_white_space($node)
+{
+    foreach ($node->childNodes as $cn) {
+        if (($cn->nodeType === XML_TEXT_NODE || $cn->nodeType === XML_CDATA_SECTION_NODE) && trim((string)$cn->nodeValue) === '') return true;
+    }
+    return false;
 }
 
 function pg_di_only_text_children($node)

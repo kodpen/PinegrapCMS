@@ -6761,12 +6761,11 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
                 foreach ($children as $child) { $ws_inner .= rtrim(_render_tree_node($child, 0, $depth), "\n"); }
                 if (isset($props['text']) && $props['text'] !== '') $ws_inner .= h($props['text']);
                 $html .= $pad . '<' . $tag . $attrs . '>' . $ws_inner . '</' . $tag . '>' . "\n";
-            } elseif (!empty($props['_tight'])) {
-                // The classic menu's list: nothing is written between its
-                // elements, nor around one.
-                $tight = isset($props['text']) ? h($props['text']) : '';
-                foreach ($children as $child) { $tight .= trim(_render_tree_node($child, 0, $depth), "\n"); }
-                $html .= '<' . $tag . $attrs . '>' . $tight . '</' . $tag . '>';
+            } elseif (_pg_node_is_tight($props, $children)) {
+                $inner = '';
+                foreach ($children as $child) { $inner .= trim(_render_tree_node($child, 0, $depth), "\n"); }
+                $line = '<' . $tag . $attrs . '>' . $inner . '</' . $tag . '>';
+                $html .= ($props['_tight'] === 'all') ? $line : $pad . $line . "\n";
             } elseif (!empty($props['_sentence'])) {
                 // A sentence with values: one translatable text whose
                 // {var:N} places the N-th child inline, on one line.
@@ -7011,6 +7010,23 @@ function _pg_node_is_bare($type, $props)
         if ($value !== '' && $value !== null && $value !== false && $value !== array()) return false;
     }
     return true;
+}
+
+/**
+ * Whether an element of a classic page is printed without line breaks between
+ * its parts, as the classic page has none there (_tight): 'all' for the lists
+ * and items of a classic menu, which write none around themselves either,
+ * else the number of children it was read with. With another number of them
+ * the element was changed in the editor and is written as any other.
+ *
+ * @param array $props
+ * @param array $children
+ * @return bool
+ */
+function _pg_node_is_tight($props, $children)
+{
+    if (empty($props['_tight']) || !$children || (isset($props['text']) && $props['text'] !== '')) return false;
+    return $props['_tight'] === 'all' || (int)$props['_tight'] === count($children);
 }
 
 // Whether a node is a text run printed without an element: it carries the

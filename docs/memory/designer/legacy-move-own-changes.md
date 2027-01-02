@@ -1,23 +1,28 @@
 ---
 name: legacy-move-own-changes
-description: What the bulk move changes on a page whose type it does not convert: a div around content, text as a span, line breaks in menus, srcset rounding; pages and sizes
-module: legacy_to_designer_run
+description: What the bulk move adds to a page by itself: no div around content, no span around text, no line break in menus or beside inline parts (_bare, _tight); what is left is srcset rounding
+module: designer, legacy_to_designer_run, legacy_region_starters
 ---
 
-## How many pages change?
-- Measured 2027-01-01, signed out, classic against moved with #24355 and no type converted. The same: English site 185 of 186 addresses at 1,440 px and 181 at 390 px; Turkish site 184 of 191 and 180. No page changed its status or address.
+## What is the rule?
+- Architect (2027-01-01): the moved page is drawn as the classic page was. A page's content becomes nodes the editor can select, but the page prints only what the classic page prints.
 
-## What changes them?
-- A `<div>` around a page region's content: the theme's rule for a last paragraph takes the space before the form. `coming-soon`, both sites, both widths: the form 24 px nearer to the text. The only one a visitor notices.
-- Bare text beside an element becomes a `<span>`, and the Turkish site's theme has `i,span{vertical-align:middle}`: each such line grows by 0.7 to 1.5 px. Turkish site: home-5 and home-software (6 px taller, 17 and 18 on a phone), members-access (7 px on a phone), forum-my-forum, forum-most-active, and on a phone forum and forum-most-popular (1 px).
-- In their price tables a space at the end of a `<strong>` goes: the text after it stands 3 px to the left.
-- A picture's `srcset` file rounds to another height on a phone: home-1, home-product and home-agency on both sites, home-software on the English one. A shift of about 1 px or less, not counted as a change though the pixel rule reports it.
-- Line breaks between the items of a moved menu: classic prints `</li><li>` with none. Columns set as `inline-block` stand 3.7 px apart, the third 7.3 px to the right (Turkish site, the open "Ana Sayfa" menu). With the breaks taken out in the browser the columns stand as in classic. A closed menu does not show in a page's shot.
+## How is a node printed without its element?
+- `_bare` on the block that holds a region's content (the `_editable` div) and on a text run: `_pg_node_is_bare()` (`includes/fn/designer.php`) prints what is inside, without `<div>` or `<span>`. Set by `pg_di_common_region_tree()` and `pg_di_node()` for classic content only (`$ctx->bare_img`).
+- Any setting given in the editor (class, id, style, attribute, binding) draws the element again; a note, a lock or a name does not.
+- A bare run carries its own spaces, so nothing is written beside it. `pg_di_keeps_edge_spaces()` keeps the space at the edge of an inline element (`<strong>Price: </strong>19`).
 
-## How was it told from chance?
-- Shots taken before the page settles differ by chance: cards and sliders are laid out by script. 3.5 s of waiting and a running clock made two shots of classic the same on the pages shot twice.
-- The pages looked at load the theme's own jQuery 1.11, beside the one from code.jquery.com; no pass with jQuery blocked was run. flexslider comes from cdnjs and was served from a local copy.
-- The `<div>`, the `<span>` and the `srcset` were taken out in the browser on 14 page views: every text then stood at classic's height.
-- home-giftshop on the Turkish site: its parallax picture differs between two shots of one copy.
+## Where are line breaks left out?
+- `_tight`, the number of children, on an element the classic page writes without white space between its parts: a line break after an icon the theme puts in front is a space. With another number of children (a part added or taken out in the editor) the line breaks are back, so words do not run together.
+- `_tight` = `all` on the lists and items of a moved menu (`pg_lrs_kind_tree()`): none between them nor around them.
+
+## Does the editor show it?
+- The canvas and the code view keep the `<div>`, the `<span>` and the line breaks: they are what is selected and edited there. In a theme that styles every `span` a line on the canvas may stand about 1 px lower than on the page.
+
+## What about pages moved or built before?
+- They have neither mark and are printed as before, also by Rebuild Page HTML. To get it: back to classic and move again (`legacy-moved-look.md`).
+
+## What did it look like before?
+- `coming-soon`: the form 24 px nearer to the text (the theme's rule for a last paragraph). Turkish site: each line with text beside an element 0.7 to 1.5 px taller (`i,span{vertical-align:middle}`), price tables 3 px to the left, the open menu's columns 3.7 and 7.3 px to the right, a title on `site-search` 3 px to the right.
 
 Related: docs/memory/designer/legacy-types-causes.md, docs/memory/designer/legacy-types-measured.md, docs/memory/designer/legacy-moved-look.md

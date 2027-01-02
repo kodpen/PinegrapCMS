@@ -77,7 +77,7 @@ function pg_lrs_kind_tree($kind, $row = array())
             $tree = pg_di_root(array(
                 // The menu's name is a token, so the list follows the menu
                 // chosen in the widget's settings.
-                $el('ul', $class, array('id' => 'software_menu_^^__menu_name^^', 'customName' => lang('Menu'), '_tight' => 1,
+                $el('ul', $class, array('id' => 'software_menu_^^__menu_name^^', 'customName' => lang('Menu'), '_tight' => 'all',
                     '_bindings' => array('eo_visible_if' => 'has_menu_items')), array(
                     pg_di_mk('loop_area', array(), array(pg_lrs_menu_item(PG_LRS_MENU_LEVELS))),
                 )),
@@ -177,12 +177,12 @@ function pg_lrs_menu_item($levels)
         '_bindings' => array('href' => '__menu_item_url', 'text' => '__menu_item_name', 'cssClass' => '__menu_item_class')));
     $children = array($link);
     if ($levels > 1) {
-        $children[] = pg_di_mk('semantic', array('tag' => 'ul', 'cssClass' => '', 'customName' => lang('Sub-items of a menu item'), '_tight' => 1,
+        $children[] = pg_di_mk('semantic', array('tag' => 'ul', 'cssClass' => '', 'customName' => lang('Sub-items of a menu item'), '_tight' => 'all',
             '_bindings' => array('show_if' => '__menu_item_has_children'), '_bindParams' => array('show_if' => array('op' => 'not_empty'))), array(
             pg_di_mk('loop_area', array('source' => 'menu.children'), array(pg_lrs_menu_item($levels - 1))),
         ));
     }
-    return pg_di_mk('semantic', array('tag' => 'li', 'cssClass' => '', 'customName' => lang('Menu Item'), '_tight' => 1,
+    return pg_di_mk('semantic', array('tag' => 'li', 'cssClass' => '', 'customName' => lang('Menu Item'), '_tight' => 'all',
         '_bindings' => array('cssClass' => '__menu_item_class')), $children);
 }
 
