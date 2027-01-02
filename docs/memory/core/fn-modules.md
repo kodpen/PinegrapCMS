@@ -719,7 +719,7 @@ description: Generated from the module field of the memory files: each includes/
 - `maintenance_scan_pane`: [[maintenance-scan-hunt]], [[settings-maintenance-scan-job-off]], [[settings-maintenance-scan-pane]], [[settings-maintenance-scan-schedule]], [[settings-maintenance-scan-ways]]
 - `maintenance_settings_fold`: [[backup-cloud-folder-new-hostname]], [[general-job-interval]], [[settings-folds-hunt-2]], [[settings-maintenance]]
 - `maintenance_settings_open`: [[settings-maintenance-open-rows]]
-- `maintenance_tools`: [[maintenance-tools-hunt]], [[settings-maintenance-tools]], [[settings-maintenance-tools-after-job]], [[settings-pane-cost]]
+- `maintenance_tools`: [[application-access-sign-in-refused]], [[maintenance-tools-hunt]], [[settings-maintenance-tools]], [[settings-maintenance-tools-after-job]], [[settings-pane-cost]]
 - `markdown`: [[markdown-component]], [[markdown-link-words]], [[markdown-tree-search-hunt]]
 - `market_cart`: [[counter-sale-base-currency]], [[currencies-hunt]], [[dealer-buys-hunt]], [[market-cart]], [[market-cart-donations]], [[market-currency-whole-units]], [[market-price-on-pages]], [[markets-overview]], [[markets-price-lists-hunt]], [[own-currency-whole-units]]
 - `market_prices`: [[all-prices-changed-hunt]], [[market-currency-change]], [[market-price-designed-pages]], [[market-price-history]], [[market-price-on-pages]], [[market-prices]], [[markets-price-lists-hunt]], [[own-currency-whole-units]], [[product-price-edit-was]], [[three-decimal-typed-doors]], [[typed-price-one-reading]], [[typed-whole-amounts]], [[unit-price-shop-window]]

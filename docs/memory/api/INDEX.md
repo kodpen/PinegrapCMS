@@ -322,6 +322,7 @@
 - application-access-permission-picker.md: Application Access permission picker as rails: a None / Read / Write rail an area, its rows on opening, "Custom", search, None, All read, All write, "What this application can do"
 - application-access-redraw-hunt.md: Second bug hunt of Application Access, after its redraw into windows (2026-12-28): what was opened, which faults were fixed, what read clean
 - application-access-row-state.md: The state an Application Access row shows (Active, Disabled, Expired, Not in use, Owner unavailable): api_app_state(), its order, the Summary, a key's owner [decision: here]
+- application-access-sign-in-refused.md: The notice with Fix in Application Access's "MCP with sign-in" guide while the web server's own file answers 403 under /.well-known/: when it stands, who gets Fix, what it reads
 - application-access-window.md: An application of Application Access opens in a window (a dialog of 980 px, a full sheet on a phone): its tabs, the unsaved mark, the one question on closing, a save that changes nothing
 - automation-contract.md: pg_automation_contract(), the triggers, actions and searches an automation platform app is written from; its scopes, the test that holds it, what was left out
 - canva-api-brand.md: Canva brand over the APIs (read 2026-11-24): no REST endpoint reads a Brand Kit's colours or fonts; brand templates exist; brand kit colours only in the Apps SDK
