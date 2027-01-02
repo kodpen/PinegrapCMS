@@ -17,7 +17,7 @@ module: catalog_classic_page, classic_catalog_pages, widgets_catalog
 - The classic words and status: 404 for an address that names nothing, 410 for an item switched off or a set without a variant on sale (`pg_classic_page_refused()`, `pg_classic_page_group_refused()` for the list). Before: 404 with the widget's message for all of them.
 - `pg_sw_item_missing(true, 410)` keeps the address out of the head without asking a short link or the 404 log.
 - Only where a visitor opens the converted page (`pg_converted_page()`); elsewhere the widget's message.
-- The page's comments, with the review form, stand under the answer, also on the page opened without a product.
+- On the page opened without a product the page's comments stand under the answer, with the review form; under a missing product neither page shows them (`get_page_content.php` decides).
 
 ## Which groups open on the product page?
 - Any, as in classic, and before a product of the same address (`pg_classic_page_item()`); before, a browse group was a 404. One without a product shows its own words (`pg_classic_page_no_product()`).
