@@ -29,8 +29,7 @@ Pages on the English / Turkish site, the same at 1,440 and 390 px; a page can ha
 - Address book: fields in another order. Folder view: a heading added, no indents.
 
 ## What does the move itself change, without the types?
-- `coming-soon`, a few Turkish pages by a pixel a line, menu columns: causes, pages and sizes in [[legacy-move-own-changes]].
-- Six pages of the Turkish site: page content that shows `<system>page-name</system>` as an example, written as a tag and not as `&lt;system&gt;`. Classic leaves it as text; the moved page draws that page's region there a second time, or loses the words (photo-gallery-widget, staff-directory-widget, slider-gallery-widget). This happens in every move today; the function was not traced.
-- On both sites the move does not save the page `site-search`: "A region element of the page has no region chosen."
+- A picture's `srcset` file rounding to another height on a phone, 1 px or less; nothing else is known: [[legacy-move-own-changes]].
+- The six Turkish pages with a `<system>page-name</system>` example in their content and the page `site-search` of both sites move as classic shows them since #24355: [[legacy-content-tags-text]].
 
 Related: docs/memory/designer/legacy-types-measured.md, docs/memory/designer/layout-type-overview.md

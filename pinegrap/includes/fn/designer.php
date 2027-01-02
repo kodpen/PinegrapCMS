@@ -6559,6 +6559,14 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
         $props['_attrs'][] = array('name' => 'data-pg-node', 'value' => (string)$node['_id']);
     }
 
+    // Content of a classic page printed without the element that holds it in
+    // the tree: a text run as its words, a content block as what is in it.
+    if (_pg_node_is_bare($type, $props)) {
+        return $type === 'content'
+            ? $pad . (isset($props['text']) ? $props['text'] : '') . "\n"
+            : _pg_render_children_runs($children, $indent, $depth);
+    }
+
     // A stretched link covers the nearest positioned element around it; when
     // nothing above is positioned, the box the link reaches takes
     // position-relative (see _pg_stretch_claims()).
@@ -6753,6 +6761,11 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
                 foreach ($children as $child) { $ws_inner .= rtrim(_render_tree_node($child, 0, $depth), "\n"); }
                 if (isset($props['text']) && $props['text'] !== '') $ws_inner .= h($props['text']);
                 $html .= $pad . '<' . $tag . $attrs . '>' . $ws_inner . '</' . $tag . '>' . "\n";
+            } elseif (_pg_node_is_tight($props, $children)) {
+                $inner = '';
+                foreach ($children as $child) { $inner .= trim(_render_tree_node($child, 0, $depth), "\n"); }
+                $line = '<' . $tag . $attrs . '>' . $inner . '</' . $tag . '>';
+                $html .= ($props['_tight'] === 'all') ? $line : $pad . $line . "\n";
             } elseif (!empty($props['_sentence'])) {
                 // A sentence with values: one translatable text whose
                 // {var:N} places the N-th child inline, on one line.
@@ -6793,9 +6806,9 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
                     $html .= $pad . '    ' . $inner_text . "\n";
                     $html .= $pad . '</' . $tag . '>' . "\n";
                 } else {
-                    $html .= $pad . '<' . $tag . $attrs . '>' . $inner_text . "\n";
+                    $html .= $pad . '<' . $tag . $attrs . '>' . $inner_text . (_pg_child_is_bare_text(reset($children)) ? '' : "\n");
                     $html .= _pg_render_children_runs($children, $indent + 1, $depth);
-                    $html .= $pad . '</' . $tag . '>' . "\n";
+                    $html .= (_pg_child_is_bare_text(end($children)) ? '' : $pad) . '</' . $tag . '>' . "\n";
                 }
             }
             break;
@@ -6973,32 +6986,91 @@ function _pg_inline_joins($left, $right)
     return (bool)preg_match('/[\s(\[{\x{201c}\x{2018}\x{00ab}\x{201e}]$/u', $l) || (bool)preg_match('/^[\s.,:;!?)\]}%\x{2026}\x{00bb}\x{201d}\x{2019}]/u', $r);
 }
 
+/**
+ * Whether the page prints a node without its element (_bare, set when a
+ * classic page's content becomes nodes): a text run without a <span>, the
+ * block holding a region's content without a <div>. The classic page has
+ * neither, and a theme may style every <span>, or the last paragraph of a box.
+ * Only while the element says nothing of its own: a class, an attribute, a
+ * binding or any other setting given in the editor draws it again. The editor
+ * keeps drawing the element, as that is what is selected and edited there.
+ *
+ * @param string $type
+ * @param array  $props
+ * @return bool
+ */
+function _pg_node_is_bare($type, $props)
+{
+    if (!is_array($props) || empty($props['_bare'])) return false;
+    $text = $type === 'content' && isset($props['contentType']) && $props['contentType'] === 'span';
+    if (!$text && !($type === 'semantic' && isset($props['tag']) && $props['tag'] === 'div')) return false;
+    static $silent = array('_bare' => 1, '_editable' => 1, '_locked' => 1, '_notes' => 1, '_notes_by' => 1, '_notes_at' => 1, 'customName' => 1);
+    foreach ($props as $name => $value) {
+        if (isset($silent[$name]) || $name === ($text ? 'contentType' : 'tag') || ($text && $name === 'text')) continue;
+        if ($value !== '' && $value !== null && $value !== false && $value !== array()) return false;
+    }
+    return true;
+}
+
+/**
+ * Whether an element of a classic page is printed without line breaks between
+ * its parts, as the classic page has none there (_tight): 'all' for the lists
+ * and items of a classic menu, which write none around themselves either,
+ * else the number of children it was read with. With another number of them
+ * the element was changed in the editor and is written as any other.
+ *
+ * @param array $props
+ * @param array $children
+ * @return bool
+ */
+function _pg_node_is_tight($props, $children)
+{
+    if (empty($props['_tight']) || !$children || (isset($props['text']) && $props['text'] !== '')) return false;
+    return $props['_tight'] === 'all' || (int)$props['_tight'] === count($children);
+}
+
+// Whether a node is a text run printed without an element: it carries the
+// spaces the classic page has beside it, so nothing is written next to it.
+function _pg_child_is_bare_text($node)
+{
+    return is_array($node) && isset($node['type'], $node['props']) && $node['type'] === 'content' && _pg_node_is_bare('content', $node['props']);
+}
+
 // The children of an element, each on its own line, except that inline
 // neighbours are written one after the other where _pg_inline_joins() says
-// so. $tight (the inside of an inline element): no indentation before the
+// so, and that nothing is written beside a bare text run. $tight (the inside of an inline element): no indentation before the
 // first child and no newline after the last. Twin of _sdEmitKidsRuns().
 function _pg_render_children_runs($children, $indent, $depth, $tight = false)
 {
     $pad = str_repeat('    ', $indent);
     $out = '';
     $prev = null;
+    $flush = false;     // the child before is a bare text run
     foreach ((array)$children as $child) {
+        $bare = _pg_child_is_bare_text($child);
         if (!_pg_tree_node_is_phrasing($child)) {
             $prev = null;
-            $out .= _render_tree_node($child, $indent, $depth);
+            $part = _render_tree_node($child, $indent, $depth);
+            if ($part === '') continue;
+            $out .= $flush ? ltrim($part, ' ') : $part;
+            $flush = false;
             continue;
         }
         $part = _render_tree_node($child, 0, $depth);
         if ($part === '') continue;
         // Every child's markup ends with its newline: a join takes it back,
         // anything else indents the next line.
-        if ($prev !== null && substr($out, -1) === "\n" && _pg_inline_joins($prev, $part)) {
+        if ($bare) {
+            $part = substr($part, 0, -1);
+            if (substr($out, -1) === "\n") $out = substr($out, 0, -1);
+        } elseif ($prev !== null && substr($out, -1) === "\n" && _pg_inline_joins($prev, $part)) {
             $out = substr($out, 0, -1);
-        } elseif (!($tight && $out === '')) {
+        } elseif (!$flush && !($tight && $out === '')) {
             $out .= $pad;
         }
         $out .= $part;
         $prev = $part;
+        $flush = $bare;
     }
     return $tight ? rtrim($out, "\n") : $out;
 }

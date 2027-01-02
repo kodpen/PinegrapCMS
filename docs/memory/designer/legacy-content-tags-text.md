@@ -23,6 +23,7 @@ description: A region tag written inside page or common region content (an examp
 ## What becomes of PHP written in the content?
 - PHP written in a page region or a common region stays text when the region is converted, as on the classic page, whatever `PHP_REGIONS` says. No Custom PHP element is made of it; that is for designer regions only.
 - `pg_di_content_code_as_text()` before the converter: a PHP tag between elements becomes the comment a browser reads it as, elsewhere `&lt;?`; a `<!--pg-` marker becomes an inert comment. `pg_di_content_tree_as_text()` applies both rules to the tree, as the parser decodes attribute values.
+- Measured (2027-01-02), a marker written ten ways into all 861 page and common regions of the Turkish starting site: 0 ran on its 181 pages, after the bulk move and after the functions behind the editor's two buttons, with PHP regions on and off.
 
 ## What of a style's region tag without a name?
 - `<tcloud></tcloud>` is the cloud of the site's first search results page. The move names it after that page (`pg_classic_style_search_page()`), and it becomes the Tag Cloud widget.
