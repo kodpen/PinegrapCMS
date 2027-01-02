@@ -12,13 +12,13 @@ description: How an assistant writes the three memories: remember, correct_memor
 ## When is it written at once, when does a card ask?
 - `ws_memory_record_goes()` decides from the person's own message of this turn (`ws_memory_record_own_words()`: not an e-mail, not somebody else's line, no quoted block), never from what the model says.
 - A channel's and a person's own memory: at once when the person asked in so many words, or said it themselves; else a card asks. So what a page, a file or a customer says is never stored unasked.
-- "Said it" (`ws_memory_record_said()`; architect, 2027-01-02): of the record's n words, by their first four letters, floor(n/4) may differ, none under four; every number, address and short word of meaning stands in the message. A "not" in only one of the two, and what stood in a question, is not said; after outside words nothing may differ. What is only quoted does not count.
-- The general memory: at once only when a plain sentence names it and asks (no question, no "not"), and the person said the content; else the card.
+- "Said it" (`ws_memory_record_said()`; architect, 2027-01-02): of the record's n words, by their first four letters, floor(n/4) may differ, none under four; every number, address and short word of meaning stands in the message. A "not" in only one of the two, and what stood in a question, is not said; after outside words none may, and of two words one begins the other. What is only quoted does not count.
+- The general memory: at once only when a plain sentence names it and asks, and the person said the content; else the card.
 - Architect (2026-12-27): once the person's own plans or a record of their memory were read in the conversation (`own_plans_read`, `own_memory_read`), a place others read is written by a card alone (`assistant-writes-at-once.md`).
-- Architect (2026-12-27): once words from outside the team were read, a channel's memory takes at once only what the person said, asked for or not: `assistant-memory-outside.md`.
+- Architect (2026-12-27): once words from outside the team were read, each memory takes at once only what the person said: `assistant-memory-outside.md`.
 - A question of what the memory holds ("What does record 12 say?", "Bellekte … var mı?") asks for no write, and "record", "store", "change" count as verbs only where they are used as one.
 - Removing asks for words of removing, in Turkish or English; else a card.
-- Not caught: a customer's words pasted without quotes.
+- Not caught: a customer's words pasted without quotes; "not A but B" turned round.
 
 ## What does the talk show?
 - Done: the card's quiet line "Title · Added to memory · yours · text", "Memory corrected", "Removed from memory", with Undo (`ws_memory_record_entry()`); the title is a link (`assistant-my-memory.md`); in a channel and on a task the Workspace's card says the same. Waiting: Add / Correct it / Remove and No; a general one is never taken by "Apply all".
