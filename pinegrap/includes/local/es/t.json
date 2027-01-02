@@ -9165,6 +9165,7 @@
     "The picture or PDF kept with each expense. An expense with no file kept is not listed here.": "La imagen o el PDF que se guarda con cada gasto. Un gasto sin archivo guardado no aparece aquí.",
     "The picture plays with the play bar in the Animate tool. A saved picture shows its frame at the source in.": "La imagen se reproduce con la barra de reproducción de la herramienta Animar. Una imagen guardada muestra su fotograma en el inicio en el origen.",
     "The picture this file had before is no longer kept, so it cannot be put back.": "La imagen que este archivo tenía antes ya no se conserva, así que no se puede volver a poner.",
+    "The picture was cut off: its bytes end before the picture does. Send the whole file again.": "La imagen está cortada: el archivo termina antes que la imagen. Envíe de nuevo el archivo completo.",
     "The picture was not attached to the task: {var:1}": "No se adjuntó la imagen a la tarea: {var:1}",
     "The picture was placed.": "Se colocó la imagen.",
     "The picture was saved with other texts meanwhile: these are its texts now. What you wrote for the ones still there is kept. Look them over and save again.": "La imagen se guardó entretanto con otros textos: estos son sus textos ahora. Lo que escribió para los que siguen ahí se conserva. Revíselos y guarde de nuevo.",
