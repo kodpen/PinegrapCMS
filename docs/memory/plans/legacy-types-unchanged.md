@@ -5,7 +5,7 @@ priority: 7
 ---
 
 ## Why?
-- Owner (2027-01-01, agent channel poll 14736): "İkisini de beklesin": the release waits for this plan and for `plans/update-own-languages.md`.
+- Owner (2027-01-01, agent channel poll 14736): "İkisini de beklesin": the release waits for this plan; since poll 14841 for it alone.
 - Measured on both starting sites at 1,440 and 390 px: of 76 pages that convert, 10 look the same, 39 differ, 27 send a signed-out visitor to another sign-in address; no kind qualifies. Causes: `designer/legacy-types-causes.md`; figures and method: `designer/legacy-types-measured.md`.
 - A page whose type is not converted stays classic and works: no site breaks today.
 
