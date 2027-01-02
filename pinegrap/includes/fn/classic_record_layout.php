@@ -272,30 +272,41 @@ function _pg_crl_build($html, $st)
     $res = pg_di_designer_region_tree($html, null, array());
     $nodes = _pg_crl_finish($res['tree']['children'], $st);
     if ($nodes === null) return null;
+    $drawn = _pg_crl_draw($nodes);
     // Once with every condition met and once with none: the two sides never
     // stand beside each other.
-    foreach (array('not_empty' => 1, 'empty' => 2) as $op => $side) {
+    foreach (array(1 => '1', 2 => '') as $side => $value) {
         $plain = function ($s) use ($side) {
             return preg_replace('/\[\[(.*?\^\^.*?\^\^.*?)(?:\|\|(.*?))?\]\]/si', '$' . $side, $s);
         };
-        $drawn = '';
-        foreach (_pg_crl_side($nodes, $op) as $n) $drawn .= _render_tree_node($n, 0, 0);
-        if (_pg_crl_canon($plain($drawn)) !== _pg_crl_canon($plain(_pg_crl_unmark($html)))) return null;
+        if (_pg_crl_canon($plain(_pg_crl_answer($drawn, $value))) !== _pg_crl_canon($plain(_pg_crl_unmark($html)))) return null;
     }
     return $nodes;
 }
 
-// The nodes drawn when every condition answers $op, their conditions off.
-function _pg_crl_side($nodes, $op)
+// The nodes as a widget draws them, every condition between its markers:
+// what stands beside a condition is compared as the page prints it.
+function _pg_crl_draw($nodes)
 {
-    $out = array();
-    foreach ((array)$nodes as $n) {
-        if (($n['props']['_bindParams']['show_if']['op'] ?? $op) !== $op) continue;
-        unset($n['props']['_bindings'], $n['props']['_bindParams']);
-        if (!empty($n['children'])) $n['children'] = _pg_crl_side($n['children'], $op);
-        $out[] = $n;
+    $html = '';
+    pg_sw_finish_open(array());
+    try {
+        foreach ($nodes as $n) $html .= _render_tree_node($n, 0, 0);
+    } finally {
+        pg_sw_finish_close();
     }
-    return $out;
+    return $html;
+}
+
+// What is left of drawn nodes when every condition reads $value, as the
+// widget's finish pass leaves it.
+function _pg_crl_answer($html, $value)
+{
+    $nonce = pg_sw_marker_nonce();
+    $cut = false;
+    $html = preg_replace('~(<!--pg-cv:' . $nonce . ':(\d+)-->)\^\^[^<>]*\^\^(<!--/pg-cv:' . $nonce . ':\2-->)~', '${1}' . $value . '$3', $html);
+    $html = pg_sw_finish_strip_carriers(pg_sw_finish_resolve($html, $nonce, $cut), $nonce);
+    return str_replace(array(pg_sw_finish_cut_shell($nonce), pg_sw_finish_cut_mark($nonce)), '', $html);
 }
 
 // The nodes shown only when $name has a value, or has none.

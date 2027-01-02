@@ -6763,7 +6763,7 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
                 $html .= $pad . '<' . $tag . $attrs . '>' . $ws_inner . '</' . $tag . '>' . "\n";
             } elseif (_pg_node_is_tight($props, $children)) {
                 $inner = '';
-                foreach ($children as $child) { $inner .= trim(_render_tree_node($child, 0, $depth), "\n"); }
+                foreach ($children as $child) { $inner .= _pg_cut_line_end(trim(_render_tree_node($child, 0, $depth), "\n")); }
                 $line = '<' . $tag . $attrs . '>' . $inner . '</' . $tag . '>';
                 $html .= ($props['_tight'] === 'all') ? $line : $pad . $line . "\n";
             } elseif (!empty($props['_sentence'])) {
@@ -7031,9 +7031,30 @@ function _pg_node_is_tight($props, $children)
 
 // Whether a node is a text run printed without an element: it carries the
 // spaces the classic page has beside it, so nothing is written next to it.
+// A value condition decides whether the run is drawn, not how: it is no
+// setting of an element here, as _render_tree_node() takes it off first.
 function _pg_child_is_bare_text($node)
 {
-    return is_array($node) && isset($node['type'], $node['props']) && $node['type'] === 'content' && _pg_node_is_bare('content', $node['props']);
+    if (!is_array($node) || !isset($node['type'], $node['props']) || $node['type'] !== 'content' || empty($node['props']['_bare'])) return false;
+    $props = $node['props'];
+    foreach (pg_sw_cond_names() as $name) {
+        foreach (array('_bindings', '_bindParams') as $key) {
+            if (isset($props[$key]) && is_array($props[$key])) unset($props[$key][$name]);
+        }
+    }
+    return _pg_node_is_bare('content', $props);
+}
+
+// $html without the newline its last node ends with. The markers of that
+// node's condition, the carriers of its values and the end of a smart active
+// fence stand after the newline and stay.
+function _pg_cut_line_end($html)
+{
+    $at = strrpos($html, "\n");
+    if ($at === false) return $html;
+    $tail = substr($html, $at + 1);
+    if ($tail !== '' && !preg_match('~^(?:<!--pg-cv:([^>]*)-->(?:pgan:)?\^\^[^<>]*\^\^<!--/pg-cv:\1-->|<!--/pg-(?:if|pf):[^>]*-->|<!--pg-active:end-->)+$~D', $tail)) return $html;
+    return substr($html, 0, $at) . $tail;
 }
 
 // The children of an element, each on its own line, except that inline
@@ -7050,9 +7071,9 @@ function _pg_render_children_runs($children, $indent, $depth, $tight = false)
         $bare = _pg_child_is_bare_text($child);
         if (!_pg_tree_node_is_phrasing($child)) {
             $prev = null;
-            $part = _render_tree_node($child, $indent, $depth);
+            $part = _render_tree_node($child, $flush ? 0 : $indent, $depth);
             if ($part === '') continue;
-            $out .= $flush ? ltrim($part, ' ') : $part;
+            $out .= $part;
             $flush = false;
             continue;
         }
@@ -7061,8 +7082,8 @@ function _pg_render_children_runs($children, $indent, $depth, $tight = false)
         // Every child's markup ends with its newline: a join takes it back,
         // anything else indents the next line.
         if ($bare) {
-            $part = substr($part, 0, -1);
-            if (substr($out, -1) === "\n") $out = substr($out, 0, -1);
+            $part = _pg_cut_line_end($part);
+            $out = _pg_cut_line_end($out);
         } elseif ($prev !== null && substr($out, -1) === "\n" && _pg_inline_joins($prev, $part)) {
             $out = substr($out, 0, -1);
         } elseif (!$flush && !($tight && $out === '')) {

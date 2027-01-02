@@ -84,3 +84,25 @@ function test_other_imports_are_printed_as_before()
 	pg_assert_same('Price:', $node['children'][0]['props']['text']);
 	pg_assert_contains('<span>19</span>', _render_tree_node($node));
 }
+
+// A part shown to some visitors only, chosen in the editor: what stands
+// beside it in the text gains no space.
+function test_classic_text_with_a_condition_gains_no_space()
+{
+	$shown = array('_bindings' => array('show_if' => '__visit_signed_in'), '_bindParams' => array('show_if' => array('op' => 'not_empty')));
+	foreach (array(
+		'<li>No.<b>7</b>, <i>ok</i></li>' => array('<li><b>7</b>, <i>ok</i></li>', '<li>No., <i>ok</i></li>', '<li>No.<b>7</b><i>ok</i></li>', '<li>No.<b>7</b>,</li>'),
+		'<li>a<img src="a.png" alt="">b</li>' => array('<li><img>b</li>', '<li>ab</li>', '<li>a<img></li>'),
+		'<li><u>x</u>-<u>y</u> z</li>' => array('<li>-<u>y</u> z</li>', '<li><u>x</u><u>y</u> z</li>', '<li><u>x</u>- z</li>', '<li><u>x</u>-<u>y</u></li>'),
+	) as $html => $without) {
+		foreach ($without as $i => $rest) {
+			$tree = _ccn_tree($html);
+			$tree['children'][0]['children'][0]['children'][$i]['props'] += $shown;
+			$drawn = _render_tree_node($tree, 0, 0);
+			foreach (array('1' => $html, '' => $rest) as $in => $want) {
+				$seen = trim(pg_page_facts_resolve($drawn, array('__visit_signed_in' => (string) $in)));
+				pg_assert_same(preg_replace('/<img[^>]*>/', '<img>', $want), preg_replace(array('/<img[^>]*>/', '~\s+(?=</li>)|(?<=<li>)\s+~'), array('<img>', ''), $seen), $html . ' part ' . $i . ', "' . $in . '"');
+			}
+		}
+	}
+}
