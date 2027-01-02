@@ -81783,8 +81783,8 @@ const StyleDesigner = (function () {
                 ['__gift_card_code',       _sdT('Gift card code (masked)')],
                 ['__gift_card_amount',     _sdT('Amount taken from the card')],
                 ['__gift_card_balance',    _sdT('Remaining Balance')],
-                ['__gift_card_remove_url', _sdT('Remove gift card URL')],
-                ['__gift_card_balance_html', _sdT('Remaining balance (HTML)')]
+                ['__gift_card_balance_html', _sdT('Remaining balance (HTML)')],
+                ['__gift_card_remove_url', _sdT('Remove gift card URL')]
             ]
         },
         'checkout.recipients': {
