@@ -886,6 +886,12 @@ function pg_layout_widget_tree_seed($page_type, array $row)
         $seed['without'] = array('has_notes');
     }
 
+    // The classic calendar page has no layout to read: its widget prints it.
+    if ((string) $page_type === 'calendar view') {
+        pg_widget_load('calendar');
+        $seed['layout'] = pg_sw_classic_calendar_tree();
+    }
+
     if ((string) $page_type !== 'catalog') {
         return $seed;
     }
@@ -1089,9 +1095,14 @@ function pg_layout_held_label($code)
 // screen up (one column: the whole row everywhere), the image bound to
 // the product picture gets the width and height, and the blocks shown under a
 // flag of 'without' go. The editor's twin is
-// _sdClassicTreeSeed(). Pure.
+// _sdClassicTreeSeed(). A record page's own layout ('layout') takes the place
+// of the whole tree. Pure.
 function pg_layout_widget_tree_apply(array $tree, array $seed)
 {
+    if (isset($seed['layout']) && is_array($seed['layout'])) {
+        return $seed['layout'];
+    }
+
     $columns = isset($seed['columns']) ? (int) $seed['columns'] : 0;
     $width = isset($seed['image_width']) ? (int) $seed['image_width'] : 0;
     $height = isset($seed['image_height']) ? (int) $seed['image_height'] : 0;
@@ -1289,12 +1300,12 @@ function pg_layout_type_code($page_id, $facts)
     return pg_layout_type_stock_code($facts['type']);
 }
 
-// The stock layout of the shop list and the product page, whose widgets are
-// built from it as from a page's own file: the starter layout holds blocks
-// the classic page has not. Null for another type.
+// The stock layout of the shop list, the product page and the order form,
+// whose widgets are built from it as from a page's own file: the starter
+// layout holds blocks the classic page has not. Null for another type.
 function pg_layout_type_stock_code($type)
 {
-    if (!in_array((string) $type, array('catalog', 'catalog detail'), true)) {
+    if (!in_array((string) $type, array('catalog', 'catalog detail', 'order form'), true)) {
         return null;
     }
 

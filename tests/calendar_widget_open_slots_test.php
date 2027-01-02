@@ -113,10 +113,31 @@ function test_calendar_editor_wiring()
 {
 	$js = calendar_open_slots_test_source();
 
-	pg_assert_contains("|| (kind === 'calendar_view' && section === 'month_grid')", $js, 'the month grid opens as the grid lists');
+	pg_assert_contains("|| (kind === 'calendar_view' && (section === 'month_grid' || section === 'classic_calendar'))", $js, 'the month grid opens as the grid lists');
+	pg_assert_contains("(b.section === 'classic_calendar') ? _buildStarterTree('calendar_view').children[0]", $js, 'the classic calendar opens as the starter');
 	pg_assert_contains("(b.section === 'month_grid') ? _sdCalendarGridFromSection(bs) : _sdPagingListStarter(bs)", $js);
 	pg_assert_contains("_sdCalendarListStarter('calendar.weeks', bs)", calendar_open_slots_test_function($js, '_sdCalendarGridFromSection'));
 	pg_assert_contains("' pg-sw-calendar-grid'", $js, 'the designed grid keeps the classic grid\'s class');
 	pg_assert_contains('_sdCalendarSectionSample(_getSystemWidgetRegionType(node), _sec, doc, _sysWidgetRenderCfg)', $js);
 	pg_assert_contains("if (c.default_view === 'upcoming') return '';", calendar_open_slots_test_function($js, '_sdCalendarSectionHtml'), 'no picker in the upcoming view, as on the site');
+}
+
+// A converted calendar page's widget: one box the classic calendar fills.
+function test_classic_calendar_section()
+{
+	pg_widget_load('calendar');
+	$seed = pg_layout_widget_tree_seed('calendar view', array('default_view' => 'monthly'));
+	$tree = pg_layout_widget_tree_apply(array('type' => 'root', 'children' => array(array('type' => 'loop_area'))), $seed);
+	pg_assert_same(pg_sw_classic_calendar_tree(), $tree, 'the starter goes');
+	pg_assert_same('classic_calendar', $tree['children'][0]['props']['_bindings']['section']);
+
+	pg_assert_same('alone', pg_sw_classic_calendar_drawn(json_encode($tree)));
+	$tree['children'][] = array('type' => 'semantic', 'props' => array('tag' => 'h2', 'text' => 'Our calendar'));
+	pg_assert_same('alone', pg_sw_classic_calendar_drawn(json_encode($tree)), 'plain words read no event');
+	$tree['children'][] = array('type' => 'semantic', 'props' => array('tag' => 'p', '_bindings' => array('text' => '__event_count')));
+	pg_assert_same('beside', pg_sw_classic_calendar_drawn(json_encode($tree)));
+	pg_assert_same('', pg_sw_classic_calendar_drawn('{"props":{"_bindings":{"section":"month_grid"}}}'));
+
+	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_contains("array('classic_calendar' => pg_sw_classic_calendar_html(\$cfg, _pg_sw_calendars(\$cfg)))", $widgets);
 }

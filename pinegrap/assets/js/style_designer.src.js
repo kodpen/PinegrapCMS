@@ -20173,6 +20173,7 @@ const StyleDesigner = (function () {
                     data_view:            _sdT('Data view (filled from the chosen Data table)'),
                     data_chart:           _sdT('Drawing of the chart (filled from the chosen Data table)'),
                     month_grid:           _sdT('Month grid (filled by the backend — the events of each day)'),
+                    classic_calendar:     _sdT('Classic calendar (filled by the backend — its picker, its links and the month, week or upcoming list)'),
                     reserve_form:         _sdT('Reserve button (filled by the backend — hidden when reservations are closed)'),
                     order_history:        _sdT('Order history (filled by the backend — the member\'s orders, each linking to the order page)'),
                     subscriptions:        _sdT('Subscriptions (filled by the backend — the member\'s subscriptions with pause, resume, cancel and card update)'),
@@ -57184,6 +57185,7 @@ const StyleDesigner = (function () {
         } else if (type === 'calendar_view') {
             out.push(['calendar_picker',      _sdT('Calendar and view picker (not in the upcoming view)')]);
             out.push(['month_grid',           _sdT('Month grid (monthly and weekly views only)')]);
+            out.push(['classic_calendar',     _sdT('Classic calendar (the whole calendar as a classic page draws it)')]);
         } else if (type === 'my_account') {
             out.push(['order_history',        _sdT('Order history (shop sites; hidden when there are no orders)')]);
             out.push(['subscriptions',        _sdT('Subscriptions (shop sites; hidden when there are none)')]);
@@ -57242,7 +57244,7 @@ const StyleDesigner = (function () {
     // it into the list.
     function _sdSectionOpensAsList(kind, section) {
         return (kind === 'comments' && section === 'comment_pagination') || (kind === 'search_results' && section === 'pagination')
-            || (kind === 'calendar_view' && section === 'month_grid');
+            || (kind === 'calendar_view' && (section === 'month_grid' || section === 'classic_calendar'));
     }
 
     // The panel's button under the Section binding list, '' for a section
@@ -57268,7 +57270,9 @@ const StyleDesigner = (function () {
         return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-section-open>' +
                 '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
             '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
-                esc(section === 'month_grid'
+                esc(section === 'classic_calendar'
+                    ? _sdT('Puts the calendar as elements you design here: the month and its links, the picker, the grid and a row for each event. They replace the classic calendar and look different from it.')
+                    : section === 'month_grid'
                     ? _sdT('Puts a month grid you design here: the day names, the weeks, the days and their events. The site fills it instead of drawing its own grid.')
                     : _sdT('Puts page links you design here: previous, one link per page, next. The site then draws them instead of its own pagination.')) +
             '</div>';
@@ -57285,7 +57289,8 @@ const StyleDesigner = (function () {
         var parent = hit ? hit.parent : null;
         var idx = (parent && Array.isArray(parent.children)) ? parent.children.indexOf(node) : -1;
         if (idx === -1) return null;
-        var nav = (b.section === 'month_grid') ? _sdCalendarGridFromSection(bs) : _sdPagingListStarter(bs);
+        var nav = (b.section === 'classic_calendar') ? _buildStarterTree('calendar_view').children[0]
+            : (b.section === 'month_grid') ? _sdCalendarGridFromSection(bs) : _sdPagingListStarter(bs);
         if (node.props.cssClass) nav.props.cssClass = node.props.cssClass;
         if (b.eo_visible_if) nav.props._bindings = { eo_visible_if: b.eo_visible_if };
         parent.children.splice(idx, 1, nav);
@@ -62185,6 +62190,7 @@ const StyleDesigner = (function () {
             ['order_form_donation',    _sdT('Row: the product is a donation of the visitor\'s amount')],
             ['order_form_unavailable', _sdT('Row: the product is out of stock')],
             ['order_form_has_image',   _sdT('Row: the product has an image')],
+            ['order_form_no_image',    _sdT('Row: the product has no image')],
             ['has_recurring_schedule', _sdT('Row: the visitor sets the payment schedule')],
             ['schedule_payments_required', _sdT('Row: the payment gateway requires the number of payments')],
             ['schedule_start_shown',   _sdT('Row: the visitor sets the start date of the payment schedule')],
@@ -68909,10 +68915,16 @@ const StyleDesigner = (function () {
     // (o.tree, pg_layout_widget_tree_seed()): the column of its first loop
     // area spans 12 / columns from the small screen up, the image bound
     // to the product picture gets the width and height, and the blocks shown
-    // under a flag of `without` go. Twin of
+    // under a flag of `without` go. A record page's own layout (`layout`)
+    // takes the place of the whole starter. Twin of
     // pg_layout_widget_tree_apply().
     function _sdClassicTreeSeed(tree, seed) {
         seed = (seed && typeof seed === 'object') ? seed : {};
+        if (seed.layout && typeof seed.layout === 'object') {
+            tree = JSON.parse(JSON.stringify(seed.layout));
+            _backfillIds(tree);
+            return tree;
+        }
         var columns = parseInt(seed.columns, 10) || 0;
         var width = parseInt(seed.image_width, 10) || 0;
         var height = parseInt(seed.image_height, 10) || 0;

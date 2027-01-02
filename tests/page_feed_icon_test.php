@@ -139,11 +139,11 @@ function test_page_feed_icon_follows_the_widget()
 function test_page_feed_icon_stands_after_the_classic_box()
 {
 	$ref = array('type' => 'shared_ref', 'props' => array('sharedId' => 12), 'children' => array());
-	foreach (array('form list view' => 'software_form_list_view', 'calendar view' => 'software_calendar_view') as $type => $class) {
+	foreach (array('form list view' => 'software_form_list_view', 'calendar view' => 'software_calendar_view', 'order form' => 'software_order_form') as $type => $class) {
 		$box = pg_page_type_box($type, $ref);
 		pg_assert_same(array('semantic', $class, array($ref)), array($box['type'], $box['props']['cssClass'], $box['children']), $type);
 	}
-	pg_assert_same($ref, pg_page_type_box('order form', $ref));
+	pg_assert_same($ref, pg_page_type_box('catalog', $ref));
 }
 
 // The classic icon and the converted page's ask one function.

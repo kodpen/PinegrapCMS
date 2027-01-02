@@ -28,6 +28,8 @@ function get_calendar_view_screen_content($properties) {
     $default_view = $properties['default_view'];
     $number_of_upcoming_events = $properties['number_of_upcoming_events'];
     $calendar_event_view_page_id = $properties['calendar_event_view_page_id'];
+    // The calendar widget names the calendars it shows (id and name of each).
+    $calendars = $properties['calendars'] ?? null;
     $device_type = $properties['device_type'];
     
     // remember the current URL to this calendar view, in case we need to forward user to it in the future
@@ -57,38 +59,40 @@ function get_calendar_view_screen_content($properties) {
         $_SESSION['software']['calendar_views'][$current_page_id]['date'] = $_GET['date'];
     }
 
-    // get all calendars for calendar pick list
-    $query =
-        "SELECT
-           id,
-           name
-        FROM calendars
-        ORDER BY name";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-    $calendars = array();
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $calendars[] = $row;
-    }
-    
-    // loop through all calendars in order to prepare calendar pick list
-    foreach ($calendars as $key => $calendar) {
-        // check if calendar should be included in this calendar view
+    if ($calendars === null) {
+        // get all calendars for calendar pick list
         $query =
-            "SELECT calendar_id
-            FROM calendar_views_calendars_xref
-            WHERE
-                (calendar_id = ?)
-                AND (page_id = ?)";
-        $result = db_q($query, array((string) $calendar['id'], (string) $current_page_id)) or output_error('Query failed.');
-        
-        // if calendar is not included in this view, then remove calendar from array
-        if (mysqli_num_rows($result) == 0) {
-            unset($calendars[$key]);
+            "SELECT
+               id,
+               name
+            FROM calendars
+            ORDER BY name";
+        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+
+        $calendars = array();
+
+        while ($row = mysqli_fetch_assoc($result)) {
+            $calendars[] = $row;
+        }
+
+        // loop through all calendars in order to prepare calendar pick list
+        foreach ($calendars as $key => $calendar) {
+            // check if calendar should be included in this calendar view
+            $query =
+                "SELECT calendar_id
+                FROM calendar_views_calendars_xref
+                WHERE
+                    (calendar_id = ?)
+                    AND (page_id = ?)";
+            $result = db_q($query, array((string) $calendar['id'], (string) $current_page_id)) or output_error('Query failed.');
+
+            // if calendar is not included in this view, then remove calendar from array
+            if (mysqli_num_rows($result) == 0) {
+                unset($calendars[$key]);
+            }
         }
     }
-    
+
     $link = '';
     
     if ($calendar_event_view_page_id) {

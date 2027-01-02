@@ -15,6 +15,8 @@
 //
 //   calendar_picker  the calendar view's calendar and view choice
 //                    (_render_system_widget_calendar_view());
+//   classic_calendar the whole calendar as the classic page draws it, not
+//                    drawn on the canvas (_render_system_widget_calendar_view());
 //   reserve_form     the event view's Reserve button
 //                    (_render_system_widget_calendar_event_view()).
 
@@ -92,4 +94,58 @@ function pg_sw_calendar_reserve_form_html($action, $token, $send_to, $page_id, $
         . '<input type="hidden" name="require_cookies" value="true">'
         . '<button type="submit" class="btn btn-primary">' . h($label) . '</button>'
         . '</form>';
+}
+
+/**
+ * The layout of a converted classic calendar page: the classic calendar as
+ * one box bound to the section classic_calendar. Pure.
+ *
+ * @return array the widget's tree
+ */
+function pg_sw_classic_calendar_tree()
+{
+    return array('type' => 'root', 'props' => array(), 'children' => array(
+        array('type' => 'semantic', 'props' => array(
+            'tag' => 'div', 'cssClass' => '', 'customName' => lang('Classic calendar'),
+            '_bindings' => array('section' => 'classic_calendar')), 'children' => array()),
+    ));
+}
+
+/**
+ * Whether a layout draws the classic calendar, and whether nothing else in
+ * it reads the calendar's events, so that they need no second reading. Pure.
+ *
+ * @param string $tree_json
+ * @return string '' (not drawn), 'beside' other bound elements or 'alone'
+ */
+function pg_sw_classic_calendar_drawn($tree_json)
+{
+    if (!preg_match('/"section"\s*:\s*"classic_calendar"/', (string) $tree_json)) {
+        return '';
+    }
+
+    return preg_match('/loop_area|\^\^__|"__|eo_visible_if|month_grid|calendar_picker/', (string) $tree_json) ? 'beside' : 'alone';
+}
+
+/**
+ * The section classic_calendar: the calendar as the classic calendar page
+ * draws it, with its own month table, week, upcoming list, picker and links,
+ * for the calendars and settings of the widget.
+ *
+ * @param array  $cfg        the widget's settings
+ * @param array  $calendars  id and name of each calendar of the widget
+ * @return string HTML
+ */
+function pg_sw_classic_calendar_html($cfg, $calendars)
+{
+    require_once(PG_FUNCTIONS_DIR . '/get_calendar_view_screen_content.php');
+
+    return get_calendar_view_screen_content(array(
+        'current_page_id'             => _pg_sw_current_page_id(),
+        'default_view'                => (string) ($cfg['default_view'] ?? 'monthly'),
+        'number_of_upcoming_events'   => (int) ($cfg['number_of_upcoming_events'] ?? 0),
+        'calendar_event_view_page_id' => (int) ($cfg['event_page_id'] ?? 0),
+        'calendars'                   => $calendars,
+        'device_type'                 => (string) ($_SESSION['software']['device_type'] ?? 'desktop'),
+    ));
 }

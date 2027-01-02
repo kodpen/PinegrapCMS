@@ -3114,6 +3114,7 @@
     "Row: the payment gateway requires the number of payments": "Fila: la pasarela de pago exige el número de pagos",
     "Row: the product has a rating from verified reviews": "Fila: el producto tiene una valoración de reseñas verificadas",
     "Row: the product has an image": "Fila: el producto tiene una imagen",
+    "Row: the product has no image": "Fila: el producto no tiene imagen",
     "Row: the product has no rating yet": "Fila: el producto aún no tiene valoración",
     "Row: the product is a bundle": "Fila: el producto es un paquete",
     "Row: the product is a donation of the visitor's amount": "Fila: el producto es una donación con el importe que elige el visitante",

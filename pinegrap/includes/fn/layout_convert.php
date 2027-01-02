@@ -887,7 +887,12 @@ function pg_layout_convert_types()
  * shown only when a value passes the test, show_if; several tokens are
  * joined by 'any', at most three), 'named' => array(variable => rules)
  * ('if' and 'loop' rules that stand before the map's own in a layout that
- * names the variable).
+ * names the variable), 'pairs' => array(flag => the flag of its opposite:
+ * wrappers one block under the flag opens and a later one closes are drawn
+ * under it, what stands between them alone under the opposite),
+ * 'text_level' => true (words the layout prints with no element of their own
+ * stay on their line: _pg_lc_text_level()), 'text_font' => true (and keep the
+ * font of the element around them: _pg_lc_text_font()).
  *
  * @param string $type
  * @return array|null
@@ -1021,6 +1026,7 @@ function _pg_lc_order_form_map($none)
             "\$product['price_info']" => 'token:__price_formatted',
             // The widget's price carries the price before the discount.
             "\$product['reference_price_info']" => 'none',
+            '$number_of_payments_message' => 'token:__schedule_payments_help',
             '$currency_symbol' => 'token:__currency_symbol',
             'h($currency_code)' => 'token:__currency_code',
             'h($add_button_label)' => 'token:__add_button_label',
@@ -1037,12 +1043,16 @@ function _pg_lc_order_form_map($none)
             '$checkbox_selections and $quantity_selections' => array('becomes' => 'flag', 'flag' => 'selects_by_checkbox_and_quantity'),
             'elseif:$checkbox_selections' => array('becomes' => 'flag', 'flag' => 'selects_by_checkbox_only'),
             'elseif:$quantity_selections' => array('becomes' => 'flag', 'flag' => 'selects_by_quantity_only'),
-            // The image and its column: the wrapper the image alone fills
-            // is shown under order_form_has_image ('media').
-            "\$product['image_url']" => array('becomes' => 'keep'),
+            // Opens the image's columns in one block and closes them in a
+            // later one ('pairs').
+            "\$product['image_url']" => array('becomes' => 'flag', 'flag' => 'order_form_has_image'),
             // Its text is empty for a product that ships now.
             "\$product['preorder_label']" => array('becomes' => 'keep'),
-            "\$product['recurring_schedule']" => array('becomes' => 'section', 'section' => 'recurring_schedule'),
+            // The schedule's fields as the layout writes them, filled as
+            // the widget's own (pg_of_schedule_open()).
+            "\$product['recurring_schedule']" => array('becomes' => 'flag', 'flag' => 'has_recurring_schedule'),
+            '$number_of_payments_required' => array('becomes' => 'flag', 'flag' => 'schedule_payments_required'),
+            '$start_date' => array('becomes' => 'flag', 'flag' => 'schedule_start_shown'),
             // Every control a row draws is under its selection type's
             // flag, which holds only while the product can be ordered.
             "\$product['available']" => array('becomes' => 'keep'),
@@ -1063,9 +1073,15 @@ function _pg_lc_order_form_map($none)
         'loop' => array('$products as $product' => 'list'),
         'forms' => 'strip',
         'flag_list' => true,
-        'controls' => array('product_^^__id^^' => 'product', 'donation_^^__id^^' => 'donation'),
+        'controls' => array('product_^^__id^^' => 'product', 'donation_^^__id^^' => 'donation',
+            'recurring_payment_period_^^__id^^' => 'recurring_payment_period',
+            'recurring_number_of_payments_^^__id^^' => 'recurring_number_of_payments',
+            'recurring_start_date_^^__id^^' => 'recurring_start_date'),
         'submits' => array('__skip_button' => 'submit_skip'),
         'media' => array('__image_url' => 'order_form_has_image'),
+        'pairs' => array('order_form_has_image' => 'order_form_no_image'),
+        'text_level' => true,
+        'text_font' => true,
     );
 }
 
@@ -2579,6 +2595,8 @@ function pg_layout_convert($type, $code, $ctx = array())
     // cannot be paired so are drawn as the first is, always, and reported;
     // beside a branch that is itself drawn always ($rest) they are left out.
     $shared = array();
+    // The blocks that open wrappers a later block closes ('pairs').
+    $pairs = array();
     $settle = function ($said, $cond, $rest = '') use (&$shared, $write, $drop) {
         $kind = _pg_lc_branches_kind($said);
         if ($kind === 'open' && count($said) === 1) $kind = 'loose';
@@ -2710,7 +2728,7 @@ function pg_layout_convert($type, $code, $ctx = array())
             $top = array_pop($stack);
             if ($kept()) {
                 if (($top['mode'] ?? '') === 'flag') {
-                    if (count($top['chain'] ?? array()) === 1) $write(_pg_lc_flag_wrap($top['buf'], $top['open'], $top['close']));
+                    if (count($top['chain'] ?? array()) === 1) $write(_pg_lc_pair_mark($top, (array)($map['pairs'] ?? array()), $pairs) ?? _pg_lc_flag_wrap($top['buf'], $top['open'], $top['close']));
                     else $settle(array_merge((array)($top['said'] ?? array()), array(array('text' => $top['buf'], 'open' => $top['open'], 'close' => $top['close']))), $top['cond']);
                 } elseif (isset($top['close'])) {
                     $write($top['close']);
@@ -2738,6 +2756,8 @@ function pg_layout_convert($type, $code, $ctx = array())
         if (!_pg_lc_shared_expand($html, $b['marker'], $b['branches'])) $drop($b['cond']['piece'], $b['cond']['line'], 'condition');
     }
 
+    $html = _pg_lc_pairs_expand($html, $pairs);
+
     if (($map['forms'] ?? '') === 'strip') $html = preg_replace('~<form\b[^>]*>|</form\s*>~i', '', $html);
     if (!empty($map['replace'])) $html = strtr($html, (array)$map['replace']);
     $raw = array();
@@ -2754,6 +2774,7 @@ function pg_layout_convert($type, $code, $ctx = array())
     $row = array_values((array)($ctx['row'] ?? array()));
     $nodes = _pg_lc_finish($nodes, $row, $map);
     foreach ((array)($map['media'] ?? array()) as $token => $flag) $nodes = _pg_lc_media($nodes, $token, $flag);
+    if (!empty($map['text_font'])) $nodes = _pg_lc_text_font($nodes);
     if (!empty($map['when'])) $nodes = _pg_lc_when($nodes, (array)$map['when']);
     if (strpos($html, '^^__pg_unlinked^^') !== false) $nodes = _pg_lc_unlink($nodes);
     foreach ((array)($map['page_links'] ?? array()) as $token => $key) $nodes = _pg_lc_page_link($nodes, $token, (int)($state[$key] ?? 0));
@@ -2966,6 +2987,50 @@ function _pg_lc_flag_wrap($text, $open, $close)
     return $lead . $open . $text . $close . $trail;
 }
 
+// The marked text of a flagged "if" that is one half of a pair ($map
+// 'pairs'): a block that opens wrappers, or the later one on the same flag
+// that holds their closing tags alone. Null for any other block. $pairs
+// collects the halves (flag, the opposite's, whether it was closed).
+function _pg_lc_pair_mark($top, $opposites, &$pairs)
+{
+    $flag = preg_match('~^<pg-vis data-flag="([a-z0-9_]+)">$~', (string)$top['open'], $m) ? $m[1] : '';
+    if ($flag === '' || !isset($opposites[$flag])) return null;
+    $text = (string)$top['buf'];
+    $net = _pg_lc_tag_balance($text);
+    if ($net > 0 && _pg_lc_open_tags($text) !== null) {
+        $pairs[] = array('flag' => $flag, 'opposite' => (string)$opposites[$flag], 'net' => $net, 'closed' => false);
+        $i = count($pairs) - 1;
+        return '<!--pg-pair ' . $i . 'a-->' . $text . '<!--pg-pair ' . $i . 'b-->';
+    }
+    $i = count($pairs) - 1;
+    if ($i < 0 || $pairs[$i]['closed'] || $pairs[$i]['flag'] !== $flag || $net !== -$pairs[$i]['net']
+        || !preg_match('~^\s*(?:</[a-z][a-z0-9-]*\s*>\s*)+$~i', $text)) return null;
+    $pairs[$i]['closed'] = true;
+    return '<!--pg-pair ' . $i . 'c-->' . $text . '<!--pg-pair ' . $i . 'd-->';
+}
+
+// The marked pairs written out: the whole under the flag, what stands
+// between its halves alone under the opposite. A pair never closed, or one
+// whose middle does not close what it opens, keeps its text as it is.
+function _pg_lc_pairs_expand($html, $pairs)
+{
+    for ($i = count($pairs) - 1; $i >= 0; $i--) {
+        $mark = function ($half) use ($i) { return '<!--pg-pair ' . $i . $half . '-->'; };
+        $p = $pairs[$i];
+        $at = strpos($html, $mark('a'));
+        $end = strpos($html, $mark('d'));
+        if ($p['closed'] && $at !== false && $end !== false && $end > $at) {
+            $whole = substr($html, $at, $end - $at);
+            $inner = substr($whole, $from = strpos($whole, $mark('b')) + strlen($mark('b')), strpos($whole, $mark('c')) - $from);
+            if (_pg_lc_open_tags($inner) === array()) {
+                $html = substr($html, 0, $at) . '<pg-vis data-flag="' . $p['flag'] . '">' . $whole . '</pg-vis><pg-vis data-flag="' . $p['opposite'] . '">' . $inner . '</pg-vis>' . substr($html, $end);
+            }
+        }
+        $html = str_replace(array($mark('a'), $mark('b'), $mark('c'), $mark('d')), '', $html);
+    }
+    return $html;
+}
+
 // What the flagged branches of one if/else are to each other: 'whole' (each
 // closes what it opens), 'open' (each leaves the same wrappers open, closed
 // by the tags after the block) or 'loose' (anything else).
@@ -3162,7 +3227,7 @@ function _pg_lc_finish($nodes, $row, $map = array())
             $flag = (string)_pg_lfc_attr($n, 'data-flag');
             // Words alone in the branch: a span holds them.
             if (!$kids && trim((string)($n['props']['text'] ?? '')) !== '') {
-                $kids = array(_pg_lc_bind(pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => '', 'text' => trim((string)$n['props']['text']))), $map));
+                $kids = array(_pg_lc_text_level(_pg_lc_bind(pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => '', 'text' => trim((string)$n['props']['text']))), $map), $map));
             }
             foreach ($kids as $k) $out[] = _pg_lc_flag($k, $flag, !empty($map['flag_list']));
             continue;
@@ -3174,9 +3239,35 @@ function _pg_lc_finish($nodes, $row, $map = array())
             foreach (_pg_lc_text_flags($n, $map) as $t) $out[] = $t;
             continue;
         }
-        $out[] = _pg_lc_bind($n, $map);
+        $n = _pg_lc_bind($n, $map);
+        // Words the layout prints with no element of their own.
+        if (($n['props']['contentType'] ?? '') === 'span' && ($n['type'] ?? '') === 'content') $n = _pg_lc_text_level($n, $map);
+        $out[] = $n;
     }
     return $out;
+}
+
+// A span the conversion put around bare words stays on their line ($map
+// 'text_level'): a theme that moves every span (vertical-align) would draw
+// them lower than the classic page does.
+function _pg_lc_text_level($n, $map)
+{
+    if (!empty($map['text_level'])) _pg_lfc_set_attr($n, 'style', 'vertical-align:baseline');
+    return $n;
+}
+
+// The spans _pg_lc_text_level() marked take the font of the element around
+// them: a theme with a weight for every span would draw the words of a
+// table's heading lighter than the classic page does.
+function _pg_lc_text_font($nodes)
+{
+    foreach ($nodes as $i => $n) {
+        if ((string)_pg_lfc_attr($n, 'style') === 'vertical-align:baseline') {
+            _pg_lfc_set_attr($nodes[$i], 'style', 'font:inherit;vertical-align:baseline');
+        }
+        if (!empty($n['children'])) $nodes[$i]['children'] = _pg_lc_text_font($n['children']);
+    }
+    return $nodes;
 }
 
 // A held section's node: the block's one element bound to the section, or
@@ -3312,6 +3403,7 @@ function _pg_lc_text_flags($n, $map)
         // italic word) is read into the span's elements.
         $span = (strpos($part, '<') === false) ? pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => '', 'text' => $part))
             : pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => ''), array_map(function ($k) use ($map) { return _pg_lc_bind($k, $map); }, _pg_lfc_parse($part)));
+        $span = _pg_lc_text_level($span, $map);
         $kids[] = ($flag !== '') ? _pg_lc_flag($span, $flag) : _pg_lc_bind($span, $map);
     }
     if (($n['type'] ?? '') === 'content') {
@@ -3473,6 +3565,7 @@ function _pg_lc_bound($node, $prop, $value)
 function _pg_lc_media($nodes, $token, $flag)
 {
     foreach ($nodes as $i => $n) {
+        if (($n['props']['_bindings']['eo_visible_if'] ?? '') === $flag) continue;
         if (_pg_lc_media_only($n, $token)) {
             $nodes[$i] = _pg_lc_flag($n, $flag);
             continue;

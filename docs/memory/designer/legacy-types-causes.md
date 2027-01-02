@@ -12,8 +12,6 @@ Pages on the English / Turkish site, the same at 1,440 and 390 px; a page can ha
 | The sign-in address is `/user-login`, not the registration or membership entrance | 27 / 27 | `pg_sw_sign_in_url()` once the login page is converted (tried: that page put back, the address is classic again) | my-account-address |
 | RSS icon under the content gone | 24 / 21 or more | printed by `get_page_content.php` after the region | shop-fullwidth |
 | The page's own record layout is not read: reference code and date instead of photo and text | 6 / 6 seen | column `layout` of `form_list_view_pages`, `form_item_view_pages`; `pg_layout_convert_row()`, `pg_ltd_type_widget()` take the starter's row | staff-directory-widget |
-| Calendar: a list for the month grid | 6 / 6 | the starter, `pg_ltd_type_widget()` | calendar |
-| Order form: description half as wide, lighter price heading; payment schedule in Bootstrap 5 | 8 / 8 | `_pg_lc_flag_wrap()` keeps the image's column with no image; `widgets_order_form.php` | order-exam, donation |
 | Shop list: a breadcrumb behind the first photos | 5 / 5 | the Catalog widget | shop-fullwidth |
 | Product: "Frequently bought together" and "Item:" added, flat category menu, review block gone | 3 / 3 | the Catalog Detail widget | shop-product-sidebar |
 | Tax number and Tax Office drawn where classic hides them | 2 / 0 | `pg_vat_tax_boxes_offered()` is `keep` in the map | order-billing-information |
@@ -21,6 +19,8 @@ Pages on the English / Turkish site, the same at 1,440 and 390 px; a page can ha
 | No record or event in the address: 200 for 404 (7), a notice for the error page (4) | 11 / 11 | the designed pages' rule (`visitors/item-view-bare-noindex.md`) | blog-post |
 
 - The full-width shop pages draw their products again (#21130 no longer shows).
+
+- The calendar and the order form are the same since #24387: [[legacy-converted-calendar-order-form]].
 
 ## What changes only with content or signed in?
 - Comments: the classic region prints the page's comment form and list, the widget does not: 10 / 8 record and event pages (my-support-ticket, calendar-event).
