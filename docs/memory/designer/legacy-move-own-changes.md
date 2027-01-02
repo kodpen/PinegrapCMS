@@ -9,8 +9,8 @@ module: designer, legacy_to_designer_run, legacy_region_starters
 
 ## How is a node printed without its element?
 - `_bare` on the block that holds a region's content (the `_editable` div) and on a text run: `_pg_node_is_bare()` (`includes/fn/designer.php`) prints what is inside, without `<div>` or `<span>`. Set by `pg_di_common_region_tree()` and `pg_di_node()` for classic content only (`$ctx->bare_img`).
-- Any setting given in the editor (class, id, style, attribute, binding) draws the element again; a note, a lock or a name does not.
-- A bare run carries its own spaces, so nothing is written beside it. `pg_di_keeps_edge_spaces()` keeps the space at the edge of an inline element (`<strong>Price: </strong>19`).
+- Any setting given in the editor (class, id, style, attribute, binding) draws the element again; a note, a lock, a name or "Show only when" does not.
+- A bare run carries its own spaces, so nothing is written beside it. A condition's markers stand after the line break of what they hold: `_pg_cut_line_end()` takes it out from there, or "No.**7**" read "No. 7" when one of the two had a condition (#24384). `pg_di_keeps_edge_spaces()` keeps the space at the edge of an inline element (`<strong>Price: </strong>19`).
 
 ## Where are line breaks left out?
 - `_tight`, the number of children, on an element the classic page writes without white space between its parts: a line break after an icon the theme puts in front is a space. With another number of children (a part added or taken out in the editor) the line breaks are back, so words do not run together.
