@@ -1223,8 +1223,10 @@ function pg_layout_convert_state($type, $row)
         );
     }
     if (in_array((string)$type, array('billing information', 'shipping address and arrival', 'shipping method'), true)) {
-        // The button's words, and the billing step's required marks.
+        // The button's words, the billing step's required marks and which
+        // description the shipping method step's items show.
         return array(
+            'full_description'        => (string)($row['product_description_type'] ?? '') === 'full_description',
             'submit_button_label'     => trim((string)($row['submit_button_label'] ?? '')),
             'custom_field_1_required' => !empty($row['custom_field_1_required']),
             'custom_field_2_required' => !empty($row['custom_field_2_required']),

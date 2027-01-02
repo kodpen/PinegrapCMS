@@ -23532,6 +23532,7 @@ const StyleDesigner = (function () {
             __ship_to_key: '1', __ship_to_name: _sdT('Myself'), __ship_to_item_count: '2',
             __recipient_id: '1', __recipient_count: '1', __recipient_name: _sdT('Myself'),
             __recipient_full_name: ship[0] + ' ' + ship[1], __recipient_salutation: _sdT('Ms.'),
+            __recipient_salutation_printed: _sdT('Ms.'), __recipient_country_printed: ship[8],
             __recipient_first_name: ship[0], __recipient_last_name: ship[1], __recipient_address_1: ship[3],
             __recipient_address_2: ship[4], __recipient_city: ship[5], __recipient_state: ship[6], __recipient_zip: ship[7],
             __recipient_country: ship[8], __recipient_address_type: _sdT('Residential'),
@@ -56137,6 +56138,8 @@ const StyleDesigner = (function () {
             ['__recipient_country',          _sdT('Country')],
             ['__requested_arrival_date',     _sdT('Requested arrival date')],
             ['__no_shipping_methods_message', _sdT('Why no shipping method can be offered')],
+            ['__recipient_salutation_printed', _sdT('Salutation, in capitals once the address is verified')],
+            ['__recipient_country_printed',  _sdT('Country, in capitals once the address is verified')],
             ['__recipient_items_count',      _sdT('Number of items')]
         ]},
         { label: _sdT('Shipping Method (loop_area)'), tokens: [
@@ -62207,7 +62210,10 @@ const StyleDesigner = (function () {
             ['has_shipping_methods',       _sdT('At least one shipping method can be chosen')],
             ['no_shipping_methods',        _sdT('No shipping method can ship to this recipient')],
             ['has_arrival_date',           _sdT('The recipient asked for an arrival date')],
+            ['no_arrival_date',            _sdT('The recipient asked for no arrival date')],
             ['shipping_method_discounted', _sdT('Row: an offer lowers the shipping cost')],
+            ['shipping_method_protected',  _sdT('Row: the shipping method is offered to some members only')],
+            ['shipping_method_not_protected', _sdT('Row: the shipping method is offered to everyone')],
             ['has_several_shipping_methods', _sdT('More than one shipping method can be chosen')],
             ['recipient_has_company',      _sdT('The recipient\'s address has a company')],
             ['recipient_has_address_2',    _sdT('The recipient\'s address has a second line')],
@@ -81694,7 +81700,20 @@ const StyleDesigner = (function () {
                 ['__item_qty',               _sdT('Quantity')],
                 ['__item_total',             _sdT('Row total')],
                 ['__item_restriction',       _sdT('Why the item cannot be sent to the address (empty when it can)')],
-                ['__item_remove_url',        _sdT('Remove from cart URL')]
+                ['__item_remove_url',        _sdT('Remove from cart URL')],
+                ['__item_take_out_url',      _sdT('Remove from cart URL, on every item')],
+                ['__item_name',              _sdT('Product name (products.name)')],
+                ['__item_short_text',        _sdT('Short description, as stored')],
+                ['__item_description_html',  _sdT('Full description (HTML)')],
+                ['__item_image',             _sdT('Image URL')],
+                ['__item_no_image',          _sdT('Has no image (1 or empty)')],
+                ['__item_price_html',        _sdT('Price (HTML)')],
+                ['__item_amount_html',       _sdT('Amount (HTML)')],
+                ['__item_stock_html',        _sdT('Out of stock message (HTML)')],
+                ['__item_preorder_label',    _sdT('Pre-order note')],
+                ['__item_event',             _sdT('Event')],
+                ['__item_event_dates_html',  _sdT('Event dates')],
+                ['__item_row_class',         _sdT('Row class (danger when the item cannot be sent to the address)')]
             ]
         },
         'checkout.offers': {

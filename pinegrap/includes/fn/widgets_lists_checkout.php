@@ -251,8 +251,10 @@ function pg_sw_list_checkout_cart_items($items, $fmt, $remove_url, $detail = nul
 }
 
 // The rows of the list, as pg_sw_list_publish('shipping') files them, from
-// pg_sm_items_shown(). Raw values; amounts as text. The link that removes
-// an item stands on a restricted one alone, as in the section.
+// pg_sm_items_shown(). Raw values; amounts as text, but for the *_html ones.
+// __item_remove_url stands on a restricted item alone, as in the section;
+// __item_take_out_url on every item, as in the classic page's table, whose
+// other values follow it.
 function pg_sm_list_rows($items)
 {
     pg_widget_load('cart_lists');
@@ -264,6 +266,19 @@ function pg_sm_list_rows($items)
             '__item_total'             => _pg_op_price_text($item['total']),
             '__item_restriction'       => (string)$item['restriction'],
             '__item_remove_url'        => (string)$item['remove_url'],
+            '__item_take_out_url'      => (string)$item['take_out_url'],
+            '__item_name'              => (string)$item['product_name'],
+            '__item_short_text'        => (string)$item['short_text'],
+            '__item_description_html'  => (string)$item['description_html'],
+            '__item_image'             => (string)$item['image_url'],
+            '__item_no_image'          => ((string)$item['image_url'] === '') ? '1' : '',
+            '__item_price_html'        => (string)$item['price_html'],
+            '__item_amount_html'       => (string)$item['total'],
+            '__item_stock_html'        => (string)$item['stock_html'],
+            '__item_preorder_label'    => (string)$item['preorder_label'],
+            '__item_event'             => (string)$item['event'],
+            '__item_event_dates_html'  => (string)$item['event_dates_html'],
+            '__item_row_class'         => ((string)$item['restriction'] !== '') ? 'danger' : '',
         );
     }
     return array('shipping.items' => array(0 => $rows));

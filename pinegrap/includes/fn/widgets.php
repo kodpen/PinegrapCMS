@@ -1037,6 +1037,13 @@ function pg_sw_raw_token_keys()
         '__return_decision_note_html',
         '__return_exchange_html',
         '__return_actions_html',
+        // Shipping method: the recipient's items as the classic page's table
+        // prints them (pg_sm_list_rows()).
+        '__item_description_html',
+        '__item_price_html',
+        '__item_amount_html',
+        '__item_stock_html',
+        '__item_event_dates_html',
         // Order view: a proof's note and answer with their line breaks.
         '__proof_note_html',
         '__proof_answer_note_html',
