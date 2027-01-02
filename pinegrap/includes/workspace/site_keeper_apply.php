@@ -380,7 +380,8 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_sources.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_links.php');
-    $why = ws_keeper_own_held($job, $change) ?: (ws_keeper_before_held($change) ?: (ws_keeper_sources_held($change) ?: ws_keeper_links_held($job, $change)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_spelling.php');
+    $why = ws_keeper_own_held($job, $change) ?: (ws_keeper_before_held($change) ?: (ws_keeper_sources_held($change) ?: (ws_keeper_links_held($job, $change) ?: ws_keeper_spelled_held($job, $change))));
 
     // A connected service of the duty, or one this run was given: neither the
     // second check nor the end of the quiet hours lets out what it would put
@@ -433,7 +434,7 @@ function ws_keeper_publish_after_words($job, $change)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | undone (its kind is paused, undone in two runs) | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | source_gone | many_links (more new links than it may put into an article by itself) | service | day | mailed | second_waits | unchecked | second | alone_waits | unasked | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | undone (its kind is paused, undone in two runs) | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | source_gone | many_links (more new links than it may put into an article by itself) | many_mended (more mended sentences than that) | service | day | mailed | second_waits | unchecked | second | alone_waits | unasked | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -601,6 +602,7 @@ function ws_keeper_why_said($why)
         'unseen'     => lang('The second check is not shown a customer\'s data, so it waits for a person.'),
         'drawn'      => lang('A picture here may hold words the second check cannot read, so it waits for a person.'),
         'many_links' => lang('It puts many new links into an article on the site, so a person applies it.'),
+        'many_mended' => lang('It corrects the spelling of many sentences of an article on the site, so a person applies it.'),
         'agent'      => lang('The Site keeper\'s assistant works outside this site, which cannot see what it read, so a person puts this on the site.'),
         'sources'    => lang('The second check cannot be given the sources this was written from, so it waits for a person.'),
         'refused'    => lang('The site refused a source of this, as it gives orders to its writer, and no facts are left. The second check is not asked, so it waits for a person.'),
