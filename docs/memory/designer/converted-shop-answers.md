@@ -5,7 +5,7 @@ module: catalog_classic_page, classic_catalog_pages, widgets_catalog
 ---
 
 ## What does the list hold?
-- `pg_classic_page_list()` asks the classic page's own functions: `pg_catalog_browse_read()` while browsing (sub-groups and products in one order), `get_catalog_search_results()` with the 100 best for a search, in the page's group at every address.
+- `pg_classic_page_list()` asks the classic page's own functions: `pg_catalog_browse_read()` while browsing (sub-groups and products in one order), `get_catalog_search_results()` with the 100 best for a search, in the page's group at every address; the search form keeps the group's address, to come back to it cleared.
 - The widget still draws the cards, groups and products in two loops; `pg_classic_page_cards()` puts them in the one order. The sentence over a cut search and the page links under the layout are the classic ones.
 - Another order, a filter, an offset or a maximum chosen in the editor or a sort chosen by the visitor gives the widget's own list again.
 - The head of a later page (title, canonical) names it: `pg_catalog_browse_widget()`.
@@ -29,6 +29,7 @@ module: catalog_classic_page, classic_catalog_pages, widgets_catalog
 ## What still differs?
 - With comments on, a group's address shows the RSS icon under the comments, classic above them: the move puts the icon behind the widget, which ends with the comments.
 - A shop page on the stock layout keeps that layout's English words on a site in another language ("Found 3 items for"): the converter writes them as they stand in the file.
+- Signed in, the review form names a person without a display name "Member", classic by the login name: the rule of every page in a visual design (`pg_comment_member_name()`).
 - A layout that ends its group links with an anchor (`#catalog-top`) loses it.
 
 Tests: `tests/catalog_classic_page_test.php`, `tests/classic_catalog_pages_test.php`.

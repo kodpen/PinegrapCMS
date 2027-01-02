@@ -177,3 +177,12 @@ function test_ccp_line_without_a_price()
 	$lines = pg_classic_page_line_prices(array(array('__product_line_price_html' => '$0.00', '__product_line_name' => 'Gift')), array(array('id' => 5, 'amount_asked' => '1')), array(5 => 0), array());
 	pg_assert_same('', $lines[0]['__product_line_price_html']);
 }
+
+// A converted shop page answers for its own type, a designed one never.
+function test_ccp_answers_on_the_converted_page_alone()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+	pg_assert_same(true, pg_converted_page_is(array('page_type' => 'catalog', 'page_home' => 'no'), 'catalog_listing'));
+	pg_assert_same(false, pg_converted_page_is(array('page_type' => 'standard', 'page_home' => 'no'), 'catalog_listing'));
+	pg_assert_same(false, pg_converted_page_is(array('page_type' => 'catalog detail', 'page_home' => 'no'), 'catalog_listing'));
+}
