@@ -16,7 +16,7 @@ description: Memory search (search= on the two memory lists) and GET /workspace/
 - In a Turkish site (`pg_list_search_turkish_charset()`) a word holding I, İ, ı or i is matched folded on both sides only (`REPLACE(REPLACE(CONVERT(col USING cs), 'İ','i'), 'ı','i') LIKE` the folded word): under the case-insensitive collation it finds what the plain `LIKE` finds, so the plain pass and the `turkish_ci` pass of `pg_list_search_where()` are left out.
 
 ## Why is there no index?
-- Measure (2026-11-26, MariaDB 10.11, one memory of 5000 records of 4000 characters, a word found nowhere so every row is read): plain word about 120 ms; a Turkish word with an I letter about 180 ms; the projects read 4 ms. Under the 300 ms the plan allowed, so no FULLTEXT index was asked for.
+- Measure (2026-11-26, MariaDB 10.11, one memory of 5000 records of 4000 characters, a word found nowhere so every row is read): plain word about 120 ms; a Turkish word with an I letter about 180 ms; the projects read 4 ms. Under the 300 ms the plan allowed, so no FULLTEXT index was asked for. Past 5000 records: `channel-memory-search-scale.md`.
 - With `pg_list_search_where()`'s three passes a Turkish I word took about 420 ms; that is why the memory search has its own builder. A new pass per column needs the measure again.
 
 ## How are a memory's projects listed?

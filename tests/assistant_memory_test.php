@@ -105,7 +105,9 @@ function assistant_memory_load()
 		'ws_assistant_memory_decisions'    => 'return array("decisions" => array(array("body" => "Ship on Monday", "marked_at" => 5)), "total" => 1, "across" => false);',
 		'ws_memory_projects'               => 'return array();',
 		'ws_memory_row'                    => 'foreach ($GLOBALS["amt"]["records"] as $row) { if ($row["id"] === (int) func_get_arg(0)) { return $row; } } return null;',
-		'ws_memory_rows'                   => '$user = (func_num_args() > 2) ? func_get_arg(2) : 0; return amt_records(func_get_arg(0), $user);',
+		// Asked for without the texts, a row has none; the texts read are noted.
+		'ws_memory_rows'                   => '$user = (func_num_args() > 2) ? func_get_arg(2) : 0; $rows = amt_records(func_get_arg(0), $user); if ((func_num_args() > 3) && !func_get_arg(3)) { foreach ($rows as $at => $row) { unset($rows[$at]["text"]); } } return $rows;',
+		'ws_memory_texts'                  => '$ids = func_get_arg(0); $GLOBALS["amt"]["read"][] = $ids; $texts = array(); foreach ($GLOBALS["amt"]["records"] as $row) { if (in_array($row["id"], $ids, true)) { $texts[$row["id"]] = $row["text"]; } } return $texts;',
 		'ws_memory_index_rows'             => '$o = (func_num_args() > 1) ? func_get_arg(1) : array(); return amt_records(func_get_arg(0), $o["user_id"] ?? 0, $o["project"] ?? "");',
 		'ws_memory_search_page'            => '$o = func_get_arg(2); $terms = func_get_arg(1); return array("more" => false, "rows" => array_values(array_filter(amt_records(func_get_arg(0), $o["user_id"] ?? 0), function ($row) use ($terms) { return stripos($row["title"] . $row["text"], $terms[0]) !== false; })));',
 		'db_value'                         => 'preg_match("/WHERE (user|channel)_id = \'(\d+)\'/", func_get_arg(0), $m); return $m ? (count(($m[1] === "user") ? amt_records(0, (int) $m[2]) : amt_records((int) $m[2], 0))) : 0;',
@@ -403,6 +405,77 @@ function test_assistant_memory_pinned_texts_inside_the_budget()
 	pg_assert_false(strpos($text, 'yyyy') !== false);
 	pg_assert_true(strpos($text, 'its text is read with read_memory') < strpos($text, '#12 Longer rules'), 'one that does not fit stands in the index, which says how it is read');
 	pg_assert_same(1, substr_count($text, '#11 Long rules'), 'one told whole is not listed again');
+}
+
+// Rows without their texts give what whole rows give, letter for letter.
+function test_assistant_memory_texts_read_apart_are_the_same()
+{
+	$odd = array('', null, "  \n ", "\r\nopens with a break", "ends with one\r\n\r\n", "a\r\nb\rc\nd", "\u{1F600} smile", "\t tab\v", '0');
+	mt_srand(11);
+
+	for ($round = 0; $round < 40; $round++) {
+		$rows = array();
+		$texts = array();
+
+		for ($id = 1; $id <= 180; $id++) {
+			$text = mt_rand(0, 2) ? str_repeat(mt_rand(0, 1) ? 'ş' : "x\n", mt_rand(1, mt_rand(0, 1) ? 40 : 2500)) : $odd[mt_rand(0, 8)];
+			$rows[] = array('expires_at' => mt_rand(0, 9) ? 0 : 50) + amt_record($id, 0, 0, 'T' . $id, $text, mt_rand(0, 1), mt_rand(0, 1) ? 'House' : '');
+			$texts[$id] = $text;
+		}
+
+		$bare = array_map(function ($row) {
+			unset($row['text']);
+
+			return $row;
+		}, $rows);
+		$read = function ($ids) use ($texts) {
+			// A record deleted in between has no text.
+			return array_intersect_key($texts, array_flip($ids));
+		};
+
+		foreach (array(array(4500, false), array(8000, true), array(300, true), array(0, true)) as $case) {
+			pg_assert_same(ws_assistant_memory_texts($rows, 100, $case[0], $case[1]), ws_assistant_memory_texts($bare, 100, $case[0], $case[1], $read));
+		}
+	}
+}
+
+// A request reads the texts of the records that may be given whole, a few at a time.
+function test_assistant_memory_reads_few_texts()
+{
+	assistant_memory_load();
+	$GLOBALS['amt']['records'] = array();
+
+	for ($id = 1; $id <= 130; $id++) {
+		$GLOBALS['amt']['records'][] = amt_record($id, 0, 0, 'T' . $id, str_repeat('x', 1000), ($id <= 3) ? 1 : 0);
+	}
+
+	$GLOBALS['amt']['read'] = array();
+	amt_ws_assistant_memory_told(assistant_memory_rows()['talk'], assistant_memory_asker());
+	pg_assert_same(array(array(1, 2, 3)), $GLOBALS['amt']['read'], 'only the pinned ones, once');
+
+	$asked = array();
+	$read = function ($ids) use (&$asked) {
+		$asked[] = count($ids);
+
+		return array_fill_keys($ids, str_repeat('x', 80));
+	};
+	$rows = $GLOBALS['amt']['records'];
+	ws_assistant_memory_texts($rows, 100, 100000, true, $read);
+	pg_assert_same(array(50, 50, 30), $asked, 'never all together');
+
+	$asked = array();
+	ws_assistant_memory_texts($rows, 100, 92, true, $read);
+	pg_assert_same(array(50), $asked, 'none once no line has room');
+	pg_assert_same(array('text' => '', 'ids' => array()), ws_assistant_memory_texts(array(), 100, 100, true, $read));
+}
+
+// The index asks the database for no text; only a whole read does.
+function test_assistant_memory_index_names_its_columns()
+{
+	$source = pg_test_function_source('ws_memory_rows');
+	pg_assert_same(1, preg_match("/\\\$whole \\? '\\*' : \\('([^']+)'/", $source, $columns));
+	pg_assert_false(in_array('text', explode(', ', $columns[1]), true));
+	pg_assert_same(3, preg_match_all('/ws_memory_rows\([^;]*?, false\) : array\(\)/', pg_test_function_source('ws_memory_brief')));
 }
 
 // The most a request can grow by: the texts, the index and the sentence.
