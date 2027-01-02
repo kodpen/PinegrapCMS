@@ -44,9 +44,9 @@ module: widgets_order_preview, widgets_lists_checkout, layout_convert
 - Both starting sites, own layout file and stock layout, 1,440 and 390 wide,
   signed out and in; two recipients, a product form, gift cards, a donation,
   recurring items, an offer, a gift card; then recurring items alone, two
-  cards, one offer. Same text, pictures and page height everywhere; 312 to
-  3,238 pixels differ, the most on a phone with the stock layout in Turkish
-  (a line of text a fraction of a pixel aside).
+  cards, one offer. Same text, pictures and page height everywhere; 114 to
+  2,361 pixels differ, and 3,238 and 4,018 in two shots (Turkish stock layout
+  on a phone, two gift cards: their lines stand one pixel higher).
 - Sent empty and with the offline payment: the same fields posted, the same
   order stored (`orders`, `order_items`, `ship_tos`, gift cards, answers).
 
