@@ -603,6 +603,7 @@ function pg_layout_regions_preview($page_id)
     $saved_get = $_GET;
     $saved_seo = pg_seo_rendering();
     $saved_throw = pg_error_throws();
+    $saved_status = http_response_code();
     $_GET = array('page' => $page_name);
     pg_seo_rendering(true);
     pg_error_throws(true);
@@ -621,6 +622,12 @@ function pg_layout_regions_preview($page_id)
         pg_seo_rendering($saved_seo);
         pg_error_throws($saved_throw);
         $_GET = $saved_get;
+
+        // A detail region drawn without its record answers 404 for a
+        // visitor; that is not this request's status.
+        if (is_int($saved_status) && !headers_sent()) {
+            http_response_code($saved_status);
+        }
     }
 
     return pg_layout_regions_cut($html);

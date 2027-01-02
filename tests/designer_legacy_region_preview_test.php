@@ -160,7 +160,7 @@ function test_legacy_region_preview_background_render()
 	pg_assert_true($finally !== false);
 	$tail = substr($source, $finally);
 	foreach (array('ob_end_clean();', 'pg_layout_region_marking(false);', 'pg_seo_rendering($saved_seo);',
-		'pg_error_throws($saved_throw);', '$_GET = $saved_get;') as $restore) {
+		'pg_error_throws($saved_throw);', '$_GET = $saved_get;', 'http_response_code($saved_status);') as $restore) {
 		pg_assert_contains($restore, $tail, $restore);
 	}
 

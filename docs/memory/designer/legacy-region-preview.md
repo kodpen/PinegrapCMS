@@ -20,7 +20,7 @@ description: The canvas's true picture of every region node (LE4): markers aroun
 
 ## Which state is drawn, and how?
 - `pg_layout_regions_preview($page_id)` (`includes/fn/layouts.php`): the page's saved state (stored tree, type settings, layout file), every page, not only one with a custom layout. A background render of `get_page_content()` in `'preview'` mode (`pg_seo_rendering(true)`, `pg_error_throws(true)`, buffered, all put back in `finally`). An error gives no region.
-- It runs as the caller with their session: their view (account, cart, access); no status code, no view counted, no edit chip. Not free of writes: the classic renderers touch the caller's own session and cart as for any visitor. A custom form returning to a page the caller submitted before redirects: no JSON, the bands stay alone.
+- It runs as the caller with their session: their view (account, cart, access); the status code put back after it (#24432), no view counted, no edit chip. The renderers do touch the caller's own session and cart. A custom form returning to a page the caller submitted before redirects: no JSON, the bands stay alone.
 - Asked once a page; again after a design Save or a layout tab save (`_sdLegacyRegionForget()`), the last answer shown meanwhile.
 
 ## Who may ask?
