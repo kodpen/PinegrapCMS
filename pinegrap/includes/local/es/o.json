@@ -894,6 +894,7 @@
     "One fewer: {var:1}": "Uno menos: {var:1}",
     "One file": "Un archivo",
     "One file can be at most {var:1}, and everything sent together at most {var:2}.": "Un archivo puede ocupar como máximo {var:1}, y todo lo que se envía junto como máximo {var:2}.",
+    "One file goes with a line; the others were left out.": "Con una línea va un solo archivo; los demás no se han incluido.",
     "One file per order": "Un archivo por pedido",
     "One file: a JPG or PNG picture up to 5 MB, an MP4 or 3GP video or a document (PDF, Word, Excel, PowerPoint, text) up to 16 MB. The answer then goes beside it, at most 1024 characters.": "Un archivo: una imagen JPG o PNG de hasta 5 MB, un video MP4 o 3GP o un documento (PDF, Word, Excel, PowerPoint, texto) de hasta 16 MB. La respuesta va entonces a su lado, con 1024 caracteres como máximo.",
     "One filename per line. (e.g. welcome.php)": "Un nombre de archivo por línea. (p. ej. welcome.php)",

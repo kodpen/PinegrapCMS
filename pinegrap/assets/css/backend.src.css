@@ -6848,6 +6848,7 @@ body.toolbar {
 /* The file "+" picked, above the field until it is sent. */
 .pg-assistant-file {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -6865,6 +6866,7 @@ body.toolbar {
   font-weight: var(--pg-weight-strong);
 }
 .pg-assistant-file-note {
+  flex: 1 0 100%;
   margin: 0;
 }
 /* "Think deeply" beside the picker; its holder carries the tip while the

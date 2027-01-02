@@ -462,6 +462,8 @@ function pg_assistant_panel_words()
         'from_device'  => lang('From this device'),
         'from_manager' => lang('From the file manager'),
         'too_large'  => lang(array('string' => 'The file is larger than {var:1} MB.', 'vars' => (int) floor(pg_assistant_panel_upload_max() / 1048576))),
+        // More files were let go over the box than a line carries.
+        'one_file'   => lang('One file goes with a line; the others were left out.'),
         // Under an answer (pg_assistant_cards.js): its work list folded into
         // "3 steps", a proposal's card and Compare's dialog; {n} is a count.
         'steps_one'     => lang('1 step'),

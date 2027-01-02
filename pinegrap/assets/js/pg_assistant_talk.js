@@ -2516,7 +2516,9 @@
 
         // A file from the computer, chosen with "+" or let go over the box
         // (dropsFiles()): it waits for the next line.
-        function takeFile(file) {
+        // others: more were let go together; a line carries one, and the
+        // person is told which.
+        function takeFile(file, others) {
             if (!file) {
                 return;
             }
@@ -2528,6 +2530,11 @@
 
             staged = file;
             drawFile("");
+            if (others) {
+                var rest = el("span", "pg-text-meta pg-assistant-file-note", words.one_file);
+                rest.setAttribute("role", "alert");
+                chip.appendChild(rest);
+            }
             field.focus();
         }
 
@@ -3331,7 +3338,8 @@
 
             if (box) {
                 event.preventDefault();
-                box.pgTakeFile((event.dataTransfer.files || [])[0] || null);
+                var files = event.dataTransfer.files || [];
+                box.pgTakeFile(files[0] || null, files.length > 1);
             }
         });
     }
