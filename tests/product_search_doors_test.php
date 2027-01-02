@@ -43,7 +43,7 @@ function product_search_doors()
 		'includes/fn/designer_preview_render.php' => array("if (\$pick === 'sold_out') {", 'pg_product_search_sql('),
 		'includes/workspace/search_ai.php' => array('function ws_search_ai_product_sql(', 'pg_product_search_sql('),
 		'includes/workspace/refs.php' => array("'product' => array(", "'pg_product_search_sql'"),
-		'includes/fn/widgets_catalog.php' => array('$search_active = $search_enabled', "pg_product_search_columns('site')"),
+		'includes/fn/widgets_catalog.php' => array('// Multi-field search', "pg_product_search_columns('site')"),
 		'includes/fn/content.php' => array('function get_catalog_search_results_for_codes(', 'pg_product_search_columns('),
 	);
 }

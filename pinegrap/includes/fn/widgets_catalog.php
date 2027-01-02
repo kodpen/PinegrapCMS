@@ -3960,6 +3960,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         }
     }
     if ($_pg_classic_list) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_classic_page.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
         // The classic page's own links, under the whole layout.
         if ($pagination_html !== '') $_pg_classic_list['links'] = pg_catalog_browse_links_html($current_page, $total_pages, get_request_uri(), $page_param);
         $pagination_html = '';
@@ -4332,7 +4334,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $static_html = pg_classic_page_unbound($static_html);
     }
     if ($static_html !== '') $body = str_replace('<!--pg-loop-slot-->', $body, $static_html);
-    if ($_pg_classic_list) $body = pg_classic_page_best_note($_pg_classic_list, $search_query) . $body . ($_pg_classic_list['links'] ?? '');
+    if ($_pg_classic_list) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_classic_page.php');
+        $body = pg_classic_page_best_note($_pg_classic_list, $search_query) . $body . ($_pg_classic_list['links'] ?? '');
+    }
     return $_pg_assets . $body . $_pg_currency_form;
 }
 

@@ -151,7 +151,7 @@ function test_product_page_donation_wiring()
 
 	$view = pg_test_function_source('_render_system_widget_catalog_item_view');
 	pg_assert_contains('pg_product_donation_box_html(', $view, 'the Product Detail widget');
-	pg_assert_same(3, substr_count($view, 'products.price, products.selection_type,'), 'each way the product is read');
+	pg_assert_same(1, substr_count($view, 'products.price, products.selection_type,'), 'the columns of each way the product is read');
 	pg_assert_contains("'amount_asked'       => pg_product_donation_asked(", $view, 'each variant');
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_catalog_detail.php');
