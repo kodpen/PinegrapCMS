@@ -619,17 +619,21 @@ function ws_assist_mcp_run($row)
     }
 
     // The second pair of eyes writes no change (assist_second.php).
-    if (!ws_assist_second_is($row)) {
-        ws_assist_mcp_store($row, $job, $actor, $split['changes']);
-    }
+    $store = ws_assist_second_is($row) ? null : ws_assist_mcp_store($row, $job, $actor, $split['changes']);
 
-    ws_assist_claude_answer($row, ws_tokens_normalise($split['text']));
+    // The server is not asked again: an answer that could not be written ends
+    // the request, one that was closed meanwhile stays as it is.
+    if (!ws_assist_claude_answer($row, ws_tokens_normalise($split['text']), true, $store)
+        && in_array((string) db_value("SELECT status FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "'"), array('queued', 'sent', 'running'), true)) {
+        ws_ai_finish_fail($row, lang('The message could not be saved.'));
+    }
 }
 
 /**
- * The changes an MCP agent's answer gives, kept under its request as the
- * job's own route keeps them: each checked as a proposal is, one outside
- * the job's gate left out with its line in the log, up to the job's limit.
+ * The changes an MCP agent's answer gives, checked as the job's own route
+ * checks them: each as a proposal is, one outside the job's gate left out
+ * with its line in the log, up to the job's limit. What it returns writes them
+ * in the transaction that closes the request (ws_assist_claude_answer());
  * ws_assist_answered() then logs them, makes their items and applies those
  * the gate lets the job apply.
  *
@@ -637,11 +641,12 @@ function ws_assist_mcp_run($row)
  * @param array $job     ws_assist_jobs
  * @param array $actor   the person the flow runs for
  * @param array $changes as the answer's block gives them
+ * @return callable|null null when nothing is to be kept
  */
 function ws_assist_mcp_store($row, $job, $actor, $changes)
 {
     if (empty($changes)) {
-        return;
+        return null;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
@@ -654,7 +659,7 @@ function ws_assist_mcp_store($row, $job, $actor, $changes)
 
     if (!$checked['ok']) {
         ws_assist_log((int) $job['id'], 'refused', array('tool' => 'mcp_answer', 'error' => mb_substr((string) $checked['error'], 0, 250)));
-        return;
+        return null;
     }
 
     $config = json_decode((string) $job['config'], true);
@@ -696,9 +701,9 @@ function ws_assist_mcp_store($row, $job, $actor, $changes)
         $rows = array_diff_key($rows, $steps);
     }
 
-    if (!empty($rows)) {
-        ws_changes_store($row + array('assist_job_id' => (int) $job['id']), (int) $job['message_id'], $rows);
-    }
+    return $rows ? function () use ($row, $job, $rows) {
+        ws_changes_store_rows($row + array('assist_job_id' => (int) $job['id']), (int) $job['message_id'], $rows, array(), true);
+    } : null;
 }
 
 /**

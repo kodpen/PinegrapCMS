@@ -110,7 +110,7 @@ function ws_agent_undo_ready() { return true; }
 function ws_change_deletes_upload() { return false; }
 function ws_change_takes_canvas() { return false; }
 function ws_assist_change_fields() { return array(); }
-function ws_assist_gate() { return 'apply'; }
+function ws_assist_gate($job, $type, $action, $id) { return ((int) $id === (int) ($GLOBALS['held'] ?? 0)) ? 'propose' : 'apply'; }
 function ws_assist_applying() {}
 function ws_assist_job_changed($change) { ws_assist_log(1, 'decided', array('change' => 'c' . $change['id'], 'status' => 'applied')); }
 function ws_assist_two_sentences($text) { return $text; }
@@ -324,4 +324,30 @@ function test_workspace_assist_finish_is_run_from_both_roads()
 	$closed = pg_test_function_text('includes/workspace/assist_finish.php', 'ws_assist_answer_closed');
 	pg_assert_true(strpos($closed, 'ws_assist_finish(') < strpos($closed, "'reply_message_id' => \$card"));
 	pg_assert_contains('api_dry_run_requested()', $closed, 'a dry run writes nothing');
+}
+
+// An MCP agent's changes come with its answer, by what the caller gives: they
+// are logged and get their items, and the gate says which of them are applied.
+function test_workspace_assist_finish_takes_in_what_the_caller_stores()
+{
+	$out = workspace_assist_finish_test_run('
+		$answer_with = function () { return ws_assist_claude_answer(db_item("SELECT * FROM ws_ai_requests WHERE id = 1"), "Its words.", true, function () { $GLOBALS["brings"] = array(1, 2); ws_assist_tools_api_keep(); }); };
+		$begin(); $held = 2; $out["done"] = $answer_with(); $out["seen"] = $seen(); $held = 0;
+		$begin(); $fails = "assist_finish"; $out["down"] = array($answer_with(), $seen()["changes"], $seen()["request"]);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(true, $out['done'] ?? $out);
+	pg_assert_same(array('applied', 'pending'), $out['seen']['changes']);
+	pg_assert_same(array(1, 0), $out['seen']['written']);
+	pg_assert_same(array('proposed 1', 'proposed 2'), array_values(preg_grep('/^proposed/', $out['seen']['log'])));
+	pg_assert_same('waiting', $out['seen']['job']);
+	pg_assert_same(array(false, array(), 'running'), $out['down'], 'nothing of it is left with an open request');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_agents.php');
+	$send = pg_test_function_source('ws_assist_mcp_run');
+	pg_assert_contains("\$split['text']), true, \$store)", $send);
+	pg_assert_false(strpos(pg_test_function_source('ws_assist_mcp_store'), 'ws_changes_store('), 'nothing is written before the request is closed');
 }

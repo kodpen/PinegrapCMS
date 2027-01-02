@@ -174,7 +174,8 @@ function ws_assist_api_write_answer($answer) { return $answer; }
 function ws_assist_gate() { return "propose"; }
 define("WS_ASSIST_CHANGES_DEFAULT", 10);
 take("assist_agents", array("ws_assist_mcp_store"));
-$store = function ($chain) { ws_assist_mcp_store(array("id" => 1, "channel_id" => 3, "requested_by" => 1), array("id" => 5, "channel_id" => 3, "message_id" => 9, "config" => "{}"), array("id" => 1), array(array("chain" => $chain)));
+$store = function ($chain) { $keep = ws_assist_mcp_store(array("id" => 1, "channel_id" => 3, "requested_by" => 1), array("id" => 5, "channel_id" => 3, "message_id" => 9, "config" => "{}"), array("id" => 1), array(array("chain" => $chain)));
+	if ($keep) { $keep(); }
 	return (int) db_value("SELECT COUNT(*) FROM ws_ai_changes"); };
 db("ALTER TABLE ws_ai_changes ADD COLUMN here INT");
 return array($store($misread), $GLOBALS["said"], $store($named));');

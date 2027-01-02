@@ -103,6 +103,7 @@ function workspace_assist_never_owner_test_job()
 		function ws_ai_propose_change($row, &$state, $args) { S::$kept[] = "tool"; return array("ok" => true); }
 		function ws_changes_input($changes) { return array("ok" => true, "error" => "", "rows" => $changes); }
 		function ws_changes_store($request, $message_id, $rows) { S::$kept[] = "stored"; }
+		function ws_changes_store_rows($request, $message_id, $rows, $made, $within) { S::$kept[] = "stored"; }
 		function ws_change_apply($actor, $id, $by) { S::$applied[] = $by; return array("ok" => true, "error" => ""); }
 
 		function ws_api_proposal_scopes() {}
@@ -136,7 +137,11 @@ function workspace_assist_never_owner_test_send($type, $action)
 
 	\PgTestNeverJob\ws_assist_tool_run($row, $state, 'propose_change', array('type' => $type, 'action' => $action, 'id' => 7));
 	\PgTestNeverJob\ws_assist_apply_at_once($job, array('id' => 1), $stored, 1);
-	\PgTestNeverJob\ws_assist_mcp_store($row, $job, array('id' => 1), array($change));
+	$keep = \PgTestNeverJob\ws_assist_mcp_store($row, $job, array('id' => 1), array($change));
+
+	if ($keep) {
+		$keep();
+	}
 
 	try {
 		\PgTestNeverJob\ws_assist_api_changes_propose(array('id' => 1, 'changes' => array($change)));
