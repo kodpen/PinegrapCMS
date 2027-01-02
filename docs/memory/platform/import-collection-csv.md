@@ -17,7 +17,7 @@ module: importers
 
 ## What does an item hold?
 - A record; key `webflow:item:<Item ID>` / `wix:item:<ID>`, else `<service>:line:<n>`. Title `Name` (Webflow) or `Title` (Wix), else the slug, else "Line n" (only the dry run shows it; the record's title comes from the paired column).
-- `data.columns` the non-empty cells; `status` draft when Webflow's `Draft` or `Archived` is true (an incomplete record); `time` from `Published On`, else `Created On` (Webflow, JavaScript date text with its "(zone name)" dropped) or `Created Date` (Wix, ISO 8601).
+- `data.columns` the non-empty cells; `status` draft when Webflow's `Draft` or `Archived` is true, in any panel language (`pg_import_collection_yes()`; an incomplete record); `time` from `Published On`, else `Created On` (Webflow, JavaScript date text with its "(zone name)" dropped) or `Created Date` (Wix, ISO 8601).
 - Wix `wix:image://v1/<id>/…` becomes `https://static.wixstatic.com/media/<id>` in every cell (`pg_import_collection_wix_media()`).
 
 ## Which old address does an item get?
@@ -26,4 +26,4 @@ module: importers
 ## How does a cell go into its field?
 - `pg_import_record_column_rows()` (pure, `write_record.php`). Rich text area: HTML through `pg_import_media_localize()` and the staff cleaner, a plain cell as an escaped paragraph; text area/box: plain text; e-mail and date: the value or a note; file upload: the cell's first web address fetched (`pg_import_media_fetch()`), a failure a note.
 - A date field keeps the day the cell names, read in the cell's own zone (`pg_import_collection_date()`): Webflow and Wix write a date as midnight UTC, the day before west of UTC (#12247). A date and time is shown in the site zone.
-- Check box, pick list, radio: names from a JSON list, else cut at `;`, else `,` (a one-choice field reads the whole cell), matched like categories; a lone check box takes `true`/`yes`. A reference column stays text: pair it with a text field.
+- Check box, pick list, radio: names from a JSON list, else cut at `;`, else `,` (a one-choice field reads the whole cell), matched like categories; a lone check box takes `true`/`yes` in any panel language. A reference column stays text: pair it with a text field.
