@@ -135,6 +135,31 @@ function pg_page_links_whole($html, $site, $base)
 }
 
 /**
+ * An href with the two placeholders a page fills last, the case ignored:
+ * {path} as the site's path, {software_directory} as the software's folder.
+ * The code of a classic style and the designs made from one keep their
+ * addresses as "{path}name". A value the site's values lack stays as written.
+ *
+ * @param string $href
+ * @param array  $env pg_link_resolve_env()
+ * @return string
+ */
+function pg_link_fill_placeholders($href, $env)
+{
+    if (strpos($href, '{') === false) {
+        return $href;
+    }
+
+    foreach (array('{path}' => 'path', '{software_directory}' => 'software_directory') as $placeholder => $key) {
+        if (isset($env[$key])) {
+            $href = str_ireplace($placeholder, (string) $env[$key], $href);
+        }
+    }
+
+    return $href;
+}
+
+/**
  * Reads one href as far as it can be read without any name: an answer for
  * what is not an address of this site (or not an address at all), else the
  * item name the router would look up.
@@ -157,6 +182,8 @@ function pg_link_parse($href, $env)
     if ($href === '') {
         return array('result' => array('type' => 'unknown', 'id' => 0, 'class' => 'empty'), 'item' => '');
     }
+
+    $href = pg_link_fill_placeholders($href, $env);
 
     // Not addresses of anything this software serves.
     if (preg_match('/^(mailto:|tel:|sms:|javascript:|data:|ftp:|#)/i', $href, $scheme)) {

@@ -337,3 +337,14 @@ function test_link_resolve_language_directory_is_cut_before_the_lookup()
 	pg_assert_contains('pg_link_resolve_site_item(', $source, 'the SEO resolver cuts the language directory');
 	pg_assert_contains('pg_tr_prefix_map()', $source, 'with the prefixes the site has');
 }
+
+// The address code of a classic style, kept in a design made from one.
+function test_link_resolve_fills_the_placeholders_a_page_fills()
+{
+	pg_assert_same(array('page', 2), link_resolve_test_type_id('{path}about'));
+	pg_assert_same(link_resolve_test_type_id('/'), link_resolve_test_type_id('{PATH}'));
+	pg_assert_same('unknown', link_resolve_test_type_id('{path}nothing')[0], 'a page that is not there stays broken');
+	pg_assert_same('backend', pg_link_resolve('{path}{software_directory}/edit.php', link_resolve_test_maps(), link_resolve_test_env('/site/'), array())['class']);
+	pg_assert_same('about', pg_link_parse('{path}about', link_resolve_test_env('/site/'))['item']);
+	pg_assert_same('{path}about', pg_link_fill_placeholders('{path}about', array()), 'no site path handed in');
+}

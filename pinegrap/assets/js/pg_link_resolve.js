@@ -98,6 +98,19 @@
         return out;
     }
 
+    // pg_link_fill_placeholders()
+    function fillPlaceholders(href, env) {
+        [[/\{path\}/gi, 'path'], [/\{software_directory\}/gi, 'software_directory']].forEach(function (one) {
+            var value = has(env, one[1]) ? env[one[1]] : null;
+
+            if (value !== null && value !== undefined) {
+                href = href.replace(one[0], function () { return String(value); });
+            }
+        });
+
+        return href;
+    }
+
     // pg_link_parse()
     function parse(href, env) {
         href = trimSpace(href === null || href === undefined ? '' : href);
@@ -106,6 +119,8 @@
         if (href === '') {
             return { result: answer('unknown', 'empty'), item: '' };
         }
+
+        href = fillPlaceholders(href, env);
 
         var scheme = /^(mailto:|tel:|sms:|javascript:|data:|ftp:|#)/i.exec(href);
 

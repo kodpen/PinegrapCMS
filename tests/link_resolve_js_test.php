@@ -54,6 +54,7 @@ function link_resolve_js_test_hrefs()
 		'/blog/hello-world', '/blog/Hello-World', '/blog/nothing', '/old-blog/anything', '/old-blog/red-shirt',
 		'/events/2026-11-02', '/home/x/y/', '/2024', '/2024/x', '/robots.txt', '/Sitemap.xml',
 		'/pinegrap/', '/pinegrap/edit.php', '/pinegrapx/a', '/pinegrap', '/pinegrap?x=1', '/pinegrapx', '/blog/old_post/', '/blog//old_post/', '/Old%20Page', '/old page', '/pages/about', '/PAGES/shop/red-shirt', '/files/logo.png', '/pages/', '/files/pages/missing', 'whatsapp:+905551112233', 'skype:someone?call', 'geo:41.0,29.0', 'viber://chat?number=1', 'https:/about', '/about?x=1#y', '/about#team', 'about/', '///about',
+		'{path}about', '{PATH}shop/red-shirt', '{path}', '{path}nothing', '{path}{software_directory}/edit.php', '/{software_directory}/', 'https://example.com{path}about', '{other}about',
 	);
 }
 
