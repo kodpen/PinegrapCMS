@@ -248,7 +248,7 @@ function test_vendor_update_manifest_read()
 	$manifest = array('schema' => 1, 'version' => '2026.11.1', 'channel' => 'stable', 'artifacts' => array($full, $artifact));
 
 	pg_assert_same(
-		array('version' => '2026.11.1', 'channel' => 'stable', 'build' => '', 'git_ref' => '', 'update' => array('size' => 31000000, 'sha256' => str_repeat('ab', 32))),
+		array('version' => '2026.11.1', 'channel' => 'stable', 'build' => '', 'git_ref' => '', 'update' => array('size' => 31000000, 'sha256' => str_repeat('ab', 32)), 'languages' => array()),
 		pg_vendor_manifest_read(json_encode($manifest))
 	);
 
@@ -283,6 +283,102 @@ function test_vendor_update_manifest_read()
 
 	pg_assert_same(null, pg_vendor_manifest_read(''), 'empty');
 	pg_assert_same(null, pg_vendor_manifest_read('[1]'), 'a list');
+}
+
+// A manifest whose artifacts are the update and the given language entries.
+function vendor_update_steps_test_language_manifest($entries)
+{
+	$update = array('kind' => 'update', 'file' => 'pinegrap_software_update.zip', 'size' => 31000000, 'sha256' => str_repeat('ab', 32));
+
+	return json_encode(array('schema' => 1, 'version' => '2026.11.1', 'channel' => 'stable', 'artifacts' => array_merge(array($update), $entries)));
+}
+
+function vendor_update_steps_test_language_entry($code, $change = array())
+{
+	return array_merge(array('kind' => 'language', 'code' => $code, 'file' => 'pinegrap_language_' . $code . '.zip', 'size' => 3100000, 'sha256' => str_repeat('CD', 32)), $change);
+}
+
+// The language packs a manifest names, by code; the rest of the manifest
+// reads as it does without them.
+function test_vendor_update_manifest_languages()
+{
+	$read = pg_vendor_manifest_read(vendor_update_steps_test_language_manifest(array(
+		vendor_update_steps_test_language_entry('de'),
+		vendor_update_steps_test_language_entry('es', array('size' => 1)),
+		vendor_update_steps_test_language_entry('fr'),
+	)));
+	$hash = str_repeat('cd', 32);
+
+	pg_assert_same(array(
+		'de' => array('file' => 'pinegrap_language_de.zip', 'size' => 3100000, 'sha256' => $hash),
+		'es' => array('file' => 'pinegrap_language_es.zip', 'size' => 1, 'sha256' => $hash),
+		'fr' => array('file' => 'pinegrap_language_fr.zip', 'size' => 3100000, 'sha256' => $hash),
+	), $read['languages'], 'three packs');
+
+	$plain = pg_vendor_manifest_read(vendor_update_steps_test_language_manifest(array()));
+	pg_assert_same(array(), $plain['languages'], 'no pack');
+
+	unset($read['languages'], $plain['languages']);
+	pg_assert_same($plain, $read, 'the rest of the manifest');
+}
+
+// A well-formed code that is no pack language here is left out: a later
+// release may ship one more language. English and Turkish are no packs.
+function test_vendor_update_manifest_languages_left_out()
+{
+	$read = pg_vendor_manifest_read(vendor_update_steps_test_language_manifest(array(
+		vendor_update_steps_test_language_entry('ar'),
+		vendor_update_steps_test_language_entry('pt-br'),
+		vendor_update_steps_test_language_entry('en'),
+		vendor_update_steps_test_language_entry('tr'),
+		vendor_update_steps_test_language_entry('de'),
+	)));
+
+	pg_assert_same(array('de'), array_keys($read['languages']));
+}
+
+// One entry of another shape, or a code named twice, is no manifest, also
+// when this software does not know the code.
+function test_vendor_update_manifest_languages_of_another_shape()
+{
+	$broken = array(
+		'code not a string'     => array('code' => 7),
+		'code a list'           => array('code' => array('de')),
+		'code empty'            => array('code' => '', 'file' => 'pinegrap_language_.zip'),
+		'code in capitals'      => array('code' => 'DE', 'file' => 'pinegrap_language_DE.zip'),
+		'code a path'           => array('code' => '../de', 'file' => 'pinegrap_language_../de.zip'),
+		'code with a line end'  => array('code' => "de\n", 'file' => "pinegrap_language_de\n.zip"),
+		'file not a string'     => array('file' => 7),
+		'file of another code'  => array('file' => 'pinegrap_language_fr.zip'),
+		'file with a folder'    => array('file' => 'x/pinegrap_language_de.zip'),
+		'file with a line end'  => array('file' => "pinegrap_language_de.zip\n"),
+		'size as text'          => array('size' => '3100000'),
+		'size a fraction'       => array('size' => 1.5),
+		'size zero'             => array('size' => 0),
+		'size below zero'       => array('size' => -1),
+		'sha256 not a string'   => array('sha256' => 7),
+		'sha256 short'          => array('sha256' => 'cd'),
+		'sha256 not hex'        => array('sha256' => str_repeat('zz', 32)),
+		'sha256 with a newline' => array('sha256' => str_repeat('cd', 32) . "\n"),
+	);
+
+	foreach ($broken as $label => $change) {
+		pg_assert_same(null, pg_vendor_manifest_read(vendor_update_steps_test_language_manifest(array(vendor_update_steps_test_language_entry('de', $change)))), $label);
+	}
+
+	foreach (array('code', 'file', 'size', 'sha256') as $field) {
+		$entry = vendor_update_steps_test_language_entry('de');
+		unset($entry[$field]);
+
+		pg_assert_same(null, pg_vendor_manifest_read(vendor_update_steps_test_language_manifest(array($entry))), $field . ' missing');
+	}
+
+	foreach (array('de', 'ar') as $code) {
+		$entry = vendor_update_steps_test_language_entry($code);
+
+		pg_assert_same(null, pg_vendor_manifest_read(vendor_update_steps_test_language_manifest(array($entry, $entry))), $code . ' twice');
+		pg_assert_same(null, pg_vendor_manifest_read(vendor_update_steps_test_language_manifest(array(vendor_update_steps_test_language_entry($code, array('size' => 0))))), $code . ' without a size');
+	}
 }
 
 // A P-256 pair made here signs a manifest; only the right signature of the

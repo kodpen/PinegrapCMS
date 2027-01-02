@@ -3895,12 +3895,14 @@ function pg_vendor_update_url_ok($url, $base)
 
 /**
  * A release manifest (schema 1) in the vectors' flat shape: version, channel,
- * build ('' when absent) and its one artifact of kind update as update (size,
- * sha256 lower-cased).
+ * build ('' when absent), its one artifact of kind update as update (size,
+ * sha256 lower-cased) and its language packs as languages
+ * (pg_vendor_manifest_languages()).
  *
  * @param string $bytes the manifest as fetched
- * @return array|null null when it is not such a manifest, or holds no update
- *                    artifact or more than one
+ * @return array|null null when it is not such a manifest, holds no update
+ *                    artifact or more than one, or a language entry of
+ *                    another shape
  */
 function pg_vendor_manifest_read($bytes)
 {
@@ -3934,18 +3936,66 @@ function pg_vendor_manifest_read($bytes)
 
     $update = $updates[0];
 
-    if (!isset($update['size'], $update['sha256']) || !is_int($update['size']) || ($update['size'] <= 0)
-        || !is_string($update['sha256']) || (preg_match('/\A[0-9a-fA-F]{64}\z/', $update['sha256']) !== 1)) {
+    $languages = pg_vendor_manifest_languages($data['artifacts']);
+
+    if (!pg_vendor_manifest_entry_ok($update) || ($languages === null)) {
         return null;
     }
 
     return array(
-        'version' => $version,
-        'channel' => $channel,
-        'build'   => $build,
-        'git_ref' => $git_ref,
-        'update'  => array('size' => $update['size'], 'sha256' => strtolower($update['sha256'])),
+        'version'   => $version,
+        'channel'   => $channel,
+        'build'     => $build,
+        'git_ref'   => $git_ref,
+        'update'    => array('size' => $update['size'], 'sha256' => strtolower($update['sha256'])),
+        'languages' => $languages,
     );
+}
+
+/**
+ * Whether a manifest entry names its file's size and SHA-256.
+ *
+ * @param array $entry
+ * @return bool
+ */
+function pg_vendor_manifest_entry_ok($entry)
+{
+    return isset($entry['size'], $entry['sha256']) && is_int($entry['size']) && ($entry['size'] > 0)
+        && is_string($entry['sha256']) && (preg_match('/\A[0-9a-fA-F]{64}\z/', $entry['sha256']) === 1);
+}
+
+/**
+ * The language packs among a manifest's artifacts: the entries of kind
+ * language whose code is a language of pg_software_language_catalog() other
+ * than English and Turkish, which the software package itself carries. A
+ * well-formed code this software does not know is left out, so a release
+ * with one more language still installs here.
+ *
+ * @param array $artifacts
+ * @return array|null code => file, size, sha256 (lower-cased); null when an
+ *                    entry has another shape or a code is named twice
+ */
+function pg_vendor_manifest_languages($artifacts)
+{
+    $packs = array();
+
+    foreach ($artifacts as $entry) {
+        if (!is_array($entry) || !isset($entry['kind']) || ($entry['kind'] !== 'language')) {
+            continue;
+        }
+
+        $code = isset($entry['code']) ? $entry['code'] : null;
+
+        if (!is_string($code) || (preg_match('/\A[a-z]{2,3}(?:-[a-z0-9]{2,8})?\z/', $code) !== 1) || isset($packs[$code])
+            || !isset($entry['file']) || ($entry['file'] !== 'pinegrap_language_' . $code . '.zip')
+            || !pg_vendor_manifest_entry_ok($entry)) {
+            return null;
+        }
+
+        $packs[$code] = array('file' => $entry['file'], 'size' => $entry['size'], 'sha256' => strtolower($entry['sha256']));
+    }
+
+    return ($packs === array()) ? $packs : array_diff_key(array_intersect_key($packs, pg_software_language_catalog()), array('en' => true, 'tr' => true));
 }
 
 /**

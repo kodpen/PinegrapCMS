@@ -1,6 +1,6 @@
 ---
 name: vendor-api-update-download
-description: Download, backup and replace of a signed update (PR #3632): pg_vendor_update_steps(), fetch order, package file, refusals, security log, manifest shape
+description: Download, backup and replace of a signed update (PR #3632): pg_vendor_update_steps(), fetch order, package file, refusals, security log
 ---
 
 ## What runs after the check step?
@@ -12,8 +12,7 @@ description: Download, backup and replace of a signed update (PR #3632): pg_vend
 - "Newer" is judged only at zip_version: newer than VERSION, or equal for Repair or for another beta build than the build file's (`update-beta-builds.md`).
 
 ## What is the manifest read as?
-- `pg_vendor_manifest_read()`: JSON with `schema` 1, `version`, `channel`, `build` ('' when absent), optional `git_ref` ('' when absent; a tag or commit name without a slash, else no manifest) and `artifacts`, a list whose one entry of `kind` `update` gives size (int) and sha256; none or two is no manifest (`manifest_mismatch`).
-- The release build's manifest fits (`release/release-packages.md`); `git_sha`, `min_from_version`, `key_id`, the `full` entry go unread.
+- `pg_vendor_manifest_read()`: [[update-manifest-read]].
 
 ## What do backup and replace do?
 - Backup passes the pin's package to `pg_update_backup_create()`. Replace runs `pg_vendor_update_recheck()` (steps from `package`: size, sha256, in-ZIP version from the file on disk) right before `pg_extract_archive()`, so a file swapped after the download step is refused.
