@@ -13,8 +13,8 @@ module: ini_set
 ## Why not `PHP_SAPI === 'cli'` for the command line?
 - `lsphp job.php` in a crontab says `PHP_SAPI` = `litespeed`, as a web request does. Symptom before: the general job ended with "An unexpected error occurred." and no scheduled job ran.
 - `pg_command_line()` also takes a `litespeed` run that has the script as its first argument and no method, address or remote address. A web request never passes: arguments in its query do not count.
-- Asked by `pg_cron_is_background_run()`, `job.php`, `seo_analyze_job.php`, `waf_unban.php`, the installer's two command lines and the monitor. Other `PHP_SAPI` checks choose a text or a wait and were left; a model call in an `lsphp` job has a web request's time (`ws_ai_call_timeout()`).
+- Asked by `pg_cron_is_background_run()`, `job.php`, `seo_analyze_job.php`, `waf_unban.php`, the installer's two command lines and the monitor. Every place that gives a job more time asks it too: `lsphp-job-times.md`.
 - The first answer holds for the whole run: the installer and a page drawn as a visitor write `REQUEST_METHOD` into `$_SERVER`.
 - A new script for the command line loads `ini_set.php` and asks `pg_command_line()`.
 
-Related: docs/memory/platform/disable-functions-rule.md, docs/memory/platform/site-on-litespeed-hunt.md
+Related: docs/memory/platform/lsphp-job-times.md, docs/memory/platform/disable-functions-rule.md, docs/memory/platform/site-on-litespeed-hunt.md
