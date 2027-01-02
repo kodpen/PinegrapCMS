@@ -547,8 +547,11 @@ function pg_import_record_column_rows($cell, $field, $prepared)
         $many = ($type === 'check box') || (($type === 'pick list') && !empty($field['multiple']));
 
         // A lone check box (an "On" switch) is ticked by a true cell.
-        if (($type === 'check box') && (count($options) === 1) && in_array(mb_strtolower($cell), array('true', 'false', 'yes', 'no'), true)) {
-            if (in_array(mb_strtolower($cell), array('true', 'yes'), true)) {
+        // A single letter or digit may be the option itself.
+        $answer = (mb_strlen($cell) > 1) ? pg_opt_in_answer($cell, true) : null;
+
+        if (($type === 'check box') && (count($options) === 1) && ($answer !== null)) {
+            if ($answer) {
                 $add((string) key($options));
             }
 

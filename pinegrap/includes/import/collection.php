@@ -283,14 +283,15 @@ function pg_import_collection_plan($item)
 // ---- Rows ------------------------------------------------------------------
 
 /**
- * A yes/true cell. Pure.
+ * A yes/true cell; a spreadsheet program saves TRUE as its own language's
+ * word (WAHR, DOĞRU). Pure.
  *
  * @param string $cell
  * @return bool
  */
 function pg_import_collection_yes($cell)
 {
-    return in_array(mb_strtolower(trim((string) $cell)), array('true', 'yes', '1'), true);
+    return pg_opt_in_answer($cell, true) === true;
 }
 
 /**

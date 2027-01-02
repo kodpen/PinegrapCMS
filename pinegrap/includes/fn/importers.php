@@ -1055,6 +1055,26 @@ function pg_import_measure($figure, $unit, $field)
 }
 
 /**
+ * A stock count of an export, null for a cell that is no number. A dot or a
+ * comma before three digits groups thousands ("1,000", "1.000": a file saved
+ * again by a spreadsheet program), any other dot is a decimal one. Less than
+ * none is 0. Pure.
+ *
+ * @param string $cell
+ * @return int|null
+ */
+function pg_import_stock_count($cell)
+{
+    $cell = trim((string) $cell);
+
+    if (preg_match('/^[1-9]\d{0,2}(?:(?:,\d{3})+|(?:\.\d{3})+)$/D', $cell)) {
+        $cell = str_replace(array(',', '.'), '', $cell);
+    }
+
+    return is_numeric($cell) ? max(0, (int) $cell) : null;
+}
+
+/**
  * The mapping row that asks the unit of a file's Weight column, or of its
  * Length, Width and Height columns. 'none' leaves the figures out.
  *

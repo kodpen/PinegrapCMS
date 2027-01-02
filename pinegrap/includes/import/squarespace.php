@@ -454,7 +454,7 @@ function pg_import_squarespace_money($row)
 
     $money['price'] = $cents['price'];
 
-    if ((mb_strtolower((string) ($row['on sale'] ?? '')) === 'yes') && ($cents['sale price'] !== null) && ($cents['price'] !== null) && ($cents['sale price'] < $cents['price'])) {
+    if ((pg_opt_in_answer($row['on sale'] ?? '', true) === true) && ($cents['sale price'] !== null) && ($cents['price'] !== null) && ($cents['sale price'] < $cents['price'])) {
         $money['price'] = $cents['sale price'];
         $money['compare_at'] = $cents['price'];
     }
@@ -471,13 +471,7 @@ function pg_import_squarespace_money($row)
  */
 function pg_import_squarespace_stock($row)
 {
-    $cell = mb_strtolower(trim((string) ($row['stock'] ?? '')));
-
-    if (($cell === '') || ($cell === 'unlimited') || !is_numeric($cell)) {
-        return null;
-    }
-
-    return max(0, (int) $cell);
+    return pg_import_stock_count($row['stock'] ?? '');
 }
 
 /**
@@ -614,7 +608,7 @@ function pg_import_squarespace_product($rows, $line)
         'shippable'     => ($type !== 'service'),
         'sku'           => $simple ? $base['sku'] : $stem,
         'name'          => $title,
-        'enabled'       => (mb_strtolower((string) ($first['visible'] ?? '')) === 'yes'),
+        'enabled'       => (pg_opt_in_answer($first['visible'] ?? '', true) === true),
         'description'   => pg_import_squarespace_description($first['description'] ?? ''),
         'details'       => '',
         'keywords'      => implode(', ', array_filter(array_map('trim', explode(',', (string) ($first['tags'] ?? ''))), 'strlen')),
@@ -703,7 +697,7 @@ function pg_import_squarespace_address($row)
             foreach ($parts as $part => $words) {
                 foreach ($words as $word) {
                     if (!isset($found[$part]) && (strpos($column, $word) !== false)) {
-                        $found[$part] = (string) $cell;
+                        $found[$part] = in_array($part, array('business_zip_code', 'business_phone'), true) ? ltrim((string) $cell, "'") : (string) $cell;
                         continue 3;
                     }
                 }

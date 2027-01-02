@@ -456,9 +456,7 @@ function pg_import_webflow_money($row)
  */
 function pg_import_webflow_stock($row)
 {
-    $cell = trim((string) ($row['variant inventory'] ?? ''));
-
-    return (($cell === '') || !is_numeric($cell)) ? null : max(0, (int) $cell);
+    return pg_import_stock_count($row['variant inventory'] ?? '');
 }
 
 /**
@@ -493,17 +491,7 @@ function pg_import_webflow_categories($cell)
  */
 function pg_import_webflow_shippable($cell, $type)
 {
-    $cell = mb_strtolower(trim((string) $cell));
-
-    if (in_array($cell, array('true', 'yes', '1'), true)) {
-        return true;
-    }
-
-    if (in_array($cell, array('false', 'no', '0'), true)) {
-        return false;
-    }
-
-    return ($type !== 'service');
+    return pg_opt_in_answer($cell, true) ?? ($type !== 'service');
 }
 
 /**
@@ -587,6 +575,7 @@ function pg_import_webflow_product($rows, $line)
         // are named by their type, which the product writer skips.
         'type'          => $kept ? ($simple ? 'simple' : 'variable') : $type,
         'source_type'   => $kept ? ($simple ? 'simple' : 'variable') : $type,
+        'taxable'       => pg_opt_in_answer($first['product taxable'] ?? '', true),
         'shippable'     => pg_import_webflow_shippable($first['requires shipping'] ?? '', $type),
         'sku'           => $simple ? $base['sku'] : $stem,
         'name'          => $title,

@@ -16,13 +16,13 @@ module: importers
 - A `PRODUCT`/`Product` row starts a product; `VARIANT` rows are its variants, `MEDIA` rows (current layout) its pictures. Key `wix:product:<handle>`. A media id (`abc_123~mv2.jpg`) becomes `https://static.wixstatic.com/media/<id>`; the previous layout's `productImageUrl` splits at `;`.
 - Option names `productOptionName1-6`; a variant's choice is `productOptionChoices<n>` (current) or `productOptionDescription<n>` (previous); a swatch `#FFFFFF:White` is its label. No option is a simple product, its empty cells filled from a variant row when the export gives one.
 - Current layout: a variant's own price and `strikethroughPrice`, else the product's; the strikethrough is the compare-at price only above the price. Previous layout: product price plus the variant's `surcharge` (below zero for a cheaper variant; never under 0), less `discountMode`/`discountValue` (AMOUNT off, PERCENT through `pg_percent_off()`), the undiscounted price the compare-at. Cells read as the product import reads them (`pg_import_wix_cents()`: 1,299 is 1299, a sign or code allowed).
-- `inventory`: a number as written (2.0 is 2, below zero 0, 1,000 grouped), `OUT_OF_STOCK`/`OutOfStock` 0, `IN_STOCK`/`InStock` or empty untracked. `visible` FALSE switches the product or the variant off. Categories: `primaryCategorySlug` first, then `categorySlugs` (`;`); previous layout `collection`.
+- `inventory`: a number (2.0 is 2, below zero 0, 1.000 a thousand: `pg_import_stock_count()`), `OUT_OF_STOCK`/`OutOfStock` 0, `IN_STOCK`/`InStock` or empty untracked. `visible` FALSE (any panel language) switches the product or the variant off. Categories: `primaryCategorySlug` first, then `categorySlugs` (`;`); previous layout `collection`.
 - Physical products only (all shippable); no address column, so no redirect. Weight unit asked as Squarespace's (`import-measures.md`).
 
 ## Where do brand, barcode and cost go?
 - The product item (every reader's, optional) carries `brand`, `barcode` and `cost` (minor units); a variant `barcode` and `cost`.
 - `pg_import_product_row()` writes `brand` (cut to 100, the column). `pg_import_product_barcode()` keeps a barcode through `pg_assign_product_barcode()` when `BARCODE_ENABLED`; a code that fails the site's barcode type, is held by another product or was shortened by a spreadsheet (8,69012E+12) is a note.
-- Cost is read, not stored: a product has no cost field; Accounting averages it from purchase invoices (`erp_product_costs`, `erp/erp-stock-moves-and-cost.md`), which an import would skew.
+- Cost is not stored; Accounting averages it from purchase invoices (`erp_product_costs`, `erp/erp-stock-moves-and-cost.md`), which an import would skew.
 
 ## How are contacts read?
 - No help page lists the headings, so the mapping step has one `select` row per part (`contact_<part>`, `pg_import_wix_contact_parts()`), choices `col_<n>` = the headings, each starting on the column `pg_import_wix_contact_guess()` finds; "Leave out" is allowed.

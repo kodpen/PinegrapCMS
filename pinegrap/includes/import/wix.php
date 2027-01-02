@@ -507,13 +507,7 @@ function pg_import_wix_stock($cell)
         return 0;
     }
 
-    // The count as written: its decimal point and minus sign kept, a comma
-    // grouping thousands dropped.
-    if (preg_match('/^\d{1,3}(,\d{3})+$/', $cell)) {
-        $cell = str_replace(',', '', $cell);
-    }
-
-    return is_numeric($cell) ? max(0, (int) $cell) : null;
+    return pg_import_stock_count($cell);
 }
 
 /**
@@ -608,7 +602,7 @@ function pg_import_wix_product($rows, $line)
             'source_key' => 'wix:variant:' . $stem . ':' . (($sku !== '') ? $sku : $index),
             'sku'        => ($sku !== '') ? $sku : $stem . (($index > 0) ? '-' . ($index + 1) : ''),
             'name'       => ($label !== '') ? $title . ' - ' . $label : $title,
-            'enabled'    => (mb_strtolower((string) ($row['visible'] ?? '')) !== 'false'),
+            'enabled'    => (pg_opt_in_answer($row['visible'] ?? '', true) !== false),
             'price'      => $money['price'],
             'compare_at' => $money['compare_at'],
             'stock'      => pg_import_wix_stock($row['inventory'] ?? ''),
@@ -652,7 +646,7 @@ function pg_import_wix_product($rows, $line)
         'shippable'     => true,
         'sku'           => $simple ? $base['sku'] : $stem,
         'name'          => $title,
-        'enabled'       => (mb_strtolower((string) ($product['visible'] ?? '')) !== 'false'),
+        'enabled'       => (pg_opt_in_answer($product['visible'] ?? '', true) !== false),
         'description'   => pg_import_squarespace_description($previous ? ($product['description'] ?? '') : ($product['plaindescription'] ?? '')),
         'details'       => '',
         'keywords'      => '',

@@ -20,7 +20,7 @@ module: importers
 
 ## How are products read?
 - A row with a Title, Product URL or Product Page, or another Product ID, starts a product; the rows below it are its variants. Key `squarespace:product:<Product ID>` (else the URL, else the line).
-- Option Name 1-3 are the axes; none is a simple product. A SKU-less variant takes `<url>-<n>`. On Sale `Yes` with a lower Sale Price: that is the price, the Price the compare-at price. Stock `unlimited` or empty is untracked.
+- Option Name 1-3 are the axes; none is a simple product. A SKU-less variant takes `<url>-<n>`. On Sale `Yes` with a lower Sale Price: that is the price, the Price the compare-at price. Stock `unlimited` or empty is untracked, 1,000 and 1.000 are a thousand (`pg_import_stock_count()`).
 - Physical and Service come in, a service with `shippable` false; any other type is named and skipped. Categories become name paths, Tags keywords, Visible `Yes` enabled, Hosted Image URLs the pictures; a Description without tags becomes escaped paragraphs.
 - `data.addresses` holds `/<page>/<url>` (7.0) and `/<page>/p/<url>` (7.1): the file does not say which version the site ran, so both get a redirect.
 
