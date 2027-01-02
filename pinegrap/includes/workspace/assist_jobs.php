@@ -967,8 +967,8 @@ function ws_assist_proposed_count($job_id, $status = '')
 /**
  * Whether a line of a job's log is what its approvals are counted from
  * (ws_assist_approvals_of()): a yes, a no, or what starts the approvals of a
- * change again. Their number is bounded by the job's changes and the people
- * its box names. Pure.
+ * change again; and the mark of a cut one (ws_assist_cut_ids()). Their number
+ * is bounded by the job's changes and the people its box names. Pure.
  *
  * @param array $line
  * @return bool
@@ -976,7 +976,7 @@ function ws_assist_proposed_count($job_id, $status = '')
 function ws_assist_log_decides($line)
 {
     return in_array((string) ($line['kind'] ?? ''), array('approved', 'declined'), true)
-        || (((string) ($line['kind'] ?? '') === 'not_applied') && !empty($line['values']['waits']));
+        || (((string) ($line['kind'] ?? '') === 'not_applied') && (!empty($line['values']['waits']) || ((string) ($line['values']['why'] ?? '') === 'cut')));
 }
 
 /**
@@ -3207,8 +3207,45 @@ function ws_assist_finishing($set = null)
 }
 
 /**
- * Whether the write of a change was cut half way (assist_finish.php): a
- * person decides it, and the job never applies it by itself. Pure.
+ * The changes of a job whose write was cut half way (assist_finish.php) and
+ * that no person has approved since. The mark is the job's log line: it ends
+ * with the first approval after it, or with a press that left the change
+ * waiting for another. Pure.
+ *
+ * @param array $job ws_assist_jobs, with its log
+ * @return array change id => true, a page design as a negative id
+ */
+function ws_assist_cut_ids($job)
+{
+    $out = array();
+
+    if (strpos((string) ($job['log'] ?? ''), '"why":"cut"') === false) {
+        return $out;
+    }
+
+    foreach (ws_assist_log_lines((string) $job['log']) as $line) {
+        $kind = (string) $line['kind'];
+        $id = (int) ($line['values']['change'] ?? 0);
+
+        if (($kind === 'not_applied') && ((string) ($line['values']['why'] ?? '') === 'cut')) {
+            $out[$id] = true;
+        } elseif (($kind === 'approved') || (($kind === 'not_applied') && !empty($line['values']['waits']))) {
+            unset($out[$id]);
+        }
+    }
+
+    return $out;
+}
+
+/** What the job's log and its card say of a change whose write was cut. */
+function ws_assist_cut_says()
+{
+    return lang('the work was cut off while it was being written, so check what stands there first');
+}
+
+/**
+ * Whether the write of a change was cut half way: a person decides it, and
+ * the job never applies it by itself (ws_assist_cut_ids()). Pure.
  *
  * @param array $job       ws_assist_jobs, with its log
  * @param int   $change_id a page design as a negative id
@@ -3216,17 +3253,7 @@ function ws_assist_finishing($set = null)
  */
 function ws_assist_cut_once($job, $change_id)
 {
-    if (strpos((string) ($job['log'] ?? ''), '"why":"cut"') === false) {
-        return false;
-    }
-
-    foreach (ws_assist_log_lines((string) $job['log']) as $line) {
-        if (((string) $line['kind'] === 'not_applied') && ((string) ($line['values']['why'] ?? '') === 'cut') && ((int) ($line['values']['change'] ?? 0) === (int) $change_id)) {
-            return true;
-        }
-    }
-
-    return false;
+    return isset(ws_assist_cut_ids($job)[(int) $change_id]);
 }
 
 /**

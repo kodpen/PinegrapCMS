@@ -2872,6 +2872,8 @@ function pg_look_examples_assist_card_pattern($p)
     };
     $question = json_encode(array('text' => lang('The campaign is over. Take the page out of search?'), 'choices' => array(lang('Take out'), lang('Add a note'))));
     $long = array_fill(0, 12, array('nothing'));
+    // The second proposal of the waiting card was cut off while it was written.
+    $cut = ws_assist_log_line(array('t' => $now, 'kind' => 'not_applied', 'values' => array('change' => 2, 'why' => 'cut'), 'tokens' => 0, 'item' => 2));
     // What the run made: a picture, a design with a long name that its reader
     // may change, and one whose folder is closed to them.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
@@ -2911,7 +2913,7 @@ function pg_look_examples_assist_card_pattern($p)
         'title'   => lang('Assistant work card'),
         'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-made-head', '.ws-assist-made-row', '.ws-assist-made-thumb', '.ws-assist-pics', '.ws-assist-pic', '.ws-assist-sources', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.ws-assist-designs', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
         'html'    => '<div class="d-flex flex-column gap-3">' . $card($job(1, 'running', ''), array(array('applied'), array('proposed'), array('nothing'), array('running'), array('queued'), array('queued')), array($change(1, 'applied', true, 'Erdal'), $change(2, 'pending', true)))
-            . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)), $made, $pictures)
+            . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600, 'log' => $cut)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)), $made, $pictures)
             . $card($job(3, 'done', 'changed', array('finished_at' => $now, 'tokens_in' => 18000, 'tokens_out' => 200)), array_merge(array(array('applied'), array('rejected'), array('applied'), array('applied')), $long),
                 array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false), $applied(3, 'applied'), $applied(4, 'undone'))) . '<div>' . $design . '</div></div>'
             . '<p class="pg-text-meta">' . h(lang('From a flow\'s report channel: the one message of an assistant\'s job, kept up to date while it works. Working shows the bar and the record in hand; Waiting a row a proposal with See the difference, Approve and Dismiss, the questions and Approve all; Done what was applied and the run\'s figures. A reader sees only the buttons of what they may decide.')) . '</p>'

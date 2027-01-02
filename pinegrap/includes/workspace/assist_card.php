@@ -388,8 +388,10 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     $by_record = array();
     // The proposals a person typed again before deciding (assist_diff.php).
     $edited = ws_assist_diff_edited_ids(ws_assist_log_lines((string) ($job['log'] ?? '')));
+    $cut = ws_assist_cut_ids($job);
 
-    foreach ((array) $changes as $change) {
+    foreach ((array) $changes as $at => $change) {
+        $changes[$at]['cut'] = $change['cut'] = ((string) $change['status'] === 'pending') && isset($cut[(int) $change['id']]);
         $by_record[ws_assist_change_item($change, $items)][] = $change;
     }
 
@@ -406,7 +408,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         'line'      => '',
         'rows'      => array(),
         'questions' => array(),
-        'foot'      => array('stop' => false, 'approve' => 0, 'dismiss' => 0, 'others' => '', 'time_left' => '', 'stats' => '', 'run_url' => '', 'undo_run' => 0),
+        'foot'      => array('stop' => false, 'approve' => 0, 'cut' => 0, 'dismiss' => 0, 'others' => '', 'time_left' => '', 'stats' => '', 'run_url' => '', 'undo_run' => 0),
     );
 
     $done = 0;
@@ -561,6 +563,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
         $card['line'] = trim($unsaved . ' ' . $card['line']);
         $approve = 0;
+        $cut = 0;
         $dismiss = 0;
         $asked = 0;
         $designs = 0;
@@ -576,7 +579,10 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                 // answered on its own row, never by "Approve all".
                 // A drafted scheduled action is opened there (assist_work.php).
                 $asks = ((!empty($entry['asks']) || ws_change_person_only((string) $change['record_type'])) && !empty($entry['can_apply'])) || !empty($entry['draft']);
-                $approve += (!$asks && !empty($entry['can_apply'])) ? 1 : 0;
+                $may = !$asks && !empty($entry['can_apply']);
+                // One whose write was cut is approved on its own row too.
+                $approve += ($may && empty($change['cut'])) ? 1 : 0;
+                $cut += ($may && !empty($change['cut'])) ? 1 : 0;
                 $asked += $asks ? 1 : 0;
                 $dismiss += !empty($entry['can_dismiss']) ? 1 : 0;
                 // Approved by everybody asked, held for the job's own question or work.
@@ -587,6 +593,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         }
 
         $card['foot']['approve'] = $approve;
+        $card['foot']['cut'] = $cut;
         $card['foot']['dismiss'] = $dismiss;
         $card['foot']['time_left'] = ws_assist_card_time_left((int) ($job['decide_until'] ?? 0), $now);
 
@@ -597,10 +604,10 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
         $whom = (string) ($reader['waits_for'] ?? ($reader['actor'] ?? ''));
 
-        if (($pending > 0) && ($approve === 0) && ($dismiss === 0) && ($asked === 0) && (($reader['waits_for'] ?? null) !== '')) {
+        if (($pending > 0) && ($approve === 0) && ($cut === 0) && ($dismiss === 0) && ($asked === 0) && (($reader['waits_for'] ?? null) !== '')) {
             $card['foot']['others'] = lang(array('string' => 'Waiting for {var:1} to decide.', 'vars' => ($whom !== '') ? $whom : lang('the person the flow runs for')));
-        } elseif (($approve + $asked + $stuck) < $pending) {
-            $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => $pending - $approve - $asked - $stuck));
+        } elseif (($approve + $cut + $asked + $stuck) < $pending) {
+            $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => $pending - $approve - $cut - $asked - $stuck));
         }
 
         $card['foot']['others'] = trim($card['foot']['others'] . ' ' . (string) ($reader['design'] ?? ''));
@@ -989,6 +996,12 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         $row['line'] = lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . (($row['line'] !== '') ? ' · ' . $row['line'] : '');
     }
 
+    // Its write was cut half way: "Approve all" leaves it to this row.
+    if (!empty($change['cut'])) {
+        $row['cut'] = true;
+        $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . ws_assist_cut_says();
+    }
+
     // Why nobody's yes can write it now (ws_assist_decide_actor_refusal()).
     if (($status === 'pending') && ((string) ($entry['held'] ?? '') !== '')) {
         $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['held'];
@@ -1198,7 +1211,8 @@ function ws_assist_card_html($card)
     }
 
     if ((int) $foot['approve'] > 0) {
-        $buttons .= '<button type="button" class="pg-button pg-button-fill pg-button-sm" data-ws-assist="apply-all" data-count="' . (int) $foot['approve'] . '"><i class="bi bi-check2-all" aria-hidden="true"></i>' . h(lang('Approve all')) . '</button>';
+        $buttons .= '<button type="button" class="pg-button pg-button-fill pg-button-sm" data-ws-assist="apply-all" data-count="' . (int) $foot['approve'] . '"'
+            . (((int) ($foot['cut'] ?? 0) > 0) ? ' data-cut="' . h(ws_assist_cut_left_text((int) $foot['cut'])) . '"' : '') . '><i class="bi bi-check2-all" aria-hidden="true"></i>' . h(lang('Approve all')) . '</button>';
     }
 
     if ((int) $foot['dismiss'] > 0) {
@@ -1811,7 +1825,7 @@ function ws_assist_card_touch($job_id, $progress = false)
  * @param string $decision apply | dismiss
  * @param string|null $listed the changes the card offered to approve, by id
  * @return array ok, error, done, waiting, left, failed, nothing, writing,
- *               refused, text
+ *               refused, cut (left out, their write was cut half way), text
  */
 function ws_assist_decide_all($viewer, $job_id, $decision, $listed = null)
 {
@@ -1819,7 +1833,7 @@ function ws_assist_decide_all($viewer, $job_id, $decision, $listed = null)
     $channel = $job ? ws_channel((int) $job['channel_id']) : null;
 
     if (!$job || !$channel || !ws_can_read_channel($viewer, $channel)) {
-        return array('ok' => false, 'error' => lang('That job could not be found.'), 'done' => 0, 'waiting' => 0, 'left' => 0, 'failed' => 0, 'nothing' => 0, 'writing' => 0, 'refused' => 0, 'text' => '');
+        return array('ok' => false, 'error' => lang('That job could not be found.'), 'done' => 0, 'waiting' => 0, 'left' => 0, 'failed' => 0, 'nothing' => 0, 'writing' => 0, 'refused' => 0, 'cut' => 0, 'text' => '');
     }
 
     $apply = ($decision === 'apply');
@@ -1833,6 +1847,11 @@ function ws_assist_decide_all($viewer, $job_id, $decision, $listed = null)
     // Approve all leaves a row the second pair of eyes set aside to be
     // decided on its own (assist_second.php).
     $ids = $apply ? array_values(array_diff($ids, ws_assist_second_aside_ids(is_array($config) ? $config : array()))) : $ids;
+
+    // Nor does it take one whose write was cut half way: a part of it may
+    // stand already, so a person looks at it on its own row.
+    $cut = $apply ? array_values(array_intersect($ids, array_keys(ws_assist_cut_ids($job)))) : array();
+    $ids = array_values(array_diff($ids, $cut));
     $counts = ws_assist_decide_each($ids, function ($id) use ($viewer, $apply) {
         return $apply ? ws_change_apply_check($viewer, $id)['ok'] : ws_change_dismiss_check($viewer, $id)['ok'];
     }, function ($id) use ($viewer, $apply) {
@@ -1846,6 +1865,12 @@ function ws_assist_decide_all($viewer, $job_id, $decision, $listed = null)
     }, $apply ? function ($ids) {
         return array_map('ws_assist_decided_as', array_column((array) db_items("SELECT id, status, action, IF(action = 'bulk', snapshot, '') AS snapshot FROM ws_ai_changes WHERE id IN (" . implode(',', $ids) . ')'), null, 'id'));
     } : null);
+
+    $mine = count(array_filter($cut, function ($id) use ($viewer) {
+        return ws_change_apply_check($viewer, $id)['ok'];
+    }));
+    $counts['left'] += count($cut) - $mine;
+    $counts['cut'] = $mine;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_hold.php');
     $waits = ($counts['waiting'] > 0) ? ws_assist_decide_waits(ws_assist_job($job_id)) : '';
@@ -1970,7 +1995,8 @@ function ws_assist_decided_as($row)
  * @param int  $waiting approved, waiting for the other deciders
  * @param int  $asked   answered on their own rows
  * @param array $bulk   nothing, writing, refused: bulk changes that changed
- *                      no record, are still written, could change none
+ *                      no record, are still written, could change none; cut:
+ *                      those left out as their write was cut half way
  * @param string $waits ws_assist_decide_waits(): what the approved wait for
  * @return string
  */
@@ -2021,7 +2047,23 @@ function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0, 
         $parts[] = lang(array('string' => '{var:1} to be answered on their own row.', 'vars' => (int) $asked));
     }
 
+    if ((int) ($bulk['cut'] ?? 0) > 0) {
+        $parts[] = ws_assist_cut_left_text((int) $bulk['cut']);
+    }
+
     return implode(' ', $parts);
+}
+
+/**
+ * How many changes "Approve all" leaves out as their write was cut half way,
+ * for its question and for what it did. Pure but for lang().
+ *
+ * @param int $count
+ * @return string
+ */
+function ws_assist_cut_left_text($count)
+{
+    return lang(array('string' => '{var:1} left out: cut off while being written, to be approved on its own row.', 'vars' => (int) $count));
 }
 
 /**
