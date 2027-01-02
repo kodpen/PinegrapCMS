@@ -10442,6 +10442,7 @@
     "At most a day": "Günde en fazla",
     "At most one filled button in a view.": "Bir görünümde en fazla bir dolu düğme olur.",
     "At most one reorder reminder per customer in these days.": "Bu günler içinde müşteri başına en fazla bir yeniden sipariş hatırlatması.",
+    "At most one shipping method can be chosen": "En fazla bir kargo yöntemi seçilebilir",
     "At most {var:1} KB is read from each address. Only these addresses; the assistant cannot go to another address.": "Her adresten en çok {var:1} KB okunur. Yalnız bu adresler; asistan başka adrese gidemez.",
     "At most {var:1} KB is read from each address. Without web search, the assistant can go to no other address.": "Her adresten en çok {var:1} KB okunur. Web araması kapalıyken asistan başka adrese gidemez.",
     "At most {var:1} MB. On a phone the camera can take it.": "En fazla {var:1} MB. Telefonda kamerayla çekilebilir.",

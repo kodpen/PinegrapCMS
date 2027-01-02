@@ -947,7 +947,7 @@ function test_lc_checkout_starting_site_texts()
 		'shipping address and arrival' => array('names' => array('first_name', 'state', 'country', 'address_type', 'shipping_same_as_billing', 'arrival_date', 'custom_arrival_date'),
 			'flags' => array('is_multi_recipient', 'has_address_type', 'offers_same_as_billing', 'has_custom_form', 'has_arrival_dates', 'arrival_is_standard', 'arrival_is_custom')),
 		'shipping method' => array('names' => array('shipping_method', 'currency_id'),
-			'flags' => array('has_arrival_date', 'recipient_has_company', 'recipient_has_address_2', 'no_shipping_methods', 'has_shipping_methods', 'has_currency_choice')),
+			'flags' => array('has_arrival_date', 'no_arrival_date', 'item_restriction', 'shipping_method_protected', 'shipping_method_not_protected', 'recipient_has_company', 'recipient_has_address_2', 'no_shipping_methods', 'has_shipping_methods', 'has_currency_choice')),
 	);
 	foreach (_test_lc_checkout_texts() as $label => $t) {
 		list($type, $code) = $t;
@@ -962,24 +962,68 @@ function test_lc_checkout_starting_site_texts()
 		foreach ($want[$type]['names'] as $name) pg_assert_contains($name, $names, $label . ': control ' . $name);
 		$flags = _test_lc_flags($r['tree']);
 		foreach ($want[$type]['flags'] as $flag) pg_assert_contains($flag, $flags, $label . ': flag ' . $flag);
-		pg_assert_same($type === 'billing information' ? 0 : 1, count(_test_lc_of_type($r['tree'], 'loop_area')), $label . ': the list');
+		$lists = array_map(function ($n) { return (string)($n['props']['source'] ?? ''); }, _test_lc_of_type($r['tree'], 'loop_area'));
+		sort($lists);
+		$own = array('billing information' => array(), 'shipping address and arrival' => array(''), 'shipping method' => array('', 'shipping.items'));
+		pg_assert_same($own[$type], $lists, $label . ': the lists');
 	}
 }
 
-// The shipping method's address column is drawn without an arrival date;
-// the items table is the widget's items list; the methods row the list.
+// The shipping method page: the address beside the arrival date or alone, the
+// layout's own items table over the items list, the methods row the list.
 function test_lc_shipping_method_parts()
 {
-	$r = pg_layout_convert('shipping method', _test_lc_site('english_default', 145), array('state' => _test_lc_checkout_state('shipping method')));
+	$convert = function ($row) {
+		return pg_layout_convert('shipping method', _test_lc_site('english_default', 145), array('state' => _test_lc_checkout_state('shipping method', $row)));
+	};
+	$r = $convert(array('product_description_type' => 'full_description'));
 	$first = $r['tree']['children'][0];
-	pg_assert_same(false, isset($first['props']['_bindings']['eo_visible_if']), 'the address row is always drawn');
-	pg_assert_same('has_arrival_date', $first['children'][1]['props']['_bindings']['eo_visible_if'], 'the arrival column under its flag');
-	pg_assert_contains('recipient_items', _test_lc_bound($r['tree'], 'section'));
+	pg_assert_same('has_arrival_date', $first['props']['_bindings']['eo_visible_if'], 'two columns with an arrival date');
+	pg_assert_same(2, count($first['children']));
+	pg_assert_same('no_arrival_date', $r['tree']['children'][1]['props']['_bindings']['eo_visible_if'], 'the address alone without one');
+	pg_assert_same(false, in_array('recipient_items', _test_lc_bound($r['tree'], 'section'), true), 'not the widget\'s short list');
 	$tables = array_filter(_test_lc_nodes($r['tree']['children']), function ($n) { return _pg_lfc_tag($n) === 'table'; });
-	pg_assert_same(1, count($tables), 'the items table went with its heading row');
+	pg_assert_same(2, count($tables), 'the items table and the methods table');
 	pg_assert_contains('^^__change_address_url^^', json_encode($r['tree'], JSON_UNESCAPED_SLASHES), 'the Update link\'s address');
-	$loop = _test_lc_of_type($r['tree'], 'loop_area')[0];
-	pg_assert_contains('__shipping_method_name', _test_lc_bound(array('children' => array($loop)), 'text'));
+	$words = json_encode($r['tree']);
+	pg_assert_contains('"text":"Shipping Methods"', $words, 'the plural is one word');
+	pg_assert_contains('"text":"Shipping Method"', $words, 'and its singular under the opposite flag');
+	pg_assert_contains('no_several_shipping_methods', _test_lc_flags($r['tree']));
+	$items = $methods = null;
+	foreach (_test_lc_of_type($r['tree'], 'loop_area') as $n) {
+		if (($n['props']['source'] ?? '') === 'shipping.items') $items = $n; else $methods = $n;
+	}
+	pg_assert_same(1, count($items['children']), 'one row');
+	pg_assert_same('^^__item_row_class^^', $items['children'][0]['props']['cssClass'], 'a restricted item\'s row stands out');
+	pg_assert_same(6, count($items['children'][0]['children']), 'six columns');
+	pg_assert_same(array('__item_image'), _test_lc_bound($items, 'src'));
+	pg_assert_same(array('__item_take_out_url'), _test_lc_bound($items, 'href'), 'every item can be taken out');
+	$texts = _test_lc_bound($items, 'text');
+	foreach (array('__item_name', '__item_short_text', '__item_description_html', '__item_qty', '__item_price_html', '__item_amount_html', '__item_stock_html', '__item_preorder_label') as $token) {
+		pg_assert_contains($token, $texts);
+	}
+	pg_assert_contains('__shipping_method_name', _test_lc_bound(array('children' => array($methods)), 'text'));
+	// The short description alone: no picture and no full text, as the page's
+	// setting has it.
+	$r = $convert(array('product_description_type' => 'short_description'));
+	$json = json_encode($r['tree']);
+	pg_assert_same(array(), $r['dropped']);
+	pg_assert_same(false, strpos($json, '__item_image') !== false || strpos($json, '__item_description_html') !== false);
+	pg_assert_contains('__item_short_text', $json);
+}
+
+// A tag's own condition written as an attribute a value of the row fills;
+// a wrapper opened in one block and closed in a later one that adds to it.
+function test_lc_pair_closed_with_more_beside()
+{
+	$pairs = array();
+	$top = function ($text) { return array('buf' => $text, 'open' => '<pg-vis data-flag="a">', 'close' => '</pg-vis>'); };
+	$html = _pg_lc_pair_mark($top('<div><p>'), array('a' => 'no_a'), $pairs) . '<b>x</b>'
+		. _pg_lc_pair_mark($top('</p><i>more</i></div>'), array('a' => 'no_a'), $pairs);
+	$html = _pg_lc_pairs_expand($html, $pairs);
+	pg_assert_contains('<div><p><b>x</b></p><i>more</i></div>', $html, 'whole under the flag');
+	pg_assert_same(2, substr_count($html, '<b>x</b>'), 'the middle alone under its opposite');
+	pg_assert_same(1, substr_count($html, 'more'));
 }
 
 // The billing step's required star follows the page's setting; the custom
