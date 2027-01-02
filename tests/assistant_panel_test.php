@@ -752,3 +752,33 @@ function test_assistant_panel_show_earlier_keeps_the_focus()
 	pg_assert_true(strpos($found[0], 'var onEarlier') < strpos($found[0], 'log.textContent = "";'));
 	pg_assert_same(1, preg_match('/if \(onEarlier\) \{\s+var next = .*?next\.focus\(\{preventScroll: true\}\);/s', $found[0]), 'the focus is put back');
 }
+
+function test_assistant_card_refused_press_stays_in_sight()
+{
+	$cards = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
+
+	// A card, the leave card and "Apply all" say it the same way.
+	pg_assert_same(3, preg_match_all('/refused\(trouble, message \|\| words\.failed, (?:buttons|\[\]), way\.pressed\);/', $cards));
+	pg_assert_same(1, preg_match('/    function refused\(.*?\n    \}\n/s', $cards, $found));
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	@exec('node --version 2>&1', $version, $status);
+
+	if ($status !== 0) {
+		return;
+	}
+
+	$script = 'var out = [], lost = true; function focusLost() { return lost; }'
+		. 'function node(name) { return {hidden: true, isConnected: true, scrollIntoView: function (how) { out.push(name + ":" + how.block); }, focus: function () { out.push(name + ":focus"); }}; }'
+		. $found[0]
+		. 'var said = node("said"), yes = node("yes"); refused(said, "No.", [yes], yes); out.push(said.textContent, said.hidden);'
+		. 'lost = false; refused(said, "No.", [], yes); lost = true; yes.isConnected = false; refused(said, "No.", [], yes); refused(said, "No.", [], null);'
+		. 'console.log(out.join());';
+	$out = array();
+	@exec('node -e ' . escapeshellarg($script) . ' 2>&1', $out);
+
+	pg_assert_same('said:nearest,yes:nearest,yes:focus,No.,false,said:nearest,said:nearest,said:nearest', implode("\n", $out), 'the sentence and the buttons are shown, a focus that went on is left');
+}
