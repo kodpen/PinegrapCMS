@@ -293,7 +293,7 @@
 - assistant-memory-brief-reads.md: What a request to an assistant reads of the memory: the index without the texts, then the texts that may be given whole, a few at a time; time and peak memory before and after
 - assistant-memory-digest.md: What an assistant is given of the three memories with a request: the one builder, which window gets which memory, the pinned general texts and their budget, the tool read_memory and Claude's route
 - assistant-memory-hunt.md: Bug hunt of the assistants' three kinds of memory (a person's own, a channel's, the general one): the faults fixed (#22467), what read clean, what was left
-- assistant-memory-outside.md: Words from outside the team and an assistant's memory: when a request counts as knowing them, why a channel's memory then asks, and when a flow job given a record or a note counts as knowing them too
+- assistant-memory-outside.md: Words from outside the team and an assistant's memory: when a request counts as knowing them, why each of the three memories then asks, and which flow jobs count as knowing them [decision: here]
 - assistant-memory-overview.md: The three kinds of lasting memory for assistants and MCP agents (a channel's, a person's, the general one), start here: why, the rules, which file holds what, ME1 to ME10 with PRs [decision: decisions-made-product-405.md, decisions-made-schema-129.md]
 - assistant-memory-switch-off.md: "Use my memory" off and an assistant is asked to keep something: what is refused, what it is told, when the general memory still gets its card, off or no memory at all
 - assistant-memory-undo.md: What Undo brings back of a memory record an assistant wrote, corrected or removed, what the change record keeps for it and when its words go
