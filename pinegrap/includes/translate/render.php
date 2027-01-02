@@ -747,8 +747,9 @@ function &pg_tr_files_known()
 
 /**
  * Whether a path below PATH is a file: a row of the files table, a physical
- * file or directory under the web root, or the software directory. Files
- * keep their one address; the prefix is for pages only.
+ * file or directory under the web root, the software directory, or an old
+ * address below files/ or pages/. Files keep their one address; the prefix is
+ * for pages only.
  *
  * @param string $rest the path without PATH, decoded
  */
@@ -768,7 +769,13 @@ function pg_tr_path_is_file($rest)
         $first = substr($rest, 0, $slash);
     }
 
-    if ((strcasecmp($first, SOFTWARE_DIRECTORY) === 0) || ($first === 'files') || ($first === 'pages')) {
+    // /files/logo.png and /pages/about are old addresses, which router.php sends
+    // to the name after the first part; with no name after it, files or pages
+    // is the page of that name.
+    $old_address = ($slash !== false) && ($slash < strlen($rest) - 1)
+        && in_array(strtolower($first), array('files', 'pages'), true);
+
+    if ((strcasecmp($first, SOFTWARE_DIRECTORY) === 0) || $old_address) {
         $is_file = true;
     } elseif (in_array(strtolower($rest), array('robots.txt', 'sitemap.xml'), true)) {
         $is_file = true;

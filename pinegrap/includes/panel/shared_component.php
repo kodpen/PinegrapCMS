@@ -298,7 +298,10 @@ function pg_panel_shared_component($request, $action)
             if (!is_array($sc_stored)) {
                 respond(array('status' => 'error', 'message' => lang('Not found.')));
             }
-            $sc_merged = pg_designer_tree_encode(pg_designer_merge_restricted_tree($sc_stored, $sc_tree));
+            $sc_merged = pg_designer_tree_encode(pg_designer_merge_restricted_tree($sc_stored, $sc_tree, $sc_refusal));
+            if ($sc_refusal !== '') {
+                respond(array('status' => 'error', 'message' => $sc_refusal));
+            }
             $sc_before = pg_audit_fetch('shared_components', $sc_id);
             db("UPDATE shared_components
                     SET tree_json = '" . e($sc_merged) . "', updated_at = " . time() . "

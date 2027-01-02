@@ -10,11 +10,11 @@ module: layout_convert
 
 ## What does each piece become?
 - `h($image_url)` `__image_url`, `$code` `__code`, `h($short_description)` `__short_description`, `$full_description` `__description`, `$price_info` `__price_formatted`, `$details` `__details`, `h($add_button_label)` `__add_button_label`, `h($back_button_url)` `__back_url`, `h($back_button_label)` `__back_label`.
-- `foreach ($attributes …)`: loop `token:__variant_picker`, an element bound to the picker in its place (body not read).
-- `$available_products` `has_products` / else `no_products`; `$product_row` `no_variant_choice`; `$product_pick_list` `has_product_choice` / else `no_product_choice`; `count($products) == 1` `one_product` / else `many_products`; `$recipient` `has_recipient_choice`; `$back_button_url` `has_back_button`; `$keywords` `has_keywords`; `$currency` `has_currency_choice`; `$quantity` kept.
-- `$products[0]['description']`, `$product['description']` `__product_line`. Loops: `$products` `section:product_lines`, `$product_groups` `section:group_tree`, `$keywords` `section:keywords`.
+- `foreach ($attributes …)`: loop `hold:variant_row`: the row is kept, its list bound `variant_choice` ([[converted-shop-pages]]).
+- `$available_products` `has_products` / else `no_products`; `$product_row` `has_product_row`; `$product_pick_list` `has_product_choice` / else `no_product_choice`; `count($products) == 1` `one_product` / else `many_products`; `$recipient` `has_recipient_choice`; `$back_button_url` `has_back_button`; `$keywords` `has_keywords`; `$currency` `has_currency_choice`; `$quantity` kept.
+- `$products[0]['description']`, `$product['description']` `__product_line`. Loops: `$products` `section:product_lines`, `$product_groups` `section:group_tree`, `$keywords` `source:product.keywords` (the layout's own link).
 - Controls: `product_id` bound `product_choice`, `ship_to` `recipient_select`, `quantity` `quantity`, the search box `search_query`; `add_name` stays plain, always shown as on the classic page; `currency_id` gets the widget's currency picker.
-- The search form (`$search_attributes`) is bound to `search_form`. The cross-sell script's pieces are the widget's (else value `widget`, `json_encode($page_id)` nothing; the HTML converter leaves the script out), and the element with id `cross-sell` (option `cross_sell`) becomes `^^__cross_sell_html^^`: the widget's cross-sell part in its place ([[widget-default-parts-cross-sell]]).
+- The search form (`$search_attributes`) is bound to `search_form`. The cross-sell script's pieces are the widget's (the HTML converter leaves the script out); the element with id `cross-sell` (option `cross_sell`) is kept, bound to section `cross_sell`.
 
 ## What did the widget gain?
 - `pg_civ_layout_flags()` (pure) and `has_keywords`, `has_currency_choice`, `no_currency_choice`, marked before the split. Orderable: a select group's product not out of stock, else the product (back order counts).

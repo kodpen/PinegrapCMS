@@ -1455,9 +1455,10 @@ function pg_catalog_paging_on($cfg)
  * @param int   $count         the groups and products listed over all pages
  * @param bool  $search_active
  * @param array $currencies    pg_sw_currency_rows()
+ * @param string $back_url     the page a classic shop list goes back to
  * @return array
  */
-function pg_catalog_listing_flags($count, $search_active, $currencies)
+function pg_catalog_listing_flags($count, $search_active, $currencies, $back_url = '')
 {
     $catalog_flags = array(
         'has_items'           => $count > 0,
@@ -1466,6 +1467,7 @@ function pg_catalog_listing_flags($count, $search_active, $currencies)
         'no_query'            => !$search_active,
         'many_results'        => $count > 1,
         'one_result'          => $count === 1,
+        'has_back_button'     => (string)$back_url !== '',
         'has_currency_choice' => count((array)$currencies) > 1,
         'no_currency_choice'  => count((array)$currencies) <= 1,
     );
@@ -2155,6 +2157,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     if (!is_array($cfg)) $cfg = array();
 
     // ── Resolve config values with defaults ───────────────────────────────
+    // Built from a classic shop page (catalog_classic_page.php).
+    $_pg_classic = is_array($cfg) && !empty($cfg['classic_page']);
+    if ($_pg_classic) require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_classic_page.php');
     $items_per_page = isset($cfg['items_per_page']) ? (int)$cfg['items_per_page'] : 10;
     if ($items_per_page <= 0)  $items_per_page = 10;
     if ($items_per_page > 500) $items_per_page = 500;
@@ -2540,6 +2545,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             $secondary = $_resolve_order($order_by_2_field, $order_by_2_direction);
             if ($secondary) $order_parts[] = $secondary;
         }
+        // The classic list's second order is the SKU.
+        if ($_pg_classic) $order_parts[] = 'products.name ASC';
     }
     // Final tie-breaker so identical primary/secondary values don't reorder
     // mid-page on subsequent loads.
@@ -3129,6 +3136,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         if ($detail_url_prefix !== '' && !empty($p['address_name'])) {
             $detail_url = $detail_url_prefix . encode_url_path((string)$p['address_name']);
         }
+        if ($_pg_classic) $detail_url = pg_classic_page_item_url($detail_url);
 
         // Price formatting: Pinegrap stores cents (int); display as "{symbol}{N.NN}".
         // Effective price honors active offers via $_pg_disc_prices map; in
@@ -3150,6 +3158,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $disc_save_pct        = ($original_price_cents > 0 && $disc_save_cents > 0)
                                 ? (int)round(($disc_save_cents / $original_price_cents) * 100) : 0;
         $price_block_html     = pg_shown_price_block($original_price_cents, $price_cents, $currency_symbol) . $tax_note;
+        if ($_pg_classic) $price_block_html = $price_formatted = pg_classic_page_price(array('type' => 'product') + $p, $_pg_disc_prices);
 
         $ref_tokens = pg_price_reference_tokens(isset($_pg_references[$pid]) ? $_pg_references[$pid] : null, $currency_symbol);
 
@@ -3669,7 +3678,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // lead anywhere clickable.
     $group_tree_inner_html = '';
     $group_tree_html       = '';
-    if ($group_navigation !== 'none') {
+    if ($_pg_classic) {
+        $group_tree_inner_html = pg_classic_page_groups($listing_root_url, (int)$product_group_id, array((int)$active_group_id > 0 ? (int)$active_group_id : (int)$product_group_id));
+    } elseif ($group_navigation !== 'none') {
         $_pg_tree_root = (int)$product_group_id;
         $group_tree_inner_html = _pg_render_catalog_group_tree(
             $_pg_tree_root,
@@ -3771,6 +3782,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 }
             }
             $g_rows = '';
+            $_pg_classic_read = $_pg_classic ? pg_classic_page_groups_read($children) : null;
             foreach ($children as $cg) {
                 // URL: browse → the group on this listing page, or on the
                 //      target page in 'page' mode;
@@ -3785,6 +3797,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 $_pg_pick = $_pg_choice['picks'][(int)$cg['id']] ?? null;
                 if ($_pg_pick && $_pg_pick['url'] !== '') $cg_url = $_pg_pick['url'];
                 if ($_pg_pick && $_pg_pick['image'] !== '') $cg_image_url = $_pg_pick['image'];
+                if ($_pg_classic) $cg_url = pg_classic_page_item_url($cg_url);
                 // Price range for this group — single price when min == max
                 // (all products same effective price), otherwise "min - max".
                 // Empty when the group has no priceable products.
@@ -3811,6 +3824,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 $_pg_grp_block  = ($_pg_gp && $_pg_grp_disc && (int)$_pg_gp['count'] === 1 && $_pg_grp_orig > 0)
                     ? pg_shown_price_block($_pg_grp_orig, $_pg_min_cents, $currency_symbol) . $_pg_gp['tax_note']
                     : '';
+                if ($_pg_classic) $_pg_grp_block = $_pg_range_str = pg_classic_page_price(array('type' => 'product group') + $cg, $_pg_disc_prices, $_pg_classic_read);
                 $g_values = array(
                     '__row_type'          => 'group',
                     '__id'                => (string)(int)$cg['id'],
@@ -4177,13 +4191,13 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     $_loop_block = $loop_output;
     // A variant set of a 'variant_sets' list is in the count already.
     $_pg_result_count = $_pg_set_count ? $total_records : ($no_products ? 0 : $total_records) + $_pg_group_count;
-    $_pg_listing_flags = pg_catalog_listing_flags($_pg_result_count, $search_active, $_pg_currencies);
+    $_pg_listing_flags = pg_catalog_listing_flags($_pg_result_count, $search_active, $_pg_currencies, $_pg_classic ? pg_catalog_back_url() : '');
     if ($no_products && $_loop_block === '' && $child_groups_html === '') {
         $_loop_block = $empty_html;
     }
     $body =
         $toolbar_html .
-        ($_skip_chips      ? '' : $chips_html) .
+        (($_skip_chips || $_pg_classic) ? '' : $chips_html) .
         $child_groups_html .
         $_loop_block .
         $pagination_html .
@@ -4200,6 +4214,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         '__active_cat_id'           => (string)$active_group_id,
         '__active_cat_name'         => $active_group_name,
         '__active_cat_description'  => $search_active ? '' : (string)($active_group_more['full_description'] ?? ''),
+        '__back_url'                => $_pg_classic ? h(pg_catalog_back_url()) : '',
+        '__back_label'              => h((string)($cfg['back_button_label'] ?? '') !== '' ? (string)$cfg['back_button_label'] : lang('Back')),
         '__active_cat_code'         => $search_active ? '' : (string)($active_group_more['code'] ?? ''),
         '__search_query'            => $search_active ? $search_query : '',
         '__result_count'            => (string)$_pg_result_count,
@@ -4269,6 +4285,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     }
     // A currency picker's form, after the widget (pg_sw_currency_picker()).
     $_pg_currency_form = $_pg_currencies ? pg_sw_currency_form_html($widget_id, $_pg_currencies, get_request_uri()) : '';
+    if ($_pg_classic) {
+        $body = pg_classic_page_unbound($body);
+        $static_html = pg_classic_page_unbound($static_html);
+    }
     if ($static_html === '') return $_pg_assets . $body . $_pg_currency_form;
     return $_pg_assets . str_replace('<!--pg-loop-slot-->', $body, $static_html) . $_pg_currency_form;
 }
@@ -5740,9 +5760,10 @@ function _civ_xsell_with_references($items, $references, $currency)
  * @param bool   $multi_recipient the site ships to several recipients and
  *                                the product is shipped
  * @param string $back_url        the page the visitor came from, '' for none
+ * @param bool   $group           a product group is shown, not one product
  * @return array
  */
-function pg_civ_layout_flags($orderable, $attr_count, $product_count, $multi_recipient, $back_url)
+function pg_civ_layout_flags($orderable, $attr_count, $product_count, $multi_recipient, $back_url, $group = false)
 {
     $orderable = (bool)$orderable;
     $choice = $orderable && (int)$attr_count === 0 && (int)$product_count > 1;
@@ -5751,6 +5772,7 @@ function pg_civ_layout_flags($orderable, $attr_count, $product_count, $multi_rec
         'has_products'         => $orderable,
         'no_products'          => !$orderable,
         'no_variant_choice'    => (int)$attr_count === 0,
+        'has_product_row'      => $group && (int)$attr_count === 0,
         'has_product_choice'   => $choice,
         'no_product_choice'    => !$choice,
         'one_product'          => (int)$product_count <= 1,
@@ -6072,6 +6094,19 @@ function _apply_catalog_item_view_bindings(&$node, $context)
     $bindings = (isset($node['props']['_bindings']) && is_array($node['props']['_bindings']))
                     ? $node['props']['_bindings'] : array();
 
+    // A classic page's own list holds the groups, and its option rows the
+    // options (catalog_classic_page.php).
+    if (!empty($context['classic_page'])) {
+        if (($bindings['section'] ?? '') === 'group_tree') {
+            $node['children'] = array(array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => '^^__group_tree_inner_html^^'), 'children' => array()));
+            return;
+        }
+        if (($bindings['value'] ?? '') === 'variant_choice') {
+            _civ_fill_list($node, '__choice_options_html', array('name' => 'attribute_^^__choice_id^^'));
+            return;
+        }
+    }
+
     // (Messages content node formName auto-fill is handled centrally by
     // _pg_inject_messages_node — called by the widget render fn before
     // this binding pass, so messages are already scoped here.)
@@ -6283,6 +6318,10 @@ function _apply_catalog_item_view_bindings(&$node, $context)
             if (_pg_catalog_wishlist_dropped($child, $context, 'wishlist')) continue;
             if (_pg_catalog_stock_notify_dropped($child, $context)) continue;
             _apply_catalog_item_view_bindings($child, $context);
+            if (!empty($context['classic_page']) && is_array($child)) {
+                $kept = array_merge($kept, pg_classic_page_node($child));
+                continue;
+            }
             $kept[] = $child;
         }
         unset($child);
@@ -6833,6 +6872,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $widget_id        = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
+    $_civ_classic = !empty($cfg['classic_page']);
+    if ($_civ_classic) require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_classic_page.php');
     // An add sent back with a refusal: the Messages node empties it below.
     $_civ_sent_back = $_SESSION['software']['liveforms']['catalog_detail'][0] ?? null;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_page_refused.php');
@@ -6984,6 +7025,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // A classic layout's search form (_civ_search_form_node()).
             'search_form_id'         => $_civ_search_form,
             'search_param'           => $_civ_catalog ? $_civ_catalog['param'] : '',
+            'classic_page'           => $_civ_classic,
         ));
         $_civ_remuxed = json_encode($_civ_pre_tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($_civ_remuxed !== false) $tree_json = $_civ_remuxed;
@@ -7152,7 +7194,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // product link (e.g. /urun/Mocha-Office-Chair) AND still get the
         // attribute selectors for switching to siblings (Yeşil / Turuncu)
         // without losing context.
-        if ($p) {
+        // The classic page shows a variant at its own address alone.
+        if ($p && !$_civ_classic) {
             $_pg_owning_group = db_item(
                 "SELECT pg.id, pg.name, pg.short_description
                  FROM product_groups pg
@@ -7285,8 +7328,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         if ($asked) pg_sw_item_missing(true);
         elseif ($product_address_name !== '') pg_sw_catalog_left('catalog_item_view');
     }
-    // The bare product page asked for none: noindex (pg_sw_item_view_bare()).
+    // The bare product page asked for none: noindex (pg_sw_item_view_bare()),
+    // or the classic page's answer on a page converted from that type.
     if (!$p && $product_address_name === '' && $product_id_direct === 0 && pg_sw_request_segment() === '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+        $converted_answer = pg_converted_bare_item_answer('catalog_item_view');
+        if ($converted_answer !== null) return $converted_answer;
         pg_sw_item_view_bare(true);
     }
 
@@ -7578,6 +7625,15 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_choice.php');
             $_civ_looks = pg_product_attribute_looks($vattrs);
         }
+        // The classic page's options and the group's own words, until one of
+        // its products is chosen.
+        $_civ_choices = array();
+        if ($_civ_classic && $p) {
+            $p = pg_classic_page_group_row($p, $select_group_id);
+            if (empty($p['attributes'])) $vattrs = array();
+            $_civ_choices = pg_classic_page_attributes($vattrs, db_items("SELECT attribute_id AS id, default_option_id FROM product_groups_attributes_xref WHERE product_group_id = '" . (int)$select_group_id . "'", 'id'), $_civ_no_value ?? array());
+            $_civ_picked = pg_classic_page_picked($_civ_choices, $vproducts[$_civ_typed_back['product_id']]['attrs'] ?? array());
+        }
 
         // Gallery URLs per product, in the order the shop saved — one batched
         // lookup so we don't issue a query per variant. Fed into the JS payload
@@ -7635,7 +7691,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         if (!in_array($_civ_va_style, array('select','radio','button_group','button_list'), true)) {
             $_civ_va_style = 'select';
         }
-        if ($vattrs) {
+        if ($vattrs && !$_civ_classic) {
             $_civ_synth_cfg = array(
                 'renderStyle'  => $_civ_va_style,
                 'labelClass'   => 'form-label fw-semibold',
@@ -7770,10 +7826,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         && isset($_SESSION['software']['urls'][$_GET['previous_url_id']])) {
         $_civ_back_url = (string)$_SESSION['software']['urls'][$_GET['previous_url_id']];
     }
+    if ($_civ_classic) $_civ_back_url = pg_catalog_back_url();
+    if (!empty($cfg['show_only'])) $_civ_orderable = false;
     $_civ_flags += pg_civ_layout_flags($_civ_orderable, $variant_attr_count, $_civ_products ? count($_civ_products) : 1,
-        !empty($_civ_multi_recip), $_civ_back_url);
+        !empty($_civ_multi_recip), $_civ_back_url, $is_select_group);
 
-    $_civ_variants_scripted = $is_select_group && !empty($variant_data['products']) && !empty($variant_data['attrs']);
+    $_civ_variants_scripted = !$_civ_classic && $is_select_group && !empty($variant_data['products']) && !empty($variant_data['attrs']);
     $_civ_switched = array();
     if ($_civ_variants_scripted && _pg_catalog_rating_states_differ($variant_data['products'])) {
         $_civ_switched[] = 'has_rating';
@@ -8246,15 +8304,17 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // product.related list): set below from the rows read.
             '__has_related'          => '',
         ) + _civ_layout_values($p, $_civ_products, $cfg, $_civ_back_url, $currency_symbol, $_civ_line_rows) + array(
-            '__recipient_options_inner_html' => pg_civ_recipient_options_html(isset($_civ_recip_opts) ? $_civ_recip_opts : array(), (string)$_civ_typed_back['ship_to']),
+            '__recipient_options_inner_html' => $_civ_classic ? pg_classic_page_recipients(isset($_civ_recip_opts) ? $_civ_recip_opts : array(), (string)$_civ_typed_back['ship_to']) : pg_civ_recipient_options_html(isset($_civ_recip_opts) ? $_civ_recip_opts : array(), (string)$_civ_typed_back['ship_to']),
             // A classic layout's sidebar: the keywords as searches, the
             // catalog's group tree with the product's group marked.
             '__keywords_html'         => pg_civ_keywords_html(isset($p['keywords']) ? $p['keywords'] : '', $_civ_search_url),
             '__group_tree_inner_html' => ($_civ_catalog && strpos((string)$tree_json, '"group_tree"') !== false)
-                ? _pg_render_catalog_group_tree((int)$_civ_catalog['root'], $_civ_catalog['url'] . '/', $_civ_catalog['url'], (int)$category_id,
-                    (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path(explode('/', $_civ_page_full)[0]) . '/')
+                ? ($_civ_classic ? pg_classic_page_groups($_civ_catalog['url'], (int)$_civ_catalog['root'], $is_select_group ? array($p['parent_id']) : db_values("SELECT product_group FROM products_groups_xref WHERE product = '" . $p_id . "'"))
+                    : _pg_render_catalog_group_tree((int)$_civ_catalog['root'], $_civ_catalog['url'] . '/', $_civ_catalog['url'], (int)$category_id,
+                    (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path(explode('/', $_civ_page_full)[0]) . '/'))
                 : '',
         );
+        if ($_civ_classic) $values = pg_classic_page_values($p, $is_select_group ? $select_group_id : 0, $_civ_disc_prices, array_keys($vproducts ?? array())) + $values;
 
         // The rows of the product lists the tree draws, read for this
         // product alone (widgets_lists_product.php).
@@ -8278,6 +8338,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $values += $_civ_entity;
     // The product is the page's record (page_facts.php).
     pg_page_record_publish('product', $p ? $_civ_entity : null);
+
+    $values_shown = $values;
 
     // Both branches escape here, so the not-found map cannot drift from the
     // found one.
@@ -8401,6 +8463,11 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         }
     }
 
+    if ($_civ_classic) {
+        $loop_template = pg_classic_page_option_rows($loop_template, $_civ_choices ?? array(), $_civ_picked ?? array());
+        $static_html   = pg_classic_page_option_rows($static_html, $_civ_choices ?? array(), $_civ_picked ?? array());
+    }
+
     // ── Apply tokens to template + static_html (single render, NO loop) ──
     // Longest keys first so '^^__out_of_stock_message^^' is replaced before
     // '^^__out_of_stock^^' (prefix-safe replacement order).
@@ -8412,6 +8479,13 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     if ($static !== '') $static = pg_sw_sweep_tokens($static);
 
     $_civ_html = ($static === '') ? $rendered : str_replace('<!--pg-loop-slot-->', $rendered, $static);
+    // The comments at the end of a classic page hold a form of their own:
+    // after the widget's.
+    $_civ_after = '';
+    if ($_civ_classic) {
+        $_civ_html = preg_replace('/<!--pg-comments-block-->\s*$/', '', $_civ_html, 1, $_civ_last);
+        if ($_civ_last) $_civ_after = '<!--pg-comments-block-->';
+    }
 
     // The pencil on the product (or, on a variant group's page, the group),
     // in the widget's first element: in the loop's first element it sat on
@@ -8536,8 +8610,11 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                             : ($_civ_out_path . $_civ_page_full));
 
     $_civ_pid_for_form = ($p && isset($p['id'])) ? (int)$p['id'] : 0;
+    // The classic page names no product of a group until one is chosen; its
+    // option script finds the field by its class.
+    if ($_civ_classic && count($_civ_products) > 1) $_civ_pid_for_form = 0;
     $_civ_hidden = get_token_field()
-        . '<input type="hidden" name="product_id" value="' . $_civ_pid_for_form . '">'
+        . (($_civ_classic && $_civ_flags['has_product_choice']) ? '' : '<input type="hidden" name="product_id" value="' . ($_civ_pid_for_form ?: '') . '"' . ($_civ_classic ? ' class="product_id"' : '') . '>')
         // Whose quantity limits catalog_detail.php holds.
         . '<input type="hidden" name="pg_widget_id" value="' . (int)$widget_id . '">'
         . '<input type="hidden" name="current_url" value="' . h($_civ_current_url) . '">'
@@ -8642,21 +8719,34 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_notify_html .= pg_stock_notify_withdraw_form_once('product', $_civ_out_path . $_civ_sw_dir . '/stock_notify.php', $_civ_current_url);
     }
 
+    $_civ_classic_html = '';
+    if ($_civ_classic) {
+        $_civ_classic_html = pg_classic_page_scripts(array(
+            'attributes' => $_civ_choices ?? array(), 'rows' => $_civ_var_rows ?? array(), 'notes' => $vproducts ?? array(),
+            'item' => array('image_name' => $p['image_name'], 'short_description' => $values_shown['__short_description'], 'full_description' => $values_shown['__description'], 'details' => $values_shown['__details'], 'code' => $values_shown['__code']),
+            'discounted' => $_civ_disc_prices, 'group_id' => $is_select_group ? $select_group_id : 0, 'product_id' => (int)$p['id'],
+            'page_id' => _pg_sw_current_page_id(), 'cross_sell' => _pg_civ_matching_paths($tree_decoded, 'pg_classic_page_is_cross_sell') ? (int)($cfg['cross_sell_items'] ?? 3) : 0,
+        ));
+        $_civ_html = pg_classic_page_unbound($_civ_html);
+    }
+
     pg_widget_load('cart');
     // No auto-prepended messages placeholder — designer controls placement
     // via a Messages content node inside the widget tree.
     return _pg_widget_layout_css_once()
          . $_civ_flag_css
          . $_civ_choice_css
-         . '<form action="' . h($_civ_action) . '" method="post" data-pg-civ-form="1"' . pg_form_values_mark('cart')
+         . '<form action="' . h($_civ_action) . '" method="post" data-pg-civ-form="1"' . ($_civ_classic ? ' class="software_catalog_detail"' : '') . pg_form_values_mark('cart')
          . ($_civ_notify_html !== '' ? ' data-pg-stock-notify="' . h($_civ_notify_form) . '"' : '') . '>'
          . $_civ_hidden
          . $_civ_html
          . $_civ_variant_script
          . ((strpos($_civ_html, ' data-pg-recipient-select="1"') !== false) ? _civ_recipient_script() : '')
          . _pg_qty_stepper_inline_js()
+         . $_civ_classic_html
          . '</form>'
          . $_civ_notify_html
+         . $_civ_after
          // A classic layout's search and currency forms, which its
          // controls name (form="").
          . ($_civ_search_form !== '' ? '<form id="' . h($_civ_search_form) . '" action="' . h($_civ_catalog['url']) . '" method="get" class="d-none"></form>' : '')

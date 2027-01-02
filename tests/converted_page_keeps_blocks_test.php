@@ -88,6 +88,8 @@ function test_cpkb_comments_block_beside_another_pages_region()
 	pg_assert_same(true, pg_comments_block_needs_region($side, 'form item view'), 'the list in the side column is not the page\'s own region');
 	pg_assert_same(false, pg_comments_block_needs_region('<system></system>' . $side, 'form item view'), 'the page still has its own region');
 	pg_assert_same(false, pg_comments_block_needs_region($side, 'standard'), 'a page built in the designer is unchanged');
+	pg_assert_same(true, pg_comments_block_needs_region($side, 'catalog', 'shop'), 'a footer\'s region does not stand for a shop page\'s own');
+	pg_assert_same(false, pg_comments_block_needs_region($block . '<system>shop</system>', 'catalog', 'shop'), 'a region naming the page is its own');
 }
 
 function test_cpkb_the_run_leaves_the_comment_emails_as_they_are()

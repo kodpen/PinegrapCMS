@@ -924,6 +924,7 @@
 - queue-limit.md: The queue limit: no new task while more than 80 PRs carry the ready label, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written [decision: here]
 - quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open [decision: here]
 - readme-ai-section.md: The README's section on Pinegrap AI, Claude, a site's own assistant and the Site keeper: what its pictures show, where its figures come from, what is told before it lands [decision: here]
+- readme-common-questions.md: The README's "Common questions" section in its three languages: where it stands, why the Turkish one differs, and where in the code each answer is proven
 - readme-screenshots.md: The README's pictures in .github/readme/: which files, why light only, the 3D look and the phones, the script that takes them again [decision: here]
 - ready-pr-stuck-on-conflict.md: A finished PR that conflicts with development gets no CI run and no ready label; a worker of its coordinator, or of the one that took its queue, continues the branch (architect 2026-12-08) [decision: here]
 - ready-pr-waits-merger.md: A ready, green PR that waits unmerged: its coordinator names the merging session in the agent channel after 30 minutes, takes over an hour later; the architect looks in turns it already has [decision: here]

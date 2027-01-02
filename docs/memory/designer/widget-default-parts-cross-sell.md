@@ -16,7 +16,7 @@ description: The catalog detail view's cross-sell default part (W16, #1973): the
 - On the canvas it is a flag (`_SD_FLAG_TOKENS`, `1` in the sample state), so the heading and cards show there.
 
 ## Where is it added?
-- A loop tail with the `tree` flag (`pg_sw_default_loop_tail_parts()`, editor `SW_DEFAULT_LOOP_TAILS`): at the end of the main loop once, at the end of the tree without one, unless the tree places `__cross_sell_html` or a `product.related` list anywhere (a list of its own took the block's place before, too). A node bound to the token, or a text that is the token alone, becomes the host. The detail view's starter holds the part in its loop.
+- A loop tail with the `tree` flag (`pg_sw_default_loop_tail_parts()`, editor `SW_DEFAULT_LOOP_TAILS`): at the end of the main loop once, at the end of the tree without one, unless the tree places `__cross_sell_html` or a `product.related` list anywhere (a list of its own took the block's place before, too). A node bound to the token, or a text that is the token alone, becomes the host. The detail view's starter holds the part in its loop. None with `classic_page` ([[converted-shop-pages]]).
 
 ## How does a variant switch redraw it?
 - `pg_civ_variants.js` (v7) posts `get_cross_sell_for_product` with `widget_id` (and `detail_page_id`, both in the variant payload); `_civ_cross_sell_part_html()` reads the widget's tree through the door, finds the part (`_civ_cross_sell_part_node()`, the first `pg-civ-cross-sell` node), reads the variant's related rows and draws the part alone (`_civ_cross_sell_part_draw()`); the script swaps it in. Nothing to suggest: '' and the cards shown stay. Tokens of the record other than `__id` read empty there.

@@ -9,7 +9,7 @@ description: A dynamic region placed in the visual designer: the region node's a
 - The Region panel shows the Attribute field for the dynamic type only (`_sdDregionPropsHtml()`).
 
 ## Who may edit the code from the designer?
-- Administrators (role 0) only, the right `edit_dynamic_region.php` asks (`validate_area_access($user, 'administrator')`). Designers (1) place the region and set its attribute, but get no code button. Never widen this: the code runs as PHP on every page placing the region.
+- Administrators (role 0) only, the right `edit_dynamic_region.php` asks (`validate_area_access($user, 'administrator')`). Designers (1) place the region and set its attribute, but get no code button; a content editor's save places none (`designer-content-roles-dynamic-regions.md`). Never widen this: the code runs as PHP on every page placing the region.
 - `_design.dynamicRegionCode` (`includes/designer_screen.php`) shows the "Edit PHP code" button; `_sdDregionCodeOpen(name)` opens a file tab (`dregion:<name>`, language `php`, which the editor shows as HTML as the classic screen does).
 - api.php action `dynamic_region_code` (`includes/panel/designer.php`), not exempt (general gate: session, role <= 1), then `validate_token()` and a role 0 check before any query. `read` returns `content`; `save` writes `dregion_code`, `dregion_user`, `dregion_timestamp` of the row found by name and logs "dynamic region (name) was modified", like the classic screen. Page cache: `save` dirty, `read` clean.
 - Renaming and deleting stay on the classic screen.

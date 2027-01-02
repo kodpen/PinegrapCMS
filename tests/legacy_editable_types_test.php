@@ -131,7 +131,7 @@ function test_let_wiring()
 	pg_assert_same(true, strpos($screen, 'hash_equals(') < strpos($screen, 'pg_designer_i18n_map()'), 'the texts are given after the token check');
 	pg_assert_same(true, strpos($screen, 'validate_token_field()') < strpos($screen, 'pg_ltd_starters_clean('), 'the posted trees after the form token');
 	$run = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
-	pg_assert_same(true, strpos($run, '_validate_and_clean_tree_json(json_encode($tree))') !== false, 'each starter passes the editor\'s tree check');
+	pg_assert_same(true, strpos($run, '_validate_and_clean_tree_json(json_encode($tree), true)') !== false, 'each starter passes the editor\'s tree check as a widget\'s layout');
 	pg_assert_same(true, strpos($run, "@unlink(pg_ltd_starters_path());\n") !== false, 'the starters go when the run ends');
 	pg_assert_same(true, strpos(pg_ltd_convert_script(), 'StyleDesigner.starterTree(') !== false);
 }
@@ -239,12 +239,116 @@ function test_let_dry_run_and_run_count_the_same()
 // A starter layout the editor's tree check refuses has a line of its own.
 function test_let_refused_starter_has_its_line()
 {
-	$check = _validate_and_clean_tree_json(json_encode(_let_starter()));
-	pg_assert_same(false, $check['ok'], 'the check takes a widget\'s own list for one outside a widget');
+	$odd = _let_starter();
+	$odd['children'][] = array('type' => 'mystery', 'props' => array(), 'children' => array());
+	$check = _validate_and_clean_tree_json(json_encode($odd), true);
+	pg_assert_same(false, $check['ok'], 'an element the editor does not know');
 	$state = pg_ltd_starters_refused_lines(pg_ltd_state_new(array(3), array(), 1), array('catalog_listing' => $check['error']));
 	pg_assert_same(1, count($state['lines']));
 	pg_assert_same(array('skipped', 0), array($state['lines'][0]['kind'], $state['lines'][0]['style']));
 	pg_assert_same(true, strpos($state['lines'][0]['text'], '"catalog_listing"') !== false && strpos($state['lines'][0]['text'], $check['error']) !== false, 'the kind and the reason');
 	$run = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php') . (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_earlier_designs.php');
 	pg_assert_same(2, substr_count($run, '$state = pg_ltd_starters_refused_lines($state, pg_ltd_starters_keep($starters));'), 'both runs say it');
+}
+
+// The tree StyleDesigner.starterTree() gives for each kind, as the move
+// screen posts them; null without Node. The editor's script is loaded whole:
+// outside the editor it needs only a page to ask for elements that are not
+// there.
+function _let_editor_starters($kinds)
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return null;
+	}
+	$js = <<<'JS'
+var box = function () { return { innerHTML: '', style: {}, dataset: {}, classList: { add: function () {}, remove: function () {} }, setAttribute: function () {}, appendChild: function () {}, addEventListener: function () {} }; };
+globalThis.window = globalThis;
+globalThis.addEventListener = function () {};
+globalThis.location = { search: '', hash: '', href: '', pathname: '' };
+globalThis.sdDesign = { i18n: {} };
+globalThis.document = {
+	readyState: 'loading', documentElement: box(), head: box(), body: box(),
+	addEventListener: function () {}, createElement: box, createTextNode: box,
+	getElementById: function () { return null; }, querySelector: function () { return null; }, querySelectorAll: function () { return []; }
+};
+require('vm').runInThisContext(require('fs').readFileSync(process.argv[2], 'utf8') + '\n;globalThis.StyleDesigner = StyleDesigner;');
+var trees = {};
+process.argv[3].split(',').forEach(function (kind) { trees[kind] = StyleDesigner.starterTree(kind); });
+require('fs').writeFileSync(process.argv[4], JSON.stringify(trees));
+JS;
+	$script = tempnam(sys_get_temp_dir(), 'pglet');
+	$answer = tempnam(sys_get_temp_dir(), 'pglet');
+	file_put_contents($script, $js);
+	$out = array();
+	exec('node ' . escapeshellarg($script) . ' ' . escapeshellarg(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js')
+		. ' ' . escapeshellarg(implode(',', $kinds)) . ' ' . escapeshellarg($answer) . ' 2>&1', $out, $code);
+	$trees = json_decode((string)file_get_contents($answer), true);
+	unlink($script);
+	unlink($answer);
+	pg_assert_same(0, $code, 'the editor\'s script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	return (array)$trees;
+}
+
+// The starter layout of every kind a classic page becomes passes the check as
+// a widget's layout, unchanged; the same tree as a page is refused.
+function test_let_every_starter_passes_as_a_widget_layout()
+{
+	$kinds = array_values(array_unique(pg_classic_widget_kinds()));
+	$trees = _let_editor_starters($kinds);
+	if ($trees === null) {
+		pg_assert_true(true, 'no Node here');
+		return;
+	}
+	$refused = array();
+	$changed = array();
+	$as_page = array();
+	foreach ($kinds as $kind) {
+		pg_assert_true(is_array($trees[$kind] ?? null), $kind . ' has a starter layout');
+		$json = json_encode($trees[$kind]);
+		$check = _validate_and_clean_tree_json($json, true);
+		if (!$check['ok']) $refused[$kind] = $check['error'];
+		elseif (json_decode($check['cleaned_json'], true) !== $trees[$kind] || $check['warnings']) $changed[] = $kind;
+		$page = _validate_and_clean_tree_json($json);
+		if ($page['ok']) $as_page[] = $kind;
+	}
+	pg_assert_same(array(), $refused, 'no starter is refused');
+	pg_assert_same(array(), $changed, 'none is changed');
+	pg_assert_same(array(), $as_page, 'on a page their lists stand outside a widget');
+}
+
+// Only the record list's rule is another one: a page's tree is refused in the
+// same words, and a widget's layout keeps every other rule of a page.
+function test_let_widget_layout_keeps_the_page_rules()
+{
+	$page = _validate_and_clean_tree_json(json_encode(_let_starter()));
+	pg_assert_same(false, $page['ok']);
+	pg_assert_same(lang('A list of a widget\'s values stands outside its widget. Move it back into the widget or remove it, then save again.'), $page['error']);
+	pg_assert_same(true, _validate_and_clean_tree_json(json_encode(_let_starter()), true)['ok']);
+
+	$deep = array('type' => 'semantic', 'props' => array('tag' => 'b'), 'children' => array());
+	for ($i = 0; $i < 62; $i++) $deep = array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array($deep));
+	$faults = array(
+		'an unknown element'                  => array('type' => 'mystery', 'props' => array(), 'children' => array()),
+		'an element without its tag'          => array('type' => 'semantic', 'props' => array(), 'children' => array()),
+		'a region with none chosen'           => array('type' => 'region', 'props' => array('regionType' => 'menu', 'regionName' => ''), 'children' => array()),
+		'another widget\'s part with a main loop' => array('type' => 'semantic', 'props' => array('tag' => 'div', 'partOf' => 12), 'children' => array(
+			array('type' => 'loop_area', 'props' => array(), 'children' => array()))),
+		'a tree nested too deeply'            => $deep,
+	);
+	foreach ($faults as $what => $node) {
+		$as_page = _validate_and_clean_tree_json(json_encode(array('type' => 'root', 'props' => array(), 'children' => array($node))));
+		// Beside the list, and inside it.
+		$beside = _let_starter();
+		$beside['children'][] = $node;
+		$inside = _let_starter();
+		$inside['children'][0]['children'][] = $node;
+		foreach (array($beside, $inside) as $tree) {
+			$check = _validate_and_clean_tree_json(json_encode($tree), true);
+			pg_assert_same(false, $check['ok'], $what . ' is refused');
+			pg_assert_same($as_page['error'], $check['error'], $what . ': the page\'s sentence');
+		}
+	}
 }

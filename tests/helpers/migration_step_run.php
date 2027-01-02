@@ -70,6 +70,7 @@ function db($sql) {
 	global $pdo, $writes, $stop_after;
 	if (($stop_after !== null) && (count($writes) >= $stop_after)) { throw new RuntimeException('cut'); }
 	$writes[] = $sql;
+	$sql = ($sql === 'START TRANSACTION') ? 'BEGIN' : $sql;
 	// The place a step keeps (install_place_keep()).
 	$sql = str_replace('ON DUPLICATE KEY UPDATE value = VALUES(value)', 'ON CONFLICT(name) DO UPDATE SET value = excluded.value', $sql);
 	if (!preg_match('/^UPDATE (\w+) AS (\w+)\s+(INNER JOIN .*?)\s+SET (.*?)\s+WHERE (.*)$/s', $sql, $m)) { return $pdo->exec($sql) !== false; }

@@ -852,7 +852,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
                     ? ws_page_card($id, (int) $row['file_id'], $can_post, $viewer, $extra['cards'] ?? null) : null,
                 // A canvas with a drawing and a page (canvas_card.php): the
                 // joined card instead of either part's own; null otherwise.
-                'joined'   => (function_exists('ws_canvas_joined_card') && (!isset($extra['canvas_parts']) || !empty($extra['canvas_parts'][$id]))) ? ws_canvas_joined_card($row, $can_post, $viewer, $extra) : null,
+                'joined'   => (function_exists('ws_canvas_joined_card') && (!isset($extra['canvas_parts']) || !empty($extra['canvas_parts'][$id]))) ? ws_canvas_joined_card($row, $can_post, !empty($payload['can_edit']), $viewer, $extra) : null,
                 'image'    => ($kind === 'image'),
                 'kind'     => $kind,
                 'ext'      => $extension,

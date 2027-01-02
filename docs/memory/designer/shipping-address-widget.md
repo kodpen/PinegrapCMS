@@ -16,7 +16,7 @@ module: widgets_shipping_address
 
 ## Which recipient does it accept?
 - The classic refusals (`pg_sa_recipient_problem()`): not found, order complete or exported, no order in the session, another order. On the live page each is `output_error()` with the classic words.
-- No `ship_to_id` (or `from=control_panel`): the `no_recipient` block, no form. The editor's Preview (`edit`) draws the empty form instead.
+- No `ship_to_id` (or `from=control_panel`): the `no_recipient` block; a converted page: [[legacy-converted-outside-flow]]. The Preview (`edit`) draws an empty form.
 
 ## In which language are the handler's errors?
 - Every message the handler marks goes through `lang()`, the required-field ones included.

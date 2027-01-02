@@ -843,8 +843,9 @@ PHP
 		pg_assert_same(true, $run['same'][$turn] ?? null, 'turn ' . $turn . ': drawn as each message alone');
 	}
 
-	pg_assert_same(array(true, true), $run['write'][2] ?? null, 'a member may put a version back');
-	pg_assert_same(array(false, false), $run['write'][3] ?? null, 'nobody without the right');
+	pg_assert_same(array(array('drawing' => false, 'page' => true), true), $run['write'][2] ?? null, 'another member may put a version of the page back, not of the drawing');
+	pg_assert_same(array(array('drawing' => true, 'page' => true), true), $run['write'][5] ?? null, 'the writer of both');
+	pg_assert_same(array(array('drawing' => false, 'page' => false), false), $run['write'][3] ?? null, 'nobody without the right');
 	pg_assert_same(array('-,-,3,4,-,-,-'), $run['taken away'] ?? null, 'a share taken away is gone from the next page of cards');
 	pg_assert_same(array(array('id' => 1, 'name' => '', 'access' => 'read', 'reached' => false)), $run['not read'] ?? null, 'a table that was not read is not named');
 

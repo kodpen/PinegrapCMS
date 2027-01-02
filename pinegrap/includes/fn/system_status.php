@@ -2756,6 +2756,7 @@ function get_system_status_checks()
         'Object Storage'           => 'Storage',
         'Detail Date Filters'      => 'Date filters',
         'Regions of Closed Pages'  => 'Closed pages',
+        'Access of Record Pages'   => 'Record pages',
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
@@ -2813,6 +2814,7 @@ function get_system_status_checks()
         'Object Storage',
         'Detail Date Filters',
         'Regions of Closed Pages',
+        'Access of Record Pages',
         'Workspace Memory',
         'Site Keeper',
         'Unlisted Proxy',
@@ -5746,6 +5748,27 @@ function get_system_status_checks()
             ($closed_regions['count'] === 1) ? lang('1 page') : lang(array('string' => '{var:1} pages', 'vars' => pg_format_number($closed_regions['count'], 0))),
             '',
             $closed_regions['rows']
+        );
+    }
+
+    // Record pages that got their classic page's access setting with the
+    // update (includes/fn/record_page_access.php)
+    //
+    // A grey tile, not scored, for a month after the update: a page leaves it
+    // once its widget is set otherwise.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_page_access.php');
+
+    $record_access = pg_record_access_status();
+
+    if ($record_access !== null) {
+        $output .= $makeIcon(
+            'bi-person-lock',
+            'fg-secondary',
+            'Access of Record Pages',
+            'The update carried the access setting of the classic page over to the record widget of these pages: a record is shown to its sender and to those who follow it. To open a page again, set "Access control" of its widget to "Open to everyone" in the Page Design Studio.',
+            ($record_access['count'] === 1) ? lang('1 page') : lang(array('string' => '{var:1} pages', 'vars' => pg_format_number($record_access['count'], 0))),
+            '',
+            $record_access['rows']
         );
     }
 

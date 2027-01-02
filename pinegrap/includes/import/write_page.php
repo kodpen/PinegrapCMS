@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/import/media.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_design.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/rich_text_fit.php');
 
 /**
  * The page's name: its slug, else its title, made safe for an address. Pure.
@@ -192,6 +193,173 @@ function pg_import_page_headed($tree, $title)
 }
 
 /**
+ * What a picture needs beside the responsive class, which gives it the width
+ * of its place at most and the height that follows the file's proportions.
+ * null: a picture up to 320 px wide fits any phone and stays as written (in a
+ * table cell the class would let a long text beside it shrink it).
+ *
+ * A height the class cannot undo, or must not, is settled by the style: one
+ * beside a width keeps the shape the writer gave, one alone stays and the
+ * picture is not squashed. Pure.
+ *
+ * @param string $width  the attribute
+ * @param string $height the attribute
+ * @param string $style  the attribute
+ * @return array{style:string,height:string}|null height: one that goes from the attribute into the style, else ''
+ */
+function pg_import_picture_fit($width, $height, $style)
+{
+    // "width:auto" beside a height: the height alone is given.
+    $sized = preg_replace('/(^|;)\s*width\s*:\s*auto\s*(?=;|$)/i', '$1', $style, -1, $auto);
+    $width = $auto ? '' : trim($width);
+    $drawn = preg_match('/(?:^|;)\s*width\s*:\s*([^;]*)/i', $sized, $match) ? trim($match[1]) : $width;
+
+    if (preg_match('/^([0-9]+(?:\.[0-9]+)?)(?:px)?$/i', $drawn, $match) && ($match[1] > 0) && ($match[1] <= 320)) {
+        return null;
+    }
+
+    list($kind, $ratio) = _pg_rich_text_fit_image('<img width="' . h($width) . '" height="' . h($height) . '" style="' . h($sized) . '">');
+    $style = rtrim($style, "; \t\r\n");
+    $add = '';
+    $moved = '';
+
+    if ($kind === 'style') {
+        $style = preg_replace('/(^|;)(\s*)height\s*:[^;]*/i', '$1$2height:auto', $style);
+        $add = 'aspect-ratio:' . $ratio;
+    } elseif ($kind === 'height') {
+        $moved = preg_match('/(?:^|;)\s*height\s*:/i', $style) ? '' : (float) $height . 'px';
+        $add = preg_match('/(?:^|;)\s*object-fit\s*:/i', $style) ? '' : 'object-fit:contain';
+    }
+
+    // A limit in pixels would outrank the class's.
+    $style = preg_replace('/(^|;)(\s*)max-width\s*:\s*([0-9.]+px)\s*(?=;|$)/i', '$1$2max-width:min(100%,$3)', $style);
+
+    return array('style' => $style . ((($style !== '') && ($add !== '')) ? ';' : '') . $add, 'height' => $moved);
+}
+
+/**
+ * The tree of a page's body with the page editor's responsive picture class,
+ * on an image element and on a picture that stands in the text of a
+ * paragraph or a heading. Pure.
+ *
+ * @param array $node
+ * @return array
+ */
+function pg_import_page_pictures_fit($node)
+{
+    if (($node['type'] ?? '') === 'content') {
+        $props = (array) ($node['props'] ?? array());
+
+        if (($props['contentType'] ?? '') === 'image') {
+            $node['props'] = _pg_import_image_fit($props);
+        } elseif (stripos((string) ($props['text'] ?? ''), '<img') !== false) {
+            $text = preg_replace_callback('~<img(?=[\s/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>~i', function ($match) {
+                return _pg_import_img_tag_fit($match[0]);
+            }, $props['text']);
+
+            // A text past the regular expression limits stays as written.
+            $node['props']['text'] = is_string($text) ? $text : $props['text'];
+        }
+    }
+
+    foreach ((array) ($node['children'] ?? array()) as $index => $child) {
+        $node['children'][$index] = pg_import_page_pictures_fit($child);
+    }
+
+    return $node;
+}
+
+/**
+ * A class attribute with the responsive picture class, once. Pure.
+ *
+ * @param string $class
+ * @return string
+ */
+function _pg_import_fluid_class($class)
+{
+    return preg_match('/(?:^|\s)img-fluid(?:\s|$)/', $class) ? $class : trim($class . ' img-fluid');
+}
+
+/**
+ * An image element's props with the responsive class among its classes, where
+ * the editor puts it (_sdPictureFit()) and a person can take it off; the prop
+ * fluid has no control in the element's options. Pure.
+ *
+ * @param array $props
+ * @return array
+ */
+function _pg_import_image_fit($props)
+{
+    // "900px" in the attribute is 900; kept with its unit it would be a style.
+    foreach (array('width', 'height') as $side) {
+        $props[$side] = preg_replace('/^\s*([0-9]+)px\s*$/i', '$1', (string) ($props[$side] ?? ''));
+    }
+
+    $attrs = (array) ($props['_attrs'] ?? array());
+    $at = array_search('style', array_column($attrs, 'name'), true);
+    $fit = pg_import_picture_fit($props['width'], $props['height'], ($at === false) ? '' : (string) $attrs[$at]['value']);
+
+    if ($fit === null) {
+        return $props;
+    }
+
+    $props['cssClass'] = _pg_import_fluid_class((string) ($props['cssClass'] ?? ''));
+
+    if ($fit['height'] !== '') {
+        $props['height'] = $fit['height'];
+    }
+
+    if ($at !== false) {
+        $attrs[$at]['value'] = $fit['style'];
+    } elseif ($fit['style'] !== '') {
+        $attrs[] = array('name' => 'style', 'value' => $fit['style']);
+    }
+
+    if ($attrs) {
+        $props['_attrs'] = $attrs;
+    }
+
+    return $props;
+}
+
+/**
+ * An <img> tag inside a text with the responsive class. Pure.
+ *
+ * @param string $tag
+ * @return string
+ */
+function _pg_import_img_tag_fit($tag)
+{
+    $attrs = pg_img_tag_attrs($tag);
+    $value = function ($name) use ($attrs) {
+        return isset($attrs[$name]) ? html_entity_decode($attrs[$name][0], ENT_QUOTES, 'UTF-8') : '';
+    };
+    $fit = pg_import_picture_fit($value('width'), $value('height'), $value('style'));
+
+    if ($fit === null) {
+        return $tag;
+    }
+
+    $style = $fit['style'] . (($fit['height'] !== '') ? ';height:' . $fit['height'] : '');
+
+    foreach (array('class' => _pg_import_fluid_class($value('class')), 'style' => $style) as $name => $new) {
+        if ($new === $value($name)) {
+            continue;
+        }
+
+        // Read again for each, as the first change moves the second's place.
+        $attrs = pg_img_tag_attrs($tag);
+
+        // Of two attributes of a name the browser takes the first.
+        $tag = (isset($attrs[$name]) && ($attrs[$name][1] !== ''))
+            ? substr_replace($tag, h($new), $attrs[$name][2], strlen($attrs[$name][0]))
+            : substr_replace($tag, ' ' . $name . '="' . h($new) . '"', 4, 0);
+    }
+
+    return $tag;
+}
+
+/**
  * Writes one page item as a draft page.
  *
  * @param array $item
@@ -230,6 +398,9 @@ function pg_import_write_page($item, $import)
     if (!is_array($page) || !is_array($page['tree'] ?? null)) {
         return $fail(lang('The page body could not be read as HTML.'));
     }
+
+    // The old site's theme kept its pictures inside the screen.
+    $page['tree'] = pg_import_page_pictures_fit($page['tree']);
 
     // The old site's theme printed the page's name above its text.
     if (!pg_import_page_has_heading($media['html'])) {

@@ -7,6 +7,8 @@
  * SQLite database whose file names compare without letter case, once as a page
  * is drawn and once address by address, and prints both with their statements
  * as JSON. A process of its own, because the test runner has the real db_*().
+ * With a JSON list of addresses as argv[2] it prints what the link to each
+ * becomes, on a site with pages named files and pages (without with argv[3]).
  *
  * Not a test file.
  *
@@ -60,6 +62,22 @@ $pdo->exec('CREATE TABLE files (name TEXT COLLATE NOCASE)');
 $pdo->exec('CREATE TABLE page (page_id INTEGER, page_name, page_home)');
 $pdo->exec("INSERT INTO page VALUES (1, 'home', 'yes'), (2, 'shop', 'no'), (3, 'catalogue', 'no'), (4, 'both', 'no')");
 $pdo->exec("INSERT INTO files VALUES ('catalogue'), ('Both'), ('o''neil.png'), ('größe.pdf'), ('123')");
+
+if (isset($argv[2])) {
+	if (!isset($argv[3])) {
+		$pdo->exec("INSERT INTO page VALUES (5, 'files', 'no'), (6, 'pages', 'no')");
+	}
+
+	$links = array();
+
+	foreach (json_decode($argv[2], true) as $address) {
+		preg_match('~href="([^"]*)"~', pg_tr_rewrite_links('<a href="/' . $address . '">x</a>', 'de'), $match);
+		$links[$address] = $match[1];
+	}
+
+	echo json_encode($links);
+	exit;
+}
 
 // A page of links to pages, to files written as they are named and in another
 // letter case, relative and whole addresses, and the odd ones.

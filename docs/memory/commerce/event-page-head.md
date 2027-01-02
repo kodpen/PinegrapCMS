@@ -19,6 +19,6 @@ module: seo, widgets
 
 ## What does an address without a shown event answer?
 - `?id=` of an unknown event, one off the site, one of another calendar, or a removed date: the widget's not-found text with 404, `noindex` and no canonical link (`pg_sw_item_missing()`), as a record's. Before, it answered 200 and could be indexed.
-- No `?id=`: 200 with `noindex` (`pg_sw_item_view_bare()`), also when a calendar stands on the same page; sitemap.xml leaves such a page out too (`visitors/sitemap-listed-pages.md`).
+- No `?id=`, on a page built in the designer (one converted from a classic event page answers 404: `designer/legacy-converted-outside-flow.md`): 200 with `noindex` (`pg_sw_item_view_bare()`), also when a calendar stands on the same page; sitemap.xml leaves such a page out too (`visitors/sitemap-listed-pages.md`).
 
 Tests: `tests/event_page_head_test.php`. Related: docs/memory/visitors/item-view-bare-noindex.md, docs/memory/commerce/calendar-reserve-occurrence.md

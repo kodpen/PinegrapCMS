@@ -298,6 +298,7 @@
 - import-my-site-hunt.md: Bug hunt of Import My Site (import_design.php), 2026-12-19: three faults fixed (page names, disk room, failed saves), what read clean, what was left
 - import-my-site-scans.md: Import My Site scans kept by id with their folder name; long names cut before the uniqueness check; empty URL parts; meta values read like Import ZIP File; backup of an existing file
 - import-page-heading.md: Content import: a page whose text has no h1 gets its name as the first heading (write_page.php); what counts as an h1, entities in a name, the design's header, an empty body [decision: here]
+- import-page-picture-fits.md: Content import: a wide picture of an imported page fits a phone's screen by the page editor's class img-fluid (write_page.php); small pictures, heights, floats, and what is still too wide [decision: here]
 - import-pages-without-design.md: Import from another platform: pages it will refuse (no design on the site, or a manager's import), how the check says it, and what happens when a design is made afterwards
 - import-pictures-left.md: Content import: how large a fetched file may be (its own limit, not PHP's upload limit), a text with more pictures than one step holds, what the report says of pictures left at the old address [decision: here]
 - import-plain-field.md: The line under a field of the import's mapping step when a formatted text (a post's Body, a collection column with HTML) goes to a plain text field: when it shows, for which sources

@@ -17,12 +17,12 @@ module: legacy_to_designer_run, legacy_to_designer_plan
 ## Where do the starter layouts come from?
 - Architect's answer: `legacy-run-starters.md`. The Convert form (`#ltd_convert`, `data-kinds` = `pg_ltd_plan_type_kinds()`) loads `style_designer.min.js` only when pressed, asks the editor's texts (`ajax=1`, `step=i18n`, token checked, `pg_designer_i18n_map()`), calls `StyleDesigner.starterTree(kind)` and posts the trees as `starters` (`pg_ltd_convert_script()`).
 - The dry run prints `pg_ltd_convert_script()` whenever Convert shows, page types or none. With no kinds it sends at once, and its `send` disables the button. Before #17061 it printed only with kinds: the form posted natively, and a double press came back with "A move is already under way." although the run had started.
-- The screen keeps only the kinds its dry run converts and trees rooted at `root` placing no shared component, 8 MB at most (`pg_ltd_starters_clean()`); `pg_ltd_run_start()` passes each through `_validate_and_clean_tree_json()`.
+- The screen keeps only the kinds its dry run converts and trees rooted at `root` placing no shared component, 8 MB at most (`pg_ltd_starters_clean()`); `pg_ltd_run_start()` passes each through the page save's check as a widget's layout (`legacy-run-starters.md`).
 - Kept in `data/temp/legacy_to_designer_starters.json` (`pg_ltd_starters_path()`) beside the cursor; removed when the run ends or the next starts.
 
 ## What if a kind has no starter?
-- The page keeps its System region and the report says so ("… keeps its System region: its widget's layout did not come with Convert."). Never empty.
-- A posted starter the editor's tree check refuses has a report line with the check's reason (`pg_ltd_starters_refused_lines()`). The check refuses every starter with a list: it takes a widget's own `loop_area` for one outside a widget. Mend it before a kind with a list goes on the measured list.
+- The page keeps its System region and the report says so ("… keeps its System region: its widget's layout did not come with Convert."). Never an empty widget.
+- A posted starter the editor's tree check refuses has a report line with the check's reason (`pg_ltd_starters_refused_lines()`). None of the editor's own starters is refused: a widget's own list is taken.
 - If the editor script cannot load, the screen says so; the next Convert press moves without starters.
 
 ## What does the dry run show?

@@ -249,7 +249,7 @@ function test_lc_type_file_widget_layout_settings_win()
 	$target = array('page_name' => 'Shop', 'kind' => 'catalog_listing', 'state' => 'convert', 'held' => array(), 'file' => true);
 	$facts = array('type' => 'catalog', 'cfg' => array('product_group_id' => 3, 'search_enabled' => false), 'tree' => array(), 'state' => array());
 	$w = pg_ltd_type_file_widget($target, $facts, _test_lc_site('english_default', 999), array('catalog_listing' => _test_lc_starter()));
-	pg_assert_same(array('regionType' => 'catalog_listing', 'search_enabled' => true, 'product_group_id' => 3), $w['cfg']);
+	pg_assert_same(array('regionType' => 'catalog_listing') + array('search_enabled' => true, 'classic_page' => true, 'order_by_field' => 'sort_order', 'order_by_direction' => 'ASC', 'items_per_page' => 120) + array('product_group_id' => 3), $w['cfg']);
 }
 
 function test_lc_dry_run_does_not_count_a_converting_file_twice()
@@ -522,7 +522,7 @@ function test_lc_catalog_starting_site_texts()
 		pg_assert_same(false, strpos($json, '<?'), $label . ': no PHP');
 		pg_assert_same(false, (bool)preg_match('/pg-(vis|loop|row|section|form)|"_list"/', $json), $label . ': no marker left');
 		pg_assert_same(1, count(_test_lc_of_type($r['tree'], 'loop_area')), $label . ': one list');
-		pg_assert_same(array('search_enabled' => true), $r['cfg'], $label . ': the search is on');
+		pg_assert_same(array('search_enabled' => true, 'classic_page' => true, 'order_by_field' => 'sort_order', 'order_by_direction' => 'ASC', 'items_per_page' => 120), $r['cfg'], $label . ': the search is on, the list as the classic page orders it');
 		// The full-width texts hold the search form once in each of the two
 		// columns the currency choice picks one of.
 		$twice = in_array(substr($label, -4), array('/999', '1000', '1001'), true) ? 2 : 1;
@@ -566,15 +566,19 @@ function test_lc_catalog_columns_and_tree()
 	$r = pg_layout_convert('catalog', _test_lc_site('english_default', 985), array());
 	$navs = array_values(array_filter(_test_lc_nodes($r['tree']['children']), function ($n) { return _pg_lfc_tag($n) === 'nav'; }));
 	pg_assert_same(1, count($navs));
-	pg_assert_same(array(array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => '', '_bindings' => array('section' => 'group_tree')), 'children' => array())), $navs[0]['children'], 'the list the loop filled is the tree');
+	$list = $navs[0]['children'][0];
+	pg_assert_same(array(1, 'ul', 'nav nav-stacked link-list', array('section' => 'group_tree'), array()), array(count($navs[0]['children']), $list['props']['tag'], $list['props']['cssClass'], $list['props']['_bindings'], $list['children']), 'the theme\'s own list holds the groups');
 }
 
-// The stock template: what the starting sites never use is dropped.
+// The stock template converts whole.
 function test_lc_catalog_template()
 {
 	$r = pg_layout_convert('catalog', _test_lc_template('catalog'), array());
 	pg_assert_same(true, $r['ok']);
-	pg_assert_same(array('value', 'condition', 'value', 'condition'), _test_lc_codes($r['dropped']));
+	pg_assert_same(array(), $r['dropped']);
+	$json = json_encode($r['tree']);
+	foreach (array('Found ^^__result_count^^ items for: ^^__search_query^^', 'Found ^^__result_count^^ item for: ^^__search_query^^', 'No items were found for: ^^__search_query^^') as $line) pg_assert_contains($line, $json);
+	pg_assert_contains('has_back_button', _test_lc_flags($r['tree']));
 }
 
 // -- catalog detail -----------------------------------------------------------
@@ -590,9 +594,10 @@ function _test_lc_catalog_detail_texts()
 }
 
 // Every starting-site text of the catalog detail: nothing dropped, the
-// tree the product (no list), the product row's controls bound, the
-// sidebar's search form, categories and keywords the widget's, the classic
-// cross-sell container its cross-sell part.
+// tree the product, the option row kept and its list bound, the product
+// row's controls bound, the sidebar's search form and categories the
+// widget's, the keywords a list of the layout's own links, the classic
+// cross-sell container kept with its sample item.
 function test_lc_catalog_detail_starting_site_texts()
 {
 	pg_assert_same(6, count(array_unique(_test_lc_catalog_detail_texts())), 'six distinct texts');
@@ -604,15 +609,16 @@ function test_lc_catalog_detail_starting_site_texts()
 		$json = json_encode($r['tree']);
 		pg_assert_same(false, strpos($json, '<?'), $label . ': no PHP');
 		pg_assert_same(false, (bool)preg_match('/pg-(vis|loop|row|section|form)|"_list"/', $json), $label . ': no marker left');
-		pg_assert_same(0, count(_test_lc_of_type($r['tree'], 'loop_area')), $label . ': the tree is the product, no list');
+		pg_assert_same($sidebar ? 1 : 0, count(_test_lc_of_type($r['tree'], 'loop_area')), $label . ': the tree is the product, its keywords the one list');
 		pg_assert_same(array('__image_url'), _test_lc_bound($r['tree'], 'src'), $label . ': the picture');
-		pg_assert_same($sidebar ? array('product_lines', 'group_tree', 'keywords') : array('product_lines'), _test_lc_bound($r['tree'], 'section'), $label . ': the widget\'s lists');
-		pg_assert_same($sidebar ? array('search_query', 'product_choice', 'recipient_select', 'quantity') : array('product_choice', 'recipient_select', 'quantity'), _test_lc_bound($r['tree'], 'value'), $label . ': the controls the widget fills');
+		pg_assert_same($sidebar ? array('variant_row', 'product_lines', 'cross_sell', 'group_tree') : array('variant_row', 'product_lines', 'cross_sell'), _test_lc_bound($r['tree'], 'section'), $label . ': the widget\'s lists');
+		pg_assert_same($sidebar ? array('search_query', 'variant_choice', 'product_choice', 'recipient_select', 'quantity') : array('variant_choice', 'product_choice', 'recipient_select', 'quantity'), _test_lc_bound($r['tree'], 'value'), $label . ': the controls the widget fills');
 		$text = _test_lc_bound($r['tree'], 'text');
-		foreach (array('__variant_picker', '__add_button_label', '__cross_sell_html', '__details') as $want) pg_assert_contains($want, $text, $label . ': ' . $want);
+		foreach (array('__add_button_label', '__details') as $want) pg_assert_contains($want, $text, $label . ': ' . $want);
 		$item = (strpos($label, 'turkish') === 0) ? 'Ürün' : 'Item';
 		pg_assert_true(strpos(json_encode($r['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), '<strong>' . $item . ':</strong> ^^__product_line^^') !== false, $label . ': the product row');
-		pg_assert_false(strpos($json, 'item-grid') !== false, $label . ': the classic cross-sell template is gone');
+		pg_assert_true(strpos($json, 'item-grid') !== false, $label . ': the classic cross-sell template stays');
+		pg_assert_same(array('classic_page' => true, 'cross_sell_items' => 3), $r['cfg'], $label . ': as many as its script asks for');
 		$forms = array_values(array_filter(_test_lc_nodes($r['tree']['children']), function ($n) { return _pg_lfc_tag($n) === 'form'; }));
 		pg_assert_same($sidebar ? 1 : 0, count($forms), $label . ': the search form alone, the add-to-cart and currency forms the widget\'s');
 		if ($sidebar) pg_assert_same('search_form', $forms[0]['props']['_bindings']['action'], $label . ': bound');
@@ -621,7 +627,7 @@ function test_lc_catalog_detail_starting_site_texts()
 		$own = ($label === 'turkish_default/986') ? array('catalog-top', 'add_name', 'currency_id') : ($sidebar ? array('add_name', 'currency_id') : array('add_name'));
 		pg_assert_same($own, $names, $label . ': the controls left with their own names');
 		$flags = _test_lc_flags($r['tree']);
-		$want_flags = array('has_products', 'no_products', 'no_variant_choice', 'has_product_choice', 'no_product_choice', 'one_product', 'many_products', 'has_recipient_choice', 'has_back_button');
+		$want_flags = array('has_products', 'no_products', 'has_product_row', 'has_product_choice', 'no_product_choice', 'one_product', 'many_products', 'has_recipient_choice', 'has_back_button');
 		if ($sidebar) $want_flags = array_merge($want_flags, array('has_keywords', 'has_currency_choice'));
 		foreach ($want_flags as $want_flag) pg_assert_contains($want_flag, $flags, $label . ': flag ' . $want_flag);
 	}
@@ -636,7 +642,8 @@ function test_lc_catalog_detail_template()
 	$r = pg_layout_convert('catalog detail', _test_lc_template('catalog detail'), array());
 	pg_assert_same(true, $r['ok']);
 	pg_assert_same(array(), $r['dropped']);
-	pg_assert_same(array('keywords', 'product_lines', 'group_tree'), _test_lc_bound($r['tree'], 'section'));
+	pg_assert_same(array('variant_row', 'product_lines', 'group_tree'), _test_lc_bound($r['tree'], 'section'));
+	pg_assert_same(array('classic_page' => true), $r['cfg'], 'it has no products bought together');
 }
 
 // -- shopping cart ------------------------------------------------------------
