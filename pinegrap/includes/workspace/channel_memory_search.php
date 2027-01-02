@@ -6,9 +6,9 @@
  * and the projects their records are filed under (ws_channel_memory,
  * includes/workspace/channel_memory.php). Every word of a search must be in
  * a record's title, text or tags; a hit carries the text around its first
- * word. LIKE scans the rows of one memory: 5000 records of 4000 characters
- * are read in about 120 ms (200 ms for a Turkish word with an I letter),
- * under the 300 ms the search is allowed, so no index is kept.
+ * word. LIKE scans the rows of one memory, so the time grows with its text:
+ * 5000 records of 4000 characters are read in about 140 ms (230 ms for a
+ * Turkish word with an I letter), 15000 of them in about 400 ms (680 ms).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

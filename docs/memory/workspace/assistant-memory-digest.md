@@ -31,4 +31,4 @@ description: What an assistant is given of the three memories with a request: th
 
 Tests: `tests/assistant_memory_test.php`.
 
-Related: channel-memory-kinds.md, channel-memory.md, assistant-windows-list.md
+Related: assistant-memory-brief-reads.md, channel-memory-kinds.md, channel-memory.md, assistant-windows-list.md
