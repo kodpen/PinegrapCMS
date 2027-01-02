@@ -5302,6 +5302,7 @@
     "Country is required.": "El país es obligatorio.",
     "Country list (filled by the backend)": "Lista de países (la rellena el servidor)",
     "Country of Origin": "País de origen",
+    "Country, in capitals once the address is verified": "País, en mayúsculas una vez verificada la dirección",
     "Counts": "Recuentos",
     "Counts as a conversion": "Cuenta como conversión",
     "Counts failed sign-ins against both the visitor's address and the account being tried, and locks that pair out for a while once the limit is passed. Successful sign-ins are never counted.": "Cuenta los inicios de sesión fallidos tanto por la dirección del visitante como por la cuenta que se intenta usar, y bloquea esa pareja durante un tiempo cuando se supera el límite. Los inicios de sesión correctos nunca se cuentan.",

@@ -219,6 +219,47 @@ function test_shipping_items_list_source()
 	pg_assert_same(array(), pg_sm_part('other'), 'no other section opens');
 }
 
+// The classic page's table: every item's remove link, the row's class and the
+// values of the whole read, empty when it was not made.
+function test_shipping_items_classic_table_values()
+{
+	$lines = sm_items_test_cases()['one of two restricted'];
+	$rows = pg_sm_list_rows(sm_items_test_shown($lines))['shipping.items'][0];
+	pg_assert_contains('order_item_id=1&screen=shipping_method', $rows[0]['__item_take_out_url'], 'an item that may go there too');
+	pg_assert_same(array('', 'danger'), array($rows[0]['__item_row_class'], $rows[1]['__item_row_class']));
+	pg_assert_same(array('', '1', '', ''), array($rows[0]['__item_image'], $rows[0]['__item_no_image'], $rows[0]['__item_price_html'], $rows[0]['__item_description_html']));
+	$lines[0] += array('image_url' => '/shirt.jpg', 'full_description' => '<p>Linen</p>', 'price_html' => '$49.90', 'stock_html' => '<p>Late</p>', 'preorder_label' => 'Soon', 'event' => 'Fair', 'event_dates_html' => '1 May');
+	$row = pg_sm_list_rows(sm_items_test_shown($lines))['shipping.items'][0][0];
+	pg_assert_same(array('/shirt.jpg', '', '<p>Linen</p>', '$49.90', '<p>Late</p>', 'Soon', 'Fair', '1 May'), array($row['__item_image'], $row['__item_no_image'], $row['__item_description_html'],
+		$row['__item_price_html'], $row['__item_stock_html'], $row['__item_preorder_label'], $row['__item_event'], $row['__item_event_dates_html']));
+	$raw = pg_sw_raw_token_keys();
+	foreach (array_keys($row) as $key) {
+		pg_assert_same(substr($key, -5) === '_html', isset($raw[$key]), $key . ': markup by its name alone');
+	}
+}
+
+// The further columns are read for a layout that prints one of them alone.
+function test_shipping_items_whole_read()
+{
+	$new = json_encode(array('children' => pg_sm_part('recipient_items')));
+	pg_assert_same(false, pg_sm_items_whole($new), 'a widget placed in the designer reads what it did');
+	pg_assert_same(false, pg_sm_items_whole('{"text":"^^__item_short_description^^ ^^__item_total^^ ^^__item_remove_url^^ ^^__recipient_items_count^^"}'));
+	pg_assert_same(true, pg_sm_items_whole('{"src":"__item_image"}'));
+	pg_assert_same(true, pg_sm_items_whole('{"eo_visible_if":"item_stock_html"}'));
+	pg_assert_same(true, pg_sm_items_whole('{"text":"^^__item_price_html^^"}'));
+}
+
+// What is left of a product is counted down line by line.
+function test_shipping_items_short_of_stock()
+{
+	$line = function ($product, $quantity, $left, $message = 'Late', $counts = 1) {
+		return array('product_id' => $product, 'quantity' => $quantity, 'inventory' => $counts, 'inventory_quantity' => $left, 'out_of_stock_message' => $message);
+	};
+	pg_assert_same(array(false, true, true), pg_sm_lines_short_of_stock(array($line(1, 2, 3), $line(1, 2, 3), $line(1, 1, 3))), 'the second line takes the rest');
+	pg_assert_same(array(false, false, false), pg_sm_lines_short_of_stock(array($line(1, 9, 3, ''), $line(2, 9, 3, 'Late', 0), $line(3, 3, 3))));
+	pg_assert_same(array(), pg_sm_lines_short_of_stock(array()));
+}
+
 // One read serves the section and the list, for this recipient's own lines.
 function test_shipping_items_read_once()
 {
