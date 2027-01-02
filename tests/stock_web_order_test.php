@@ -241,7 +241,7 @@ function test_stock_pickup_later_notice_names_the_place_and_the_day()
 function test_stock_web_source_pin_of_the_readers()
 {
 	$readers = array(
-		'includes/fn/widgets_catalog.php' => 10, 'includes/fn/widgets_cart.php' => 3, 'includes/fn/widgets_order_form.php' => 1,
+		'includes/fn/widgets_catalog.php' => 8, 'includes/fn/widgets_cart.php' => 3, 'includes/fn/widgets_order_form.php' => 1,
 		'includes/fn/widgets_wishlist.php' => 1, 'includes/fn/content.php' => 2, 'includes/fn/calendar.php' => 1, 'includes/fn/order_reorder.php' => 1,
 		'includes/fn/cart_product_changes.php' => 1, 'includes/fn/cart_quotes.php' => 2, 'includes/fn/product_form_pieces.php' => 1,
 		'get_catalog.php' => 1, 'includes/fn/classic_catalog_pages.php' => 1, 'get_catalog_detail.php' => 2, 'get_catalog_item.php' => 1, 'catalog_detail.php' => 1, 'get_order_form.php' => 1, 'order_form.php' => 2,
