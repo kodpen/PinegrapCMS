@@ -136,6 +136,37 @@ function pg_import_media_name($url, $content_type = '')
 }
 
 /**
+ * Why no answer came, in the panel's language: the refusals of
+ * api_http_check_url() and the commonest curl errors by their number;
+ * anything else is curl's own words. Pure.
+ *
+ * @param string $error
+ * @param int    $errno curl's error number, 0 for an address never asked
+ * @return string
+ */
+function pg_import_media_transport_text($error, $errno)
+{
+    $numbers = array(
+        6  => lang('The address does not resolve.'),
+        7  => lang('could not be reached'),
+        28 => lang('the site did not answer in time'),
+        35 => lang('could not be reached'),
+        60 => lang('its certificate could not be verified'),
+    );
+    $refusals = array(
+        '' => lang('no answer'),
+        'The address is not a valid URL.' => lang('The address is not a valid URL.'),
+        'The name in this address cannot be used here as it is written. Write its xn-- form.' => lang('The name in this address cannot be used here as it is written. Write its xn-- form.'),
+        'Only http and https addresses are called.' => lang('Only http and https addresses are called.'),
+        'Outgoing addresses must be https.' => lang('Outgoing addresses must be https.'),
+        'The address does not resolve.' => lang('The address does not resolve.'),
+        'That address is inside this network and is not called.' => lang('That address is inside this network and is not called.'),
+    );
+
+    return $numbers[$errno] ?? ($refusals[$error] ?? $error);
+}
+
+/**
  * Why a fetch's answer is not kept, '' when it is. $images_only refuses an
  * answer that is not a picture (a body's <img> answered with an error page).
  * Pure.
@@ -162,7 +193,7 @@ function pg_import_media_refusal($answer, $max, $images_only)
 
         return ($status > 0)
             ? lang(array('string' => 'The other site answered {var:1}.', 'vars' => array($status)))
-            : lang(array('string' => 'The file could not be fetched: {var:1}', 'vars' => array(($error !== '') ? $error : lang('no answer'))));
+            : lang(array('string' => 'The file could not be fetched: {var:1}', 'vars' => array(pg_import_media_transport_text($error, (int) ($answer['errno'] ?? 0)))));
     }
 
     if ((int) ($answer['received'] ?? 0) <= 0) {

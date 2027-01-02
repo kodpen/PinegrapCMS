@@ -151,3 +151,32 @@ function test_import_platforms_apostrophe_before_a_code()
         'the mark that keeps a number text is dropped, the letter of a name is not'
     );
 }
+
+function test_import_platforms_picture_reasons_are_translated()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/import/media.php');
+
+    // The words of pg_curl_run() and curl's error number => the sentence.
+    $cases = array(
+        array('Could not resolve host: old.example', 6, 'The address does not resolve.'),
+        array('Failed to connect to old.example port 443', 7, 'could not be reached'),
+        array('Operation timed out after 15001 milliseconds', 28, 'the site did not answer in time'),
+        array('SSL certificate problem: certificate has expired', 60, 'its certificate could not be verified'),
+        array('', 0, 'no answer'),
+        array('Recv failure: Connection reset by peer', 56, 'Recv failure: Connection reset by peer'),
+    );
+
+    foreach ($cases as $case) {
+        pg_assert_same(lang($case[2]), pg_import_media_transport_text($case[0], $case[1]), $case[0]);
+    }
+
+    // The sentences of api_http_check_url() are keys of the language packs.
+    $source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+    preg_match_all("/'ok' => false, 'ip' => [^,]+, 'error' => '([^']+)'/", $source, $sentences);
+    $own = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/import/media.php');
+    pg_assert_true(count($sentences[1]) >= 5, 'the refusals are found');
+
+    foreach ($sentences[1] as $sentence) {
+        pg_assert_contains("lang('" . $sentence . "')", $own, 'said in the panel\'s language');
+    }
+}
