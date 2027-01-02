@@ -740,3 +740,15 @@ function test_assistant_panel_box_stays_open_while_it_works()
 	pg_assert_contains('takeMarks(got.added);', $talk, 'the marks are read again with the talk');
 	pg_assert_contains('if (began === asks) {', $talk, 'a reading older than the last line does not end its wait');
 }
+
+function test_assistant_panel_show_earlier_keeps_the_focus()
+{
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// The button is drawn again with the lines: a person at the keyboard
+	// goes on from it, and from the line under it once there is no more.
+	pg_assert_same(1, preg_match('/        function draw\(keepPlace\) \{.*?\n        \}\n/s', $talk, $found));
+	pg_assert_same(1, preg_match('/var onEarlier = .*?log\.contains\(document\.activeElement\)/', $found[0]), 'asked before the talk is emptied');
+	pg_assert_true(strpos($found[0], 'var onEarlier') < strpos($found[0], 'log.textContent = "";'));
+	pg_assert_same(1, preg_match('/if \(onEarlier\) \{\s+var next = .*?next\.focus\(\{preventScroll: true\}\);/s', $found[0]), 'the focus is put back');
+}

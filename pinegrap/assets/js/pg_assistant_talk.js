@@ -1999,6 +1999,10 @@
             var putInner = innerPlaces();
             // The edit box is drawn again as it stands, its caret kept.
             var caret = (editing && (document.activeElement === editing.area)) ? [editing.area.selectionStart, editing.area.selectionEnd] : null;
+            // "Show earlier" is drawn again too, or is there no more: the
+            // focus stays on it, or goes to the line that stood under it.
+            var onEarlier = (keepPlace === true) && !!document.activeElement && log.contains(document.activeElement) && document.activeElement.classList.contains("pg-assistant-earlier");
+            var under = onEarlier ? log.querySelector(".pg-assistant-line") : null;
             log.textContent = "";
 
             if (earlier) {
@@ -2113,6 +2117,13 @@
             atEnd = (keepPlace === true) ? atEnd : !stays;
             putInner();
             drawBox();
+
+            if (onEarlier) {
+                var next = log.querySelector(".pg-assistant-earlier") || (under && log.querySelector('.pg-assistant-line[data-line="' + under.getAttribute("data-line") + '"]'));
+                if (next) {
+                    next.focus({preventScroll: true});
+                }
+            }
 
             if (caret && editing.area.isConnected) {
                 editing.area.focus({preventScroll: true});
