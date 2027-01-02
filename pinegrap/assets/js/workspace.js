@@ -2417,9 +2417,10 @@
         return window.pgImageEditor.load();
     }
 
-    // The canvas document a message's picture was drawn from, or null: then
-    // it opens as any picture (includes/workspace/canvas.php).
-    function canvasDoc(messageId) {
+    // What a message's picture opens from: {doc, file_id, version}. doc is the
+    // canvas document it was drawn from, or null: then it opens as any
+    // picture (includes/workspace/canvas.php).
+    function canvasOpened(messageId) {
         return fetch(CFG.urls.file_save + '?message=' + encodeURIComponent(messageId), {
             method: 'POST',
             credentials: 'same-origin',
@@ -2428,9 +2429,15 @@
         }).then(function (res) {
             return res.json();
         }).then(function (data) {
-            return (data && (data.status === 'success') && data.doc && data.doc.artboard) ? data.doc : null;
+            var ok = data && (data.status === 'success');
+
+            return {
+                doc: (ok && data.doc && data.doc.artboard) ? data.doc : null,
+                file_id: ok ? (Number(data.file_id) || 0) : 0,
+                version: ok ? (Number(data.version) || 0) : 0
+            };
         }).catch(function () {
-            return null;
+            return { doc: null, file_id: 0, version: 0 };
         });
     }
 
@@ -22695,8 +22702,14 @@
 
             toast(t('file_editor_loading'));
 
-            Promise.all([loadImageEditor(), canvasDoc(message.id)]).then(function (loaded) {
-                var doc = loaded[1];
+            Promise.all([loadImageEditor(), canvasOpened(message.id)]).then(function (loaded) {
+                var doc = loaded[1].doc;
+
+                // The save names what was opened, and is refused once the
+                // message holds something newer. A picture opens from the
+                // message on the screen, a canvas from the answer.
+                url += '&opened=' + (doc ? loaded[1].file_id : message.file.id) + '&version=' + loaded[1].version;
+
                 var options = {
                     fileName: message.file.name,
                     save: { mode: 'url', url: url, label: mine ? t('file_edit_put') : t('file_edit_send'), short: mine ? t('file_edit_put_short') : t('file_edit_send') },

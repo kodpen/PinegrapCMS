@@ -312,9 +312,11 @@ function ws_canvas_photo_refusal($pictures, $photo, $max_bytes)
  * @param int    $user_id
  * @param mixed  $pictures the save's pictures
  * @param mixed  $turns    the save's sets of views (ws_canvas_turns_keep())
+ * @param int    $from     the newest version of the file it took the place
+ *                         of in its message: the versions are counted on
  * @return array ws_canvas_kept_answer(), with turns when there were any
  */
-function ws_canvas_keep($file_id, $doc, $user_id, $pictures = null, $turns = null)
+function ws_canvas_keep($file_id, $doc, $user_id, $pictures = null, $turns = null, $from = 0)
 {
     $saved = ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id);
     $views = ($turns !== null) ? array('turns' => (object) ws_canvas_turns_keep($file_id, $doc, $turns, $user_id)) : array();
@@ -322,7 +324,7 @@ function ws_canvas_keep($file_id, $doc, $user_id, $pictures = null, $turns = nul
 
     pg_picture_load();
 
-    pg_image_editor_canvas_keep($file_id, $doc, $user_id, 'new', false, 0, $why);
+    pg_image_editor_canvas_keep($file_id, $doc, $user_id, 'new', false, 0, $why, $from);
 
     return ws_canvas_kept_answer($saved, $why) + $views;
 }
@@ -387,6 +389,19 @@ function ws_canvas_open_doc($file_id, $stored = null)
     pg_picture_load();
 
     return pg_image_editor_canvas_open_doc($file_id, $stored);
+}
+
+/**
+ * The newest version number of a canvas's file, 0 without one.
+ *
+ * @param int $file_id
+ * @return int
+ */
+function ws_canvas_version($file_id)
+{
+    pg_picture_load();
+
+    return pg_file_versions_ready() ? (int) pg_file_versions_newest_no((int) $file_id) : 0;
 }
 
 /**

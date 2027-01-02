@@ -67,7 +67,7 @@ function test_workspace_canvas_sent_kept_reason()
 
 	$keep = pg_test_function_source('ws_canvas_keep');
 
-	pg_assert_contains("'new', false, 0, \$why)", $keep, 'the reason is taken');
+	pg_assert_contains("'new', false, 0, \$why, \$from)", $keep, 'the reason is taken');
 }
 
 // Each reason has a sentence of its own; none asks to save again in an
