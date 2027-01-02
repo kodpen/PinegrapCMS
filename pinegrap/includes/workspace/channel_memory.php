@@ -1007,19 +1007,36 @@ function ws_memory_in_hand($id, $held = true)
  * @param int  $channel_id 0 for the general memory
  * @param bool $expired    the expired ones too
  * @param int  $user_id    whose own memory, 0 for a channel's or the general
+ * @param bool $whole      the rows whole; false: what an index names of them
+ *                         (ws_memory_digest()), with no text
  * @return array[]
  */
-function ws_memory_rows($channel_id, $expired = true, $user_id = 0)
+function ws_memory_rows($channel_id, $expired = true, $user_id = 0, $whole = true)
 {
     if (!ws_memory_ready() || (((int) $user_id > 0) && !ws_memory_person_kept($user_id))) {
         return array();
     }
 
-    return (array) db_items("SELECT * FROM ws_channel_memory
+    $columns = $whole ? '*' : ('id, channel_id, title, tags, pinned, expires_at, updated_at' . (ws_memory_project_ready() ? ', project' : ''));
+
+    return (array) db_items("SELECT " . $columns . " FROM ws_channel_memory
         WHERE " . (((int) $user_id > 0) ? ("user_id = '" . (int) $user_id . "'") : ("channel_id = '" . (int) $channel_id . "' AND " . ws_memory_shared_sql()))
         . ($expired ? '' : " AND (expires_at = 0 OR expires_at > '" . time() . "')") . "
         ORDER BY pinned DESC, updated_at DESC, id DESC
         LIMIT 500");
+}
+
+/**
+ * The texts of these records. Whoever may read them is decided before.
+ *
+ * @param int[] $ids
+ * @return array id => text
+ */
+function ws_memory_texts($ids)
+{
+    $ids = array_filter(array_map('intval', (array) $ids));
+
+    return $ids ? array_column((array) db_items("SELECT id, text FROM ws_channel_memory WHERE id IN (" . implode(', ', $ids) . ")"), 'text', 'id') : array();
 }
 
 /**

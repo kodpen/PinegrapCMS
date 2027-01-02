@@ -59,9 +59,11 @@ function pg_sm_flags($has_recipient, $multi_recipient, $methods, $has_arrival, $
         'has_shipping_methods' => $has_recipient && $methods > 0,
         'no_shipping_methods'  => $has_recipient && $methods === 0,
         'has_arrival_date'     => $has_recipient && $has_arrival,
+        'no_arrival_date'      => !($has_recipient && $has_arrival),
         'has_currency_choice'  => count((array)$currencies) > 1,
         // A classic layout's address lines and its plural heading.
         'has_several_shipping_methods' => $has_recipient && $methods > 1,
+        'no_several_shipping_methods'  => !($has_recipient && $methods > 1),
         'recipient_has_company'        => $has_recipient && $line('company'),
         'recipient_has_address_2'      => $has_recipient && $line('address_2'),
     );
@@ -70,7 +72,8 @@ function pg_sm_flags($has_recipient, $multi_recipient, $methods, $has_arrival, $
 
 /**
  * A method row's flags: the widget's flags, which a block inside the row
- * may be bound to as well, and the row's own shipping_method_discounted.
+ * may be bound to as well, and the row's own: shipping_method_discounted,
+ * shipping_method_protected and its opposite shipping_method_not_protected.
  *
  * @param array $sm_flags pg_sm_flags()
  * @param array $method   a get_shipping_methods() row
@@ -78,17 +81,27 @@ function pg_sm_flags($has_recipient, $multi_recipient, $methods, $has_arrival, $
  */
 function pg_sm_row_flags($sm_flags, $method)
 {
-    $sm_row_flags = array('shipping_method_discounted' => !empty($method['discounted']));
+    $sm_row_flags = array(
+        'shipping_method_discounted'    => !empty($method['discounted']),
+        'shipping_method_protected'     => !empty($method['protected']),
+        'shipping_method_not_protected' => empty($method['protected']),
+    );
     return $sm_row_flags + (array)$sm_flags;
 }
 
 // The recipient's items as the widget shows them (pg_sm_items_shown()): one
 // read for the section and for the list. A line saved for later is left out.
-function _pg_sm_items($ship_to_id, $order_id, $country, $state)
+// $whole: also what the classic page's items table shows (picture, full
+// description, price, stock, pre-order and event), read only for a layout
+// that prints one of them (pg_sm_items_whole()).
+function _pg_sm_items($ship_to_id, $order_id, $country, $state, $whole = false)
 {
     $lines = (array)db_items(
         "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity,
-            order_items.price, products.short_description
+            order_items.price, products.short_description" . ($whole ? ",
+            order_items.discounted_by_offer, order_items.calendar_event_id, order_items.recurrence_number,
+            products.image_name, products.full_description, products.inventory, products.out_of_stock_message,
+            products.price AS product_price, " . pg_stock_web_sql('products') . " AS inventory_quantity" : '') . "
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . (int)$order_id . "')" . pg_order_item_active_sql() . "
@@ -98,6 +111,7 @@ function _pg_sm_items($ship_to_id, $order_id, $country, $state)
     foreach ($lines as $i => $line) {
         $lines[$i]['restricted'] = !$may_go[(int)$line['product_id']];
     }
+    if ($whole) $lines = _pg_sm_lines_whole($lines);
     return pg_sm_items_shown($lines,
         (defined('ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE') && ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE)
             ? (string)ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE
@@ -106,34 +120,125 @@ function _pg_sm_items($ship_to_id, $order_id, $country, $state)
         isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
 }
 
+// What the classic page's items table shows of each line beside its name,
+// quantity and amount, as get_shipping_method() reads it.
+function _pg_sm_lines_whole($lines)
+{
+    $lines = pg_preorder_label_rows($lines, 'product_id');
+    $lines = pg_shop_rows_pictures($lines, 'product_id');
+    $short = pg_sm_lines_short_of_stock($lines);
+    foreach ($lines as $i => $line) {
+        $discounted = !empty($line['discounted_by_offer']);
+        $event = (defined('CALENDARS') && CALENDARS && $line['calendar_event_id'])
+            ? pg_calendar_event_reserved($line['calendar_event_id'], $line['recurrence_number']) : null;
+        $lines[$i]['image_url'] = ((string)$line['image_name'] !== '') ? pg_product_picture_url($line['image_name'], PATH) : '';
+        $lines[$i]['stock_html'] = $short[$i] ? (string)$line['out_of_stock_message'] : '';
+        $lines[$i]['event'] = is_array($event) ? (string)($event['name'] ?? '') : '';
+        $lines[$i]['event_dates_html'] = is_array($event) ? (string)($event['date_and_time_range'] ?? '') : '';
+        $lines[$i]['price_html'] = prepare_price_for_output(
+            pg_market_cart_line_list((int)$line['product_price'], $line['product_id'], (int)$line['price'], $discounted, $line['id']),
+            $discounted, (int)$line['price'], 'html');
+    }
+    return $lines;
+}
+
+/**
+ * Which order lines ask for more than is left of their product, the lines
+ * before them taken off first, as the classic cart and checkout pages count
+ * it. Only a product that counts its stock and has an out-of-stock message.
+ * Pure.
+ *
+ * @param array $lines product_id, quantity, inventory, inventory_quantity,
+ *                     out_of_stock_message
+ * @return array by the lines' keys: bool
+ */
+function pg_sm_lines_short_of_stock($lines)
+{
+    $left = array();
+    $out = array();
+    foreach ((array)$lines as $i => $line) {
+        $out[$i] = false;
+        if (empty($line['inventory']) || (string)($line['out_of_stock_message'] ?? '') === '') continue;
+        $id = (int)$line['product_id'];
+        if (!isset($left[$id])) $left[$id] = (int)$line['inventory_quantity'];
+        $out[$i] = (int)$line['quantity'] > $left[$id];
+        $left[$id] = $out[$i] ? 0 : $left[$id] - (int)$line['quantity'];
+    }
+    return $out;
+}
+
+/**
+ * Whether a layout prints a value of the recipient's items that only the
+ * whole read carries (_pg_sm_lines_whole()). Pure.
+ *
+ * @param string $tree_json the widget's layout as it was saved
+ * @return bool
+ */
+function pg_sm_items_whole($tree_json)
+{
+    // A value is written as a token (__item_x) or as a row's flag (item_x).
+    return (bool)preg_match('/(?<![a-z0-9])(?:__)?item_(?:image|no_image|description_html|price_html|stock_html|preorder_label|event|event_dates_html)(?![a-z0-9_])/', (string)$tree_json);
+}
+
+/**
+ * The words that name the order line no shipping method can take, '' when
+ * there is none: the line get_shipping_methods() found, or the first one when
+ * the shop has no method for any of them. Pure.
+ *
+ * @param array $resp  get_shipping_methods()
+ * @param array $items pg_sm_items_shown()
+ * @return string plain text
+ */
+function pg_sm_unserved_text($resp, $items)
+{
+    $code = (string)($resp['code'] ?? '');
+    if ($code === 'line_without_method') return (string)($resp['message'] ?? '');
+    if ($code !== 'no_method_enabled' || !$items) return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_forced_methods.php');
+    $first = reset($items);
+    return pg_forced_shipping_unserved_text(array('short_description' => $first['short_text'] ?? '', 'name' => $first['product_name'] ?? ''));
+}
+
 /**
  * Order lines as the Shipping Method widget shows them, for the section
  * (pg_sm_items_html()) and the list (pg_sm_list_rows()) alike. Pure.
  *
  * @param array  $lines       order_items rows with the product's
  *                            short_description and restricted (true for a
- *                            product that cannot go to the address)
+ *                            product that cannot go to the address);
+ *                            _pg_sm_lines_whole()'s values when read
  * @param string $restriction the words a restricted item carries, plain text
  * @param string $remove_path the address that takes an item out of the cart
  * @param string $send_to     where the visitor returns to after it
  * @param string $token       the visitor's form token
  * @return array each: name, quantity, total (HTML, as
  *               prepare_price_for_output() writes it), restriction and
- *               remove_url ('' for an item that may go there)
+ *               remove_url ('' for an item that may go there), take_out_url
+ *               (every item's), the product's name and short text as stored,
+ *               and the whole read's values ('' when it was not made)
  */
 function pg_sm_items_shown($lines, $restriction, $remove_path, $send_to, $token)
 {
     $out = array();
     foreach ((array)$lines as $line) {
         $restricted = !empty($line['restricted']);
+        $take_out = $remove_path . '?order_item_id=' . (int)$line['id'] . '&screen=shipping_method&send_to=' . urlencode($send_to) . '&token=' . urlencode($token);
         $out[] = array(
             'name'        => pg_product_store_name($line['short_description'], $line['product_name']),
             'quantity'    => (int)$line['quantity'],
             'total'       => prepare_price_for_output((int)$line['price'] * (int)$line['quantity'], false, '', 'html'),
             'restriction' => $restricted ? (string)$restriction : '',
-            'remove_url'  => $restricted
-                ? $remove_path . '?order_item_id=' . (int)$line['id'] . '&screen=shipping_method&send_to=' . urlencode($send_to) . '&token=' . urlencode($token)
-                : '',
+            'remove_url'  => $restricted ? $take_out : '',
+            'take_out_url'     => $take_out,
+            'product_name'     => (string)$line['product_name'],
+            'short_text'       => (string)$line['short_description'],
+            'description_html' => (string)($line['full_description'] ?? ''),
+            'image_url'        => (string)($line['image_url'] ?? ''),
+            'price_html'       => (string)($line['price_html'] ?? ''),
+            'stock_html'       => (string)($line['stock_html'] ?? ''),
+            'preorder_label'   => (string)($line['preorder_label'] ?? ''),
+            'event'            => (string)($line['event'] ?? ''),
+            'event_dates_html' => (string)($line['event_dates_html'] ?? ''),
         );
     }
     return $out;
@@ -213,11 +318,13 @@ function pg_sm_items_tokens($items)
 // method chosen (pg_shipping_method_step_choice()). Row tokens:
 // ^^__shipping_method_name^^, ^^__shipping_method_description^^,
 // ^^__shipping_method_cost^^ (HTML: struck through when an offer lowers it).
-// Row flag: shipping_method_discounted.
+// Row flags: pg_sm_row_flags().
 // Tokens: ^^__recipient_name^^ (ship-to name), ^^__recipient_full_name^^,
 // ^^__recipient_address^^ (one line), ^^__recipient_address_html^^ (lines),
 // ^^__recipient_salutation^^ ... ^^__recipient_country^^ (the address's
-// parts), ^^__requested_arrival_date^^, ^^__change_address_url^^ (the shipping
+// parts), ^^__recipient_salutation_printed^^ and ^^__recipient_country_printed^^
+// (in capitals once the address is verified, as the classic page prints
+// them), ^^__requested_arrival_date^^, ^^__change_address_url^^ (the shipping
 // address step for this recipient), ^^__no_shipping_methods_message^^,
 // ^^__cart_url^^, ^^__recipient_items_count^^.
 // The recipient's items: the list shipping.items (pg_sm_list_rows()), or the
@@ -322,7 +429,17 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         // The site language's name ("Türkiye"), as the order summary and
         // the legal documents print it.
         $country_name = (string)pg_geo_country_label_site((string)$recipient['country']);
-        $items = _pg_sm_items($ship_to_id, $recipient['order_id'], (string)$recipient['country'], (string)$recipient['state']);
+        $whole = pg_sm_items_whole($tree_json);
+        $items = _pg_sm_items($ship_to_id, $recipient['order_id'], (string)$recipient['country'], (string)$recipient['state'], $whole);
+        if ($whole) {
+            // The classic page names a line without a method above its form, as
+            // an error of the step, and says the shop's own message in place.
+            $unserved = pg_sm_unserved_text(is_array($resp) ? $resp : array(), $items);
+            if ($unserved !== '') $lf->mark_error('shipping_method', h($unserved));
+            $none_message = (defined('ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE') && ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE)
+                ? (string)ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE
+                : lang('We could not find any shipping methods that would meet the requirements of this recipient.');
+        }
     }
 
     $change_url = '';
@@ -337,7 +454,8 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
     // A method row's own flag is decided per row, below.
     $currencies = pg_sw_currency_rows();
     $sm_flags = pg_sm_flags($has_recipient, $multi, count($methods), $arrival !== '', $currencies, $has_recipient ? $recipient : array());
-    _eo_apply_visibility_bindings($tree, $sm_flags + array('shipping_method_discounted' => true));
+    _eo_apply_visibility_bindings($tree, $sm_flags
+        + array('shipping_method_discounted' => true, 'shipping_method_protected' => true, 'shipping_method_not_protected' => true));
     pg_sw_currency_picker($tree, $widget_id, $currencies, defined('VISITOR_CURRENCY_ID') ? (int)VISITOR_CURRENCY_ID : 0);
     pg_cf_apply_section_bindings($tree, array('recipient_items' => pg_sm_items_html($items)));
     pg_cf_link_labels($tree);
@@ -389,6 +507,10 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
     $full_name = $has_recipient ? pg_person_name($recipient['first_name'], $recipient['last_name'],
         $recipient['country'], $recipient['salutation']) : '';
     $lines = $has_recipient ? pg_sm_address_lines($recipient, $country_name) : array();
+    $country = $country_name !== '' ? $country_name : ($has_recipient ? (string)$recipient['country'] : '');
+    $printed = function ($text) use ($recipient) {
+        return h(!empty($recipient['address_verified']) ? mb_strtoupper($text) : $text);
+    };
     $tokens = array(
         '__recipient_name'             => h($has_recipient ? (string)$recipient['ship_to_name'] : ''),
         '__recipient_full_name'        => h($full_name),
@@ -404,7 +526,9 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         '__recipient_city'             => h($has_recipient ? (string)$recipient['city'] : ''),
         '__recipient_state'            => h($has_recipient ? (string)$recipient['state'] : ''),
         '__recipient_zip'              => h($has_recipient ? (string)$recipient['zip_code'] : ''),
-        '__recipient_country'          => h($country_name !== '' ? $country_name : ($has_recipient ? (string)$recipient['country'] : '')),
+        '__recipient_country'          => h($country),
+        '__recipient_salutation_printed' => $printed($has_recipient ? (string)$recipient['salutation'] : ''),
+        '__recipient_country_printed'  => $printed($country),
         '__requested_arrival_date'     => h($arrival),
         '__change_address_url'         => h($change_url),
         '__no_shipping_methods_message' => h($none_message),

@@ -530,6 +530,7 @@
 - decisions-made-product-501.md: Decisions made, product part 501 (2027-01-01): an import's record of which author is which account is kept as long as the account stands, so a later import's articles have their owner
 - decisions-made-product-502.md: Decisions made, product part 502 (2027-01-01 and 02): what 2026.11.0 waits for; its update package stays full; the update's own languages come after it; no interim release for two faults
 - decisions-made-product-503.md: Decisions made, product part 503 (2027-01-01 and 02): the Site keeper adds a news item at the end of a standing article; its two small fixes ship before their real runs
+- decisions-made-product-504.md: Decisions made, product part 504 (2027-01-02): an event for money given back on an order; no event for a customer deleted on the panel; one ERP invoice for several selected orders
 - decisions-made-product-51.md: Decisions list, product part 51 (2026-11-14 on): a Pinegrap plugin bundle for Claude's directory, so a site's owner connects Claude to the site quickly
 - decisions-made-product-52.md: Decisions made, product part 52: deleting a user ends the account's open store credit; a Void button for a card with no account; the add-on hook system and mobile API come after the running plans
 - decisions-made-product-53.md: Decisions made, product part 53: a team device gets the person's own plans scope; the Team devices ceiling gains four read scopes; M7 native push is moved forward with its one column
