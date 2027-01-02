@@ -1734,6 +1734,9 @@ function _pg_lc_order_preview_map($none)
         'h($applied_gift_cards_label)' => 'text:Applied Gift Cards',
         '$surcharge_info' => 'token:__cart_surcharge',
         'h($surcharge_percentage)' => 'token:__surcharge_percentage',
+        // Two sentences with a value in them, said by the page that draws them.
+        "h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(str_replace('.', pg_number_separators()['decimal'], (string) \$surcharge_percentage)))))" => 'token:__surcharge_message',
+        "lang(array('string' => 'I agree to the <a href=\"{var:1}\" target=\"_blank\">terms and conditions</a>.', 'vars' => array(h(\$terms_url))))" => 'token:__terms_sentence_html',
         '$total_info' => 'token:__cart_total',
         '$total_with_surcharge_info' => 'token:__cart_total_with_surcharge',
         '$base_currency_total_info' => 'token:__cart_total_charged',
@@ -1929,6 +1932,7 @@ function _pg_lc_order_preview_map($none)
             '$number_of_payment_methods == 1' => $flag('one_payment_method'),
             '$card_verification_number_url' => $flag('has_card_verification_help'),
             '$surcharge_message' => $flag('surcharge_message'),
+            "!empty(\$store_credit['show'])" => array('becomes' => 'section', 'section' => 'store_credit_box', 'flag' => array('has_store_credit')),
             '$terms_url' => $flag('has_terms'),
             '$currency' => $flag('has_currency_choice'),
         ),

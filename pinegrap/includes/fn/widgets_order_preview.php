@@ -67,6 +67,7 @@ function pg_op_flags($d, $currencies = array())
         'has_applied_offers'        => !empty($d['number_of_applied_offers']),
         'has_payment'               => $on('payment'),
         'has_gift_card_code'        => $on('gift_card_code'),
+        'has_store_credit'          => !empty($d['store_credit']['show']),
         'many_payment_methods'      => $methods > 1,
         'pays_by_card'              => $on('credit_debit_card'),
         'pays_by_paypal'            => $on('paypal_express_checkout'),
@@ -109,6 +110,28 @@ function pg_op_flags($d, $currencies = array())
         'billing_has_email'         => $filled('billing_email_address'),
     );
     return $op_flags;
+}
+
+/**
+ * The "Use my store credit" box as the stock order preview layout draws it:
+ * its checkbox presses the Update button, and the page comes back with the
+ * new totals. Empty without credit to spend.
+ *
+ * @param array $box  pg_credit_checkout_box()
+ * @return string  HTML
+ */
+function pg_op_store_credit_html($box)
+{
+    if (empty($box['show'])) return '';
+    return '<div class="form-group store_credit">'
+        . '<input type="hidden" name="store_credit_shown" value="1">'
+        . '<div class="form-check form-check-inline">'
+        . '<input type="checkbox" name="use_store_credit" id="use_store_credit" value="1" class="form-check-input"' . (!empty($box['checked']) ? ' checked' : '')
+        . ' onchange="var b = this.form.elements[\'submit_store_credit\']; if (b) { b.click(); }"> '
+        . '<label for="use_store_credit" class="form-check-label">' . h(lang('Use my store credit')) . ' (' . prepare_price_for_output($box['balance'], false, '', 'html') . ')</label>'
+        . '</div> '
+        . '<button type="submit" name="submit_store_credit" class="btn btn-default btn-secondary btn-sm" formnovalidate>' . h(lang('Update')) . '</button>'
+        . '</div>';
 }
 
 /**
@@ -1299,7 +1322,8 @@ function _pg_op_page_settings($page_id, $cfg)
 // Links: ^^__billing_update_url^^, ^^__terms_url^^, ^^__card_verification_url^^,
 // ^^__cart_url^^.
 // Sections: order_recipients, applied_gift_cards, recurring_payments,
-// applied_offers, billing_form, installment_table, card_installments.
+// applied_offers, billing_form, installment_table, store_credit_box,
+// card_installments.
 // Lists (pg_op_list_rows()): checkout.offers, checkout.gift_cards,
 // checkout.periods, checkout.ship_tos; key ^^__ship_to_key^^ (0). Inside a
 // recipient checkout.lines, inside an item checkout.line_gift_cards,
@@ -1411,6 +1435,7 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
         'applied_offers'     => _pg_op_offers_html($d['applied_offers']),
         'billing_form'       => pg_op_review_fields_html($d['fields']),
         'installment_table'  => (string)$d['installment_table'],
+        'store_credit_box'   => pg_op_store_credit_html($d['store_credit'] ?? array()),
         'card_installments'  => $installments,
     ));
     pg_cf_link_labels($tree);
@@ -1447,6 +1472,8 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
         '__cart_store_credit'       => (string)$d['store_credit_info'],
         '__cart_surcharge'          => (string)$d['surcharge_info'],
         '__surcharge_percentage'    => h(str_replace('.', pg_number_separators()['decimal'], (string)$d['surcharge_percentage'])),
+        '__surcharge_message'       => h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(str_replace('.', pg_number_separators()['decimal'], (string)$d['surcharge_percentage']))))),
+        '__terms_sentence_html'     => $op_flags['has_terms'] ? lang(array('string' => 'I agree to the <a href="{var:1}" target="_blank">terms and conditions</a>.', 'vars' => array(h((string)$d['terms_url'])))) : '',
         '__cart_total'              => (string)$d['total_info'],
         '__cart_total_with_surcharge' => (string)$d['total_with_surcharge_info'],
         '__cart_total_charged'      => (string)$d['base_currency_total_info'],
