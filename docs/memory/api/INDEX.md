@@ -423,6 +423,7 @@
 - quickbooks-service-facts.md: What QuickBooks Online asks of the accounting sync (2026-11): sign-in, realmId, tokens, App Assessment, partner fees, limits, sale records, tax, requestid
 - quickbooks-sync-driver.md: QuickBooks Online's accounting sync driver: SalesReceipt, Invoice, Payment, RefundReceipt, CreditMemo, void, customers and items, requestid and SyncToken, its call spacing
 - removed-rest-api-apps.md: History note: apps.php, apps_settings.php and the custom_apps table were removed in 2026.4.4 and replaced by the external API (integration.php, includes/api/). [decision: decisions-made-data.md, decisions-made.md]
+- sign-in-applications-hunt.md: Bug hunt of applications connected by sign-in (2027-01-02, #24405): canvas saves covering each other, cut-off pictures, the preset's card sentence, unseen characters in a name; what read clean
 - sign-in-closed-tools-hunt.md: Bug hunt of what a sign-in connection reaches over MCP after KS1-KS5b (2026-12-12): money and media gate, skills, voice tool, connection guide; nothing to fix, what read clean
 - site-api-request-cost.md: Site API (integration.php) cost before a route runs, agent route timings, what PR #17239 cut, calls long by nature, the per-route perf label left to the architect
 - store-lookups-offers-api-hunt.md: Bug hunt of the store lookup endpoints and the offer create API (2026-12-05): what was fixed, what read clean, what was left
