@@ -256,6 +256,7 @@
 - converted-page-content-blocks.md: What a classic page converted to a widget keeps once it has content or a signed-in member: the account's security block, the comments; what the move must not do to the comment e-mails
 - converted-page-type-settings.md: A page converted to design elements keeps its page type's settings; a page with a setting its widget cannot hold is not converted and stays classic; the flag of the checkout's two tax boxes [decision: here]
 - converted-record-own-layout.md: A converted form list or form item view page draws each record with the page's own layout: elements where they fit, its own HTML where not; what the widget's setting classic_row does
+- converted-shop-answers.md: What a shop list or product page built from its classic page (classic_page) lists and answers: searches, mixed groups, missing items, old and group addresses; the trials, what still differs
 - converted-shop-pages.md: A classic shop list or product page turned into a widget (setting classic_page) draws what classic drew: blocks, options, groups, comments; the measurement; what still differs
 - converted-sign-in-address.md: A login page converted to its widget leaves other pages' sign-in addresses alone: the site's page of the asked kind, classic or converted, comes before a converted login page (#24347) [decision: here]
 - copied-pages-links.md: Pages copied together (Duplicate Folder, a File Manager paste, a design's Duplicate) lead to one another: which settings move to the copies, what still names the original, the record comments left out
