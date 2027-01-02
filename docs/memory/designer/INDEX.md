@@ -1383,6 +1383,7 @@
 - legacy-bootstrap-twins.md: Theme parts as designer twins on a trial design (LB6, #9308): photo backgrounds, sliders as carousels, lightbox as Fancybox; what stays with its script, rows switched off
 - legacy-content-tags-text.md: A region tag written inside page or common region content (an example such as <system>page</system>) stays text when the content moves into a tree; a style's region tags without a name in the move [decision: here]
 - legacy-converted-account-look.md: How a page converted from the classic set password, change password or e-mail preferences type keeps the classic look: password rules, the note above locked boxes, the mailing list rows; what differed
+- legacy-converted-calendar-order-form.md: A converted calendar page prints the classic calendar (section classic_calendar), a converted order form the classic columns, price heading and payment schedule; what was measured, what still differs
 - legacy-converted-outside-flow.md: What a page converted from a classic page type answers outside its flow (shipping steps, set password, e-mail preferences) and a converted record, event or product page with no item [decision: here]
 - legacy-converted-rss-icon.md: The RSS icon under a page converted by the move's types step: its elements, the page fact __page_feed, the feed link in the head, the box around a list or calendar
 - legacy-converted-share-buttons.md: Share buttons (Social networking) of classic and converted pages: the one function, the element in the tree, what is read at draw time, the RSS icon inside them
