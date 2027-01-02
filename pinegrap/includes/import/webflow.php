@@ -575,6 +575,7 @@ function pg_import_webflow_product($rows, $line)
         // are named by their type, which the product writer skips.
         'type'          => $kept ? ($simple ? 'simple' : 'variable') : $type,
         'source_type'   => $kept ? ($simple ? 'simple' : 'variable') : $type,
+        'taxable'       => pg_opt_in_answer($first['product taxable'] ?? '', true),
         'shippable'     => pg_import_webflow_shippable($first['requires shipping'] ?? '', $type),
         'sku'           => $simple ? $base['sku'] : $stem,
         'name'          => $title,

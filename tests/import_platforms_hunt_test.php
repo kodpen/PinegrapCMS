@@ -113,3 +113,16 @@ function test_import_platforms_grouped_stock()
 
     pg_assert_same(0, pg_import_shopify_stock(array('variant inventory tracker' => 'shopify', 'variant inventory qty' => '')), 'tracked with an empty count');
 }
+
+function test_import_platforms_webflow_taxable()
+{
+    pg_test_import_platforms_load();
+    $row = array('product handle' => 'book', 'product name' => 'Book', 'product type' => 'Physical', 'variant price' => '3');
+
+    foreach (array('FALSE' => false, 'true' => true, '' => null) as $cell => $taxable) {
+        $data = pg_import_webflow_product(array($row + array('product taxable' => $cell)), 2)['data'];
+        pg_assert_same($taxable, $data['taxable'] ?? null, 'Product Taxable: ' . $cell);
+    }
+
+    pg_assert_same(null, pg_import_webflow_product(array($row), 2)['data']['taxable'] ?? null, 'a file without the column leaves it to the import\'s answer');
+}
