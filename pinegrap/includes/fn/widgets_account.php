@@ -178,10 +178,15 @@ function _pg_acct_timezone_options()
     return $out;
 }
 
-function _pg_acct_password_rules()
+// The strong password rules of the widget $kind, '' while the site asks for
+// none: small and pale, in the page's own text on a page converted from the
+// classic type, as that page prints them.
+function _pg_acct_password_rules($kind, $mode)
 {
-    return (defined('STRONG_PASSWORD') && STRONG_PASSWORD && function_exists('get_strong_password_requirements'))
-        ? '<div class="pg-password-rules small text-muted">' . get_strong_password_requirements() . '</div>' : '';
+    if (!defined('STRONG_PASSWORD') || !STRONG_PASSWORD || !function_exists('get_strong_password_requirements')) return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+    return '<div class="pg-password-rules' . ((pg_converted_page($kind, $mode) === null) ? ' small text-muted' : '') . '">'
+        . get_strong_password_requirements() . '</div>';
 }
 
 /**
@@ -447,7 +452,7 @@ function _render_system_widget_change_password($tree_json, $widget_id, $cfg = ar
     if ($password_not_set) _pg_member_drop_control($tree, 'current_password');
     if (!(defined('PASSWORD_HINT') && PASSWORD_HINT)) _pg_member_drop_control($tree, 'password_hint');
 
-    $rules_html  = _pg_acct_password_rules();
+    $rules_html  = _pg_acct_password_rules('change_password', $mode);
     $account_url = $signed_in ? _pg_acct_page_url(isset($cfg['my_account_page_id']) ? $cfg['my_account_page_id'] : 0, 'my account') : '';
     $send_to     = _pg_member_page_url(isset($cfg['redirect_page_id']) ? $cfg['redirect_page_id'] : 0);
 
@@ -599,7 +604,7 @@ function _render_system_widget_set_password($tree_json, $widget_id, $cfg = array
     }
     if (!(defined('PASSWORD_HINT') && PASSWORD_HINT)) _pg_member_drop_control($tree, 'password_hint');
 
-    $rules_html = ($state === 'form') ? _pg_acct_password_rules() : '';
+    $rules_html = ($state === 'form') ? _pg_acct_password_rules('set_password', $mode) : '';
     _eo_apply_visibility_bindings($tree, array(
         'show_form'     => $state === 'form',
         'token_invalid' => $state === 'invalid',
@@ -911,10 +916,18 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
     $locked = array();
     $note = array('inside' => '', 'form' => '');
+    $note_above = '';
     if ($signed_in && !$viewer['sample'] && !$proven && $mode !== 'edit') {
         $locked = pg_email_boxes_locked($answers_where === '', $opt_in === 1, array_column($groups, 'on', 'id'));
-        $note = pg_email_note_apart(pg_email_boxes_locked_note($viewer['id'], $locked, $answers_where === ''));
-        if ($note['inside'] !== '') pg_email_note_place($tree, $note['inside']);
+        // A page converted from the classic type has the note above the form,
+        // in the classic page's look.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+        if (pg_converted_page('email_preferences', $mode) !== null) {
+            $note_above = pg_email_boxes_locked_note($viewer['id'], $locked, $answers_where === '', 'classic');
+        } else {
+            $note = pg_email_note_apart(pg_email_boxes_locked_note($viewer['id'], $locked, $answers_where === ''));
+            if ($note['inside'] !== '') pg_email_note_place($tree, $note['inside']);
+        }
     }
 
     $split = _split_widget_tree($tree);
@@ -965,7 +978,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     ), 'pg-email-preferences-form');
     $rendered .= $note['form'];
 
-    return _pg_member_apply_tokens($rendered, array(
+    return $note_above . _pg_member_apply_tokens($rendered, array(
         '__site_name'      => h(_pg_member_site_name()),
         '__email_address'  => h($email),
         '__my_account_url' => h($account_url),

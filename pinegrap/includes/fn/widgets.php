@@ -4694,7 +4694,12 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         if (!$asked && pg_sw_request_segment() !== '') {
             $asked = !pg_sw_catalog_reads_segment(pg_sw_page_widgets(_pg_sw_current_page_id()));
         }
-        if ($asked) pg_sw_item_missing(true);
+        if ($asked) {
+            // A page converted from the classic type ends in the error page.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+            pg_converted_missing_record_answer($form_row, $access_control);
+            pg_sw_item_missing(true);
+        }
         // The bare record page (/blog-detay) asked for none: it shows only
         // the not-found text, so it stays out of the index.
         // A page converted from the classic type answers 404 as it did.
@@ -12641,11 +12646,13 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
             ? $cfg['not_found_message'] : lang('The requested calendar event could not be found.');
         // An address that names an event or a date that is not there is a 404,
         // as a record's is; the bare page only stays out of the index, and
-        // one converted from the classic type answers 404 as well.
+        // one converted from the classic type answers 404 as well. Such a
+        // page ends in the error page for an event that is not there.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
         if (isset($_GET['id']) && is_scalar($_GET['id']) && trim((string)$_GET['id']) !== '') {
+            pg_converted_missing_event_answer($event, $recurrence);
             pg_sw_item_missing(true);
         } else {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
             pg_converted_bare_item_answer('calendar_event_view');
             pg_sw_item_view_bare(true);
         }

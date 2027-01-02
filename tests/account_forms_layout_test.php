@@ -146,6 +146,15 @@ function test_afl_email_preferences_list()
 		if (($n['props']['_bindings']['eo_visible_if'] ?? '') === 'has_contact_groups') $wrap = $n;
 	}
 	pg_assert_true($wrap !== null && strpos(json_encode($wrap), 'loop_area') !== false, 'the list is under has_contact_groups');
+
+	// The name and the description are bare words in the layout: their spans
+	// stay on the line whatever the theme does to a span.
+	$styles = array();
+	foreach (_test_afl_nodes($loops[0]['children']) as $n) {
+		$kind = ($n['props']['tag'] ?? '') . ($n['props']['contentType'] ?? '');
+		if ($kind === 'span') $styles[] = (string) _pg_lfc_attr($n, 'style');
+	}
+	pg_assert_same(array('', '', '', 'vertical-align:baseline', 'vertical-align:baseline'), $styles, 'the layout\'s own spans, then the two made for bare words');
 }
 
 // The stock templates drop nothing: the profile's account security block

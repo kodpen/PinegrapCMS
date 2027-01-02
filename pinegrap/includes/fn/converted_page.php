@@ -5,7 +5,8 @@
  * A page converted from a classic page type and opened outside its flow: a
  * shipping step without a recipient, set password without a good token, e-mail
  * preferences signed out, a record, event or product page with no item in its
- * address. It answers what the classic page answers.
+ * address, a record or event page whose address names one that is not there.
+ * It answers what the classic page answers.
  *
  * The conversion leaves the page its own page type; a page built in the
  * visual designer is 'standard' and keeps its widget's own answer.
@@ -198,4 +199,70 @@ function pg_converted_bare_item_answer($kind)
 
     return pg_catalog_gone_answer_html(new liveform('catalog_detail'), error(lang('This product is no longer in our shop, or its address is not complete.'), 404))
         . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
+}
+
+/**
+ * The answer of a converted record page whose address names a record it does
+ * not show: the error page with the classic page's words, and this does not
+ * return. 404 for a record that is not there or not Complete, 200 where the
+ * widget's setting keeps it from this person. Returns on a page that was not converted, and for
+ * somebody who edits the page.
+ *
+ * @param array|null $form_row       the record of the address: id, page_id,
+ *                                   reference_code, user_id,
+ *                                   form_editor_user_id
+ * @param string     $access_control the widget's setting
+ * @return void
+ */
+function pg_converted_missing_record_answer($form_row, $access_control)
+{
+    $page = pg_converted_page('form_item_view');
+
+    if (($page === null) || pg_page_edit_access($page['page_id'], $page['page_folder'])) {
+        return;
+    }
+
+    $back = ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.';
+
+    if (is_array($form_row) && !pg_sw_submitted_form_visible($form_row, $access_control, $page['page_id'])) {
+        log_activity(pg_log_lang(array('string' => 'access denied to view submitted form ({var:1}) on form item view because submitter security is enabled and visitor does not have access', 'vars' => $form_row['reference_code'])), $_SESSION['sessionusername'] ?? '');
+        output_error(lang('Sorry, you do not have access to view this submitted form.') . $back);
+    }
+
+    if (defined('PRETTY_URL_PATH')) {
+        output_error(lang('The submitted form could not be found. Please check that you have entered the correct address. The address for the submitted form might have changed, or the submitted form might have been deleted.') . $back, 404);
+    }
+
+    if (trim((string) (is_scalar($_GET['r'] ?? null) ? $_GET['r'] : '')) === '') {
+        output_error(lang('There was no reference code passed to this page, so a submitted form could not be found. You may browse to a submitted form from a form list view page.') . $back, 404);
+    }
+
+    output_error(lang('The submitted form could not be found. The reference code might be invalid or the submitted form might have been deleted.') . $back, 404);
+}
+
+/**
+ * The answer of a converted event page whose address names an event it does
+ * not show: the error page with the classic page's words and its status, 200,
+ * and this does not return. Returns on a page that was not converted, and for
+ * one opened from the panel.
+ *
+ * @param array|false $event      get_calendar_event()
+ * @param int         $recurrence the date of a repeated event
+ * @return void
+ */
+function pg_converted_missing_event_answer($event, $recurrence)
+{
+    if ((($_GET['from'] ?? '') === 'control_panel') || (pg_converted_page('calendar_event_view') === null)) {
+        return;
+    }
+
+    if (is_array($event) && ((int) $event['published'] === 0)) {
+        output_error(lang('The requested calendar event is not currently published. <a href="javascript:history.go(-1)">Go back</a>.'));
+    }
+
+    if (is_array($event) && pg_calendar_event_occurrence_takes_place($event, $recurrence)) {
+        output_error(lang('The requested calendar event is not allowed in this calendar event view. <a href="javascript:history.go(-1)">Go back</a>.'));
+    }
+
+    output_error(lang('The requested calendar event could not be found. <a href="javascript:history.go(-1)">Go back</a>.'));
 }

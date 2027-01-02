@@ -26,7 +26,7 @@ Pages on the English / Turkish site, the same at 1,440 and 390 px; a page can ha
 - Comments: the classic region prints the page's comment form and list, the widget does not: 10 / 8 record and event pages (my-support-ticket, calendar-event).
 - Account profile: the devices signed in and two-step verification are gone.
 - Order preview, shipping method: the items table with its picture is the widget's short list.
-- Address book: fields in another order. Folder view: a heading added, no indents. Change password: a paler hint.
+- Address book: fields in another order. Folder view: a heading added, no indents.
 
 ## What does the move itself change, without the types?
 - `coming-soon`, a few Turkish pages by a pixel a line, menu columns: causes, pages and sizes in [[legacy-move-own-changes]].

@@ -18,7 +18,7 @@ module: seo, widgets
 - Visitor statistics land an event on the page's name as before: `pg_visitor_record_landing()` takes records only.
 
 ## What does an address without a shown event answer?
-- `?id=` of an unknown event, one off the site, one of another calendar, or a removed date: the widget's not-found text with 404, `noindex` and no canonical link (`pg_sw_item_missing()`), as a record's. Before, it answered 200 and could be indexed.
+- `?id=` of an unknown event, one off the site, one of another calendar, or a removed date: the widget's not-found text with 404, `noindex` and no canonical link (`pg_sw_item_missing()`), as a record's. Before, it answered 200 and could be indexed. A page converted from the classic type ends in the error page with classic's 200 (`designer/legacy-converted-outside-flow.md`).
 - No `?id=`, on a page built in the designer (one converted from a classic event page answers 404: `designer/legacy-converted-outside-flow.md`): 200 with `noindex` (`pg_sw_item_view_bare()`), also when a calendar stands on the same page; sitemap.xml leaves such a page out too (`visitors/sitemap-listed-pages.md`).
 
 Tests: `tests/event_page_head_test.php`. Related: docs/memory/visitors/item-view-bare-noindex.md, docs/memory/commerce/calendar-reserve-occurrence.md
