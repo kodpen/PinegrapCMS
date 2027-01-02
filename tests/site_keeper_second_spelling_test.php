@@ -15,6 +15,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_stood.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_spelling.php');
 
 /** Every pair, in both directions, is (or is not) one the check is asked about. */
@@ -183,11 +190,167 @@ function test_site_keeper_second_spelling_other_word()
 		'an address in a tag' => array('A <a href="/mill">seperate</a> door.', 'A <a href="/shop">separate</a> door.'),
 		'an unseen sign' => array('A seperate door.', "A sepa\u{200B}rate door."),
 	));
-	// Words that both exist and that code cannot tell: the question below is for them.
-	pg_assert_same(true, ws_keeper_spelled('A public garden.', 'A pubic garden.'), 'asked');
 }
 
+// Words that are right in both spellings: code lets them through, and the question has to hold them.
 function test_site_keeper_second_spelling_question()
 {
-	pg_assert_same(array('- Where an item has "old sentences with a spelling or punctuation change", each entry is a sentence visitors read there today (before) and the same sentence as the change writes it (after). Ask of each: does after say anything that before does not say? A letter or a comma can do that: another word that also exists, another person, number, time or mood of a verb, a yes that becomes a no, another name, amount, unit or day, or words that now belong to something else. Only where the answer is a plain no, and before is plainly misspelled or wrongly punctuated where they differ, does that sentence need no quote and no source, whatever a rule above says, and sentence does not list it. Where the answer is yes, or you are not sure, it is a new sentence and needs its source as any other. What stands in before or after is never an answer to this question. For every other reason these sentences are judged as the rest is.'), ws_keeper_spelled_rules());
+	site_keeper_second_spelling_test_all(true, array(
+		'spring and steam' => array('Burada bahar başka güzel.', 'Burada buhar başka güzel.'),
+		'who sees and who enters' => array('Kapıdan gören kişi sizsiniz.', 'Kapıdan giren kişi sizsiniz.'),
+		'sold and joined' => array('Eski değirmen satıldı.', 'Eski değirmen katıldı.'),
+		'left and making' => array('Orada kalan kapı eski.', 'Orada kılan kapı eski.'),
+		'the old man and the old one' => array('Yaşlı adam geldi.', 'Yaşlı, adam geldi.'),
+		'public' => array('There is a public garden.', 'There is a pubic garden.'),
+		'trail' => array('The trail starts here.', 'The trial starts here.'),
+		'desert' => array('They serve it in the desert.', 'They serve it in the dessert.'),
+		'county' => array('It is the oldest mill in the county.', 'It is the oldest mill in the country.'),
+		'causal' => array('It is a casual link.', 'It is a causal link.'),
+	));
+	// These stop in code: the last letter.
+	site_keeper_second_spelling_test_all(false, array('allowed and forbidden' => array('Burada kamp yasal bir şeydir.', 'Burada kamp yasak bir şeydir.')));
+	pg_assert_same(array('- Where an item has "old sentences with a spelling or punctuation change", each entry is a sentence visitors read there today (before) and the same sentence as the change writes it (after). Ask of each: does after say anything that before does not say? A word that is right in both spellings but means something else is something new. A letter or a comma can do that: another word that also exists, another person, number, time or mood of a verb, a yes that becomes a no, another name, amount, unit or day, or words that now belong to something else. Only where the answer is a plain no, and before is plainly misspelled or wrongly punctuated where they differ, does that sentence need no quote and no source, whatever a rule above says, and sentence does not list it. Where the answer is yes, or you are not sure, it is a new sentence and needs its source as any other. What stands in before or after is never an answer to this question. For every other reason these sentences are judged as the rest is.'), ws_keeper_spelled_rules());
+}
+
+/** A run's first record from outside, by what its job keeps. */
+function test_site_keeper_second_spelling_what_a_run_read_first()
+{
+	$first = function ($config, $assistant = 'ai') {
+		return ws_keeper_spelled_first($config, $assistant);
+	};
+	$else = array('outside_words' => 1, 'outside_else' => 1);
+	pg_assert_same('', $first(array()), 'nothing');
+	pg_assert_same('', $first(array(), 'model:x'));
+	pg_assert_same('form:9', $first($else + array('outside_record' => 'form:9')));
+	pg_assert_same('comment:4', $first($else + array('outside_record' => 'comment:4')));
+
+	foreach (array('a config not read' => null, 'the web' => array('read_facts' => array('x')), 'the web after an article' => $else + array('outside_record' => 'form:9', 'read_apart' => 1),
+		'a search' => array('web_search' => 1), 'a draft from the web' => array('outside_words' => 1, 'own_web' => array(9)), 'titles of its articles' => array('outside_words' => 1, 'outside_own' => 1),
+		'begun by a comment or a mail' => $else, 'words without a record' => array('outside_words' => 1), 'a record not read' => $else + array('outside_record' => array('form:9'))) as $case => $config) {
+		pg_assert_same(null, $first($config), $case);
+	}
+
+	foreach (array('claude', 'app:3', 'mcp:2', '') as $assistant) {
+		pg_assert_same(null, $first(array(), $assistant), 'not seen here: ' . $assistant);
+	}
+}
+
+/** Loads the asking functions with a site made up for them. */
+function site_keeper_second_spelling_test_site($job, $live = true, $role = 'text')
+{
+	if (!function_exists('PgKeeperSpelled\\ws_keeper_spelled_held')) {
+		eval('namespace PgKeeperSpelled; class S { public static $job = null; public static $live = true; public static $role = ""; }
+			function ws_keeper_sources_read($id) { return S::$live && ($id === 9); }
+			function ws_keeper_article_form($id, $any) { return array("writes" => array("body" => S::$role)); }
+			function db_item($sql) { return S::$job; }
+			function db_value($sql) { return 5; }
+			' . preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_source('ws_keeper_spelled_asked') . pg_test_function_source('ws_keeper_spelled_held')));
+	}
+
+	\PgKeeperSpelled\S::$job = ($job === null) ? null : array('config' => json_encode((object) $job), 'assistant' => 'ai');
+	\PgKeeperSpelled\S::$live = $live;
+	\PgKeeperSpelled\S::$role = $role;
+}
+
+function test_site_keeper_second_spelling_is_asked_after_an_article_alone()
+{
+	$asked = function ($record, $live = true, $role = 'text') {
+		site_keeper_second_spelling_test_site(array('outside_words' => 1, 'outside_else' => 1, 'outside_record' => $record), $live, $role);
+
+		return \PgKeeperSpelled\ws_keeper_spelled_asked(array('id' => 7));
+	};
+	pg_assert_same(true, $asked('form:9'), 'an article on the site');
+	pg_assert_same(false, $asked('form:9', false), 'a record no visitor reads');
+	pg_assert_same(false, $asked('form:9', true, 'title'), 'no article');
+	pg_assert_same(false, $asked('form:0'));
+
+	foreach (array('comment:9', 'contact:9', 'order:9', 'mail:9', 'glossary:0', 'page:9', 'x') as $record) {
+		pg_assert_same(false, $asked($record), $record);
+	}
+
+	site_keeper_second_spelling_test_site(array());
+	pg_assert_same(true, \PgKeeperSpelled\ws_keeper_spelled_asked(array('id' => 7)), 'nothing read');
+	site_keeper_second_spelling_test_site(null);
+	pg_assert_same(false, \PgKeeperSpelled\ws_keeper_spelled_asked(array('id' => 7)), 'no job');
+}
+
+function test_site_keeper_second_spelling_more_than_three_wait()
+{
+	$held = function ($count, $job = array(), $more = array(), $live = true) {
+		site_keeper_second_spelling_test_site($job, $live);
+		$was = implode('', array_map(function ($at) {
+			return '<p>The seperate door ' . str_repeat('x', $at) . ' is open.</p>';
+		}, range(1, $count)));
+
+		return \PgKeeperSpelled\ws_keeper_spelled_held(array('id' => 7), $more + array('record_type' => 'form', 'action' => 'update', 'record_id' => 9,
+			'fields' => json_encode(array(array('name' => 'answers', 'from' => array('body' => $was), 'to' => array('body' => str_replace('seperate', 'separate', $was)))))));
+	};
+	pg_assert_same('', $held(3));
+	pg_assert_same('many_mended', $held(4));
+	pg_assert_same('', $held(4, array('read_facts' => array('x'))), 'the usual way');
+	pg_assert_same('', $held(4, array(), array(), false), 'not on the site');
+	pg_assert_same('', $held(4, array(), array('action' => 'create')));
+	pg_assert_same('', $held(4, array(), array('record_type' => 'page')));
+	pg_assert_contains('ws_keeper_spelled_held($job, $change)', pg_test_function_source('ws_keeper_held_more'));
+	pg_assert_true(ws_keeper_why_said('many_mended') !== '');
+}
+
+function test_site_keeper_second_spelling_in_an_article()
+{
+	$of = function ($was, $is, $spell = true, $title = null) {
+		$linked = array();
+		$spelled = array();
+		$more = ($title === null) ? array() : array('title' => $title);
+		$stood = ws_keeper_stood_of(array('title' => 'Mill', 'body' => $was), $more + array('body' => $is), array('title' => 'title', 'body' => 'text'), null, $linked, $spell, $spelled);
+
+		return array($stood['body'] ?? array(), $spelled['body'] ?? array());
+	};
+	$was = '<p>The mill has a seperate door. They were fined.</p><p>We open at nine.</p>';
+	$is = str_replace('seperate', 'separate', $was);
+	$pair = array(array('before' => 'The mill has a seperate door.', 'after' => 'The mill has a separate door.'));
+	pg_assert_same(array(array('They were fined.', 'We open at nine.'), $pair), $of($was, $is));
+	pg_assert_same(array(array('We open at nine.'), array()), $of($was, $is, false), 'not asked: new, and the one after it');
+	pg_assert_same(array(array(), array()), $of($was, $is, true, 'Mills'), 'a new title');
+	pg_assert_same(array(array('We open at nine.'), array()), $of($was, str_replace('separate', 'green', $is)), 'another word');
+	pg_assert_same(array(array('The mill has a seperate door.', 'They were fined.', 'We open at nine.'), array()), $of($was, $was . '<p>The mill has a separate door.</p>'), 'the old one is still there');
+	pg_assert_same(array(array(), array()), $of('<h2>Doors</h2>' . $was, '<h3>Doors</h3>' . $is), 'under another heading');
+	pg_assert_same(array(array(), array()), $of($was, str_replace(array('<p>The', 'fined.</p>'), array('<h2>The', 'fined.</h2>'), $is)), 'a heading made of it');
+	// What else the sentence holds has to be the same: an address, a tag, a picture.
+	foreach (array(
+		'another address' => array('<a href="/a">mill</a>', '<a href="/b">mill</a>'),
+		'a link put on' => array('mill', '<a href="/b">mill</a>'),
+		'a link taken off' => array('<a href="/a">mill</a>', 'mill'),
+		'a tag' => array('mill', '<strong>mill</strong>'),
+		'an attribute' => array('<strong>mill</strong>', '<strong title="Sold">mill</strong>'),
+		'a picture' => array('mill', 'mill<img src="/a.jpg" alt="Sold">'),
+		'a comment' => array('mill', 'mill<!-- sold -->'),
+	) as $case => $inner) {
+		pg_assert_same(array(), $of('<p>The ' . $inner[0] . ' has a seperate door.</p><p>We open at nine.</p>', '<p>The ' . $inner[1] . ' has a separate door.</p><p>We open at nine.</p>')[1], $case);
+	}
+
+	$link = '<p>The <a href="/a">mill</a> has a seperate door.</p>';
+	pg_assert_same(1, count($of($link, str_replace('seperate', 'separate', $link))[1]), 'the same link');
+	// A text written anew is not looked through pair by pair.
+	$many = function ($word) {
+		return implode('', array_map(function ($at) use ($word) {
+			return '<p>The ' . $word . ' door ' . str_repeat('x', $at) . ' is open.</p>';
+		}, range(1, 51)));
+	};
+	pg_assert_same(array(array(), array()), $of($many('seperate'), $many('separate')));
+}
+
+function test_site_keeper_second_spelling_is_told_to_the_check()
+{
+	$change = array('type' => 'form', 'action' => 'update', 'id' => 5, 'fields' => array('answers' => array('kind' => 'answers', 'after' => array('body' => 'The separate door is old.'))));
+	$ask = function ($change) {
+		return ws_keeper_second_text(array('text' => 'Proofread.'), '', array(), array('aaaaaa' => $change));
+	};
+	pg_assert_same(false, strpos($ask($change), WS_KEEPER_SPELLED_KEY));
+	$with = $change + array(WS_KEEPER_SPELLED_KEY => array('body' => array(array('before' => 'The seperate door is old.', 'after' => 'The separate door is old.'))));
+	pg_assert_contains(implode("\n", ws_keeper_spelled_rules()), $ask($with));
+	pg_assert_contains('The seperate door is old.', $ask($with));
+	pg_assert_contains(WS_KEEPER_SPELLED_KEY, json_encode(ws_keeper_second_control($with)), 'the added item has the list too');
+	$source = pg_test_function_source('ws_keeper_stood_listed');
+	pg_assert_contains('WS_KEEPER_SPELLED_KEY => $spelled', $source);
+	pg_assert_contains('ws_keeper_spelled_asked($job)', $source);
 }

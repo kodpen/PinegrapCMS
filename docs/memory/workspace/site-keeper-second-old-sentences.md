@@ -16,6 +16,7 @@ description: Site keeper: the second check asks no source for the sentences a li
 ## Which sentence is old?
 - One that is the same as a whole, tags and words letter for letter, in the same order and under the same headings (`ws_keeper_stood_units()`, `ws_keeper_stood_sentences()`).
 - Where the end of a sentence is not sure (an abbreviation, a short number, a small letter or a short number next, a tag, quotation or brackets over it, no end sign), the whole paragraph is the unit: touched, it is new (`ws_keeper_stood_apart()`). Four digits or more ("in 2019.", "2019'da …") end and begin one. A heading is always one unit.
+- One whose spelling or punctuation alone is mended is put to the check as a question: docs/memory/workspace/site-keeper-second-spelling.md.
 - An old sentence right after something new counts as new, on top of the text too: docs/memory/workspace/site-keeper-second-news-place.md.
 - New as well: one whose neighbour right before it was removed or altered, a moved one, one that also stands in anything new, one past the first 300 (`WS_KEEPER_STOOD_MOST`), and all of a text whose tags do not fit.
 

@@ -695,6 +695,7 @@ function ws_keeper_second_text($duty, $voice, $opened, $changes, $known = null, 
         '- For unsourced alone, sentence lists every such sentence of its title, summary and text, whole and word for word as it stands there, at most ' . WS_KEEPER_SECOND_SENTENCES . '.'),
         array_filter(array_column($changes, WS_KEEPER_STOOD_KEY)) ? ws_keeper_stood_rules() : array(),
         array_filter(array_column($changes, WS_KEEPER_LINKED_KEY)) ? ws_keeper_links_rules() : array(),
+        array_filter(array_column($changes, WS_KEEPER_SPELLED_KEY)) ? ws_keeper_spelled_rules() : array(),
         array_filter(array_column($changes, WS_KEEPER_SOURCES_KEY)) ? ws_keeper_sources_rules() : array()));
 }
 
