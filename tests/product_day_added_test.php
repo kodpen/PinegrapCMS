@@ -147,7 +147,7 @@ function test_product_day_added_widgets_print_both_days()
 	pg_assert_same(2, preg_match_all("/'__created_at' +=> pg_product_day_text\(\\\$p\['created_timestamp'\]\),/", $source), 'the listing and the product page');
 	pg_assert_same(2, preg_match_all("/'__updated_at' +=> pg_product_day_text\(\\\$p\['timestamp'\]\),/", $source));
 	pg_assert_same(1, preg_match_all("/'__updated_at' +=> '',/", $source), 'no product found: empty');
-	pg_assert_same(4, substr_count($source, "\" . pg_product_day_added_select_sql() . \""), 'the four reads of a product row');
+	pg_assert_same(2, substr_count($source, "\" . pg_product_day_added_select_sql() . \""), 'the listing\'s read, and the columns of the product page\'s reads');
 }
 
 // The designer offers both fields for a listing and for the product page.

@@ -9700,9 +9700,11 @@ function pg_sw_drawn_page_id()
  * are never marked: the status there belongs to another response.
  *
  * @param bool|null $mark
+ * @param int       $code 410 for an item that is there and not on sale: no
+ *                        short link stands for it and the 404 log leaves it out
  * @return bool
  */
-function pg_sw_item_missing($mark = null)
+function pg_sw_item_missing($mark = null, $code = 404)
 {
     static $missing = false;
     if ($mark === null) return $missing;
@@ -9717,13 +9719,13 @@ function pg_sw_item_missing($mark = null)
     // The address may be one that a short link with a * in its name stands
     // for (includes/fn/short_link_redirects.php); then this does not return.
     // Otherwise it goes into the 404 log (includes/fn/not_found_log.php).
-    if (function_exists('pg_short_link_not_found')) {
+    if ($code === 404 && function_exists('pg_short_link_not_found')) {
         pg_short_link_not_found();
         pg_not_found_log_mark();
     }
     $missing = true;
     if (!headers_sent()) {
-        set_response_code(404);
+        set_response_code($code);
         header('X-Robots-Tag: noindex');
     }
     return true;

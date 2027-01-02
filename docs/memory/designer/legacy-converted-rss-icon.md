@@ -11,7 +11,7 @@ module: page_feed_icon, page_facts, legacy_to_designer_run
 ## When is it shown?
 - When the classic page shows its icon: a form list (with an RSS field), calendar, order form, catalog, or a catalog detail at a product group's address, open to everyone. Not with the shop off, at an item that is gone, or on search results.
 - One function answers for both: `pg_page_type_feed_address()` (`includes/fn/page_feed_icon.php`), asked by the System region in `get_page_content.php` and, through `pg_page_own_feed_address()`, by the fact. A new rule for the icon goes there.
-- Search results: a classic catalog reads its own term; a converted one asks its Catalog widget (search on and `?query=` given). A classic page with its own layout file ignores the general `?query=`, its widget searches for it: the icon is then gone with the list.
+- Search results: a classic catalog reads its own term; a converted one asks its Catalog widget (search on and `?query=` given, or the classic `<page id>_query`). A classic page with its own layout file ignores the general `?query=`, its widget searches for it: the icon is then gone with the list.
 - With a second list on the page the icon stays at the page's own feed, `?rss=true`; the second list has its address in `page-list-feeds.md`.
 
 ## What is the page fact __page_feed?

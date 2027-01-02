@@ -124,8 +124,16 @@ function pg_page_type_feed_address($page, $layout_type = null)
                 AND form_fields.rss_field != ''
             LIMIT 1");
     } elseif ($type === 'catalog') {
+        $widget = ($layout_type === null) ? _pg_find_system_widget_on_page($page['page_id'], 'catalog_listing') : null;
+
+        // A converted page is searched by its classic address too.
+        if (!empty($widget['cfg']['classic_page'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_classic_page.php');
+            $facts['searched'] = pg_classic_page_old_query($page['page_id'], !empty($widget['cfg']['search_enabled'])) !== '';
+        }
+
         $facts['searched'] = ($layout_type === null)
-            ? pg_page_list_searched(_pg_find_system_widget_on_page($page['page_id'], 'catalog_listing'), $_GET['query'] ?? null)
+            ? (!empty($facts['searched']) || pg_page_list_searched($widget, $_GET['query'] ?? null))
             : (pg_catalog_search_term($page['page_id'], $layout_type) != '');
     } elseif (($type === 'catalog detail') && ($facts['segment'] !== null)) {
         $item = get_catalog_item_from_url();

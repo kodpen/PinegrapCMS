@@ -121,3 +121,68 @@ function test_ccp_recipients_and_unbound()
 	pg_assert_same('<option value="" selected></option><option value="myself">myself</option>', pg_classic_page_recipients(array('' => '', 'myself' => 'myself'), ''));
 	pg_assert_same('<div class="details mt32"></div>', pg_classic_page_unbound('<div class="details mt32" data-pg-bind="text:details"></div>'));
 }
+
+// Groups and products stand in one order, whichever loop drew their cards.
+function test_ccp_list_keeps_the_one_order()
+{
+	$list = pg_classic_page_list_of(array(
+		array('type' => 'product group', 'id' => '27', 'name' => 'Gifts'),
+		array('type' => 'product', 'id' => '45', 'name' => 'Pen'),
+		array('type' => 'product group', 'id' => '28', 'name' => 'Office'),
+		array('type' => 'product', 'id' => '28', 'name' => 'Same number as a group'),
+	), 4, 4);
+	pg_assert_same(array(array(27, 28), array(45, 28), false), array($list['groups'], $list['products'], $list['limited']));
+	$list['cards'] = array('product' => array(28 => 'd', 45 => 'b'), 'product group' => array(27 => 'a', 28 => 'c'));
+	pg_assert_same('abcd', pg_classic_page_cards($list));
+	unset($list['cards']['product'][45]);
+	pg_assert_same('acd', pg_classic_page_cards($list), 'a card that was not drawn leaves no gap');
+}
+
+// A search that found more than it lists says so over the list.
+function test_ccp_search_that_lists_its_best()
+{
+	$rows = array(array('type' => 'product', 'id' => '1'));
+	pg_assert_same('', pg_classic_page_best_note(pg_classic_page_list_of($rows, 1, 1), 'box'));
+	pg_assert_contains('a &lt; b', pg_classic_page_best_note(pg_classic_page_list_of($rows, 1, 130), 'a < b'));
+}
+
+// The classic search form's names do not go along beside the widget's own.
+function test_ccp_old_search_names()
+{
+	pg_assert_same(array('985_query', '985_submit', '985_clear', '985_simple_submit', '985_simple_clear'), pg_classic_page_search_names('985'));
+}
+
+// An old address is searched for; the widget's own search box wins over it.
+function test_ccp_old_search_address()
+{
+	$renderer = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	pg_assert_contains("if (\$_pg_classic && \$search_query === '') \$search_query = pg_classic_page_old_query(", $renderer);
+	$kept = $_GET;
+	$_GET = array('query' => '', '985_query' => 'office');
+	pg_assert_same('', pg_classic_page_old_query(985, true), 'the box was emptied');
+	$_GET = $kept;
+}
+
+// The group of a page without a product prints neither its line nor a way to
+// order one.
+function test_ccp_group_without_a_product()
+{
+	$flags = array_merge(pg_civ_layout_flags(true, 0, 1, true, '/shop', true), pg_classic_page_no_product_flags());
+	pg_assert_same(array(false, true, false, false, true), array($flags['has_products'], $flags['no_products'], $flags['has_product_row'], $flags['has_recipient_choice'], $flags['has_back_button']));
+}
+
+// The line of a donation whose amount the visitor types has no price.
+function test_ccp_line_without_a_price()
+{
+	$lines = pg_classic_page_line_prices(array(array('__product_line_price_html' => '$0.00', '__product_line_name' => 'Gift')), array(array('id' => 5, 'amount_asked' => '1')), array(5 => 0), array());
+	pg_assert_same('', $lines[0]['__product_line_price_html']);
+}
+
+// A converted shop page answers for its own type, a designed one never.
+function test_ccp_answers_on_the_converted_page_alone()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+	pg_assert_same(true, pg_converted_page_is(array('page_type' => 'catalog', 'page_home' => 'no'), 'catalog_listing'));
+	pg_assert_same(false, pg_converted_page_is(array('page_type' => 'standard', 'page_home' => 'no'), 'catalog_listing'));
+	pg_assert_same(false, pg_converted_page_is(array('page_type' => 'catalog detail', 'page_home' => 'no'), 'catalog_listing'));
+}

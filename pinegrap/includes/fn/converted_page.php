@@ -34,7 +34,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_converted_page_is($page, $kind)
 {
     // The types with a detail or list page of their own are not in the map.
-    $types = pg_sw_page_type_widgets() + array('form item view' => 'form_item_view', 'catalog detail' => 'catalog_item_view');
+    $types = pg_sw_page_type_widgets() + array('form item view' => 'form_item_view', 'catalog' => 'catalog_listing', 'catalog detail' => 'catalog_item_view');
 
     return is_array($page) && (($page['page_home'] ?? '') !== 'yes')
         && (($types[(string) ($page['page_type'] ?? '')] ?? '') === (string) $kind);

@@ -187,7 +187,7 @@ function test_classic_catalog_head_names_the_page_shown()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
 	pg_assert_contains('$query_string = \'?page_number=\' . $pg_catalog_later_page[\'page\'];', $source);
-	pg_assert_same(1, preg_match('/if \(!\$email && \(\$page_type == \'catalog\'\) && !\$pg_item_gone && !pg_shop_off_page_feed\(\$page_type\)\s+&& \(\(strpos\(\$content, \'<system><\/system>\'\) !== false\).*?\{\s+require_once\(PG_FUNCTIONS_DIR \. \'\/includes\/fn\/classic_catalog_pages\.php\'\);/s', $source), 'only the classic page, and no group that is refused');
+	pg_assert_same(1, preg_match('/if \(!\$email && \(\$page_type == \'catalog\'\) && !\$pg_item_gone && !pg_shop_off_page_feed\(\$page_type\) && isset\(\$_GET\[\'page_number\'\]\)\) \{\s+require_once\(PG_FUNCTIONS_DIR \. \'\/includes\/fn\/classic_catalog_pages\.php\'\);\s+\$pg_catalog_later_page = \(\(strpos\(\$content, \'<system><\/system>\'\) !== false\).*?\|\| pg_catalog_browse_widget\(\$page_id\)\)/s', $source), 'only the classic page or a widget built from it, and no group that is refused');
 	pg_assert_contains('$content = pg_head_title_replace($content, h($page_title));', $source);
 	pg_assert_same(1, substr_count($source, 'pg_catalog_browse_products($legacy_catalog_group_id'), 'the list data has the products of the page');
 }
@@ -208,4 +208,11 @@ function test_classic_catalog_pages_stay_apart_in_the_page_cache()
 	$asked = array('ttl' => 120, 'file' => true, 'generation_known' => true, 'method' => 'GET', 'host' => 'example.com', 'hostname' => 'example.com', 'cookies' => array());
 	pg_assert_same('', pg_page_cache_serve_check($asked + array('uri' => '/shop/lampen')));
 	pg_assert_same('query', pg_page_cache_serve_check($asked + array('uri' => '/shop/lampen?page_number=2')), 'not answered from the first page');
+}
+
+// A converted shop page may list another number of items a page.
+function test_classic_catalog_pages_other_length()
+{
+	pg_assert_same(array('page' => 3, 'pages' => 3), pg_catalog_browse_page('9', 60, 24));
+	pg_assert_same(array('page' => 1, 'pages' => 1), pg_catalog_browse_page('2', 60));
 }
