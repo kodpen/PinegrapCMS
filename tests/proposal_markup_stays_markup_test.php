@@ -139,6 +139,8 @@ function test_proposal_element_named_as_a_region_is_no_region()
 		))), $tag . ' in place of a stored element');
 	}
 
+	$told = pg_design_ai_apply_ops(proposal_markup_tree(), array(array('op' => 'page', 'html' => '<system>name</system>')));
+	pg_assert_true(in_array('code', $told['dropped'], true), 'the proposal says so');
 	pg_assert_true(strpos(proposal_markup_drawn(array(array('op' => 'page', 'html' => '<system>name</system>'))), '>name</bdi>') !== false, 'the words are seen');
 }
 

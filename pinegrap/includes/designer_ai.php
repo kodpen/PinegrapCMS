@@ -2149,7 +2149,9 @@ function _pg_dai_harden(&$node, $ctx)
         return;
     }
 
-    pg_design_ai_node_as_markup($node);
+    if (pg_design_ai_node_as_markup($node)) {
+        $ctx->dropped[] = 'code';
+    }
 
     if (isset($node['props']['text']) && is_string($node['props']['text']) && isset($node['type']) && ($node['type'] === 'content')) {
         $node['props']['text'] = pg_design_ai_clean_inline($node['props']['text'], $ctx->dropped);
