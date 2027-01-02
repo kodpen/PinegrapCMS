@@ -1059,6 +1059,11 @@ function ws_agent_files_channel_stop($channel)
  */
 function ws_api_agent_answer_closed($row)
 {
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_finish.php');
+        ws_assist_answer_closed((int) $row['id']);
+    }
+
     $reply_id = ((string) $row['status'] === 'answered') ? (int) $row['reply_message_id'] : 0;
 
     if ($reply_id <= 0) {

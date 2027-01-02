@@ -472,10 +472,20 @@ function ws_keeper_second_keep($job, $request_id, $verdicts)
 
     $again = array();
     $kept = ws_assist_config_change((int) $job['id'], function ($config) use ($request_id, $verdicts, $twice, &$again) {
+        // Counted before this finish was cut: asked again are those whose
+        // first yes this request gave.
+        if (ws_assist_finishing() && ((int) ($config['second_counted'] ?? 0) === (int) $request_id)) {
+            $again = array_values(array_filter(array_map('intval', array_keys($verdicts)), function ($id) use ($config, $request_id) {
+                return (int) ($config['second_first'][$id]['request'] ?? 0) === (int) $request_id;
+            }));
+
+            return $config;
+        }
+
         $counted = ws_keeper_second_counted($config, $request_id, $verdicts, $twice);
         $again = $counted['again'];
 
-        return $counted['config'];
+        return (ws_assist_finishing() ? array('second_counted' => (int) $request_id) : array()) + $counted['config'];
     });
 
     return $kept ? $again : array();

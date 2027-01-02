@@ -128,6 +128,10 @@ function test_workspace_part_job_looks_with_a_row_due_and_with_none()
 			array("INSERT INTO ws_ai_requests (agent, status) VALUES ('agent:5', 'queued'), ('await:5', 'done'), ('', 'queued')"),
 			"INSERT INTO ws_ai_requests (agent, status) VALUES ('mwait:5', 'queued')",
 		),
+		'ws_agent_waiting_due, the finish of a job\'s answer left over' => array(
+			array("INSERT INTO ws_ai_requests (agent, status, answered_at, assist_job_id, ai_state) VALUES ('claude', 'answered', NOW, 3, NULL), ('claude', 'answered', NOW - 4 * 86400, 3, '{\"assist_finish\":{}}'), ('claude', 'running', NOW, 3, '{\"assist_finish\":{}}')"),
+			"INSERT INTO ws_ai_requests (agent, status, answered_at, assist_job_id, ai_state) VALUES ('claude', 'answered', NOW - 60, 3, '{\"assist_finish\":{}}')",
+		),
 		'ws_agent_waiting_due, a wake left over' => array(
 			array("INSERT INTO ws_ai_requests (agent, status, created_at, ai_state) VALUES ('agent:5', 'answered', NOW, NULL), ('agent:5', 'answered', NOW - 4 * 86400, '{\"answer_wake\":{}}'), ('agent:5', 'running', NOW, '{\"answer_wake\":{}}')"),
 			"INSERT INTO ws_ai_requests (agent, status, created_at, ai_state) VALUES ('agent:5', 'answered', NOW - 60, '{\"answer_wake\":{}}')",
@@ -174,7 +178,7 @@ function test_workspace_part_job_looks_with_a_row_due_and_with_none()
 			$pdo = new PDO("sqlite::memory:");
 			$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 			$pdo->exec("CREATE TABLE ws_agents (id INTEGER PRIMARY KEY, kind TEXT, status TEXT, wake_next_at INT)");
-			$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, agent TEXT, status TEXT, created_at INT, ai_state TEXT)");
+			$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, agent TEXT, status TEXT, created_at INT, ai_state TEXT, assist_job_id INT DEFAULT 0, answered_at INT DEFAULT 0)");
 			$pdo->exec("CREATE TABLE mail_outbox (id INTEGER PRIMARY KEY)");
 			$pdo->exec("CREATE TABLE ws_mail_items (id INTEGER PRIMARY KEY, created_at INT, direction TEXT, send_state TEXT, outbox_id INT, send_at INT)");
 			$pdo->exec("CREATE TABLE ws_scheduled_actions (id INTEGER PRIMARY KEY, status TEXT, next_run_at INT, running_at INT)");

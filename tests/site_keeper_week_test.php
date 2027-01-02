@@ -154,6 +154,8 @@ function test_site_keeper_week_names_every_wake_by_its_row()
 function test_site_keeper_week_a_rehearsal_publishes_nothing()
 {
 	eval('namespace PgKeeperRehearsal; class S { public static $did = array(); } ' . str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');", '', str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');", '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_apply_at_once'))) . '
+		function ws_assist_cut_once() { return false; }
+		function ws_assist_finishing() { return null; }
 		function ws_assist_pn_held_why() { return ""; }
 		function ws_keeper_job_stop() { return ""; }
 		function ws_assist_second_did_job() { return false; }

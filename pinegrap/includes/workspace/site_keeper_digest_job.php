@@ -471,7 +471,10 @@ function ws_keeper_digest_answered($job, $row, $text, $now)
     $digest = ws_digest_config(true);
     $channel = ws_channel((int) $digest['channel_id']);
     $text = ws_digest_ai_text($text);
-    $posted = $channel && ($text !== '') && ws_keeper_digest_post($job, implode("\n", array_merge(array($text),
+    // Posted before this finish was cut: today's digest is this run's own.
+    $had = !empty(ws_assist_finishing()['again']) && db_value("SELECT id FROM ws_ai_requests WHERE id > '" . (int) $row['id'] . "' AND note_text = '" . e(WS_CLAUDE_SUMMARY_MARK) . "'
+        AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND status = 'answered' LIMIT 1");
+    $posted = $had || $channel && ($text !== '') && ws_keeper_digest_post($job, implode("\n", array_merge(array($text),
         ws_keeper_digest_tail($duty, ws_keeper_digest_reads($job, $digest)['left'], $channel, $now))), ws_keeper_digest_moment($job, $now));
 
     db_q("UPDATE ws_assist_jobs SET summary = ? WHERE id = ?", array($posted ? lang('The daily digest was written.') : lang('The daily digest was not posted: today\'s is written already, or its channel cannot be written in.'), (int) $job['id']));

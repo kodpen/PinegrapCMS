@@ -529,9 +529,9 @@ function ws_assist_tools_api_keep($row, $job, $checked, $text)
     $actor = ws_ai_viewer((int) $job['actor_id']);
     $apart = ((int) (api_current_app()['owner']['id'] ?? 0) !== (int) $job['actor_id']);
     ws_assist_tools_api_as($actor, array('scopes' => array_values((array) api_current_scopes())) + (array) api_current_app(), ws_assist_tools_api_by((string) $job['assistant']), function () use ($row, $job, $checked, $text) {
-        ws_changes_store($row, (int) $job['message_id'], $checked['rows']);
+        ws_changes_store_rows($row, (int) $job['message_id'], $checked['rows'], array(), true);
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-        ws_assist_design_keep($row, $job, $checked['pages'], $text, ws_channel((int) $job['channel_id']));
+        ws_assist_design_store($row, $job, $checked['pages'], $text, ws_channel((int) $job['channel_id']));
     }, $apart);
 }
 

@@ -18267,6 +18267,7 @@
     "the webhook {var:1} did not take it: {var:2} sends the call on to another address, which is not followed. Enter that final address instead.": "el webhook {var:1} no lo aceptó: {var:2} desvía la llamada a otra dirección, que no se sigue. Escriba en su lugar la dirección final.",
     "the words in the Page Design Studio": "las palabras de Page Design Studio",
     "the words in the visual designer": "las palabras del diseñador visual",
+    "the work was cut off while it was being written, so check what stands there first": "el trabajo se interrumpió mientras se escribía; compruebe primero lo que hay allí",
     "the workspace conversation with a guest ({var:1}) was ended": "se ha terminado la conversación del espacio de trabajo con un invitado ({var:1})",
     "the workspace defaults were changed": "se han cambiado los valores predeterminados del espacio de trabajo",
     "the workspace people settings were changed": "se ha cambiado la configuración de personas del espacio de trabajo",

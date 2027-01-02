@@ -37,7 +37,7 @@ function ws_agent_wakes_due()
 
 /**
  * Does a message wait at an agent's hourly brake, or an answer for the agents
- * it names to be woken (ws_agent_waiting_run())?
+ * it names to be woken or for its job to go on (ws_agent_waiting_run())?
  *
  * @return bool
  */
@@ -47,7 +47,9 @@ function ws_agent_waiting_due()
         && (db_value("SELECT id FROM ws_ai_requests
             WHERE " . ws_agent_waiting_where() . " LIMIT 1")
             || db_value("SELECT id FROM ws_ai_requests
-                WHERE " . ws_answer_wakes_where(time()) . " LIMIT 1"));
+                WHERE " . ws_answer_wakes_where(time()) . " LIMIT 1")
+            || (pg_schema_has('ws_ai_requests', 'assist_job_id') && db_value("SELECT id FROM ws_ai_requests
+                WHERE " . ws_assist_finishes_where(time()) . " LIMIT 1")));
 }
 
 /**
@@ -74,4 +76,16 @@ function ws_mail_later_due($now)
     return ws_mail_later_ready()
         && (bool) db_value("SELECT id FROM ws_mail_items
             WHERE " . ws_mail_later_due_where($now) . " LIMIT 1");
+}
+
+/**
+ * The answered requests of jobs whose finish was cut (assist_finish.php):
+ * the condition of the general job's look and pass. Pure.
+ *
+ * @param int $now
+ * @return string SQL
+ */
+function ws_assist_finishes_where($now)
+{
+    return "status = 'answered' AND assist_job_id > 0 AND answered_at > '" . ((int) $now - 259200) . "' AND ai_state LIKE '%\"assist_finish\":%'";
 }

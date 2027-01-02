@@ -147,8 +147,8 @@ function test_workspace_assist_claude_job_ends()
 	pg_assert_contains('ws_assist_claude_unfinished(', $watchdog, 'and one Claude gave up on');
 
 	pg_assert_contains("AND id > '\" . (int) \$logged", pg_test_function_source('ws_assist_answered'), 'changes written through the route are logged once');
-	pg_assert_contains('ws_assist_answered($row, (string) $text, $last);', pg_test_function_source('ws_assist_claude_answer'));
-	pg_assert_contains('$logged = true)', pg_test_function_source('ws_assist_claude_answer'), 'Claude\'s changes were logged by the route');
+	pg_assert_contains("ws_assist_answered(\$row, (string) \$mark['text'], (int) \$mark['logged']);", pg_test_function_text('includes/workspace/assist_finish.php', 'ws_assist_finish_run'));
+	pg_assert_contains('$logged = true,', pg_test_function_source('ws_assist_claude_answer'), 'Claude\'s changes were logged by the route');
 	pg_assert_contains('ws_assist_claude_card_writer(', pg_test_function_source('ws_assist_card_writer'), 'the card is written through Claude\'s application');
 	pg_assert_contains('ws_assist_claude_kick()', pg_test_function_source('ws_ai_kick'), 'a job\'s request starts the routine');
 	pg_assert_contains('ws_assist_claude_readable($actor)', pg_test_function_source('ws_assist_gate'), 'the gate reads the kinds Claude\'s application reads, not Pinegrap AI\'s');

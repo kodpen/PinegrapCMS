@@ -874,7 +874,7 @@ function ws_assist_job_advance($job_id)
         return false;
     }
 
-    if (db_value("SELECT id FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND status IN ('queued', 'sent', 'running') LIMIT 1")) {
+    if (ws_assist_job_at_work($job['id'])) {
         return false;
     }
 
@@ -916,11 +916,22 @@ function ws_assist_job_advance($job_id)
 
     // The item is claimed before its request is written: a decision and
     // the assistant's answer moving the job at the same moment would else
-    // both hand the same record over.
+    // both hand the same record over. In the finish of an answer the claim
+    // and the request stand together, so a cut one is not handed over twice.
+    $together = is_array($item) && ws_assist_finishing();
+
+    if ($together) {
+        db("START TRANSACTION");
+    }
+
     if (is_array($item)) {
         db("UPDATE ws_assist_items SET status = 'running', started_at = '" . time() . "' WHERE id = '" . (int) $item['id'] . "' AND status = 'queued'");
 
         if ((int) mysqli_affected_rows(db::$con) !== 1) {
+            if ($together) {
+                db("ROLLBACK");
+            }
+
             return false;
         }
     }
@@ -932,10 +943,19 @@ function ws_assist_job_advance($job_id)
             db("UPDATE ws_assist_items SET status = 'failed', note = '" . e(lang('The job could not be started.')) . "', finished_at = '" . time() . "' WHERE id = '" . (int) $item['id'] . "'");
         }
 
+        if ($together) {
+            db("COMMIT");
+        }
+
         return ws_assist_job_settle((int) $job['id']);
     }
 
     db("UPDATE ws_assist_items SET request_id = '" . $request_id . "' WHERE id = '" . (int) $item['id'] . "'");
+
+    if ($together) {
+        db("COMMIT");
+    }
+
     ws_assist_card_touch((int) $job['id'], true);
     ws_assist_kick_later();
 

@@ -1588,6 +1588,15 @@ function ws_assist_log($job_id, $kind, $values = array(), $item = 0)
     $values = ((string) $kind === 'stopped') && (($values['why'] ?? '') === 'changes') ? (array) $values + ws_assist_changes_stop_now($job_id) : (array) $values;
     $line = array('t' => $now, 'kind' => (string) $kind, 'values' => $values, 'tokens' => 0, 'item' => (int) $item);
 
+    // A finish run again does not say twice what its cut run said.
+    if (ws_assist_finishing()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_finish.php');
+
+        if (ws_assist_finish_told($job_id, $line)) {
+            return;
+        }
+    }
+
     // Added in one statement, so two decisions at once both keep theirs.
     db_q("UPDATE ws_assist_jobs SET log = CONCAT(COALESCE(log, ''), ?), updated_at = ? WHERE id = ?", array(ws_assist_log_line($line), $now, (int) $job_id));
 
@@ -3079,8 +3088,7 @@ function ws_assist_answered($row, $text, $logged = 0)
     // With a second pair of eyes nothing is applied before it looked.
     $second = (ws_assist_job_settings($job)['second']['assistant'] !== '');
 
-    db_q("UPDATE ws_assist_jobs SET summary = IF(? > 0, summary, ?), updated_at = ? WHERE id = ?",
-        array((int) $row['message_id'], mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
+    ws_assist_answer_summary($row, $job, $text);
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
     $told = ((int) $logged > 0);
@@ -3129,6 +3137,15 @@ function ws_assist_answered($row, $text, $logged = 0)
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
 
     if ($item) {
+        // Moved on before its finish was cut: not a second time.
+        if (ws_assist_finishing()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_finish.php');
+
+            if (ws_assist_finish_moved($row)) {
+                return;
+            }
+        }
+
         ws_assist_item_done($item, 'nothing', ws_assist_two_sentences((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text)));
         ws_assist_job_advance((int) $job['id']);
         return;
@@ -3151,6 +3168,80 @@ function ws_assist_stopped_said($job)
     $log = ws_assist_log_lines((string) ($job['log'] ?? ''));
 
     return in_array('stopped', array_column($log, 'kind'), true) ? ws_assist_card_stop_reason($log) : '';
+}
+
+/**
+ * The words of an answer as the job's summary; an answer or a reply on the
+ * card leaves the summary. Of a running job only, and no review's.
+ *
+ * @param array      $row the request
+ * @param array|null $job
+ * @param string     $text
+ */
+function ws_assist_answer_summary($row, $job, $text)
+{
+    if (!$job || ((string) $job['status'] !== 'running') || ws_assist_second_is($row)) {
+        return;
+    }
+
+    db_q("UPDATE ws_assist_jobs SET summary = IF(? > 0, summary, ?), updated_at = ? WHERE id = ?",
+        array((int) $row['message_id'], mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
+}
+
+/**
+ * The finish of an outside assistant's answer that runs in this request
+ * (assist_finish.php), null for none.
+ *
+ * @param array|bool|null $set false ends it
+ * @return array|null request, job, since, again, mark
+ */
+function ws_assist_finishing($set = null)
+{
+    static $now = null;
+
+    if ($set !== null) {
+        $now = is_array($set) ? $set : null;
+    }
+
+    return $now;
+}
+
+/**
+ * Whether the write of a change was cut half way (assist_finish.php): a
+ * person decides it, and the job never applies it by itself. Pure.
+ *
+ * @param array $job       ws_assist_jobs, with its log
+ * @param int   $change_id a page design as a negative id
+ * @return bool
+ */
+function ws_assist_cut_once($job, $change_id)
+{
+    if (strpos((string) ($job['log'] ?? ''), '"why":"cut"') === false) {
+        return false;
+    }
+
+    foreach (ws_assist_log_lines((string) $job['log']) as $line) {
+        if (((string) $line['kind'] === 'not_applied') && ((string) ($line['values']['why'] ?? '') === 'cut') && ((int) ($line['values']['change'] ?? 0) === (int) $change_id)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a request of the job is open, or the finish of an answer is still
+ * to be run by another process than this one: the job moves on after it.
+ *
+ * @param int $job_id
+ * @return bool
+ */
+function ws_assist_job_at_work($job_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/job_looks.php');
+
+    return (bool) db_value("SELECT id FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job_id . "' AND (status IN ('queued', 'sent', 'running')
+        OR (id <> '" . (int) (ws_assist_finishing()['request'] ?? 0) . "' AND " . ws_assist_finishes_where(time()) . ")) LIMIT 1");
 }
 
 /**
@@ -3253,6 +3344,19 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
 
     if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change) || ws_change_takes_canvas($change)) {
         return false;
+    }
+
+    // Cut in the middle of this write before: a person decides.
+    if (ws_assist_cut_once($job, (int) $change['id'])) {
+        return false;
+    }
+
+    if (ws_assist_finishing()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_finish.php');
+
+        if (!ws_assist_finish_takes((int) $change['id'])) {
+            return false;
+        }
     }
 
     // The Site keeper's has a guard of its own before the write.
@@ -3500,7 +3604,7 @@ function ws_assist_job_settle($job_id)
         return false;
     }
 
-    if (db_value("SELECT id FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND status IN ('queued', 'sent', 'running') LIMIT 1")) {
+    if (ws_assist_job_at_work($job['id'])) {
         return false;
     }
 
@@ -3557,17 +3661,14 @@ function ws_assist_job_settle($job_id)
             // A further turn keeps the deadline the job waits for.
             $until = ((int) $job['decide_until'] > 0) ? (int) $job['decide_until'] : $now + (int) ($config['closes_in'] ?? WS_ASSIST_CLOSES_DEFAULT) * 3600;
 
-            db("UPDATE ws_assist_jobs SET status = 'waiting', decide_until = '" . $until . "', proposed = '" . (int) $counts['proposed'] . "', updated_at = '" . $now . "'
-                WHERE id = '" . (int) $job['id'] . "' AND status = 'running'");
-            $began = ((int) mysqli_affected_rows(db::$con) === 1);
-            ws_assist_log((int) $job['id'], 'waiting', array('pending' => $counts['pending'], 'questions' => $counts['questions'], 'until' => $until));
-            db("UPDATE ws_flow_run_steps SET wake_at = '" . min($now + WS_FLOW_RECHECK, $until) . "'
-                WHERE id = '" . (int) $job['step_id'] . "' AND status = 'waiting'");
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
-            ws_keeper_card_post((int) $job['id']);
+            $line = ws_assist_log_line(array('t' => $now, 'kind' => 'waiting', 'values' => array('pending' => $counts['pending'], 'questions' => $counts['questions'], 'until' => $until), 'tokens' => 0, 'item' => 0));
 
-            if ($chosen && $began) {
-                ws_assist_deciders_tell(ws_assist_job((int) $job['id']));
+            // With its line in one statement: a job found waiting has said so.
+            db_q("UPDATE ws_assist_jobs SET status = 'waiting', decide_until = ?, proposed = ?, updated_at = ?, log = CONCAT(COALESCE(log, ''), ?) WHERE id = ? AND status = 'running'",
+                array($until, (int) $counts['proposed'], $now, $line, (int) $job['id']));
+
+            if ((int) mysqli_affected_rows(db::$con) === 1) {
+                ws_assist_job_waits(ws_assist_job((int) $job['id']));
             }
         }
 
@@ -3618,16 +3719,53 @@ function ws_assist_job_settle($job_id)
     $cursor = $list ? ws_assist_list_cursor_end((int) $job['cursor_to'], $items) : (int) $job['cursor_to'];
 
     db_q("UPDATE ws_assist_jobs SET status = ?, outcome = ?, error = ?, looked = ?, skipped = ?, proposed = ?, applied = ?, rejected = ?, questions = ?,
-            tokens_in = ?, tokens_out = ?" . ($cached ? ', tokens_cached = ' . $tokens[2] : '') . ", cursor_to = ?, finished_at = ?, updated_at = ?
+            tokens_in = ?, tokens_out = ?" . ($cached ? ', tokens_cached = ' . $tokens[2] : '') . ", cursor_to = ?, finished_at = ?, updated_at = ?, log = CONCAT(COALESCE(log, ''), ?)
         WHERE id = ? AND status IN ('running', 'waiting')",
         array(($outcome === 'failed') ? 'failed' : 'done', $outcome, mb_substr($error, 0, 255), $counts['looked'], $counts['skipped'], $counts['proposed'], $counts['applied'],
-            $counts['rejected'], $counts['questions'], $tokens[0], $tokens[1], $cursor, $now, $now, (int) $job['id']));
+            $counts['rejected'], $counts['questions'], $tokens[0], $tokens[1], $cursor, $now, $now,
+            ws_assist_log_line(array('t' => $now, 'kind' => 'ended', 'values' => array('outcome' => $outcome) + (empty($held['no_room']) ? array() : array('no_room' => count($held['no_room']))), 'tokens' => 0, 'item' => 0)),
+            (int) $job['id']));
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
         return false;
     }
 
-    ws_assist_log((int) $job['id'], 'ended', array('outcome' => $outcome) + (empty($held['no_room']) ? array() : array('no_room' => count($held['no_room']))));
+    return ws_assist_job_ended(array('outcome' => $outcome) + $job);
+}
+
+/**
+ * What follows a job that began to wait for its people: its step is woken in
+ * time, its card stands and the people its box names are told. Each is left
+ * as it is when it is there already.
+ *
+ * @param array $job ws_assist_jobs, waiting
+ */
+function ws_assist_job_waits($job)
+{
+    ws_assist_card_touch((int) $job['id']);
+    db("UPDATE ws_flow_run_steps SET wake_at = '" . min(time() + WS_FLOW_RECHECK, (int) $job['decide_until']) . "'
+        WHERE id = '" . (int) $job['step_id'] . "' AND status = 'waiting'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+    ws_keeper_card_post((int) $job['id']);
+
+    if (ws_assist_job_settings($job)['deciders']['kind'] === 'chosen') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders_told.php');
+        ws_assist_deciders_tell(ws_assist_job((int) $job['id']));
+    }
+}
+
+/**
+ * What follows a job that ended: its card is taken away or posted, its box
+ * leaves on the outcome and the run queued behind it starts. Each is left as
+ * it is when it is there already.
+ *
+ * @param array $job ws_assist_jobs with its outcome
+ * @return bool whether the box settled now
+ */
+function ws_assist_job_ended($job)
+{
+    $outcome = (string) $job['outcome'];
+    ws_assist_card_touch((int) $job['id']);
 
     if (pg_user_id_is_keeper($job['actor_id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/keeper_unused_picture.php');

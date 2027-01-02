@@ -217,6 +217,8 @@ function ws_keeper_job_is() { return true; }
 function ws_assist_second_request($job, $second, $ids) { $GLOBALS['asked'] = $ids; }
 function ws_assist_log($id, $kind, $values) { $GLOBALS['log'][] = $kind . ' ' . ($values['reason'] ?? $values['why'] ?? ''); }
 function ws_assist_design_set_aside($job, $why, $page = 0, $but = 0, $id = 0) { $GLOBALS['closed'][] = $id; }
+function ws_assist_cut_once() { return false; }
+function ws_assist_finishing() { return null; }
 function ws_assist_design_lent() { return array('ok' => false, 'error' => 'saved'); }
 function pg_design_ai_proposal() { return array('status' => 'pending', 'page_id' => 7); }
 function db_value() { return 'services'; }

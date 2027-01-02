@@ -102,7 +102,7 @@ function test_keeper_unused_picture_one_a_person_touched_stays()
 
 function test_keeper_unused_picture_source()
 {
-	$settle = pg_test_function_source('ws_assist_job_settle');
+	$settle = pg_test_function_source('ws_assist_job_settle') . pg_test_function_source('ws_assist_job_ended');
 	pg_assert_contains('ws_keeper_run_unused(', $settle);
 	pg_assert_contains('ws_keeper_pictures_clear(', $settle);
 	pg_assert_true(strpos($settle, 'ws_keeper_pictures_clear(') > strpos($settle, 'mysqli_affected_rows'), 'once, by the worker that ended the job');
