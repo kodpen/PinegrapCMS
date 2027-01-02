@@ -12,7 +12,7 @@ description: "Compare in the designer" on a proposal line in a Workspace channel
 - An open (`pending`) page proposal the viewer may open (`can_open`): no shared component (it opens alone), no picture (Place), nothing applied, dismissed or stale. One rule: `pg_design_ai_ws_compare_url()`, sent as `compare_url` by `pg_design_ai_proposals_map()`; the line draws it in `designNode()` (`assets/js/workspace.js`).
 
 ## What does the link carry?
-- The proposal's `edit_url` plus `&ai_compare=1`. The Studio reads it as `sdDesign.ai.compare` (`pg_design_ai_editor_config()`) beside `proposal` (`ai_proposal`).
+- The proposal's `edit_url` plus `&ai_compare=1`. The Studio reads it as `sdDesign.ai.compare` (`pg_design_ai_editor_config()`) beside `proposal` (`ai_proposal`). The API answers the same link as a full address, and it opens without an assistant set up: `api/design-proposal-compare-url.md`.
 - With `compare`, `openProposalFromLink()` (`assets/js/designer_ai.js`) no longer puts the proposal on the canvas: it draws the tab, scrolls the card into sight and calls `compare(proposal)` through `compareFromLink()`. Without it the old link still applies on the canvas.
 
 ## How does the card get into the tab?
@@ -25,6 +25,6 @@ description: "Compare in the designer" on a proposal line in a Workspace channel
 - The window's Apply is off with the held card's sentence "Open in another editor: apply it once it is free" when another person's tab holds the page (bridge `heldElsewhere()`); the person's own other tab keeps the view-mode sentence "Take it over first". The card's Apply toasts the same sentence. One rule: `PgDesignerAICompare.off()` (view_only, held, other_page, refused, unchanged).
 
 ## Where are the tests?
-- `tests/designer_ai_compare_channel_test.php`: the link rule, the linked request's place, "Show earlier" leaving it out, `off()`, and the channel button, the server's words and the Studio's compare path in the source.
+- `tests/designer_ai_compare_channel_test.php`: the link rule (the API's too), what was left out, the linked request's place, "Show earlier" leaving it out, `off()`, and the channel button, the server's words and the Studio's compare path in the source.
 
 Related: docs/memory/designer/designer-proposal-compare.md, docs/memory/designer/designer-proposal-compare-card.md, docs/memory/designer/designer-compare-given-side.md, docs/memory/designer/designer-collab-locking.md

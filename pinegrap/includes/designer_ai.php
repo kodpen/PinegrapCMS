@@ -6353,6 +6353,24 @@ function pg_design_ai_ws_compare_url($item)
 }
 
 /**
+ * The same address for a proposal wherever it was left, a channel or the
+ * API, without the site's address before it. Who opens it signs in and
+ * needs the design right, so nobody is asked for here.
+ *
+ * @param array|null $row     a row of design_proposals
+ * @param array|null $present pg_design_ai_proposal_present() of it, read already
+ * @return string '' without one: decided, a shared component, a picture, a page that is gone
+ */
+function pg_design_ai_compare_path($row, $present = null)
+{
+    if (!is_array($row) || (($row['status'] ?? '') !== 'pending') || !pg_design_ai_proposal_target($row)) {
+        return '';
+    }
+
+    return pg_design_ai_ws_compare_url(array('can_open' => true) + (is_array($present) ? $present : pg_design_ai_proposal_present($row)));
+}
+
+/**
  * The tab's list with the request a channel's proposal was made in: added
  * once, in its place by id (newest first), marked `linked` so "Show
  * earlier" does not count it.
@@ -9469,13 +9487,16 @@ function pg_design_ai_deliver($row, $text, $proposals)
  */
 function pg_design_ai_editor_config($user)
 {
-    if (!pg_design_ai_user_may($user) || !defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED) {
+    if (!pg_design_ai_user_may($user) || !pg_design_ai_ready()) {
         return array('enabled' => false);
     }
 
-    // Nothing of the assistant is shown until an assistant is set up
-    // in the Workspace.
-    if (!pg_design_ai_ready() || !pg_design_ai_agents()) {
+    // Nothing of the assistant is shown until an assistant is set up in the
+    // Workspace. A proposal an application left needs none: its Compare link
+    // opens the window, and the tab leaves as it does when the last
+    // assistant is taken out (retireIfUnset()).
+    if ((!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !pg_design_ai_agents())
+        && (empty($_GET['ai_compare']) || (pg_design_ai_compare_path(pg_design_ai_proposal((int) ($_GET['ai_proposal'] ?? 0))) === ''))) {
         return array('enabled' => false);
     }
 

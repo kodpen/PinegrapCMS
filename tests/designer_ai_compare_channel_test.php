@@ -74,6 +74,36 @@ function test_designer_ai_compare_channel_url()
 	pg_assert_same('', pg_design_ai_ws_compare_url(array_merge($open, array('edit_url' => ''))), 'no link, no Compare');
 }
 
+// The same address from a proposal's row, as the API answers it: a page
+// that is gone has none, nor has a decided proposal.
+function test_designer_ai_compare_channel_path()
+{
+	$code = pg_test_function_source('pg_design_ai_compare_path');
+	$code = str_replace(array('function pg_design_ai_compare_path(', 'pg_design_ai_proposal_target('), array('function compare_path_test(', 'compare_path_test_target('), $code);
+	eval($code . ' function compare_path_test_target($row) { return $row["page_id"] > 0 ? array("page_id" => $row["page_id"]) : null; }');
+
+	$row = array('status' => 'pending', 'page_id' => 7);
+	$present = array('status' => 'pending', 'edit_url' => 'edit_system_style.php?id=3&page=7&ai_proposal=11', 'component_id' => 0, 'picture' => null);
+
+	pg_assert_same($present['edit_url'] . '&ai_compare=1', compare_path_test($row, $present), 'a waiting page proposal, whoever left it');
+	pg_assert_same('', compare_path_test(array('status' => 'applied') + $row, $present), 'a decided one');
+	pg_assert_same('', compare_path_test(array('page_id' => 0) + $row, $present), 'a page that is gone');
+	pg_assert_same('', compare_path_test($row, array('component_id' => 5) + $present), 'a shared component');
+	pg_assert_same('', compare_path_test($row, array('picture' => array('url' => 'p.png')) + $present), 'a picture');
+	pg_assert_same('', compare_path_test(null), 'no proposal');
+}
+
+// The Compare window says what was left out of the proposal, in the words
+// of its card.
+function test_designer_ai_compare_channel_left_out()
+{
+	$card = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
+	$window = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_compare.js');
+
+	pg_assert_true(preg_match("/note: [^\n]*resp\.dropped[^\n]*t\('dropped'/", $card) === 1, 'the card hands the line over');
+	pg_assert_true(preg_match('/sd-cmp-left-out[^;]*esc\w*\(o\.note\)/', $window) === 1, 'the window draws it escaped');
+}
+
 // The request a channel's proposal was made in joins the tab's list once,
 // in its place by id (newest first), marked as the linked one.
 function test_designer_ai_compare_channel_with_linked()
