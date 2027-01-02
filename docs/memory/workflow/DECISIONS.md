@@ -1371,6 +1371,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-500.md: Which drawing was approved? (owner, 2027-01-01, message 14564)
 - decisions-made-product-500.md: Which two things of the drawing does the software not do today? (owner, 2027-01-01, question 14517, his yes in message 14564)
 - decisions-made-product-501.md: Is the record of which author is which account kept after 30 days? (owner, 2027-01-01, poll 711, message 14670)
+- decisions-made-product-502.md: Which of the five works set apart on 2026-12-26 hold 2026.11.0? (owner, 2027-01-01 and 02, agent channel polls 713 and 714, messages 14727, 14736 and 14841)
+- decisions-made-product-502.md: Is the update package of 2026.11.0 built without the new languages? (owner, 2027-01-01, agent channel poll, message 14744)
+- decisions-made-product-502.md: Do two faults of the released version get an interim release? (owner, 2027-01-02, agent channel poll, message 14807)
+- decisions-made-product-503.md: Where does the Site keeper put a news item it adds to a standing article? (owner, 2027-01-01, agent channel poll 712, message 14706)
+- decisions-made-product-503.md: Do the keeper's two small fixes wait for their runs with a real assistant? (owner, 2027-01-02, agent channel poll, message 14832)
 - decisions-made-product-51.md: Is a Pinegrap plugin published in Claude's directory? (owner, 2026-11-14, in the architect's window)
 - decisions-made-product-52.md: What does deleting a user do with the account's open store credit? (owner, 2026-11-14, channel message 2638)
 - decisions-made-product-52.md: May a store credit card whose account is gone be voided on Edit Gift Card? (architect, 2026-11-14, the owner's #6688 applied)
@@ -4208,6 +4213,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-second-old-sentences.md: Site keeper: the second check asks no source for the sentences a live article already had before the change (site_keeper_second_stood.php), how code finds them, and what counts as new
 - workspace/site-keeper-second-pictures.md: What the Site keeper's second check is given of a change's pictures (site_keeper_pictures.php), and which pictures wait for a person because their words cannot be read
 - workspace/site-keeper-second-sources.md: Site keeper: the source addresses and the AI note that end a live article; which count as old for the second check, and why a change that takes a source away waits for a person
+- workspace/site-keeper-second-spelling.md: Site keeper: a sentence of a live article whose spelling or punctuation alone is mended is put to the second check as a question, not asked for a source; what code sorts out first, at most three
 - workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)
 - workspace/site-keeper-services.md: The connected services (MCP servers) of a Site keeper's duty: a person's tick for each on the step "Permission", what a duty does without it, what a tick covers, where it is kept
 - workspace/site-keeper-short-source.md: Site keeper: why a short source makes a short article, which date the second check takes without a quote (the "Time:" line, or "Time: not known"), why a page's time is handed to nobody; #23679

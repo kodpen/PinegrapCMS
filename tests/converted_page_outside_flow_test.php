@@ -5,8 +5,8 @@
  * A page converted from a classic page type and opened outside its flow
  * (includes/fn/converted_page.php): the shipping steps without a recipient,
  * set password without a good token, e-mail preferences signed out, a record,
- * event or product page with no item in its address. It answers as the classic
- * page; a page built in the visual designer keeps its widget's own answer.
+ * event or product page with no item in its address, a record or event that is
+ * not there. It answers as the classic page; a page built in the visual designer keeps its widget's own answer.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -95,6 +95,9 @@ function converted_page_answer($call, $page, $get = array(), $editor = false)
 			. 'function pg_sw_drawn_page_id() { return 9; }'
 			. 'function db_item($query) { return Said::$page; }'
 			. 'function pg_tr_script_url($url) { return $url; }'
+			. 'function pg_log_lang($text) { return ""; }'
+			. 'function pg_sw_submitted_form_visible($form, $access, $page_id) { return $access === "public"; }'
+			. 'function pg_calendar_event_occurrence_takes_place($event, $recurrence) { return $recurrence === 0; }'
 			. 'function get_request_uri() { return "/prefs"; }'
 			. 'function pg_url_without_send_to($url) { return $url; }'
 			. 'function pg_sign_in_screen_url($type, $script) { return "/forgot"; }'
@@ -196,6 +199,70 @@ function test_converted_item_page_without_an_item()
 	pg_assert_same('answer null', converted_page_answer(array('pg_converted_bare_item_answer', 'calendar_event_view'), converted_page_row('calendar event view'), array('from' => 'control_panel')), 'event: opened from the panel');
 	pg_assert_same('missing, said 404, answer "gone"', converted_page_answer(array('pg_converted_bare_item_answer', 'catalog_item_view'), converted_page_row('catalog detail')), 'product: 404 on the page itself');
 	pg_assert_same('answer null', converted_page_answer(array('pg_converted_bare_item_answer', 'catalog_item_view'), converted_page_row('standard')), 'product: a built page');
+}
+
+// The words of the error page, through the widget itself.
+function test_converted_item_page_names_what_is_not_there()
+{
+	pg_assert_contains('pg_converted_missing_record_answer($form_row, $access_control);', pg_test_function_source('_render_system_widget_form_item_view'), 'the record widget asks');
+	pg_assert_contains('refused: ' . strip_tags(lang('The requested calendar event could not be found. <a href="javascript:history.go(-1)">Go back</a>.')), converted_page_widget('calendar_event_view', 'calendar event view', array('id' => 'nope')), 'an unknown event');
+
+	foreach (array('form_item_view' => array('r' => 'NOPE'), 'calendar_event_view' => array('id' => 'nope')) as $kind => $get) {
+		pg_assert_false(strpos(converted_page_widget($kind, 'standard', $get), 'refused: '), $kind . ': a built page is drawn');
+		pg_assert_true(pg_sw_item_missing(), $kind . ': with its 404');
+	}
+	pg_sw_item_missing(false);
+}
+
+function test_converted_record_page_with_a_record_it_does_not_show()
+{
+	$page = converted_page_row('form item view');
+	$row = array('id' => '4', 'reference_code' => 'ABC');
+	$answer = function ($form_row, $access, $page, $editor = false) {
+		return converted_page_answer(array('pg_converted_missing_record_answer', $form_row, $access), $page, array('r' => 'ABC'), $editor);
+	};
+	pg_assert_same('error 404', $answer(null, 'public', $page), 'not there');
+	pg_assert_same('error 404', $answer($row, 'public', $page), 'not Complete: as one that is not there');
+	pg_assert_same('error 0', $answer($row, 'submitter_only', $page), 'not for this person: the classic refusal');
+	pg_assert_same('answer null', $answer(null, 'public', $page, true), 'who edits the page sees it');
+	pg_assert_same('answer null', $answer(null, 'public', converted_page_row('standard')), 'a built page');
+}
+
+function test_converted_event_page_with_an_event_it_does_not_show()
+{
+	$page = converted_page_row('calendar event view');
+	foreach (array('not there' => array(false, 0), 'not published' => array(array('published' => '0'), 0), 'a date that does not take place' => array(array('published' => '1'), 9), 'of another calendar' => array(array('published' => '1'), 0)) as $case => $asked) {
+		pg_assert_same('error 0', converted_page_answer(array('pg_converted_missing_event_answer', $asked[0], $asked[1]), $page), $case . ': the error page with 200, as classic');
+	}
+	pg_assert_same('answer null', converted_page_answer(array('pg_converted_missing_event_answer', false, 0), $page, array('from' => 'control_panel')), 'opened from the panel');
+	pg_assert_same('answer null', converted_page_answer(array('pg_converted_missing_event_answer', false, 0), converted_page_row('standard')), 'a built page');
+}
+
+// The password rules: pale and small on a built page, in the page's own text
+// on a converted one.
+function test_converted_password_rules_look()
+{
+	if (!class_exists('PgTestPasswordRules\Said', false)) {
+		eval('namespace PgTestPasswordRules; const STRONG_PASSWORD = true;'
+			. 'class Said { public static $converted = null; }'
+			. 'function defined($name) { return true; } function function_exists($name) { return true; }'
+			. 'function get_strong_password_requirements() { return "rules"; }'
+			. 'function pg_converted_page($kind, $mode) { return Said::$converted === array($kind, $mode) ? array() : null; }'
+			. pg_test_function_source('_pg_acct_password_rules'));
+	}
+	\PgTestPasswordRules\Said::$converted = array('set_password', 'preview');
+	pg_assert_same('<div class="pg-password-rules">rules</div>', \PgTestPasswordRules\_pg_acct_password_rules('set_password', 'preview'), 'converted');
+	pg_assert_same('<div class="pg-password-rules small text-muted">rules</div>', \PgTestPasswordRules\_pg_acct_password_rules('change_password', 'preview'), 'built');
+	pg_assert_contains("_pg_acct_password_rules('set_password', \$mode)", pg_test_function_source('_render_system_widget_set_password'), 'set password asks for its own kind');
+	pg_assert_contains("_pg_acct_password_rules('change_password', \$mode)", pg_test_function_source('_render_system_widget_change_password'), 'change password asks for its own kind');
+}
+
+// The note above locked boxes stands before the form, in the classic look.
+function test_converted_email_preferences_note()
+{
+	$source = pg_test_function_source('_render_system_widget_email_preferences');
+	pg_assert_contains("if (pg_converted_page('email_preferences', \$mode) !== null) {\n            \$note_above = pg_email_boxes_locked_note(\$viewer['id'], \$locked, \$answers_where === '', 'classic');", $source, 'a converted page');
+	pg_assert_contains('return $note_above . _pg_member_apply_tokens(', $source, 'above the form');
 }
 
 // The designer's Preview, the SEO pass and an e-mail draw the widget whole.

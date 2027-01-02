@@ -401,6 +401,8 @@ function site_keeper_second_stood_test_start($row, $facts = array())
 		};
 		eval('namespace PgKeeperStood; class S { public static $row = array(); public static $facts = array(); public static $url = "https://site.example/mill"; public static $now = array(); public static $same = 0; public static $asked = ""; public static $began = ""; public static $written = 900; public static $article = null; public static $config = "{}"; }
 			function ws_keeper_links_open($href) { return $href === "/mill"; }
+			function db_item($sql) { return array("config" => S::$config, "assistant" => "ai"); }
+			function ws_keeper_sources_read($id) { return S::$url !== ""; }
 			function ws_keeper_job_duty($job) { return array("text" => "Write about the mill."); }
 			function ws_assist_second_ids($note) { return array(3); }
 			function db_items($sql) { return (strpos($sql, "FROM ws_ai_changes") !== false) ? array(S::$row) : array(); }
@@ -424,7 +426,7 @@ function site_keeper_second_stood_test_start($row, $facts = array())
 			function ws_change_record($type, $id) { return array("__answers" => S::$now, "last_modified_timestamp" => S::$written); }
 			function ws_keeper_article_form($form, $closed) { return array("writes" => array("title" => "title", "body" => "text")); }
 			function ws_assist_second_state($system, $text) { return array("text" => $text); }
-			' . $strip('ws_keeper_stood_on_site') . $strip('ws_keeper_stood_listed') . $strip('ws_keeper_second_start'));
+			' . $strip('ws_keeper_spelled_asked') . $strip('ws_keeper_stood_on_site') . $strip('ws_keeper_stood_listed') . $strip('ws_keeper_second_start'));
 	}
 
 	\PgKeeperStood\S::$row = $row;
@@ -499,6 +501,28 @@ function test_site_keeper_second_stood_hands_over_the_linked_ones()
 		$text = site_keeper_second_stood_test_start($row);
 		pg_assert_same($told, strpos($text, '"' . WS_KEEPER_LINKED_KEY . '"') !== false, $config);
 		pg_assert_same($told, strpos($text, implode("\n", ws_keeper_links_rules())) !== false, $config);
+		pg_assert_same($told ? array('We open at nine.') : array(), site_keeper_second_stood_test_listed($text), $config);
+	}
+
+	\PgKeeperStood\S::$config = '{}';
+}
+
+// A mended spelling is asked about where the run read nothing from outside, or an article first.
+function test_site_keeper_second_stood_hands_over_the_mended_ones()
+{
+	site_keeper_second_stood_test_start(site_keeper_second_stood_test_seed());
+	$row = site_keeper_second_stood_test_row();
+	$was = '<p>The mill has a seperate door.</p><p>We open at nine.</p>';
+	\PgKeeperStood\S::$now = array('body' => $was);
+	$row['fields'] = json_encode(array(array('name' => 'answers', 'from' => array('body' => $was), 'to' => array('body' => str_replace('seperate', 'separate', $was)))));
+
+	foreach (array('{}' => true, '{"outside_words":1,"outside_else":1,"outside_record":"form:9"}' => true, '{"outside_words":1,"outside_else":1,"outside_record":"comment:9"}' => false,
+		'{"outside_words":1,"outside_else":1}' => false, '{"read_facts":["x"]}' => false, 'not read' => false) as $config => $told) {
+		\PgKeeperStood\S::$config = $config;
+		$text = site_keeper_second_stood_test_start($row);
+		pg_assert_same($told, strpos($text, '"' . WS_KEEPER_SPELLED_KEY . '"') !== false, $config);
+		pg_assert_same($told, strpos($text, 'The mill has a seperate door.') !== false, $config);
+		pg_assert_same($told, strpos($text, implode("\n", ws_keeper_spelled_rules())) !== false, $config);
 		pg_assert_same($told ? array('We open at nine.') : array(), site_keeper_second_stood_test_listed($text), $config);
 	}
 

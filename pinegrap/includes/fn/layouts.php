@@ -737,6 +737,8 @@ function pg_layout_widget_seed($page_type, array $row, array $field_names = arra
             break;
 
         case 'form list view':
+            // The record layout written for the page, read as it reads it.
+            $cfg['classic_row'] = true;
             $cfg['form_page_id'] = $int('custom_form_page_id');
             $cfg['detail_page_id'] = $int('form_item_view_page_id');
             $cfg['max_results'] = $int('maximum_number_of_results');
@@ -758,6 +760,17 @@ function pg_layout_widget_seed($page_type, array $row, array $field_names = arra
                 $cfg['order_by' . $suffix . '_field'] = $field;
                 $type = isset($row['order_by_' . $n . '_type']) ? (string) $row['order_by_' . $n . '_type'] : '';
                 $cfg['order_by' . $suffix . '_direction'] = (strpos($type, 'descending') === 0) ? 'DESC' : 'ASC';
+                // Stored as "descending_numercial".
+                if (strpos($type, '_num') !== false) {
+                    $cfg['order_by' . $suffix . '_numeric'] = true;
+                }
+            }
+            // With no order of its own a classic list shows the oldest first.
+            if (!array_filter(array(1, 2), function ($n) use ($row, $int) {
+                return ((string) ($row['order_by_' . $n . '_standard_field'] ?? '') !== '') || ($int('order_by_' . $n . '_form_field_id') > 0);
+            })) {
+                $cfg['order_by_field'] = 'submitted_form_id';
+                $cfg['order_by_direction'] = 'ASC';
             }
             $filters = pg_layout_widget_filters($row, $field_names);
             if ($filters) {
@@ -766,6 +779,7 @@ function pg_layout_widget_seed($page_type, array $row, array $field_names = arra
             break;
 
         case 'form item view':
+            $cfg['classic_row'] = true;
             $cfg['form_page_id'] = $int('custom_form_page_id');
             if ($int('submitter_security') === 1) {
                 $cfg['access_control'] = 'submitter_only';
@@ -1013,6 +1027,13 @@ function pg_layout_widget_held($page_type, array $row, array $field_names = arra
             break;
     }
 
+    if (in_array((string) $page_type, array('form list view', 'form item view'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_layout.php');
+        if (pg_classic_layout_refused($row['layout'] ?? '')) {
+            $held[] = 'record_layout';
+        }
+    }
+
     // An order's code is run by the checkout's handler, which the widgets
     // post to as the classic pages do.
     if (in_array((string) $page_type, array('form item view', 'shopping cart'), true) && (trim((string) ($row['hook_code'] ?? '')) !== '')) {
@@ -1063,6 +1084,8 @@ function pg_layout_held_label($code)
             return lang('Allow submitter to edit his/her submitted form(s)');
         case 'hook_code':
             return lang('Hook Code');
+        case 'record_layout':
+            return lang('PHP in the record layout');
         case 'calendars':
             return lang('No calendar chosen');
         case 'search_folder':
@@ -1089,9 +1112,14 @@ function pg_layout_held_label($code)
 // screen up (one column: the whole row everywhere), the image bound to
 // the product picture gets the width and height, and the blocks shown under a
 // flag of 'without' go. The editor's twin is
-// _sdClassicTreeSeed(). Pure.
+// _sdClassicTreeSeed(). A record page's own layout ('layout') takes the place
+// of the whole tree. Pure.
 function pg_layout_widget_tree_apply(array $tree, array $seed)
 {
+    if (isset($seed['layout']) && is_array($seed['layout'])) {
+        return $seed['layout'];
+    }
+
     $columns = isset($seed['columns']) ? (int) $seed['columns'] : 0;
     $width = isset($seed['image_width']) ? (int) $seed['image_width'] : 0;
     $height = isset($seed['image_height']) ? (int) $seed['image_height'] : 0;
@@ -1265,7 +1293,7 @@ function pg_classic_widget_offers(array $page_ids, $style_layout_type = null)
             continue;
         }
 
-        $r = pg_layout_convert($f['type'], $code, array('state' => $f['state']));
+        $r = pg_layout_convert($f['type'], $code, array('state' => $f['state']) + (array) ($f['record'] ?? array()));
         if (!$r['ok']) {
             continue;
         }
@@ -1466,7 +1494,9 @@ function _pg_widget_type_facts(array $page_ids, array $kinds, $style_layout_type
             $row['comments'] = (int) db_value("SELECT comments FROM page WHERE page_id = '" . $page_id . "'");
         }
 
-        if (($type === 'form list view') && !empty($row['custom_form_page_id'])) {
+        $record = in_array($type, array('form list view', 'form item view'), true);
+
+        if ($record && !empty($row['custom_form_page_id'])) {
             foreach ((array) db_items("SELECT id, name FROM form_fields WHERE page_id = '" . (int) $row['custom_form_page_id'] . "'") as $field) {
                 $field_names[(int) $field['id']] = (string) $field['name'];
             }
@@ -1494,6 +1524,17 @@ function _pg_widget_type_facts(array $page_ids, array $kinds, $style_layout_type
             'held'     => pg_layout_widget_held($type, $row, $field_names, $page['drawn'] === 'file'),
             'state'    => pg_layout_convert_state($type, $row),
         );
+
+        // The record layout the site wrote for the page (and the list's own
+        // header and footer): the widget's row in place of the starter's.
+        if ($record) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_layout.php');
+            $out[$page_id]['record'] = pg_classic_record_facts($type, $row, $field_names);
+
+            if ($page['drawn'] !== 'file') {
+                $out[$page_id]['tree']['layout'] = pg_classic_record_tree($type, $out[$page_id]['record'], $out[$page_id]['state']);
+            }
+        }
     }
 
     return $out;

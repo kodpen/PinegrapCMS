@@ -1885,6 +1885,7 @@
     "It changes with every update that changes them. A run takes a request only with the version it read at its start.": "Change à chaque mise à jour qui les modifie. Une exécution ne prend une demande qu’avec la version lue à son début.",
     "It chooses the heading and text fonts from the fonts the site ships, and their weights.": "Choisit les polices des titres et du texte parmi celles fournies avec le site, et leurs graisses.",
     "It comes by e-mail": "Arrive par e-mail",
+    "It corrects the spelling of many sentences of an article on the site, so a person applies it.": "Il corrige l’orthographe de nombreuses phrases d’un article du site, une personne l’applique donc.",
     "It costs more and arrives two days earlier.": "Il coûte plus cher et arrive deux jours plus tôt.",
     "It could be": "Possibilités",
     "It could be {var:1} or {var:2}: both fit the words.": "Cela pourrait être {var:1} ou {var:2} : les deux correspondent aux mots.",

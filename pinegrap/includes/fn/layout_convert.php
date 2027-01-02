@@ -913,7 +913,8 @@ function pg_layout_piece_map($type)
                     // Words asking to browse or search first, while the
                     // list waits for it: the widget always lists.
                     '$browse_or_search_required' => array('becomes' => 'drop', 'state' => array('required')),
-                    '$number_of_forms == 0' => array('becomes' => 'empty'),
+                    // The words for an empty list, as the layout writes them.
+                    '$number_of_forms == 0' => array('becomes' => 'flag', 'flag' => 'no_records'),
                     // "Found N results" after a search: no widget flag says
                     // a search is in force.
                     '$browse_active or $search_active' => array('becomes' => 'drop', 'state' => array('browse', 'search')),
@@ -2097,6 +2098,7 @@ function _pg_lc_account_form_map($type, $none)
     );
     $map['loop'] = array('$contact_groups as $contact_group' => 'list');
     $map['flag_list'] = true;
+    $map['text_level'] = true;
     unset($map['record']);
     // The classic page's script shows the lists once the opt-in is ticked;
     // the widget always shows them.
@@ -2808,7 +2810,8 @@ function pg_layout_convert($type, $code, $ctx = array())
  */
 function pg_layout_type_file_convert($facts, $code, $starter)
 {
-    return pg_layout_convert((string)($facts['type'] ?? ''), (string)$code, array(
+    // A record page's row, header and footer are its own (pg_classic_record_facts()).
+    return pg_layout_convert((string)($facts['type'] ?? ''), (string)$code, (array)($facts['record'] ?? array()) + array(
         'state' => (array)($facts['state'] ?? array()),
         'row'   => pg_layout_convert_row(pg_layout_widget_tree_apply(is_array($starter) ? $starter : array(), (array)($facts['tree'] ?? array()))),
     ));
@@ -3162,7 +3165,7 @@ function _pg_lc_finish($nodes, $row, $map = array())
             $flag = (string)_pg_lfc_attr($n, 'data-flag');
             // Words alone in the branch: a span holds them.
             if (!$kids && trim((string)($n['props']['text'] ?? '')) !== '') {
-                $kids = array(_pg_lc_bind(pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => '', 'text' => trim((string)$n['props']['text']))), $map));
+                $kids = array(_pg_lc_text_level(_pg_lc_bind(pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => '', 'text' => trim((string)$n['props']['text']))), $map), $map));
             }
             foreach ($kids as $k) $out[] = _pg_lc_flag($k, $flag, !empty($map['flag_list']));
             continue;
@@ -3174,9 +3177,21 @@ function _pg_lc_finish($nodes, $row, $map = array())
             foreach (_pg_lc_text_flags($n, $map) as $t) $out[] = $t;
             continue;
         }
-        $out[] = _pg_lc_bind($n, $map);
+        $n = _pg_lc_bind($n, $map);
+        // Words the layout prints with no element of their own.
+        if (($n['props']['contentType'] ?? '') === 'span' && ($n['type'] ?? '') === 'content') $n = _pg_lc_text_level($n, $map);
+        $out[] = $n;
     }
     return $out;
+}
+
+// A span the conversion put around bare words stays on their line ($map
+// 'text_level'): a theme that moves every span (vertical-align) would draw
+// them lower than the classic page does.
+function _pg_lc_text_level($n, $map)
+{
+    if (!empty($map['text_level'])) _pg_lfc_set_attr($n, 'style', 'vertical-align:baseline');
+    return $n;
 }
 
 // A held section's node: the block's one element bound to the section, or

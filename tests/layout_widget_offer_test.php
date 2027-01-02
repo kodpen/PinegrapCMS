@@ -103,7 +103,7 @@ function test_layout_widget_seed_form_views()
 	pg_assert_true(!isset($cfg['items_per_page']), 'no page size: the widget\'s own');
 	pg_assert_true(!isset($cfg['search_label']), 'no label: the widget\'s own');
 
-	pg_assert_same(array('form_page_id' => 5), pg_layout_widget_seed('form item view', array('custom_form_page_id' => '5', 'layout' => 'x')));
+	pg_assert_same(array('classic_row' => true, 'form_page_id' => 5), pg_layout_widget_seed('form item view', array('custom_form_page_id' => '5', 'layout' => 'x')));
 }
 
 function test_layout_widget_seed_types_reading_their_row()

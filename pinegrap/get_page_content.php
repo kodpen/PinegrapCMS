@@ -221,30 +221,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     $style_meta_tags = (string) ($row['style_meta_tags'] ?? '');
     $social_networking_position = $row['social_networking_position'] ?? '';
 
-    // Social sharing is available when the site setting is on and either the
-    // advanced type is selected or at least one simple-type network is enabled.
-    // Computed once here so every gate below tests the same list of networks.
-    $social_networking_enabled =
-        (SOCIAL_NETWORKING == TRUE)
-        &&
-        (
-            (SOCIAL_NETWORKING_TYPE == 'advanced')
-            ||
-            (
-                (SOCIAL_NETWORKING_TYPE == 'simple')
-                &&
-                (
-                    (SOCIAL_NETWORKING_FACEBOOK == TRUE)
-                    || (SOCIAL_NETWORKING_TWITTER == TRUE)
-                    || (SOCIAL_NETWORKING_LINKEDIN == TRUE)
-                    || (SOCIAL_NETWORKING_WHATSAPP == TRUE)
-                    || (SOCIAL_NETWORKING_TELEGRAM == TRUE)
-                    || (SOCIAL_NETWORKING_PINTEREST == TRUE)
-                    || (SOCIAL_NETWORKING_REDDIT == TRUE)
-                    || (SOCIAL_NETWORKING_EMAIL == TRUE)
-                )
-            )
-        );
     $collection = $row['collection'] ?? '';
     $layout_type = $row['layout_type'] ?? '';
     $style_layout = $row['style_layout'] ?? '';
@@ -667,6 +643,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // every shared component and widget is drawn, and the record's values
     // printed outside the widget filled in; a copyright line's year too
     // (page_facts.php).
+    //
+    // The share buttons (Social networking) the page may have: the classic
+    // page prints them around its System region, a page whose System region
+    // became a widget through an element of its own. None in edit mode, to
+    // keep the editor fast.
+    $pg_share_may = false;
+    if ((SOCIAL_NETWORKING == TRUE) && !$email && ($mode != 'edit')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_share_buttons.php');
+        $pg_share_may = pg_page_share_may($page_type, $social_networking_position, pg_page_share_settings());
+    }
     // The page's own feed is looked up only where an element asks for it: the
     // RSS icon a page keeps when its System region became a widget.
     $pg_own_feed = '';
@@ -676,8 +662,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             array('page_id' => $page_id, 'page_name' => $page_name, 'page_type' => $page_type, 'page_folder' => $page_folder),
             !$email && pg_sw_item_missing());
     }
+    // The share buttons' element of a converted page: whether they show
+    // is known here, they are printed with the System regions below.
+    $pg_share_shown = $pg_share_may && pg_page_share_placed($content) && pg_page_share_shown($page_folder);
     if (strpos($content, '<!--pg-pf:') !== false || strpos($content, '{pg-r') !== false || strpos($content, 'data-pg-year') !== false) {
-        $content = pg_page_facts_apply($content, $email, array('__page_feed' => $pg_own_feed));
+        $content = pg_page_facts_apply($content, $email, array('__page_feed' => $pg_own_feed, '__page_share' => $pg_share_shown ? '1' : ''));
     }
     // Where content is shown to returning visitors, a page drawn for a visit
     // tells the browser it was here, once analytics is allowed, so its next
@@ -2773,29 +2762,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     || ($system_region_properties['page_type'] == 'catalog')
                     || ($system_region_properties['page_type'] == 'catalog detail')
                 )
-                ||
-                (
-                    ($social_networking_enabled == TRUE)
-                    && ($social_networking_position != 'disabled')
-                    && ($email == FALSE)
-                    && ($mode != 'edit')
-                    && ($primary_system_region == TRUE)
-                    &&
-                    (
-                        ($page_type == 'standard')
-                        || ($page_type == 'folder view')
-                        || ($page_type == 'photo gallery')
-                        || ($page_type == 'custom form')
-                        || ($page_type == 'form list view')
-                        || ($page_type == 'form item view')
-                        || ($page_type == 'form view directory')
-                        || ($page_type == 'calendar view')
-                        || ($page_type == 'calendar event view')
-                        || ($page_type == 'catalog')
-                        || ($page_type == 'catalog detail')
-                        || ($page_type == 'order form')
-                    )
-                )
+                || ($pg_share_may && $primary_system_region)
             ) {
                 $access_control_type = get_access_control_type($system_region_properties['page_folder']);
             }
@@ -3086,177 +3053,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             
             $output_social_networking_buttons = '';
             
-            // If social networking is enabled in the site settings,
-            // and type is simple with at least one service selected or type is advanced,
-            // and social networking is enabled in this page's style,
-            // and this page is not for an e-mail,
-            // and edit mode is disabled,
-            // and this is the primary system region,
-            // and the page type is valid for social networking,
-            // and the page is public,
-            // then determine if we should output social networking buttons.
-            // We don't show social buttons in edit mode in order to increase
-            // performance for the editor.
-            if (
-                ($social_networking_enabled == TRUE)
-                && ($social_networking_position != 'disabled')
-                && ($email == FALSE)
-                && ($mode != 'edit')
-                && ($primary_system_region == TRUE)
-                &&
-                (
-                    ($page_type == 'standard')
-                    || ($page_type == 'folder view')
-                    || ($page_type == 'photo gallery')
-                    || ($page_type == 'custom form')
-                    || ($page_type == 'form list view')
-                    || ($page_type == 'form item view')
-                    || ($page_type == 'form view directory')
-                    || ($page_type == 'calendar view')
-                    || ($page_type == 'calendar event view')
-                    || ($page_type == 'catalog')
-                    || ($page_type == 'catalog detail')
-                    || ($page_type == 'order form')
-                )
-                && ($access_control_type == 'public')
-            ) {
-                // If the position is top left or bottom left, then float the social networking buttons to the left.
-                if (
-                    ($social_networking_position == 'top_left')
-                    || ($social_networking_position == 'bottom_left')
-                ) {
-                    $output_float = 'left';
-
-                // Otherwise the position is top right or bottom right, so float the social networking buttons to the right.
-                } else {
-                    $output_float = 'right';
-                }
-
-                // If the social networking type is "simple", then output buttons in a certain way.
-                if (SOCIAL_NETWORKING_TYPE == 'simple') {
-
-                    $output_rss_button = '';
-
-                    // If there is an RSS feed for this system region's page, then prepare RSS button.
-                    if ($output_rss_url != '') {
-                        $output_rss_button = '<div style="float: left; margin-right: 14px; padding-top: .5em"><a href="' . $output_rss_url . '"><img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/icon_rss.png" width="27" height="20" alt="RSS" title="' . lang('Subscribe to RSS feed') . '" border="0" /></a></div>';
-                    }
-                    
-                    // Build share buttons using URL-based links (no external SDKs).
-                    $encoded_url = rawurlencode($canonical_url);
-                    $btn = 'display:inline-block;padding:4px 11px;border-radius:3px;color:#fff;font-family:sans-serif;font-size:13px;text-decoration:none;font-weight:500;';
-
-                    $output_facebook_button = '';
-                    if (SOCIAL_NETWORKING_FACEBOOK == TRUE) {
-                        $output_facebook_button =
-                            '<div style="float:left;margin-right:8px;padding-top:.5em;padding-bottom:.5em">
-                                <a href="https://www.facebook.com/sharer/sharer.php?u=' . $encoded_url . '" target="_blank" rel="noopener" style="' . $btn . 'background:#1877f2;">Facebook</a>
-                            </div>';
-                    }
-
-                    $output_twitter_button = '';
-                    if (SOCIAL_NETWORKING_TWITTER == TRUE) {
-                        $output_twitter_button =
-                            '<div style="float:left;margin-right:8px;padding-top:.5em;padding-bottom:.5em">
-                                <a href="https://twitter.com/intent/tweet?url=' . $encoded_url . '" target="_blank" rel="noopener" style="' . $btn . 'background:#000;">X</a>
-                            </div>';
-                    }
-
-                    $output_linkedin_button = '';
-                    if (SOCIAL_NETWORKING_LINKEDIN == TRUE) {
-                        $output_linkedin_button =
-                            '<div style="float:left;margin-right:8px;padding-top:.5em;padding-bottom:.5em">
-                                <a href="https://www.linkedin.com/sharing/share-offsite/?url=' . $encoded_url . '" target="_blank" rel="noopener" style="' . $btn . 'background:#0a66c2;">LinkedIn</a>
-                            </div>';
-                    }
-
-                    $output_whatsapp_button = '';
-                    if (SOCIAL_NETWORKING_WHATSAPP == TRUE) {
-                        $output_whatsapp_button =
-                            '<div style="float:left;margin-right:8px;padding-top:.5em;padding-bottom:.5em">
-                                <a href="https://wa.me/?text=' . $encoded_url . '" target="_blank" rel="noopener" style="' . $btn . 'background:#25d366;">WhatsApp</a>
-                            </div>';
-                    }
-
-                    $output_telegram_button = '';
-                    if (SOCIAL_NETWORKING_TELEGRAM == TRUE) {
-                        $output_telegram_button =
-                            '<div style="float:left;margin-right:8px;padding-top:.5em;padding-bottom:.5em">
-                                <a href="https://t.me/share/url?url=' . $encoded_url . '" target="_blank" rel="noopener" style="' . $btn . 'background:#229ed9;">Telegram</a>
-                            </div>';
-                    }
-
-                    $output_pinterest_button = '';
-                    if (SOCIAL_NETWORKING_PINTEREST == TRUE) {
-                        $output_pinterest_button =
-                            '<div style="float:left;margin-right:8px;padding-top:.5em;padding-bottom:.5em">
-                                <a href="https://pinterest.com/pin/create/button/?url=' . $encoded_url . '" target="_blank" rel="noopener" style="' . $btn . 'background:#e60023;">Pinterest</a>
-                            </div>';
-                    }
-
-                    $output_reddit_button = '';
-                    if (SOCIAL_NETWORKING_REDDIT == TRUE) {
-                        $output_reddit_button =
-                            '<div style="float:left;margin-right:8px;padding-top:.5em;padding-bottom:.5em">
-                                <a href="https://www.reddit.com/submit?url=' . $encoded_url . '" target="_blank" rel="noopener" style="' . $btn . 'background:#ff4500;">Reddit</a>
-                            </div>';
-                    }
-
-                    $output_email_button = '';
-                    if (SOCIAL_NETWORKING_EMAIL == TRUE) {
-                        $output_email_button =
-                            '<div style="float:left;margin-right:8px;padding-top:.5em;padding-bottom:.5em">
-                                <a href="mailto:?body=' . $encoded_url . '" style="' . $btn . 'background:#555;">Email</a>
-                            </div>';
-                    }
-
-                    $output_social_networking_buttons =
-                        '<div class="software_social_networking" style="float: ' . $output_float . '; margin-top: 1em; margin-bottom: 1em">
-                            ' . $output_rss_button . '
-                            ' . $output_facebook_button . '
-                            ' . $output_twitter_button . '
-                            ' . $output_linkedin_button . '
-                            ' . $output_whatsapp_button . '
-                            ' . $output_telegram_button . '
-                            ' . $output_pinterest_button . '
-                            ' . $output_reddit_button . '
-                            ' . $output_email_button . '
-                            <div style="clear: both"></div>
-                        </div>
-                        <div style="clear: both"></div>';
-
-                // Otherwise the social networking type is "advanced", so output code for buttons.
-                } else {
-                    // Get social networking code.
-                    $query = "SELECT social_networking_code FROM config";
-                    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-                    $row = mysqli_fetch_assoc($result);
-                    $social_networking_code = $row['social_networking_code'];
-
-                    // If there is social networking code, then output it.
-                    if ($social_networking_code != '') {
-
-                        // If there is an RSS feed for this system region's page, then replace RSS tags with the content in them
-                        // and replace RSS URL.
-                        if ($output_rss_url != '') {
-                            $social_networking_code = preg_replace('/<rss>(.*?)<\/rss>/si', '$1', $social_networking_code);
-                            $social_networking_code = preg_replace('/{rss_url}/i', pg_regex_replacement($output_rss_url), $social_networking_code);
-
-                        // Otherwise there is not an RSS feed, so replace RSS tags with empty string.
-                        } else {
-                            $social_networking_code = preg_replace('/<rss>.*?<\/rss>/si', '', $social_networking_code);
-                        }
-
-                        // Replace URL placeholder with URL.
-                        $social_networking_code = preg_replace('/{url}/i', pg_regex_replacement(h($canonical_url)), $social_networking_code);
-
-                        $output_social_networking_buttons =
-                            '<div class="software_social_networking" style="float: ' . $output_float . '; margin-top: 1em; margin-bottom: 1em">
-                                ' . $social_networking_code . '
-                            </div>
-                            <div style="clear: both"></div>';
-                    }
-                }
+            // The share buttons of a public page, its primary System region only
+            // (page_share_buttons.php).
+            if ($pg_share_may && $primary_system_region && ($access_control_type == 'public')) {
+                $output_social_networking_buttons = pg_page_share_buttons_html($social_networking_position, $canonical_url, $output_rss_url, pg_page_share_settings());
             }
 
             // If there are social networking buttons and the position is top, then output them here.
@@ -5718,6 +5518,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // This render fills its own tag: a widget placed twice is rendered
         // once for each place, with its own inline editing ids.
         $content = pg_system_region_fill($content, $system_page_name, $system_output);
+    }
+
+    // The share buttons of a page whose System region became a widget, the
+    // same as the classic page's, where its element stands.
+    if ($pg_share_shown) {
+        $output_social_networking_buttons = pg_page_share_buttons_html($social_networking_position, $canonical_url, h($pg_own_feed), pg_page_share_settings());
+        $content = str_replace(pg_page_share_slot(), $pg_lbs_layout_map ? pg_lbs_layout_region($output_social_networking_buttons, 0) : $output_social_networking_buttons, $content);
     }
 
     if ($cart_region_placeholder !== '') {
