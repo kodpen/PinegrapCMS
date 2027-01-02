@@ -3079,7 +3079,9 @@ function _pg_lc_split($parts, $split)
     $php = function ($src, $like) {
         // On the line of the part it stands for, which a report names.
         $line = 1;
-        foreach ($like['tokens'] as $t) if (is_array($t)) { $line = (int)$t[2]; break; }
+        foreach ($like['tokens'] as $t) {
+            if (is_array($t)) { $line = (int)$t[2]; break; }
+        }
         $tokens = array_slice(token_get_all('<?php ' . $src), 1);
         foreach ($tokens as $i => $t) if (is_array($t)) $tokens[$i][2] = $line;
         return array('tokens' => $tokens) + $like;
