@@ -822,6 +822,7 @@ function pg_sw_list_checkout_sources()
                 array('__gift_card_code', lang('Gift card code (masked)')),
                 array('__gift_card_amount', lang('Amount taken from the card')),
                 array('__gift_card_balance', lang('Remaining Balance')),
+                array('__gift_card_balance_html', lang('Remaining balance (HTML)')),
                 array('__gift_card_remove_url', lang('Remove gift card URL')),
             ),
         ),

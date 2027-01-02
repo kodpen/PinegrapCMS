@@ -891,6 +891,9 @@ function pg_layout_convert_types()
  * names the variable), 'pairs' => array(flag => the flag of its opposite:
  * wrappers one block under the flag opens and a later one closes are drawn
  * under it, what stands between them alone under the opposite),
+ * 'split' => array(condition => array(the count's test, flag for many, flag
+ * for one)) (a block that asks for the count inside it is read twice, once
+ * with each answer, each under its flag: _pg_lc_split()),
  * 'text_level' => true (words the layout prints with no element of their own
  * stay on their line; 'font': and in the font of the element around them:
  * _pg_lc_text_level()).
@@ -1730,8 +1733,8 @@ function _pg_lc_order_preview_map($none)
         '$gift_card_discount_info' => 'token:__cart_gift_card_discount',
         '$plain_gift_card_info' => 'token:__cart_gift_card_discount',
         '$store_credit_info' => 'token:__cart_store_credit',
-        'h($gift_card_label)' => 'text:Gift Cards',
-        'h($applied_gift_cards_label)' => 'text:Applied Gift Cards',
+        'h($gift_card_label)' => 'token:__gift_card_label',
+        'h($applied_gift_cards_label)' => 'token:__applied_gift_cards_label',
         '$surcharge_info' => 'token:__cart_surcharge',
         'h($surcharge_percentage)' => 'token:__surcharge_percentage',
         // Two sentences with a value in them, said by the page that draws them.
@@ -1743,7 +1746,7 @@ function _pg_lc_order_preview_map($none)
         '$base_currency_total_with_surcharge_info' => 'token:__cart_total_with_surcharge_charged',
         "h(\$offer['description'])" => 'token:__offer_text',
         "h(\$gift_card['protected_code'])" => 'token:__gift_card_code',
-        "\$gift_card['remaining_balance_info']" => 'token:__gift_card_balance',
+        "\$gift_card['remaining_balance_info']" => 'token:__gift_card_balance_html',
         "h(\$gift_card['remove_url'])" => 'token:__gift_card_remove_url',
         'h($billing_update_url)' => 'token:__billing_update_url',
         'h($custom_field_1_label)' => 'token:__custom_field_1_label',
@@ -1769,7 +1772,7 @@ function _pg_lc_order_preview_map($none)
         '($installment_table)' => 'section:installment_table',
         // The widget ticks and locks the box itself.
         '($threedsecure_required)' => 'none',
-        // The stock template's plural headings: the widget's lists hold many.
+        // An older stock template's headings outside the blocks 'split' names.
         "h(\$number_of_applied_gift_cards > 1 ? lang('Gift Cards') : lang('Gift Card'))" => 'text:Gift Cards',
         "h(\$number_of_applied_gift_cards > 1 ? lang('Applied Gift Cards') : lang('Applied Gift Card'))" => 'text:Applied Gift Cards',
         "h(\$number_of_applied_offers > 1 ? lang('Applied Offers') : lang('Applied Offer'))" => 'text:Applied Offers',
@@ -1890,7 +1893,7 @@ function _pg_lc_order_preview_map($none)
             '$total_disclaimer' => array('becomes' => 'token', 'token' => '__currency_disclaimer', 'flag' => array('has_currency_disclaimer')),
             '$applied_offers' => $flag('has_applied_offers'),
             '$applied_gift_cards' => $flag('has_applied_gift_cards'),
-            // The plural's "s" and the list: the widget's lists hold many.
+            // Outside the blocks 'split' names: as for many.
             '$number_of_applied_offers > 1' => $keep,
             '$number_of_applied_gift_cards > 1' => $keep,
             '$purchase_now_button and !$recurring_items' => $flag('can_purchase_in_totals'),
@@ -1970,8 +1973,15 @@ function _pg_lc_order_preview_map($none)
         // "UPS; within 5 days": one piece, as two would stand a space apart.
         'replace' => array('^^__ship_to_method^^<pg-vis data-flag="ship_to_method_description">'
             => '<pg-vis data-flag="ship_to_method_alone">^^__ship_to_method^^</pg-vis><pg-vis data-flag="ship_to_method_description">^^__ship_to_method^^'),
+        // One card or offer: no "s" and no list around it.
+        'split' => array(
+            '$applied_offers' => array('$number_of_applied_offers > 1', 'has_many_offers', 'has_one_offer'),
+            '$applied_gift_cards' => array('$number_of_applied_gift_cards > 1', 'has_many_gift_cards', 'has_one_gift_card'),
+            '$gift_card_discount_info' => array('$number_of_applied_gift_cards > 1', 'has_many_gift_cards', 'has_one_gift_card'),
+        ),
         'text_level' => 'font',
         'record' => true,
+        'classic' => array(),
     );
 }
 
@@ -2635,6 +2645,15 @@ function pg_layout_convert($type, $code, $ctx = array())
         foreach ($over as $k => $rules) $map[$k] = $rules + (array)($map[$k] ?? array());
     }
 
+    if (!empty($map['split'])) {
+        $parts = _pg_lc_split($parts, $map['split']);
+        foreach ($map['split'] as $rule) {
+            foreach (array_slice($rule, 1) as $f) $map['if']["\$pg_split['" . $f . "']"] = array('becomes' => 'flag', 'flag' => $f);
+        }
+        $map['if'] += array('$pg_split_yes' => array('becomes' => 'keep'), '$pg_split_no' => array('becomes' => 'widget'));
+        $map['else'] += array('$pg_split_yes' => 'unless', '$pg_split_no' => 'unless');
+    }
+
     $norm = function ($s) { return preg_replace('/\s+/', '', (string)$s); };
     $echo = array();
     foreach ($map['echo'] as $k => $v) $echo[$norm($k)] = $v;
@@ -2653,8 +2672,10 @@ function pg_layout_convert($type, $code, $ctx = array())
     $loop_seen = false;
     $lists = array();     // the list loops met, in order: 'piece', 'line'
     $sections = array();  // the section loops written
-    $drop = function ($piece, $at, $code_) use (&$out) {
-        $out['dropped'][] = array('piece' => trim((string)$piece), 'line' => (int)$at, 'code' => (string)$code_);
+    $drop = function ($piece, $at, $code_) use (&$out, $map) {
+        $piece = array('piece' => trim((string)$piece), 'line' => (int)$at, 'code' => (string)$code_);
+        // A block read twice (_pg_lc_split()) reports what it drops once.
+        if (empty($map['split']) || !in_array($piece, $out['dropped'], true)) $out['dropped'][] = $piece;
     };
     $kept = function () use (&$stack) {
         foreach ($stack as $fr) if ($fr['mode'] === 'skip') return false;
@@ -3045,6 +3066,63 @@ function _pg_lc_echo_statement($p)
     foreach ($rest as $t) if ($t === ';') return null;
     if (!$rest) return null;
     return array('kind' => 'php', 'echo' => true, 'tokens' => $rest);
+}
+
+// The parts with each block 'split' names that asks for its count inside it
+// written twice: once as for many, once as for one, each under its flag. A
+// block with an "else" of its own, or one that never asks, stays as it is.
+function _pg_lc_split($parts, $split)
+{
+    $norm = function ($s) { return preg_replace('/\s+/', '', (string)$s); };
+    $rules = array();
+    foreach ($split as $cond => $rule) $rules[$norm($cond)] = $rule;
+    $php = function ($src, $like) {
+        // On the line of the part it stands for, which a report names.
+        $line = 1;
+        foreach ($like['tokens'] as $t) if (is_array($t)) { $line = (int)$t[2]; break; }
+        $tokens = array_slice(token_get_all('<?php ' . $src), 1);
+        foreach ($tokens as $i => $t) if (is_array($t)) $tokens[$i][2] = $line;
+        return array('tokens' => $tokens) + $like;
+    };
+    $out = array();
+    $parts = array_values($parts);
+    for ($i = 0, $n = count($parts); $i < $n; $i++) {
+        $out[] = $parts[$i];
+        if ($parts[$i]['kind'] !== 'php' || !preg_match('/^if\s*\((.+)\)\s*(:|\{)$/s', _pg_lc_source($parts[$i]['tokens']), $m)
+            || !isset($rules[$norm($m[1])])) continue;
+        list($asks, $many, $one) = $rules[$norm($m[1])];
+        $body = array(array(), array());
+        $asked = false;
+        $depth = 1;
+        for ($j = $i + 1; $j < $n; $j++) {
+            $p = $parts[$j];
+            $src = ($p['kind'] === 'php') ? _pg_lc_source($p['tokens']) : '';
+            if (preg_match('/^(endif|endforeach|endfor|endwhile|endswitch|\})$/', $src) && --$depth === 0) break;
+            if (preg_match('/^\}?\s*else\b/i', $src)) {
+                if ($depth === 1) break;
+            } elseif (empty($p['echo']) && _pg_lc_opens_block($src)) {
+                $depth++;
+            }
+            $said = array($p, $p);
+            if (strpos($norm($src), $norm($asks)) !== false) {
+                if (preg_match('/^if\s*\((.+)\)\s*(:|\{)$/s', $src, $m) && $norm($m[1]) === $norm($asks)) {
+                    $said = array($php('if ($pg_split_yes)' . $m[2], $p), $php('if ($pg_split_no)' . $m[2], $p));
+                } elseif (preg_match('/^h\(([^?]+)\?\s*(lang\(\'[^\']+\'\))\s*:\s*(lang\(\'[^\']+\'\))\s*\)$/s', $src, $m) && $norm($m[1]) === $norm($asks)) {
+                    $said = array($php('h(' . $m[2] . ')', $p), $php('h(' . $m[3] . ')', $p));
+                }
+                if ($said[0] !== $p) $asked = true;
+            }
+            foreach ($said as $k => $part) $body[$k][] = $part;
+        }
+        if (!$asked || $depth !== 0) continue;
+        array_pop($out);
+        foreach (array($many, $one) as $k => $f) {
+            $out[] = $php("if (\$pg_split['" . $f . "']):", $parts[$i]);
+            $out = array_merge($out, $body[$k], array($php('endif', $parts[$j])));
+        }
+        $i = $j;
+    }
+    return $out;
 }
 
 // Whether a PHP part of code the converters do not know opens a block
@@ -3644,6 +3722,12 @@ function _pg_lc_flag($n, $flag, $on_list = false)
     if ($has === (string)$flag) return $n;
     if ($flag === 'has_orders' && in_array($has, array('has_complete_orders', 'has_cancelled_orders'), true)) return $n;
     if (isset($n['props']['_bindings']['eo_visible_if'])) {
+        // Words stay on their line: "City," beside the state and the zip code.
+        if (($n['props']['tag'] ?? '') === 'span' || ($n['props']['contentType'] ?? '') === 'span') {
+            $props = array('tag' => 'span', 'cssClass' => '', '_bindings' => array('eo_visible_if' => $flag));
+            if (isset($n['props']['_attrs'])) $props['_attrs'] = $n['props']['_attrs'];
+            return pg_di_mk('semantic', $props, array($n));
+        }
         return pg_di_mk('semantic', array('tag' => 'div', 'cssClass' => '', '_bindings' => array('eo_visible_if' => $flag)), array($n));
     }
     $n['props']['_bindings']['eo_visible_if'] = $flag;

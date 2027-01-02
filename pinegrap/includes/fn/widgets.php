@@ -1087,6 +1087,7 @@ function pg_sw_raw_token_keys()
         '__period_subtotal_html',
         '__period_tax_html',
         '__period_total_html',
+        '__gift_card_balance_html',
         // Ad Region widget: the ad's own markup.
         '__ad_content_html',
         '__ad_caption_html',

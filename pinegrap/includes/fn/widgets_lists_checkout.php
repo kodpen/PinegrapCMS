@@ -173,6 +173,7 @@ function pg_sw_list_checkout_rows($data)
             // another shipping method can make it pay.
             '__gift_card_amount'     => ((int)$g['amount'] > 0) ? $fmt($g['amount']) : '',
             '__gift_card_balance'    => $fmt($g['left']),
+            '__gift_card_balance_html' => '<span style="white-space: nowrap">' . h($fmt($g['left'])) . '</span>',
             '__gift_card_remove_url' => ($remove_base === '') ? '' : $remove_base . (int)$g['id'] . $remove_tail,
         );
     }

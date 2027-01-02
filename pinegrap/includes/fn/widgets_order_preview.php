@@ -92,6 +92,11 @@ function pg_op_flags($d, $currencies = array())
         'has_shipping_cost'         => $filled('shipping_info'),
         'no_surcharge'              => !$on('show_surcharge'),
         'has_applied_gift_cards'    => $on('applied_gift_cards'),
+        // A classic layout's two ways to print them: one by itself, or a list.
+        'has_many_gift_cards'       => count((array)($d['applied_gift_cards'] ?? array())) > 1,
+        'has_one_gift_card'         => count((array)($d['applied_gift_cards'] ?? array())) === 1,
+        'has_many_offers'           => (int)($d['number_of_applied_offers'] ?? 0) > 1,
+        'has_one_offer'             => (int)($d['number_of_applied_offers'] ?? 0) === 1,
         'can_purchase_in_totals'    => $on('purchase_now_button') && !$on('recurring_items'),
         'one_payment_method'        => $methods === 1,
         'has_installment_table'     => $filled('installment_table'),
@@ -1109,6 +1114,7 @@ function pg_op_list_rows($d)
             '__gift_card_code'       => (string)$card['protected_code'],
             '__gift_card_amount'     => _pg_op_price_text($card['amount_info']),
             '__gift_card_balance'    => _pg_op_price_text($card['remaining_balance_info']),
+            '__gift_card_balance_html' => (string)$card['remaining_balance_info'],
             '__gift_card_remove_url' => (string)$card['remove_url'],
         );
     }
@@ -1392,7 +1398,9 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     // The gift card line names the store credit that pays it; where plain
     // cards pay too, each has a line.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
-    $gift_split = pg_credit_name_line($tree, '__cart_gift_card_discount', '__cart_store_credit', $op_flags['has_store_credit_line'], $op_flags['has_gift_card_line']);
+    // A page converted from a classic layout keeps that layout's own lines.
+    $gift_split = (empty($cfg['classic_page']) || pg_sw_placed($tree, '__cart_store_credit'))
+        && pg_credit_name_line($tree, '__cart_gift_card_discount', '__cart_store_credit', $op_flags['has_store_credit_line'], $op_flags['has_gift_card_line']);
     _eo_apply_visibility_bindings($tree, $op_flags);
     if (!$op_flags['many_payment_methods']) _pg_member_drop_control($tree, 'payment_method');
     if (!$op_flags['pays_by_card']) {
@@ -1470,6 +1478,8 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
         '__cart_shipping'           => (string)$d['shipping_info'],
         '__cart_gift_card_discount' => (string)$d[$gift_split ? 'plain_gift_card_info' : 'gift_card_discount_info'],
         '__cart_store_credit'       => (string)$d['store_credit_info'],
+        '__gift_card_label'         => h((string)($d['gift_card_label'] ?? '')),
+        '__applied_gift_cards_label' => h((string)($d['applied_gift_cards_label'] ?? '')),
         '__cart_surcharge'          => (string)$d['surcharge_info'],
         '__surcharge_percentage'    => h(str_replace('.', pg_number_separators()['decimal'], (string)$d['surcharge_percentage'])),
         '__surcharge_message'       => h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(str_replace('.', pg_number_separators()['decimal'], (string)$d['surcharge_percentage']))))),
