@@ -242,10 +242,17 @@ function pg_classic_record_widget_buttons(array $cfg, array $record)
         $form = get_form_item_view(array('page_id' => $page['page_id'], 'form_id' => '', 'editable' => false));
     }
 
+    $closed = '';
+
+    if ($may['closed']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers_closed.php');
+        $closed = '<p class="software_answers_closed">' . h(pg_form_answers_closed_sentence()) . '</p>';
+    }
+
     return array(
         'back_url' => (is_string($send_to) && ($send_to !== '')) ? pg_safe_redirect_path($send_to) : '',
         'edit_url' => $may['edit'] ? build_url(array('url' => get_request_uri(), 'parameters' => array('edit_submitted_form' => 'true'))) : '',
-        'closed'   => $may['closed'] ? '<p class="software_answers_closed">' . h(pg_form_answers_closed_sentence()) . '</p>' : '',
+        'closed'   => $closed,
         'form'     => $form,
     );
 }

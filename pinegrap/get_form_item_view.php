@@ -241,6 +241,7 @@ function get_form_item_view($properties) {
         $output_answers_closed = '';
 
         if ($record_edits['closed']) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers_closed.php');
             $output_answers_closed = '<p class="software_answers_closed">' . h(pg_form_answers_closed_sentence()) . '</p>';
         }
 
