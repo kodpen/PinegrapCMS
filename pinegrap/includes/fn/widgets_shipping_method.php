@@ -181,6 +181,25 @@ function pg_sm_items_whole($tree_json)
 }
 
 /**
+ * The words that name the order line no shipping method can take, '' when
+ * there is none: the line get_shipping_methods() found, or the first one when
+ * the shop has no method for any of them. Pure.
+ *
+ * @param array $resp  get_shipping_methods()
+ * @param array $items pg_sm_items_shown()
+ * @return string plain text
+ */
+function pg_sm_unserved_text($resp, $items)
+{
+    $code = (string)($resp['code'] ?? '');
+    if ($code === 'line_without_method') return (string)($resp['message'] ?? '');
+    if ($code !== 'no_method_enabled' || !$items) return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_forced_methods.php');
+    $first = reset($items);
+    return pg_forced_shipping_unserved_text(array('short_description' => $first['short_text'] ?? '', 'name' => $first['product_name'] ?? ''));
+}
+
+/**
  * Order lines as the Shipping Method widget shows them, for the section
  * (pg_sm_items_html()) and the list (pg_sm_list_rows()) alike. Pure.
  *
@@ -410,8 +429,17 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         // The site language's name ("Türkiye"), as the order summary and
         // the legal documents print it.
         $country_name = (string)pg_geo_country_label_site((string)$recipient['country']);
-        $items = _pg_sm_items($ship_to_id, $recipient['order_id'], (string)$recipient['country'], (string)$recipient['state'],
-            pg_sm_items_whole($tree_json));
+        $whole = pg_sm_items_whole($tree_json);
+        $items = _pg_sm_items($ship_to_id, $recipient['order_id'], (string)$recipient['country'], (string)$recipient['state'], $whole);
+        if ($whole) {
+            // The classic page names a line without a method above its form, as
+            // an error of the step, and says the shop's own message in place.
+            $unserved = pg_sm_unserved_text(is_array($resp) ? $resp : array(), $items);
+            if ($unserved !== '') $lf->mark_error('shipping_method', h($unserved));
+            $none_message = (defined('ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE') && ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE)
+                ? (string)ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE
+                : lang('We could not find any shipping methods that would meet the requirements of this recipient.');
+        }
     }
 
     $change_url = '';

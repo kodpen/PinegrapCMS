@@ -1319,12 +1319,12 @@ function pg_layout_type_code($page_id, $facts)
     return pg_layout_type_stock_code($facts['type']);
 }
 
-// The stock layout of the shop list, the product page and the order form,
-// whose widgets are built from it as from a page's own file: the starter
+// The stock layout of the shop list, the product page, the order form and the
+// shipping method page, whose widgets are built from it as from a page's own file: the starter
 // layout holds blocks the classic page has not. Null for another type.
 function pg_layout_type_stock_code($type)
 {
-    if (!in_array((string) $type, array('catalog', 'catalog detail', 'order form'), true)) {
+    if (!in_array((string) $type, array('catalog', 'catalog detail', 'order form', 'shipping method'), true)) {
         return null;
     }
 

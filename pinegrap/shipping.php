@@ -1836,6 +1836,7 @@ function get_shipping_methods($properties) {
     if (!$shipping_methods) {
         return array(
             'status' => 'error',
+            'code' => 'no_method_enabled',
             'message' => lang('Sorry, we could not find a shipping method for this recipient. There may be no enabled shipping methods in general or no enabled methods for your address type (street or PO box).'));
     }
 

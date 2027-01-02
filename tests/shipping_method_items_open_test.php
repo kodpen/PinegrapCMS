@@ -308,3 +308,14 @@ function test_shipping_items_new_widget_is_open()
 	pg_assert_contains("_sdShippingMethodPart('recipient_items')", $case);
 	pg_assert_same(false, strpos($case, "section: 'recipient_items'"), 'no closed section in it');
 }
+
+// A converted page names the line no method can take, as the classic one does.
+function test_shipping_method_names_the_line_without_a_method()
+{
+	$items = sm_items_test_shown(array(sm_items_test_line(1, 'Linen shirt', 1, 4990), sm_items_test_line(2, 'Mug', 1, 100)));
+	pg_assert_same('told', pg_sm_unserved_text(array('code' => 'line_without_method', 'message' => 'told'), $items), 'the lookup found the line');
+	pg_assert_contains('Linen shirt', pg_sm_unserved_text(array('code' => 'no_method_enabled', 'message' => 'x'), $items), 'the first line when no method is enabled');
+	pg_assert_same('', pg_sm_unserved_text(array('status' => 'error', 'message' => 'refused'), $items), 'a refused product carries its own words');
+	pg_assert_same('', pg_sm_unserved_text(array('status' => 'success'), $items));
+	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/shipping.php'), "'code' => 'no_method_enabled'"));
+}
