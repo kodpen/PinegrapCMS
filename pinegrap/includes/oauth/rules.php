@@ -910,6 +910,24 @@ function pg_oauth_client_id_is_url($client_id) {
 
 }
 
+// A text an application says of itself, on one line and cut to $length
+// letters. Characters that turn the reading direction or that nobody sees are
+// taken out, so its name reads on every screen as it is stored; the one that
+// joins an emoji stays.
+function pg_oauth_client_text($value, $length) {
+
+	if (!is_string($value)) {
+
+		return '';
+
+	}
+
+	$value = (string)preg_replace('/[\x{061C}\x{200B}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2069}\x{FEFF}]+/u', '', $value);
+
+	return mb_substr(trim((string)preg_replace('/[\p{Cc}\x{2028}\x{2029}]+/u', ' ', $value)), 0, $length);
+
+}
+
 // Reads a client metadata document fetched from $client_id. Answers
 // array('ok' => bool, 'error' => string, 'client' => array) where client
 // holds what the site keeps: name, client_uri, redirect_uris, software_id,
@@ -999,13 +1017,7 @@ function pg_oauth_metadata_document_client($client_id, $json) {
 
 	$text = function ($name, $length) use ($document) {
 
-		if (!isset($document[$name]) || !is_string($document[$name])) {
-
-			return '';
-
-		}
-
-		return mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $document[$name])), 0, $length);
+		return pg_oauth_client_text(isset($document[$name]) ? $document[$name] : '', $length);
 
 	};
 
