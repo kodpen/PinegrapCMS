@@ -11,7 +11,7 @@ Pages on the English / Turkish site, the same at 1,440 and 390 px; a page can ha
 |---|---|---|---|
 | The sign-in address is `/user-login`, not the registration or membership entrance | 27 / 27 | `pg_sw_sign_in_url()` once the login page is converted (tried: that page put back, the address is classic again) | my-account-address |
 | RSS icon under the content gone | 24 / 21 or more | printed by `get_page_content.php` after the region | shop-fullwidth |
-| The page's own record layout is not read: reference code and date instead of photo and text | 6 / 6 seen | column `layout` of `form_list_view_pages`, `form_item_view_pages`; `pg_layout_convert_row()`, `pg_ltd_type_widget()` take the starter's row | staff-directory-widget |
+| The page's own record layout was not read; it is since #24374 ([[converted-record-own-layout]]) | 6 / 6 seen | `pg_ltd_type_widget()` took the starter's row | staff-directory-widget |
 | Calendar: a list for the month grid | 6 / 6 | the starter, `pg_ltd_type_widget()` | calendar |
 | Order form: description half as wide, lighter price heading; payment schedule in Bootstrap 5 | 8 / 8 | `_pg_lc_flag_wrap()` keeps the image's column with no image; `widgets_order_form.php` | order-exam, donation |
 | Shop list: a breadcrumb behind the first photos | 5 / 5 | the Catalog widget | shop-fullwidth |

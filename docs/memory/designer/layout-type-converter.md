@@ -7,7 +7,7 @@ module: layout_convert
 ## What does it do?
 - `pg_layout_convert($type, $code, $ctx)` (`includes/fn/layout_convert.php`): the custom form converter ([[layout-form-converter]]) made general; the theme's wrappers and classes stay. Pure.
 - Tested in `tests/layout_convert_test.php`. Answers `ok` (false for a type with no map), `tree`, `cfg` (settings the layout sets: `empty_message`), `dropped`: `piece` (the PHP source), `line`, `code` (`condition`, `value`, `loop`, `code`, or a map's own code such as `browse`).
-- `ctx`: `state` (`pg_layout_convert_state()`, the type row), `row` (the starter's row, `pg_layout_convert_row()`), `header`, `footer`.
+- `ctx`: `state` (`pg_layout_convert_state()`, the type row), `row` (`pg_layout_convert_row()`; a record page's own: [[converted-record-own-layout]]), `header`, `footer`.
 
 ## What is the piece map?
 - `pg_layout_piece_map($type)`: `echo` (a printed value: `none`, `token:<name>[,<name>]`, `submit:<token>`, `ctx:<key>`, `row`), `if` (a condition: `widget` skipped, `flag` (one or nested flags) shown under the widget's flag, `empty` the widget's empty message, `section`, `keep`, `drop`; `state` = settings without which it is never drawn, `drop_when`; a key `elseif:<cond>` read only after an "else").
@@ -20,8 +20,7 @@ module: layout_convert
 
 ## What do the form list pieces become?
 - Messages, `<form>` attributes and hidden fields, the pagination: nothing, the widget draws them. The browse and search form: the widget's search box; with browse on it is dropped (`browse`).
-- `$browse_or_search_required`: dropped. `elseif ($number_of_forms == 0)`: its words become `empty_message`; its `else`: shown under `has_records`. "Found N results" (`$browse_active or $search_active`): dropped when search or browse is on. `foreach ($forms …)`: the loop area, `$form['content']` the starter's row.
-- Starting sites: with search on only "Found N results" drops.
+- `$browse_or_search_required`: dropped. `elseif ($number_of_forms == 0)`: shown under `no_records`; its `else`: under `has_records`. "Found N results" (`$browse_active or $search_active`): dropped when search or browse is on. `foreach ($forms …)`: the loop area, `$form['content']` the row.
 
 ## And the form item view?
 - `$content`: the loop area with the row. `$auto_registration` → `has_new_account`, `$edit_button_url` → `can_edit` with `__edit_url`. `$auto_registration_for_submitter` and `$back_button_url` drop.
