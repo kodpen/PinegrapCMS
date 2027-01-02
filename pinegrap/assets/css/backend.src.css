@@ -21054,6 +21054,7 @@ button.pg-pill:disabled {
 /* Each option a soft bar the result fills, its count at the end. */
 .ws-poll-options {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .3125rem;
 }
 .ws-poll-option {

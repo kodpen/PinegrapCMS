@@ -716,6 +716,16 @@ function test_assistant_panel_newest_line_stays_over_a_taller_box()
 	pg_assert_same('90,true,false,20,20,true', implode("\n", $out), 'at its end it stays there, read further up or hidden it is left alone');
 }
 
+function test_assistant_question_choices_stay_inside_the_card()
+{
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	// A column of its own width is as wide as the longest word of a choice:
+	// the rows then run out of the card at its right edge.
+	pg_assert_same(1, preg_match('/\n\.ws-poll-options \{[^}]*\}/', $css, $rule));
+	pg_assert_contains('grid-template-columns: minmax(0, 1fr);', $rule[0], 'a long word breaks inside its row');
+}
+
 function test_assistant_panel_box_stays_open_while_it_works()
 {
 	$words = pg_assistant_panel_words();
