@@ -45,6 +45,52 @@ function test_classic_record_not_complete_is_shown_to_its_own_people()
 	pg_assert_false($shown(array('submitter_id' => 0, 'form_editor_user_id' => 0)), 'a record without an account is no visitor\'s');
 }
 
+// Who may change a record, for the eight kinds of people: nobody signed out,
+// a watcher only as the member they are.
+function test_classic_record_edit_is_for_its_own_people()
+{
+	$edits = function ($complete, $facts, $enabled = '1') {
+		$may = pg_classic_record_editing($complete, $enabled, _classic_record_facts($facts));
+		return ($may['edit'] ? 'e' : '-') . ($may['delete'] ? 'd' : '-') . ($may['closed'] ? 'c' : '-');
+	};
+	$table = array(
+		'signed out'        => array(array(), '---', '---', '---', '---'),
+		'sent it, signed out' => array(array('sent_here' => true), '---', '---', '---', '---'),
+		'a member'          => array(array('user_id' => 11), '---', '---', 'ed-', '---'),
+		'the sender'        => array(array('user_id' => 20), '---', 'ed-', 'ed-', 'ed-'),
+		'the form editor'   => array(array('user_id' => '30'), 'e--', 'e--', 'ed-', 'e--'),
+		'staff'             => array(array('user_id' => 11, 'staff' => true), 'ed-', 'ed-', 'ed-', 'ed-'),
+	);
+
+	foreach ($table as $who => $row) {
+		pg_assert_same($row[1], $edits('1', $row[0]), $who . ', complete');
+		pg_assert_same($row[2], $edits('0', $row[0]), $who . ', not complete');
+		pg_assert_same($row[3], $edits('1', $row[0] + array('members_edit' => true)), $who . ', members edit');
+		pg_assert_same($row[4], $edits('1', $row[0] + array('submitter_edits' => true)), $who . ', the sender edits');
+	}
+
+	pg_assert_same('--c', $edits('1', array('user_id' => 20, 'submitter_edits' => true), '0'), 'a switched off form keeps a sent answer');
+	pg_assert_same('ed-', $edits('1', array('user_id' => 20, 'staff' => true), '0'), 'not from staff');
+}
+
+function test_converted_record_page_asks_the_classic_rule()
+{
+	pg_assert_same(array('submitter_security' => 0, 'submitted_form_editable_by_registered_user' => 0, 'submitted_form_editable_by_submitter' => 0),
+		pg_classic_record_widget_view(array('classic_row' => true)));
+	pg_assert_same(array('submitter_security' => 1, 'submitted_form_editable_by_registered_user' => 1, 'submitted_form_editable_by_submitter' => 1),
+		pg_classic_record_widget_view(array('access_control' => 'submitter_only', 'edit_by_members' => true, 'edit_by_submitter' => true)));
+
+	$asked = pg_test_function_source('pg_sw_record_asked_complete_only');
+	pg_assert_contains("empty(\$cfg['classic_row'])", $asked, 'a widget made by hand keeps its own rule');
+	pg_assert_contains('pg_classic_record_sees(', $asked);
+	pg_assert_contains('pg_classic_record_edits(', pg_test_function_source('pg_classic_record_widget_buttons'));
+	pg_assert_contains('pg_classic_record_edits(', _classic_record_source('get_form_item_view.php'), 'the classic page asks the same one');
+
+	$widget = pg_test_function_source('_render_system_widget_form_item_view');
+	pg_assert_contains("!empty(\$cfg['classic_row']) && \$found_and_allowed && \$email_record_id === 0) {", $widget, 'the classic buttons of a converted page alone');
+	pg_assert_contains("(empty(\$cfg['classic_row']) || !empty(\$form_row['complete'])) && \$access_control === 'public'", $widget, 'an unfinished record is not handed to an assistant');
+}
+
 function test_classic_record_complete_or_with_submitter_security_is_not_held()
 {
 	pg_assert_true(pg_classic_record_shown('0', '1', array()), 'a Complete record');
@@ -81,7 +127,7 @@ function test_classic_record_drawn_by_id_for_everyone_is_complete()
 	pg_assert_contains('AND (complete = 1)', substr($seo, $from, 1800), 'the structure pass');
 
 	$sees = pg_test_function_source('pg_classic_record_sees');
-	pg_assert_true(strpos($sees, 'pg_seo_rendering()') < strpos($sees, 'USER_ROLE'), 'a pass is asked as nobody, whoever runs it');
+	pg_assert_true(strpos($sees, 'pg_seo_rendering()') < strpos($sees, 'pg_classic_record_person('), 'a pass is asked as nobody, whoever runs it');
 }
 
 function test_classic_record_upload_for_everyone_is_a_complete_record_s()
