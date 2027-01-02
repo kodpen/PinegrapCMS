@@ -105,6 +105,34 @@ function test_designer_ai_check_findings_empty_links_anchors_and_sample_text()
 	pg_assert_same(array('links:no_target:', 'links:no_anchor:#nowhere', 'files:no_file:', 'components:sample_text:Lorem ipsum dolor sit amet, consectetur.'), _designer_ai_check_codes($findings), 'empty, anchor, picture, sample');
 }
 
+// {path} and {software_directory} are filled as the page fills them, for the
+// names asked from the database and for the verdicts alike.
+function test_designer_ai_check_fills_the_address_placeholders()
+{
+	$picture = function ($id, $src) {
+		return array('type' => 'content', '_id' => $id, 'props' => array('contentType' => 'image', 'src' => $src), 'children' => array());
+	};
+	$link = function ($id, $href) {
+		return array('type' => 'content', '_id' => $id, 'props' => array('contentType' => 'link', 'href' => $href), 'children' => array());
+	};
+	$found = pg_design_ai_check_collect(array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
+		$picture('sd_2', '{path}team.jpg'),
+		$picture('sd_3', '{path}gone.jpg'),
+		$picture('sd_4', '{PATH}{software_directory}/assets/images/a.svg'),
+		$link('sd_5', '{path}about'),
+		$link('sd_6', '{path}nowhere'),
+		$link('sd_7', '{path}'),
+	)));
+
+	foreach (array('/', '/shop/') as $path) {
+		$known = _designer_ai_check_known();
+		$known['env']['path'] = $path;
+
+		pg_assert_same(array('about', 'nowhere', 'team.jpg', 'gone.jpg'), pg_design_ai_check_items($found, $known['env']), 'the names asked, at ' . $path);
+		pg_assert_same(array('links:no_page:{path}nowhere', 'files:missing_file:{path}gone.jpg'), _designer_ai_check_codes(pg_design_ai_check_findings($found, $known)), 'only what is not there, named as written, at ' . $path);
+	}
+}
+
 function test_designer_ai_check_css_urls_and_text_links()
 {
 	pg_assert_same(array('/bg.jpg', 'https://cdn.example.com/a.png'), pg_design_ai_check_css_urls('.a{background:url("/bg.jpg")} .b{background:url(https://cdn.example.com/a.png)} .c{background:url(data:image/png;base64,AAA)}'), 'data: left out');
