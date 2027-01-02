@@ -928,11 +928,27 @@ function pg_di_inline_tags()
     return $t;
 }
 
+/**
+ * Whether the space at the start and the end of an element's text is kept:
+ * in an inline element of a classic page, where "<strong>Price: </strong>19"
+ * draws it between the two. Elsewhere it is not seen, and an import leaves
+ * it out.
+ */
+function pg_di_keeps_edge_spaces($el, $ctx)
+{
+    if (empty($ctx->bare_img) || !$el || $el->nodeType !== XML_ELEMENT_NODE) return false;
+    $tag = strtolower($el->nodeName);
+    return $tag === 'label' || isset(pg_di_inline_tags()[$tag]);
+}
+
 function pg_di_node($node, $ctx)
 {
     if ($node->nodeType === XML_TEXT_NODE || $node->nodeType === XML_CDATA_SECTION_NODE) {
         // A no-break space is content (an icon's <i>&nbsp;</i>), not white space.
         $txt = preg_replace('/[ \t\r\n\f]+/', ' ', (string)$node->nodeValue);
+        // A classic page's text stands without an element of its own around
+        // it (_pg_node_is_bare()): its theme may style every <span>.
+        $bare = !empty($ctx->bare_img) ? array('_bare' => 1) : array();
         if (trim($txt) === '') {
             // The line break the page writes between two elements is the
             // space between them, but after a no-break space it writes none
@@ -940,19 +956,20 @@ function pg_di_node($node, $ctx)
             $prev = $node->previousSibling;
             return ($txt === ' ' && !empty($ctx->bare_img) && $node->nextSibling && $prev && $prev->nodeType === XML_ELEMENT_NODE
                     && isset(pg_di_inline_tags()[strtolower($prev->nodeName)]) && substr((string)$prev->textContent, -2) === "\u{00A0}")
-                ? pg_di_mk('content', array('contentType' => 'span', 'text' => ' ', 'cssClass' => '')) : null;
+                ? pg_di_mk('content', array('contentType' => 'span', 'text' => ' ', 'cssClass' => '') + $bare) : null;
         }
         // Beside an element (an icon before "Devam"), the space between the
         // two is part of the text: trimmed away, the icon ran into the word.
         $text = trim($txt);
         $prev = $node->previousSibling;
         $next = $node->nextSibling;
-        if ($txt[0] === ' ' && $prev && $prev->nodeType === XML_ELEMENT_NODE) $text = ' ' . $text;
-        if (substr($txt, -1) === ' ' && $next && $next->nodeType === XML_ELEMENT_NODE) $text .= ' ';
+        $edge = pg_di_keeps_edge_spaces($node->parentNode, $ctx);
+        if ($txt[0] === ' ' && ($prev ? $prev->nodeType === XML_ELEMENT_NODE : $edge)) $text = ' ' . $text;
+        if (substr($txt, -1) === ' ' && ($next ? $next->nodeType === XML_ELEMENT_NODE : $edge)) $text .= ' ';
         // A content node's text is markup, and the parser has decoded the
         // entities: what was written as "&lt;b&gt;" stays text.
         $text = str_replace(array('<', '>'), array('&lt;', '&gt;'), preg_replace('/&(?=#?[A-Za-z0-9]+;)/', '&amp;', $text));
-        return pg_di_mk('content', array('contentType' => 'span', 'text' => $text, 'cssClass' => ''));
+        return pg_di_mk('content', array('contentType' => 'span', 'text' => $text, 'cssClass' => '') + $bare);
     }
     if ($node->nodeType !== XML_ELEMENT_NODE) return null;
 
@@ -1067,8 +1084,14 @@ function pg_di_node($node, $ctx)
     // as link text it was markup a text edit dropped.
     if ($tag === 'a' && !$holds && pg_di_only_inline_children($node) && !pg_di_has_icon_child($node)) {
         $attrs = pg_di_attrs($node, $ctx, array('class', 'id', 'href', 'target', 'rel'));
+        $text = pg_di_inner_html($node, $ctx);
+        if ($text !== '' && pg_di_keeps_edge_spaces($node, $ctx)) {
+            $txt = (string)$node->textContent;
+            if (preg_match('/^[ \t\r\n\f]/', $txt)) $text = ' ' . $text;
+            if (preg_match('/[ \t\r\n\f]$/', $txt)) $text .= ' ';
+        }
         return pg_di_mk('content', array_merge(array(
-            'contentType' => 'link', 'text' => pg_di_inner_html($node, $ctx),
+            'contentType' => 'link', 'text' => $text,
             'href' => pg_di_rewrite_ref((string)$node->getAttribute('href'), $ctx),
             'target' => (string)$node->getAttribute('target'), 'rel' => (string)$node->getAttribute('rel'),
             'cssClass' => $cls,
@@ -1092,7 +1115,11 @@ function pg_di_node($node, $ctx)
     $children = array();
     if (pg_di_only_text_children($node)) {
         $txt = preg_replace('/[ \t\r\n\f]+/', ' ', (string)$node->textContent);
-        if (trim($txt) !== '') $props['text'] = trim($txt);
+        if (pg_di_keeps_edge_spaces($node, $ctx)) {
+            if ($txt !== '') $props['text'] = $txt;
+        } elseif (trim($txt) !== '') {
+            $props['text'] = trim($txt);
+        }
     } else {
         foreach ($node->childNodes as $cn) {
             $n = pg_di_node($cn, $ctx);
