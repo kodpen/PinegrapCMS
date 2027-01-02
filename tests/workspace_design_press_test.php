@@ -27,6 +27,8 @@ function test_workspace_design_press_refused_is_pressed_again()
 	}
 
 	$seen = (array) json_decode(implode("\n", $out), true);
+	pg_assert_same(array('design_changes_one', 'design_changes:3'), $seen['counted'] ?? null, 'one change is not said in the plural');
+	unset($seen['counted']);
 
 	pg_assert_same(array('sent' => 1, 'told' => 1, 'synced' => 1, 'buttons' => 2, 'on_again' => true, 'focus_back' => true), $seen, 'a refusal that leaves the proposal as it was leaves its buttons to be pressed: ' . implode(' ', $out));
 }

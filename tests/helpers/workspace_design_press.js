@@ -27,15 +27,16 @@ function el(tag, className, text) {
 }
 
 var designNode = new Function("document", "el", "t", "icon", "button", "ask", "api", "toast", "fail", "proposerText", body)(
-    document, el, function (key) { return key; }, function (name) { return el("i", name); },
+    document, el, function (key, count) { return key + (count === undefined ? "" : ":" + count); }, function (name) { return el("i", name); },
     function (className, label) { return el("button", className, label); },
     function () { return Promise.resolve(true); },
     function () { out.sent++; return Promise.reject(new Error("held")); },
     function () {}, function () { out.told++; }, function () { return ""; });
 
 document.body.appendChild(designNode.call({channel: null, sync: function () { out.synced++; }}, {design: [
-    {id: 7, status: "pending", can_apply: true, can_dismiss: true}
+    {id: 7, status: "pending", can_apply: true, can_dismiss: true, ops_count: 1}, {id: 8, status: "dismissed", ops_count: 3}
 ]}));
+out.counted = document.body.querySelectorAll(".ws-change-type").map(function (one) { return one.textContent; });
 
 var buttons = document.body.querySelectorAll("button");
 buttons[0].focus();

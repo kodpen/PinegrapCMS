@@ -6476,6 +6476,7 @@ function pg_design_ai_ws_strings()
         'design_title_ai'       => lang('Page change Pinegrap AI proposes'),
         'design_title_agent'    => lang('Page change {1} proposes'),
         'design_changes'        => lang('{1} changes'),
+        'design_changes_one'    => lang('1 change'),
         'design_whole'          => lang('Rewrites the whole page'),
         'design_removes'        => lang('Takes away: {1}'),
         'design_dropped'        => lang('Left out for safety: {1}'),

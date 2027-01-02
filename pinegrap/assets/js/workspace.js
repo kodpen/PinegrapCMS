@@ -25301,7 +25301,7 @@
 
                 head.appendChild(icon(proposal.status === 'applied' ? 'bi-check2-circle' : 'bi-palette'));
                 head.appendChild(el('b', 'ws-change-record', proposal.page_name || ('#' + proposal.page_id)));
-                head.appendChild(el('span', 'ws-change-type', t('design_changes', proposal.ops_count) + (proposal.whole_page ? ' · ' + t('design_whole') : '')));
+                head.appendChild(el('span', 'ws-change-type', (proposal.ops_count === 1 ? t('design_changes_one') : t('design_changes', proposal.ops_count)) + (proposal.whole_page ? ' · ' + t('design_whole') : '')));
                 card.appendChild(head);
 
                 // Where the change shows: the pages of a shared component,
