@@ -1,6 +1,6 @@
 ---
 name: release-notes-lines-update
-description: Sentences the 2026.11.0 release notes must carry about the update itself: free space before Update, a bar that stays at 40 %, an update that was cut (error at every address) and the way by hand
+description: Sentences the 2026.11.0 release notes must carry about the update itself: free space before it, a bar that stays at 40 %, an update that was cut, the way by hand, what to press after it
 ---
 
 ## How is this list used?
@@ -17,6 +17,10 @@ description: Sentences the 2026.11.0 release notes must carry about the update i
 
 ## What does an owner do when the bar stays at 40 %?
 - The site is whole and still opens: reload the page and press Update again. If it stays again, go by one of the two ways by hand of `decisions-made-product-386.md`: the new `download_assistant.php` copied over the old one and opened, or steps 2 to 4 of the line above. Why the bar stays: `update-package-size.md`.
+
+## What does an administrator do after the update?
+- After the update an administrator presses Fix for "Web Server Rules" in System Status on the dashboard; until then, on Apache, an assistant cannot connect by sign-in. Why: an update never writes the web root's `.htaccess`, and the old one refuses `/.well-known/` (403).
+- If a page comes up blank right after the update, reload it once. Seen once, on PHP 7.1 with opcache; the cause is not proven.
 
 ## Which switches does the Site keeper have?
 - The Site keeper's three switches are constants a site may define in data/config.php: WS_SITE_KEEPER_OPEN (false: the keeper is not offered and one that was set up runs nothing), WS_SITE_KEEPER_ALONE (false: every change waits on its card), WS_KEEPER_AFTER_WEB_OPEN (false: no duty publishes after reading the web). All three are true in 2026.11.0.
