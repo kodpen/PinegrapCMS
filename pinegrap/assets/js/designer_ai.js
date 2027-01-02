@@ -245,7 +245,7 @@
     // canvas, which go on the canvas, oldest first (a set may hold more
     // than one for a page).
     function listHere(pages, pageId) {
-        return (pages || []).filter(function (p) { return p && p.page_id === pageId && p.status === 'pending'; })
+        return (pages || []).filter(function (p) { return p && p.page_id === pageId && p.status === 'pending' && p.outcome !== 'cut'; })
             .sort(function (a, b) { return a.id - b.id; });
     }
 

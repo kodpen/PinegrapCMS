@@ -914,6 +914,7 @@
     "Left out, you do not have the right: {var:1}": "Dışarıda bırakıldı, yetkiniz yok: {var:1}",
     "Left out: it cannot do these": "Dışarıda kaldı: bunları yapamıyor",
     "Left out: the person who asked may not change this record.": "Dışarıda kalır: isteyen kişi bu kaydı değiştiremez.",
+    "Left out: the work was cut off while it was being written. Check the page, then apply this change on its own.": "Dışarıda kaldı: iş, yazılırken yarıda kesildi. Sayfaya bakın, sonra bu değişikliği tek başına uygulayın.",
     "Left out: these fields of an article are the site's to set": "Alınmadı: yazının bu alanlarını site belirler",
     "Left out: {types}. A picture inside an SVG is a PNG, JPEG, WebP or GIF.": "Alınmadı: {types}. SVG içindeki resim PNG, JPEG, WebP veya GIF olabilir.",
     "Left out: {var:1}.": "Dışarıda kalan: {var:1}.",

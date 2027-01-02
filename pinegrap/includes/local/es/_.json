@@ -2255,6 +2255,7 @@
     "{var:1} left in the period": "{var:1} salieron en el periodo",
     "{var:1} left on the account": "Quedan {var:1} en la cuenta",
     "{var:1} left on the disk": "{var:1} quedaron en el disco",
+    "{var:1} left out: cut off while being written, to be approved on its own row.": "{var:1} sin incluir: se interrumpió mientras se escribía; se aprueba en su propia fila.",
     "{var:1} left out: {var:2}.": "{var:1} omitidos: {var:2}.",
     "{var:1} left the channel": "{var:1} salió del canal",
     "{var:1} left the channel: the account was deleted.": "{var:1} salió del canal: se eliminó la cuenta.",

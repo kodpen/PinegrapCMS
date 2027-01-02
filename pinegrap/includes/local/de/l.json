@@ -914,6 +914,7 @@
     "Left out, you do not have the right: {var:1}": "Ausgelassen, Sie haben nicht das Recht: {var:1}",
     "Left out: it cannot do these": "Ausgelassen: Diese kann er nicht",
     "Left out: the person who asked may not change this record.": "Wird ausgelassen: Die anfragende Person darf diesen Datensatz nicht ändern.",
+    "Left out: the work was cut off while it was being written. Check the page, then apply this change on its own.": "Ausgelassen: Die Arbeit wurde beim Schreiben unterbrochen. Prüfen Sie die Seite und wenden Sie diese Änderung dann einzeln an.",
     "Left out: these fields of an article are the site's to set": "Weggelassen: Diese Felder eines Artikels setzt die Website",
     "Left out: {types}. A picture inside an SVG is a PNG, JPEG, WebP or GIF.": "Ausgelassen: {types}. Ein Bild in einem SVG ist ein PNG, JPEG, WebP oder GIF.",
     "Left out: {var:1}.": "Ausgelassen: {var:1}.",

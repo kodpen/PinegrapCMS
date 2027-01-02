@@ -882,7 +882,7 @@ function ws_assist_design_card_row($title, $change)
         'undone'    => array('label' => lang('Undone'), 'tone' => 'gray'),
         'dismissed' => array('label' => lang('Dismissed'), 'tone' => 'rose'),
     );
-    $said = ((string) $change['status'] === 'pending') ? array(lang('decided under this card'), (string) ($change['approvals'] ?? '')) : array((string) $change['error']);
+    $said = ((string) $change['status'] === 'pending') ? array(lang('decided under this card'), (string) ($change['approvals'] ?? ''), empty($change['cut']) ? '' : ws_assist_cut_says()) : array((string) $change['error']);
     $line = implode(' · ', array_filter(array_merge(array(lang('Page design')), $said), 'strlen'));
 
     return array('kind' => 'change', 'title' => (string) $title, 'line' => $line, 'tile' => ws_assist_card_tile('page'),

@@ -1102,7 +1102,9 @@ function ws_assist_second_card($card, $job)
         }
 
         if (is_array($verdict) && empty($verdict['ok']) && in_array('diff', (array) $row['buttons'], true)) {
-            $card['foot']['approve'] -= (in_array('apply', (array) $row['buttons'], true) && empty($row['words'])) ? 1 : 0;
+            $counted = in_array('apply', (array) $row['buttons'], true) && empty($row['words']);
+            $card['foot']['approve'] -= ($counted && empty($row['cut'])) ? 1 : 0;
+            $card['foot']['cut'] = (int) ($card['foot']['cut'] ?? 0) - (($counted && !empty($row['cut'])) ? 1 : 0);
             $card['rows'][$index]['buttons'] = array('diff');
             $card['rows'][$index]['pill'] = array('label' => lang('Kept aside'), 'tone' => 'rose');
         }

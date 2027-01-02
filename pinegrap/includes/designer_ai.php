@@ -6192,7 +6192,8 @@ function _pg_dai_set_action($user, $request_id, $statuses, $run, $action = 'appl
  * Applies every pending proposal of a request's set to its saved page
  * (pg_design_ai_apply_to_page()). Each page answers on its own: applied,
  * held (open in the editor; it stays pending and applies when free), stale
- * (no longer fits the page).
+ * (no longer fits the page), cut (a flow's job was cut off while it wrote it;
+ * it stays pending and is applied on its own).
  *
  * @param array $user
  * @param int   $request_id
@@ -6201,6 +6202,12 @@ function _pg_dai_set_action($user, $request_id, $statuses, $run, $action = 'appl
 function pg_design_ai_set_apply($user, $request_id)
 {
     return _pg_dai_set_action($user, $request_id, array('pending'), function ($row) use ($user) {
+        $job = pg_design_ai_job_id($row);
+
+        if (($job > 0) && pg_design_ai_workspace() && ws_assist_cut_once(ws_assist_job($job), -(int) $row['id'])) {
+            return array('ok' => false, 'error' => lang('Left out: the work was cut off while it was being written. Check the page, then apply this change on its own.'), 'code' => 'cut');
+        }
+
         return pg_design_ai_apply_to_page($user, $row['id']);
     });
 }

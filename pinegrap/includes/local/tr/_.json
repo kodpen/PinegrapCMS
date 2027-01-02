@@ -2255,6 +2255,7 @@
     "{var:1} left in the period": "Dönemde {var:1} ayrılan",
     "{var:1} left on the account": "Cariye kalan: {var:1}",
     "{var:1} left on the disk": "{var:1} diskte kaldı",
+    "{var:1} left out: cut off while being written, to be approved on its own row.": "{var:1} değişiklik dışarıda kaldı: yazılırken yarıda kesildi, kendi satırından onaylanır.",
     "{var:1} left out: {var:2}.": "{var:1} öğe dışarıda kaldı: {var:2}.",
     "{var:1} left the channel": "{var:1} kanaldan ayrıldı",
     "{var:1} left the channel: the account was deleted.": "{var:1} kanaldan ayrıldı: hesap silindi.",

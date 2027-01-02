@@ -44,6 +44,7 @@ function pg_email_one_spelling($address) { return (string) $address; }
 function ws_person_name($id) { return 'Person ' . $id; }
 function ws_assistant_name($key) { return ($key === 'ai') ? 'Pinegrap AI' : $key; }
 function ws_assist_ready() { return true; }
+function ws_assist_cut_says() { return ''; }
 function ws_flows_ready() { return true; }
 function ws_change_kind_numbered($kind, $id) { return ucfirst($kind) . ' #' . $id; }
 function ws_events_catalog() { return array(); }
