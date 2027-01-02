@@ -389,7 +389,7 @@ function ws_assist_agent_api_answer($agent, $viewer, $row, $params)
     }
 
     if (!ws_assist_claude_answer($row, $text)) {
-        api_fail(409, 'closed', lang('This request is already closed.'));
+        ws_assist_answer_closed((int) $row['id']);
     }
 
     ws_agent_progress_clear((int) $row['id']);

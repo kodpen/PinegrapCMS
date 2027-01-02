@@ -403,7 +403,8 @@ function test_workspace_agent_queue_task_and_job_race_answers_closed()
 	$closed = strpos($job, 'if (!ws_assist_claude_answer(');
 
 	pg_assert_true($closed !== false, 'the job answer checks the close');
-	pg_assert_contains("api_fail(409, 'closed'", (string) substr($job, (int) $closed, 200));
+	pg_assert_contains('ws_assist_answer_closed(', (string) substr($job, (int) $closed, 200));
+	pg_assert_contains("api_fail(409, 'closed'", pg_test_function_text('includes/workspace/assist_finish.php', 'ws_assist_answer_closed'));
 	pg_assert_contains('return true;', workspace_agent_queue_test_source('ws_assist_claude_answer'));
 
 	$fail = workspace_agent_queue_test_source('ws_assist_agent_api_fail');

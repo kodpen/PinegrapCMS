@@ -88,7 +88,11 @@ function test_site_keeper_run_card_has_its_places()
 		pg_assert_same(1, substr_count(pg_test_function_source($name), 'ws_keeper_card_post('), $name);
 	}
 
-	pg_assert_same(2, substr_count(pg_test_function_source('ws_assist_job_settle'), 'ws_keeper_card_post('));
+	foreach (array('ws_assist_job_waits', 'ws_assist_job_ended') as $name) {
+		pg_assert_contains($name . '(', pg_test_function_source('ws_assist_job_settle'));
+		pg_assert_same(1, substr_count(pg_test_function_source($name), 'ws_keeper_card_post('), $name);
+	}
+
 	$deliver = pg_test_function_source('ws_assist_deliver');
 	pg_assert_true(strpos($deliver, 'ws_keeper_card_post(') < strpos($deliver, 'ws_changes_store('), 'a change names its card');
 	$finish = pg_test_function_source('ws_ai_finish_answer');

@@ -200,7 +200,7 @@ function test_workspace_assist_design_wired()
 {
 	$run = pg_test_function_source('ws_assist_design_run');
 	pg_assert_true(strpos($run, "'design', \$page_id, \$fields, 'page_design')") < strpos($run, 'pg_design_ai_tool_run('), 'every name it sets is asked first');
-	pg_assert_contains("ws_assist_gate(\$job, 'page', 'design'", pg_test_function_source('ws_assist_design_keep'), 'and again as it is kept');
+	pg_assert_contains("ws_assist_gate(\$job, 'page', 'design'", pg_test_function_source('ws_assist_design_go_on'), 'and again as it is kept');
 
 	foreach (array('pg_design_ai_apply_plan', 'pg_design_ai_apply_to_editor', 'pg_design_ai_dismiss', 'pg_design_ai_ws_action', 'pg_design_ai_proposals_map') as $name) {
 		pg_assert_contains('pg_design_ai_decides($', pg_test_function_source($name), $name);
@@ -213,7 +213,7 @@ function test_workspace_assist_design_wired()
 	$may = pg_test_function_source('ws_assist_design_may');
 	pg_assert_true(strpos($may, '!ws_keeper_decides($viewer, ') < strpos($may, "\$deciders['kind']"), 'the Site keeper\'s is an administrator\'s to decide');
 
-	$keep = pg_test_function_source('ws_assist_design_keep');
+	$keep = pg_test_function_source('ws_assist_design_go_on');
 	pg_assert_true(strpos($keep, 'ws_assist_design_rules_wait($row)') < strpos($keep, 'ws_assist_design_write('), 'what the content rules hold is not written by the job');
 	pg_assert_contains("\$change['rules_wait'] === 0", pg_test_function_source('ws_assist_decide_close'), 'nor as the time ends');
 

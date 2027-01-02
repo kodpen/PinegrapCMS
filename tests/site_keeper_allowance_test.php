@@ -129,6 +129,8 @@ function ws_assist_job_settings() { return array('areas' => array('page' => 'app
 function ws_assist_area_level($areas, $type) { return $areas[$type]; }
 function ws_assist_gate($job, $type) { return ws_site_keeper_acts(ws_site_keeper()) ? ws_assist_area_level(ws_assist_job_settings()['areas'], $type) : 'off'; }
 function ws_assist_change_fields() { return array(); }
+function ws_assist_cut_once() { return false; }
+function ws_assist_finishing() { return null; }
 function ws_assist_pn_held_why() { return ''; }
 function ws_change_apply() { $GLOBALS['changed']++; return array('ok' => true); }
 require $pg_dir . '/includes/fn/quiet_hours.php';

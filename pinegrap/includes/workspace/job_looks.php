@@ -37,7 +37,7 @@ function ws_agent_wakes_due()
 
 /**
  * Does a message wait at an agent's hourly brake, or an answer for the agents
- * it names to be woken (ws_agent_waiting_run())?
+ * it names to be woken or for its job to go on (ws_agent_waiting_run())?
  *
  * @return bool
  */
@@ -47,7 +47,9 @@ function ws_agent_waiting_due()
         && (db_value("SELECT id FROM ws_ai_requests
             WHERE " . ws_agent_waiting_where() . " LIMIT 1")
             || db_value("SELECT id FROM ws_ai_requests
-                WHERE " . ws_answer_wakes_where(time()) . " LIMIT 1"));
+                WHERE " . ws_answer_wakes_where(time()) . " LIMIT 1")
+            || (pg_schema_has('ws_ai_requests', 'assist_job_id') && db_value("SELECT id FROM ws_ai_requests
+                WHERE " . ws_assist_finishes_where(time()) . " LIMIT 1")));
 }
 
 /**

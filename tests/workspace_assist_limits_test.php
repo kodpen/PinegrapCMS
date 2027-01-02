@@ -224,7 +224,7 @@ function test_workspace_assist_limits_overlap()
 	pg_assert_contains("AND status = 'queued'\");", $next, 'claimed once');
 	pg_assert_contains('continue;', $next, 'one that cannot begin lets the next go');
 
-	pg_assert_contains('ws_assist_queue_next(', workspace_assist_limits_test_source('ws_assist_job_settle'), 'a job that ends frees the box');
+	pg_assert_contains('ws_assist_queue_next(', workspace_assist_limits_test_source('ws_assist_job_ended'), 'a job that ends frees the box');
 	pg_assert_contains('ws_assist_queue_next(', workspace_assist_limits_test_source('ws_assist_jobs_end_with_run'), 'so does a cancelled run');
 	pg_assert_contains('ws_assist_queue_next(', workspace_assist_limits_test_source('ws_assist_recheck'), 'and the hourly look');
 	pg_assert_contains("if ((string) \$job['status'] === 'queued') {\n        return false;", workspace_assist_limits_test_source('ws_assist_job_settle'), 'a queued job is not settled');
@@ -250,7 +250,7 @@ function test_workspace_assist_limits_report()
 
 	// No card when there is nothing to do: a quiet list posts after it finds a record;
 	// a job that ended on nothing takes its card away.
-	pg_assert_contains("if ((\$outcome === 'nothing') && !empty(ws_assist_job_settings(\$job)['quiet_nothing'])", workspace_assist_limits_test_source('ws_assist_job_settle'));
-	pg_assert_contains('&& (ws_assist_card_unsaved(', workspace_assist_limits_test_source('ws_assist_job_settle'), 'a card that says why a made file was not saved stays');
+	pg_assert_contains("if ((\$outcome === 'nothing') && !empty(ws_assist_job_settings(\$job)['quiet_nothing'])", workspace_assist_limits_test_source('ws_assist_job_ended'));
+	pg_assert_contains('&& (ws_assist_card_unsaved(', workspace_assist_limits_test_source('ws_assist_job_ended'), 'a card that says why a made file was not saved stays');
 	pg_assert_contains('deleted_at', workspace_assist_limits_test_source('ws_assist_card_remove'));
 }

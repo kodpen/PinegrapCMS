@@ -385,7 +385,11 @@ function ws_keeper_try_answered($row)
     $second = (is_array($second) && $second) ? $second : null;
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
-    if (!$first || ((string) $first['status'] !== 'pending')) {
+    $said = lang('A shorter text took its place.');
+    // Set aside by the run of this finish that was cut.
+    $put = !empty(ws_assist_finishing()['again']) && $first && ((string) $first['status'] === 'dismissed') && ((int) $first['decided_by'] === 0) && (strpos((string) $first['error'], $said) === 0);
+
+    if (!$first || (!$put && ((string) $first['status'] !== 'pending'))) {
         ws_keeper_try_ends($job, $second, 'person');
 
         return;
@@ -409,9 +413,12 @@ function ws_keeper_try_answered($row)
 
     // The first one goes aside before the second is asked about: both waiting
     // at once would be the same article twice.
-    $said = lang('A shorter text took its place.');
     $reason = trim((string) ($config['second_seen'][(int) $first['id']]['reason'] ?? ''));
-    ws_assist_decide_set_aside($job, array((int) $first['id']), 0, trim($said . ' ' . $reason));
+
+    if (!$put) {
+        ws_assist_decide_set_aside($job, array((int) $first['id']), 0, trim($said . ' ' . $reason));
+    }
+
     $first = (array) ws_keeper_try_first($job);
 
     // A person who decided meanwhile is not told by the call: only what this

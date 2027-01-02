@@ -18267,6 +18267,7 @@
     "the webhook {var:1} did not take it: {var:2} sends the call on to another address, which is not followed. Enter that final address instead.": "{var:1} webhook'u kabul etmedi: {var:2} çağrıyı başka bir adrese yönlendiriyor ve yönlendirme izlenmez. Bunun yerine o son adresi yazın.",
     "the words in the Page Design Studio": "Sayfa Tasarım Stüdyosu'ndaki yazılar",
     "the words in the visual designer": "görsel düzenleyicideki yazılar",
+    "the work was cut off while it was being written, so check what stands there first": "iş, yazılırken yarıda kesildi; önce orada ne yazılı olduğuna bakın",
     "the workspace conversation with a guest ({var:1}) was ended": "çalışma alanında misafirle görüşme bitirildi ({var:1})",
     "the workspace defaults were changed": "çalışma alanı varsayılanları değiştirildi",
     "the workspace people settings were changed": "çalışma alanı kişi ayarları değiştirildi",

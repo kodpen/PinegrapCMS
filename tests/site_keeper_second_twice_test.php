@@ -116,6 +116,7 @@ function ws_keeper_check_stop() { return ($GLOBALS['checks_left'] ?? 1000) - (in
 function ws_keeper_try_no_room() { return false; }
 function ws_keeper_apply_why($job, $change, $now) { if (!empty($GLOBALS['read_web']) && ($change['action'] === 'create') && db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE status = 'applied' AND action = 'create'")) { return 'words'; } return ws_keeper_held_why(ws_assist_job($job['id']), $change, array(), $now); }
 function ws_assist_pn_making() { return array('page' => 0, 'change' => 0); }
+function ws_assist_finishing() { return null; }
 // The write as ws_assist_apply_at_once() and ws_keeper_apply() come to it.
 function ws_assist_apply_at_once($job, $actor, $change, $item) {
 	$why = ws_keeper_apply_why($job, $change, 1); $stop = ws_keeper_job_stop($job, null, 1) ?: ws_keeper_check_stop();

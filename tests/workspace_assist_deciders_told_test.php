@@ -214,7 +214,8 @@ function test_workspace_assist_deciders_told_as_the_job_moves()
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 	$settle = pg_test_function_source('ws_assist_job_settle');
-	pg_assert_contains('ws_assist_deciders_tell(', $settle, 'as the job starts to wait');
+	pg_assert_contains('ws_assist_job_waits(', $settle);
+	pg_assert_contains('ws_assist_deciders_tell(', pg_test_function_source('ws_assist_job_waits'), 'as the job starts to wait');
 	pg_assert_true(strpos($settle, 'ws_assist_deciders_settled(') < strpos($settle, "array('done', 'failed', 'stopped')"), 'a stopped job\'s proposals are decided on its card too');
 }
 

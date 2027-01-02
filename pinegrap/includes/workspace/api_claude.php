@@ -3506,6 +3506,13 @@ function ws_api_claude_answer($params)
     $viewer = ws_api_claude_guard('workspace.claude.requests.answer');
     $row = ws_api_claude_request_or_404($params['id']);
 
+    // A flow job's answer that stands is named, and finished when it was cut.
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && ((string) $row['status'] === 'answered')) {
+        ws_api_claude_request_for_caller($viewer, $row['id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_finish.php');
+        ws_assist_answer_closed((int) $row['id']);
+    }
+
     if (!in_array($row['status'], array('queued', 'sent', 'running'), true)) {
         api_fail(409, 'closed', lang('This request is already closed.'));
     }
@@ -3540,7 +3547,10 @@ function ws_api_claude_answer($params)
 
         api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'job', 'job_id' => (int) $row['assist_job_id']));
 
-        ws_assist_claude_answer($row, ws_tokens_normalise(trim((string) $params['text'])));
+        if (!ws_assist_claude_answer($row, ws_tokens_normalise(trim((string) $params['text'])))) {
+            ws_assist_answer_closed((int) $row['id']);
+        }
+
         ws_api_log(lang('Claude answered a flow job'));
 
         api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));

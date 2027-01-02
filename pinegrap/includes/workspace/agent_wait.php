@@ -537,6 +537,11 @@ function ws_agent_waiting_hand_over()
  */
 function ws_agent_waiting_run()
 {
+    if (pg_schema_has('ws_ai_requests', 'assist_job_id')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_finish.php');
+        ws_assist_finishes_run();
+    }
+
     foreach (ws_agent_waiting_hand_over() as $value) {
         if (strpos($value, 'model:') === 0) {
             ws_model_kick();

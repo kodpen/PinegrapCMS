@@ -375,7 +375,7 @@ function test_site_keeper_second_which_run_was_cut()
 function test_site_keeper_second_a_cut_run_is_taken_up_once()
 {
 	$out = site_keeper_second_test_run('
-		$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER, assist_job_id INTEGER, message_id INTEGER, status TEXT, answered_at INTEGER, note_text TEXT)");
+		$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER, assist_job_id INTEGER, message_id INTEGER, status TEXT, answered_at INTEGER, note_text TEXT, ai_state TEXT)");
 		$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER, actor_id INTEGER, trial INTEGER, status TEXT, updated_at INTEGER, assistant TEXT, config TEXT, log TEXT, summary TEXT)");
 		$pdo->exec("ALTER TABLE ws_ai_changes ADD COLUMN request_id INTEGER");
 		function db_items($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
@@ -388,7 +388,7 @@ function test_site_keeper_second_a_cut_run_is_taken_up_once()
 		$world = function ($job = array(), $request = array()) {
 			$GLOBALS["pdo"]->exec("DELETE FROM ws_ai_requests; DELETE FROM ws_assist_jobs; DELETE FROM ws_ai_changes"); $GLOBALS["went"] = array(); $GLOBALS["job"] = $job + array("id" => 1, "actor_id" => 900, "trial" => 0, "status" => "waiting", "updated_at" => 1000, "assistant" => "model:4", "config" => "{}", "log" => json_encode(array(array("kind" => "started"))), "summary" => "");
 			db_q("INSERT INTO ws_assist_jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", array_values(array_merge(array_flip(array("id", "actor_id", "trial", "status", "updated_at", "assistant", "config", "log", "summary")), $GLOBALS["job"])));
-			db_q("INSERT INTO ws_ai_requests VALUES (?, ?, ?, ?, ?, ?)", array_values($request + array("id" => 3, "assist_job_id" => 1, "message_id" => 0, "status" => "answered", "answered_at" => 1000, "note_text" => "")));
+			db_q("INSERT INTO ws_ai_requests VALUES (?, ?, ?, ?, ?, ?, ?)", array_values($request + array("id" => 3, "assist_job_id" => 1, "message_id" => 0, "status" => "answered", "answered_at" => 1000, "note_text" => "", "ai_state" => null)));
 			$GLOBALS["pdo"]->exec("INSERT INTO ws_ai_changes (id, status, assist_job_id, request_id) VALUES (7, \'pending\', 1, 3)");
 		};
 		$world(); $updating = true; $out[] = array(ws_keeper_cut_take_up(2000), $went); $updating = false;

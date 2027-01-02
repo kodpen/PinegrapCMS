@@ -420,31 +420,42 @@ function ws_assist_claude_claimed($row)
  *                       for changes kept with the answer (an MCP agent's).
  *                       What its tools proposed (assist_tools_api.php) comes
  *                       onto the card here and is logged now
- * @return bool this call closed it (false: it was closed already)
+ * @param callable|null $store writes the changes that came with the answer, in
+ *                       the transaction that closes the request
+ * @return bool this call closed it (false: it was closed already, or nothing
+ *              of the answer could be written and the request is still open)
  */
-function ws_assist_claude_answer($row, $text, $logged = true)
+function ws_assist_claude_answer($row, $text, $logged = true, $store = null)
 {
-    $job = ws_assist_job((int) $row['assist_job_id']);
-    $card = $job ? (int) $job['message_id'] : 0;
-    $now = time();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_finish.php');
+    $id = (int) $row['id'];
 
-    db("UPDATE ws_ai_requests SET status = 'answered', reply_message_id = '" . $card . "',
-            answered_at = '" . $now . "', claimed_at = IF(claimed_at = 0, '" . $now . "', claimed_at), error = ''
-        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
-
-    if (mysqli_affected_rows(db::$con) < 1) {
+    // Held until the finish is through, so neither the general job nor the
+    // same answer sent again runs it beside this call.
+    if (!ws_answer_lock($id, 10)) {
         return false;
     }
 
-    $last = $logged ? (int) db_value("SELECT MAX(id) FROM ws_ai_changes") : 0;
+    try {
+        $job = ws_assist_job((int) $row['assist_job_id']);
 
-    if ($logged && $job) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
-        ws_assist_tools_api_keep($row, $job, ws_assist_tools_api_check($row), (string) $text);
+        if (!$store && $logged && $job) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+            $checked = ws_assist_tools_api_check($row);
+            $store = function () use ($row, $job, $checked, $text) {
+                ws_assist_tools_api_keep($row, $job, $checked, (string) $text);
+            };
+        }
+
+        if (!ws_assist_finish_write($row, $job, (string) $text, $logged, $store)) {
+            return false;
+        }
+
+        $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . $id . "'");
+        ws_assist_finish_run($row, ws_assist_finish_of($row), false);
+    } finally {
+        ws_answer_unlock($id);
     }
-
-    ws_assist_answered($row, (string) $text, $last);
-    ws_message_touch($card);
 
     return true;
 }

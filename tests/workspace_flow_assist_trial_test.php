@@ -86,7 +86,7 @@ function test_workspace_flow_assist_trial_one_guard_for_writing_tools()
 	foreach ($kinds as $name => $kind) {
 		// A page tool writes the answer's list, which a trial keeps nothing of.
 		if (isset(ws_assist_design_tool_kinds()[$name])) {
-			$keep = workspace_flow_assist_trial_test_source('ws_assist_design_keep');
+			$keep = workspace_flow_assist_trial_test_source('ws_assist_design_store');
 			pg_assert_true(strpos($keep, "empty(\$job['trial'])") < strpos($keep, 'pg_design_ai_store_proposals('), $name . ' is kept by no trial');
 			continue;
 		}

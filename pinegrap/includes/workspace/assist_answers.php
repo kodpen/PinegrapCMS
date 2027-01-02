@@ -618,7 +618,8 @@ function ws_assist_followup_answered($row, $job, $text)
 
     if ($kind === 'answer') {
         ws_assist_item_done(ws_assist_request_item($row), 'nothing', ws_assist_two_sentences($text));
-    } else {
+    } elseif (empty(ws_assist_finishing()['again']) || ((int) $row['reply_message_id'] === (int) $job['message_id'])) {
+        // In a finish run again: only where the cut run posted none.
         $posted = ws_assist_reply_words($job, (int) $row['message_id'], ($text !== '') ? $text : lang('The assistant read the reply.'));
 
         if ($posted > 0) {

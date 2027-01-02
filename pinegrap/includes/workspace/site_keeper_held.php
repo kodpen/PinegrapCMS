@@ -255,7 +255,7 @@ function ws_keeper_cut_take_up($now)
     $last = (int) $now - WS_KEEPER_CUT_AFTER;
     $rows = (array) db_items("SELECT r.* FROM ws_ai_requests r INNER JOIN ws_assist_jobs j ON j.id = r.assist_job_id
         WHERE j.actor_id = '" . PG_SITE_KEEPER_ID . "' AND j.trial = 0 AND j.status IN ('running', 'waiting') AND j.updated_at < '" . $last . "'
-        AND r.status = 'answered' AND r.message_id = 0 AND r.answered_at < '" . $last . "' AND r.answered_at > '" . ((int) $now - WS_KEEPER_CUT_FOR) . "'
+        AND r.status = 'answered' AND COALESCE(r.ai_state, '') NOT LIKE '%\"assist_finish\":%' AND r.message_id = 0 AND r.answered_at < '" . $last . "' AND r.answered_at > '" . ((int) $now - WS_KEEPER_CUT_FOR) . "'
         AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.request_id = r.id AND c.assist_job_id = j.id AND c.status = 'pending')
         AND NOT EXISTS (SELECT 1 FROM ws_ai_requests o WHERE o.assist_job_id = j.id AND o.status IN ('queued', 'sent', 'running'))
         ORDER BY r.id LIMIT " . WS_KEEPER_HELD_BATCH);

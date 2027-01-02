@@ -202,7 +202,7 @@ function test_workspace_assist_deciders_hold_order()
 
 	$before('ws_assist_decide_count', "'approved', \$values)", 'ws_assist_decide_in_hand($job)');
 	$before('ws_assist_job_settle', "SET status = 'waiting'", 'ws_assist_decide_release((int) $job[\'id\'])');
-	$before('ws_assist_job_settle', "status IN ('queued', 'sent', 'running')", 'ws_assist_decide_refused_aside($job)');
+	$before('ws_assist_job_settle', 'ws_assist_job_at_work(', 'ws_assist_decide_refused_aside($job)');
 	$before('ws_assist_job_settle', 'ws_assist_decide_refused_aside($job)', 'ws_assist_counts(');
 	$before('ws_assist_decide_apply', 'ws_assist_decide_written(true);', 'ws_assist_job_settle(');
 	$before('ws_assist_answer', "SET status = 'running'", 'UPDATE ws_assist_items SET answer');

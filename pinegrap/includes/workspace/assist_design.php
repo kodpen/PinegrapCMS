@@ -285,6 +285,26 @@ function ws_assist_design_run($row, &$state, $job, $name, $args)
  */
 function ws_assist_design_keep($row, $job, $pages, $text, $channel)
 {
+    ws_assist_design_store($row, $job, $pages, $text, $channel);
+
+    if ($pages && $job) {
+        ws_assist_design_go_on($row, $job);
+    }
+}
+
+/**
+ * The part of ws_assist_design_keep() that only writes proposals, their items
+ * and lines: nothing is applied, so it may stand in the answer's transaction
+ * (assist_finish.php).
+ *
+ * @param array   $row
+ * @param array   $job
+ * @param array[] $pages
+ * @param string  $text
+ * @param array   $channel
+ */
+function ws_assist_design_store($row, $job, $pages, $text, $channel)
+{
     if (!$pages || !$job || ws_assist_second_is($row) || !ws_design_ai()) {
         return;
     }
@@ -332,32 +352,61 @@ function ws_assist_design_keep($row, $job, $pages, $text, $channel)
 
         $item = ws_assist_item($job, 'page', $page_id, (string) $ref['label'], 'proposed');
         ws_assist_log((int) $job['id'], 'proposed', $values, $item);
+    }
+}
+
+/**
+ * What becomes of the page designs an answer brought: each that still waits
+ * is applied where the box applies, or given to the checks of the Site keeper.
+ *
+ * @param array $row the request
+ * @param array $job
+ */
+function ws_assist_design_go_on($row, $job)
+{
+    if (!ws_design_ai() || !pg_schema_has('design_proposals', 'request_id')) {
+        return;
+    }
+
+    $designs = (array) db_items("SELECT id, page_id, ops FROM design_proposals WHERE request_id = '" . (int) $row['id'] . "' AND status = 'pending' ORDER BY id");
+
+    if (!$designs) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    $actor = ws_ai_viewer((int) $job['actor_id']);
+
+    foreach ($designs as $design) {
+        $id = (int) $design['id'];
+        $page_id = (int) $design['page_id'];
+        $level = $actor ? ws_assist_gate($job, 'page', 'design', $page_id, ws_assist_design_fields(json_decode((string) $design['ops'], true)), 'page_design') : 'off';
 
         // With a second pair of eyes nothing is applied by the job.
-        $wait = (($level === 'apply') && ($values['design'] > 0)) ? ws_assist_design_rules_wait($row) : 0;
+        $wait = ($level === 'apply') ? ws_assist_design_rules_wait($row) : 0;
 
         // The Site keeper does not ask again for what a person turned down.
-        if (($values['design'] > 0) && ws_keeper_job_is($job)) {
+        if (ws_keeper_job_is($job)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
 
-            if (in_array((string) db_value("SELECT ops FROM design_proposals WHERE id = '" . $values['design'] . "'"), ws_keeper_dismissed_designs($page_id), true)) {
+            if (in_array((string) $design['ops'], ws_keeper_dismissed_designs($page_id), true)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
-                ws_keeper_mend_not($job, $values['design'], $page_id, 'again');
+                ws_keeper_mend_not($job, $id, $page_id, 'again');
                 continue;
             }
         }
 
         // The Site keeper asks nobody: it goes on by its own checks.
-        if (($level === 'apply') && ($values['design'] > 0) && ws_keeper_job_is($job)) {
+        if (($level === 'apply') && ws_keeper_job_is($job)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
-            ws_keeper_mend_kept($job, $values['design'], $page_id, $wait > 0, time());
+            ws_keeper_mend_kept($job, $id, $page_id, $wait > 0, time());
             continue;
         }
 
         if ($wait > 0) {
-            ws_assist_design_noted($values['design'], array('rules_wait' => $wait));
-        } elseif (($level === 'apply') && ($values['design'] > 0) && (ws_assist_job_settings($job)['second']['assistant'] === '')) {
-            ws_assist_design_write($job, $values['design'], $actor, true);
+            ws_assist_design_noted($id, array('rules_wait' => $wait));
+        } elseif (($level === 'apply') && (ws_assist_job_settings($job)['second']['assistant'] === '')) {
+            ws_assist_design_write($job, $id, $actor, true);
         }
     }
 }
@@ -455,11 +504,24 @@ function ws_assist_design_lent($job, $user, $do)
  */
 function ws_assist_design_write($job, $id, $user, $by_job)
 {
+    // Cut in the middle of this write before: a person decides.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_finish.php');
+
+    if (($by_job && ws_assist_cut_once($job, -(int) $id)) || (ws_assist_finishing() && !ws_assist_finish_takes(-(int) $id))) {
+        return array('ok' => false, 'error' => '', 'stale' => false, 'decision_id' => 0);
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
     $done = ws_assist_design_lent($job, $user, function ($user) use ($id) {
         return pg_design_ai_apply_to_page($user, (int) $id);
     });
+
+    // A design has no state of being written: one that stays is not cut.
+    if (ws_assist_finishing()) {
+        ws_assist_finish_takes(0);
+    }
+
     $row = pg_design_ai_proposal((int) $id);
 
     if (!$done['ok'] && ws_keeper_job_is($job)) {
