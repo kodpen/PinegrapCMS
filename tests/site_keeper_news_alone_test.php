@@ -31,6 +31,9 @@ require_once(__DIR__ . '/helpers/site_keeper_check_says.php');
 
 define('SITE_KEEPER_ALONE_TEST_URL', 'https://paper.example/');
 
+/** The one time it is for the module and for the tests, however long a run takes. */
+define('SITE_KEEPER_ALONE_TEST_NOW', 1800000000);
+
 /** A fact of an invented entry, its quote the sentence itself. */
 function site_keeper_news_alone_test_fact($number, $line = 1)
 {
@@ -91,6 +94,7 @@ function site_keeper_news_alone_test_run($configs, $to = array(), $world = array
 		}
 
 		eval('namespace PgKeeperNewsAloneTest; class S { public static $configs, $log, $held, $holds, $before, $asker, $unread; } class db { public static $con; } ' . preg_replace("/'(ws_keeper_news_alone_\w+)'/", "'PgKeeperNewsAloneTest\\\\\\\\$1'", $code) . '
+			function time() { return SITE_KEEPER_ALONE_TEST_NOW; }
 			function ws_assist_job($id) { return array("id" => $id, "channel_id" => 5, "assistant" => "ai", "config" => json_encode(S::$configs[$id])); }
 			function ws_assist_config_change($id, $change) {
 				if (S::$before) { $before = S::$before; S::$before = null; $change(S::$configs[$id]); $before(); }
@@ -137,10 +141,10 @@ function site_keeper_news_alone_test_run($configs, $to = array(), $world = array
 	}, 'may' => $world['may'] ?? function () {
 		return true;
 	});
-	$first = \PgKeeperNewsAloneTest\ws_keeper_news_alone_why($job(), $change, time());
+	$first = \PgKeeperNewsAloneTest\ws_keeper_news_alone_why($job(), $change, SITE_KEEPER_ALONE_TEST_NOW);
 	$came = ($first === 'alone_waits') ? \PgKeeperNewsAloneTest\ws_keeper_news_alone_ask($job(), $change, 0, isset($world['asker']) ? null : $with) : null;
 
-	return array('first' => $first, 'came' => $came, 'why' => \PgKeeperNewsAloneTest\ws_keeper_news_alone_why($job(), $change, time()), 'asked' => $asked,
+	return array('first' => $first, 'came' => $came, 'why' => \PgKeeperNewsAloneTest\ws_keeper_news_alone_why($job(), $change, SITE_KEEPER_ALONE_TEST_NOW), 'asked' => $asked,
 		'log' => \PgKeeperNewsAloneTest\S::$log, 'held' => \PgKeeperNewsAloneTest\S::$held, 'holds' => \PgKeeperNewsAloneTest\S::$holds, 'configs' => \PgKeeperNewsAloneTest\S::$configs);
 }
 
@@ -287,7 +291,7 @@ function test_site_keeper_news_alone_is_counted_on_the_run()
 // on a later day than its run's gets a row of its own, closed from the start.
 function test_site_keeper_news_alone_is_counted_on_the_day_it_is_asked()
 {
-	$now = time();
+	$now = SITE_KEEPER_ALONE_TEST_NOW;
 	$row = function ($world) use ($now) {
 		site_keeper_news_alone_test_run(array(7 => array()), array(), array('asker' => $world + array('hand' => 12)));
 
@@ -316,17 +320,17 @@ function test_site_keeper_news_alone_is_asked_by_one()
 	$config = site_keeper_news_alone_test_config(array(1));
 	$key = key($config['read_alone']);
 	$taken = $config;
-	$taken['read_alone'][$key]['until'] = time() + 500;
+	$taken['read_alone'][$key]['until'] = SITE_KEEPER_ALONE_TEST_NOW + 500;
 	$ran = site_keeper_news_alone_test_run(array(7 => $taken));
 	pg_assert_same(array('alone_waits', 'alone_waits', 'alone_waits', 0), site_keeper_news_alone_test_said($ran));
 	pg_assert_same(array(9), array_keys($ran['held']), 'a tick comes back to it');
 
-	$taken['read_alone'][$key]['until'] = time() - 1;
+	$taken['read_alone'][$key]['until'] = SITE_KEEPER_ALONE_TEST_NOW - 1;
 	pg_assert_same(array('unasked', null, 'unasked', 0), site_keeper_news_alone_test_said(site_keeper_news_alone_test_run(array(7 => $taken))));
 
 	// Taken by another between the look and the claim.
 	$ran = site_keeper_news_alone_test_run(array(7 => $config), array(), array('before' => function () use ($key) {
-		\PgKeeperNewsAloneTest\S::$configs[7]['read_alone'][$key]['until'] = time() + 500;
+		\PgKeeperNewsAloneTest\S::$configs[7]['read_alone'][$key]['until'] = SITE_KEEPER_ALONE_TEST_NOW + 500;
 	}));
 	pg_assert_same(array('alone_waits', 0, array(9)), array($ran['came'], count($ran['asked']), array_keys($ran['held'])), 'it stays held while the other asks');
 
