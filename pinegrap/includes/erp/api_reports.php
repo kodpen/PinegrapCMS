@@ -108,6 +108,7 @@ function erp_api_profit_product_present($product)
         'margin' => $product['margin'],
         'lines' => (int) $product['lines'],
         'estimated_lines' => (int) $product['estimated'],
+        'supplier_cost_lines' => (int) $product['supplier'],
         'uncosted_lines' => (int) $product['uncosted'],
     );
 }
@@ -199,6 +200,7 @@ function erp_api_profit_report_present($report, $limit, $sort = 'profit')
         'expense_categories' => array_values(array_map('erp_api_profit_category_present', (array) ($report['expenses']['categories'] ?? array()))),
         'purchase_cost_lines' => (int) $report['purchase_cost_lines'],
         'estimated_lines' => (int) $report['estimated_lines'],
+        'supplier_cost_lines' => (int) $report['supplier_cost_lines'],
         'uncosted_lines' => (int) $report['uncosted_lines'],
         'zero_cost_lines' => (int) $report['zero_cost_lines'],
         'goods_lost_parts' => array(
@@ -247,6 +249,7 @@ function erp_api_profit_report_schema()
             'margin' => 'number?',
             'lines' => 'integer',
             'estimated_lines' => 'integer',
+            'supplier_cost_lines' => 'integer',
             'uncosted_lines' => 'integer',
         )),
         'products_count' => 'integer',
@@ -274,6 +277,7 @@ function erp_api_profit_report_schema()
         )),
         'purchase_cost_lines' => 'integer',
         'estimated_lines' => 'integer',
+        'supplier_cost_lines' => 'integer',
         'uncosted_lines' => 'integer',
         'zero_cost_lines' => 'integer',
         'goods_lost_parts' => array(
@@ -1032,6 +1036,7 @@ function erp_api_dashboard_present($data)
             'net_margin' => erp_profit_margin($month['totals']['net'], $month['totals']['revenue']),
             'expenses' => api_money($month['expenses']['total']['total'] ?? 0),
             'expense_count' => (int) ($month['expenses']['total']['count'] ?? 0),
+            'supplier_cost_lines' => (int) $month['supplier_cost_lines'],
             'uncosted_lines' => (int) $month['uncosted_lines'],
             'uninvoiced_orders_included' => !empty($month['orders']['included']),
         ),
@@ -1076,6 +1081,7 @@ function erp_api_dashboard_schema()
             'net_margin' => 'number?',
             'expenses' => 'integer',
             'expense_count' => 'integer',
+            'supplier_cost_lines' => 'integer',
             'uncosted_lines' => 'integer',
             'uninvoiced_orders_included' => 'boolean',
         ),

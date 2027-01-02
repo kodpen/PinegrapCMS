@@ -158,6 +158,12 @@ if (isset($shop['periods'])) {
     function erp_stock_bundles_ready() { return true; }
 }
 
+// A site whose supplier feeds keep buy prices.
+if (isset($shop['supplier_feed_items'])) {
+    $tables['supplier_feed_items'] = 'id INTEGER PRIMARY KEY, product_id INTEGER, buy_price INTEGER, currency DEFAULT \'\', active INTEGER DEFAULT 1, dismissed INTEGER DEFAULT 0, changed_at INTEGER DEFAULT 0';
+    $tables['currencies'] = 'code, exchange_rate REAL';
+}
+
 foreach ($tables as $name => $columns) {
     $pdo->exec('CREATE TABLE ' . $name . ' (' . $columns . ')');
 
@@ -183,7 +189,18 @@ function pg_test_sql($sql, $params = array())
 }
 function db($sql) { return pg_test_sql($sql); }
 function db_q($sql, $params = array()) { return pg_test_sql($sql, $params); }
-function db_items($sql) { return (strpos($sql, 'SHOW COLUMNS') === 0) ? array() : pg_test_sql($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_items($sql)
+{
+    if (strpos($sql, 'SHOW COLUMNS') === 0) {
+        return isset($GLOBALS['shop']['supplier_feed_items']) ? array(array('Type' => "enum('average','supplier')")) : array();
+    }
+
+    if (preg_match('/SELECT[^()]*\bbuy_price\b[^()]*FROM supplier_feed_items\b/', $sql)) {
+        $GLOBALS['pg_test_feed_reads'] = ($GLOBALS['pg_test_feed_reads'] ?? 0) + 1;
+    }
+
+    return pg_test_sql($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : ''; }
 function db_value($sql) { $row = pg_test_sql($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : ''; }
 function db_values($sql) { return pg_test_sql($sql)->fetchAll(PDO::FETCH_COLUMN); }
@@ -228,8 +245,20 @@ if (isset($shop['periods'])) {
 
     foreach ($shop['periods'] as $name => $period) {
         $GLOBALS['pg_test_queries'] = 0;
+        $GLOBALS['pg_test_feed_reads'] = 0;
         $out[$name] = array('report' => erp_profit_report($period[0], $period[1], array('orders' => !empty($period[2]))));
         $out[$name]['queries'] = $GLOBALS['pg_test_queries'];
+
+        if (isset($shop['supplier_feed_items'])) {
+            $out[$name]['feed_reads'] = $GLOBALS['pg_test_feed_reads'];
+            $out[$name]['api'] = erp_api_profit_report_present($out[$name]['report'], 50);
+        }
+    }
+
+    // What the orders' own Profit cards make of the same feed.
+    if (isset($shop['supplier_feed_items'])) {
+        erp_order_profit_run(function () { return 60; });
+        $out['order_costs'] = db_items('SELECT order_id, cost_product, state FROM erp_order_profit ORDER BY order_id');
     }
 
     echo json_encode($out);

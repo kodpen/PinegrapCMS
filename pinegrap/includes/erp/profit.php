@@ -17,7 +17,9 @@
  *   invoice issued before stock was kept - or a move of no cost - the product
  *   had no cost yet when it was sold - is costed at the product's average
  *   cost today, and the report says how much of the cost was estimated so;
- *   with no average either, the line counts as of unknown cost, but for a
+ *   with no average either, at the buy price a supplier feed gives today, as
+ *   on the order's Profit card (erp_profit_supplier_units()), estimated too
+ *   and counted apart; with none, the line counts as of unknown cost, but for a
  *   donation, a service or a digital product, which then costs nothing
  *   (includes/erp/profit_costless.php). A line with no product (shipping, a
  *   text typed by hand) has no cost of goods.
@@ -803,21 +805,27 @@ function erp_profit_margin_text($margin)
 }
 
 /**
- * The line under the dashboard's net profit: the margin, and how many lines
- * have no known cost, as Profit and loss says in its own note. Without it a
- * month of goods sold before their purchase invoice reads as all profit. Pure.
+ * The line under the dashboard's net profit: the margin, how many lines have
+ * no known cost and how many are costed at a supplier's list price, as Profit
+ * and loss says in its own notes. Without it a month of goods sold before their
+ * purchase invoice reads as all profit. Pure.
  *
  * @param float|null $margin          erp_profit_margin()
  * @param int        $uncosted_lines  erp_profit_report()['uncosted_lines']
+ * @param int        $supplier_lines  erp_profit_report()['supplier_cost_lines']
  * @return string
  */
-function erp_profit_month_note($margin, $uncosted_lines)
+function erp_profit_month_note($margin, $uncosted_lines, $supplier_lines = 0)
 {
     $text = erp_profit_margin_text($margin);
 
-    return ((int) $uncosted_lines > 0)
+    $note = ((int) $uncosted_lines > 0)
         ? lang(array('string' => 'Margin {var:1}, too high: no cost known for {var:2} line(s)', 'vars' => array($text, (int) $uncosted_lines)))
         : lang(array('string' => 'Margin {var:1}', 'vars' => $text));
+
+    return $note . (((int) $supplier_lines > 0)
+        ? '; ' . lang(array('string' => '{var:1} line(s) costed at a supplier\'s list price', 'vars' => (int) $supplier_lines))
+        : '');
 }
 
 /**
@@ -872,6 +880,8 @@ function erp_profit_accounts_titled($accounts, $cards)
  *     'expenses' => erp_expense_totals() of the period,
  *     'purchase_cost_lines' => int,
  *     'estimated_lines' => int, 'uncosted_lines' => int,
+ *     'supplier_cost_lines' => int, the estimated lines costed at a supplier
+ *                              feed's buy price, the others at the average,
  *     'zero_cost_lines' => int, the lines with a service or a digital product
  *                          that has no cost and counts as costing nothing,
  *     'goods_lost' => erp_profit_goods_lost_fold(), the parts of the goods lost,
@@ -899,6 +909,7 @@ function erp_profit_report($from, $to, $options = array())
     $products = array();
     $accounts = array();
     $estimated_lines = 0;
+    $supplier_lines = 0;
     $zero_cost_lines = 0;
     $purchase_cost_lines = 0;
 
@@ -988,8 +999,17 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
-    // Read together for the lines below; an order's product is read when met.
-    $sources = $stock ? erp_profit_cost_sources(erp_profit_products_to_cost($sales_lines, $parents, $move_rows, $contents)) : array();
+    // The completed orders no invoice stands for yet, by their order date.
+    $orders_info = erp_profit_uninvoiced_orders($from, $to);
+    $orders_info['included'] = !empty($options['orders']);
+    $with_orders = $orders_info['included'] && ($orders_info['count'] > 0);
+
+    // Read together for the lines below and for the orders' lines.
+    $sources = $stock ? erp_profit_cost_sources(array_unique(array_merge(
+        erp_profit_products_to_cost($sales_lines, $parents, $move_rows, $contents),
+        $with_orders ? erp_profit_order_products($from, $to) : array()
+    ))) : array();
+    $suppliers = $sources['suppliers'] ?? array();
     unset($sales_lines, $moved_lines);
 
     // A product's average cost today in millionths, for a line whose move is missing. A
@@ -1038,7 +1058,17 @@ function erp_profit_report($from, $to, $options = array())
         return $averages[$product_id];
     };
 
-    // A line's cost at that average, in hundredths. What rounding it leaves
+    // An invoice line's estimated unit cost in millionths: that average, else
+    // the feed's buy price. A set's contents take none, in the set or as a part
+    // of it that came back alone: they have none on the order's Profit card.
+    $line_unit = function ($product_id, $holds, $part, &$supplied) use ($average, $suppliers) {
+        $unit = erp_profit_line_unit($product_id, $holds, $average);
+        $supplied = !$unit && !$holds && !$part && isset($suppliers[$product_id]);
+
+        return $supplied ? $suppliers[$product_id] : $unit;
+    };
+
+    // A line's cost at such a unit cost, in hundredths. What rounding it leaves
     // open goes to the product's next line, so a thousand lines of one screw
     // at 0.0085 come to 8.50 and not to 10.00.
     $rests = array();
@@ -1094,6 +1124,7 @@ function erp_profit_report($from, $to, $options = array())
         // The cost of the goods on this line.
         $cost = 0;
         $estimated = false;
+        $supplied = false;
         $costed = true;
 
         // A kept part of a set that came back later counts by itself, never as
@@ -1123,7 +1154,7 @@ function erp_profit_report($from, $to, $options = array())
                 $cost = $moves[$key];
             } elseif ($return && !$part && isset($parent) && isset($moves['sale:' . (int) $parent['id']]) && ((float) $parent['quantity'] > 0)) {
                 $cost = (int) round($moves['sale:' . (int) $parent['id']] * $quantity / (float) $parent['quantity']);
-            } elseif (($unit = erp_profit_line_unit($product_id, $holds, $average)) !== null) {
+            } elseif (($unit = $line_unit($product_id, $holds, $part, $supplied)) !== null) {
                 $cost = $return ? -$estimate($product_id, $unit, -$quantity) : $estimate($product_id, $unit, $quantity);
                 $estimated = ($unit > 0);
             } else {
@@ -1131,7 +1162,7 @@ function erp_profit_report($from, $to, $options = array())
             }
 
             $parts = array_column($holds, 'product_id');
-            $zero_cost_lines += array_intersect_key($services, array_flip($parts ?: array($product_id))) ? 1 : 0;
+            $zero_cost_lines += (!$supplied && array_intersect_key($services, array_flip($parts ?: array($product_id)))) ? 1 : 0;
         }
 
         // The money was the set's, and the units are none of it.
@@ -1144,6 +1175,7 @@ function erp_profit_report($from, $to, $options = array())
 
         if ($estimated) {
             $estimated_lines++;
+            $supplier_lines += $supplied ? 1 : 0;
         }
 
         $sign = $return ? -1 : 1;
@@ -1168,13 +1200,14 @@ function erp_profit_report($from, $to, $options = array())
         $product_key = ($product_id > 0) ? $product_id : 0;
 
         if (!isset($products[$product_key])) {
-            $products[$product_key] = array('product_id' => $product_key, 'quantity' => 0.0, 'revenue' => 0, 'cost' => 0, 'estimated' => 0, 'uncosted' => 0, 'lines' => 0);
+            $products[$product_key] = array('product_id' => $product_key, 'quantity' => 0.0, 'revenue' => 0, 'cost' => 0, 'estimated' => 0, 'supplier' => 0, 'uncosted' => 0, 'lines' => 0);
         }
 
         $products[$product_key]['quantity'] += $sign * $quantity;
         $products[$product_key]['revenue'] += $sign * $net;
         $products[$product_key]['cost'] += $sign * $cost;
         $products[$product_key]['estimated'] += $estimated ? 1 : 0;
+        $products[$product_key]['supplier'] += $supplied ? 1 : 0;
         $products[$product_key]['uncosted'] += $costed ? 0 : 1;
         $products[$product_key]['lines']++;
 
@@ -1224,7 +1257,7 @@ function erp_profit_report($from, $to, $options = array())
             }
 
             if (!isset($products[$product_id])) {
-                $products[$product_id] = array('product_id' => $product_id, 'quantity' => 0.0, 'revenue' => 0, 'cost' => 0, 'estimated' => 0, 'uncosted' => 0, 'lines' => 0);
+                $products[$product_id] = array('product_id' => $product_id, 'quantity' => 0.0, 'revenue' => 0, 'cost' => 0, 'estimated' => 0, 'supplier' => 0, 'uncosted' => 0, 'lines' => 0);
             }
 
             if ($product_id > 0) {
@@ -1246,11 +1279,8 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
-    // The completed orders no invoice stands for yet, by their order date.
-    $orders_info = erp_profit_uninvoiced_orders($from, $to);
-    $orders_info['included'] = !empty($options['orders']);
-
-    if ($orders_info['included'] && ($orders_info['count'] > 0)) {
+    // The completed orders no invoice stands for yet.
+    if ($with_orders) {
         foreach (erp_profit_order_lines($from, $to) as $line) {
             if ($line['gift_card']) {
                 continue;
@@ -1267,11 +1297,17 @@ function erp_profit_report($from, $to, $options = array())
             $product_id = $line['product_id'];
             $quantity = $line['quantity'];
             $cost = 0;
+            $supplied = false;
             $costed = true;
 
             // A line given back whole before it was sent needs no cost.
             if (($product_id > 0) && ($quantity > 0)) {
                 $unit = $average($product_id);
+
+                if (!$unit && isset($suppliers[$product_id])) {
+                    $unit = $suppliers[$product_id];
+                    $supplied = true;
+                }
 
                 if ($unit !== null) {
                     $cost = $estimate($product_id, $unit, $quantity);
@@ -1279,7 +1315,7 @@ function erp_profit_report($from, $to, $options = array())
                     $costed = false;
                 }
 
-                $zero_cost_lines += isset($services[$product_id]) ? 1 : 0;
+                $zero_cost_lines += (!$supplied && isset($services[$product_id])) ? 1 : 0;
             }
 
             $totals['order_sales'] += $net;
@@ -1292,20 +1328,24 @@ function erp_profit_report($from, $to, $options = array())
                 $months[$month]['cogs_estimated'] += $cost;
             }
 
+            $supplied = $supplied && ($cost !== 0);
+
             if ($cost !== 0) {
                 $estimated_lines++;
+                $supplier_lines += $supplied ? 1 : 0;
             }
 
             $product_key = ($product_id > 0) ? $product_id : 0;
 
             if (!isset($products[$product_key])) {
-                $products[$product_key] = array('product_id' => $product_key, 'quantity' => 0.0, 'revenue' => 0, 'cost' => 0, 'estimated' => 0, 'uncosted' => 0, 'lines' => 0);
+                $products[$product_key] = array('product_id' => $product_key, 'quantity' => 0.0, 'revenue' => 0, 'cost' => 0, 'estimated' => 0, 'supplier' => 0, 'uncosted' => 0, 'lines' => 0);
             }
 
             $products[$product_key]['quantity'] += $quantity;
             $products[$product_key]['revenue'] += $net;
             $products[$product_key]['cost'] += $cost;
             $products[$product_key]['estimated'] += ($cost !== 0) ? 1 : 0;
+            $products[$product_key]['supplier'] += $supplied ? 1 : 0;
             $products[$product_key]['uncosted'] += $costed ? 0 : 1;
             $products[$product_key]['lines']++;
 
@@ -1453,6 +1493,7 @@ function erp_profit_report($from, $to, $options = array())
         'expenses' => $expenses,
         'purchase_cost_lines' => $purchase_cost_lines,
         'estimated_lines' => $estimated_lines,
+        'supplier_cost_lines' => $supplier_lines,
         'uncosted_lines' => array_sum(array_column($products, 'uncosted')) + $goods_lost['uncosted'] + $sent_again['uncosted'],
         'zero_cost_lines' => $zero_cost_lines + $sent_again['zero_cost'],
         'goods_lost' => $goods_lost,
@@ -1901,7 +1942,9 @@ function erp_profit_summary_rows($report, $gift_cards_sold)
     $rows[] = array(lang('Cost of goods sold'), -$totals['cogs']);
 
     if ((int) $totals['cogs_estimated'] !== 0) {
-        $rows[] = array($detail . lang('Of the cost of goods, estimated at today\'s average cost'), $totals['cogs_estimated']);
+        $rows[] = array($detail . (((int) ($report['supplier_cost_lines'] ?? 0) > 0)
+            ? lang('Of the cost of goods, estimated at today\'s average cost or a supplier\'s list price')
+            : lang('Of the cost of goods, estimated at today\'s average cost')), $totals['cogs_estimated']);
     }
 
     $lost_parts = erp_profit_goods_lost_parts($report['goods_lost']);
@@ -1970,6 +2013,16 @@ function erp_profit_workbook($report, $path)
 
     $has_exchange = ((int) $report['exchange_rows'] > 0);
     $has_rounding = ((int) $report['rounding_rows'] > 0);
+
+    if ((int) $report['supplier_cost_lines'] > 0) {
+        $at_average = (int) $report['estimated_lines'] - (int) $report['supplier_cost_lines'];
+
+        if ($at_average > 0) {
+            $summary_rows[] = array(lang('Lines costed at today\'s average cost (estimated)'), array('t' => 'int', 'v' => $at_average));
+        }
+
+        $summary_rows[] = array(lang('Lines costed at a supplier\'s list price (estimated)'), array('t' => 'int', 'v' => (int) $report['supplier_cost_lines']));
+    }
 
     if ((int) $report['uncosted_lines'] > 0) {
         $summary_rows[] = array(lang('Lines of products with no cost known (profit overstated)'), array('t' => 'int', 'v' => (int) $report['uncosted_lines']));
