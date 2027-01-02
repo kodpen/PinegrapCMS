@@ -3466,7 +3466,8 @@ function _pg_lc_finish($nodes, $row, $map = array())
         // A list the widget draws in a place other than a list's own.
         foreach ($kids as $i => $k) unset($kids[$i]['props']['_list']);
         $n['children'] = $kids;
-        if (!$kids && strpos((string)($n['props']['text'] ?? ''), '<pg-vis') !== false) {
+        // A line of text with a flag or a list among its words.
+        if (!$kids && preg_match('~<pg-(?:vis|source)\b~', (string)($n['props']['text'] ?? ''))) {
             foreach (_pg_lc_text_flags($n, $map) as $t) $out[] = $t;
             continue;
         }
