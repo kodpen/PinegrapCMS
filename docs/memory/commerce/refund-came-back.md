@@ -10,7 +10,7 @@ module: order_refund_attempts
 - `pg_payment_callback_refund_failed()` calls `pg_refund_attempt_came_back($driver, $refund)`, one function for every service: by the refund's key, else its reference. A refund the store did not send through an attempt changes nothing.
 
 ## What happens to the books?
-- The attempt becomes refused and keeps its sum. `orders.refunded_amount` goes down; the `order_refunds` row stays with `amount_cents` 0, its day and its lines. A cancelled order's refund is `manual_required` again. Site Log and a `payment_notice` alert.
+- The attempt becomes refused and keeps its sum. `orders.refunded_amount` goes down; the `order_refunds` row stays with `amount_cents` 0, its day and its lines. A cancelled order's refund is `manual_required` again. Site Log, a `payment_notice` alert and `order.refunded` below 0 (`api/order-refunded-event.md`).
 - Goods, tickets, points and a return invoice already written stay as the refund left them: the customer is still owed the money. The alert names the invoice.
 - An automatic payout of the ERP till is not taken back: staff correct it.
 

@@ -67,6 +67,9 @@ function pg_order_void_beside_cards($order_id, $amount, $reference, $attempt = n
         db("UPDATE order_refund_attempts SET order_refund_id = '" . (int) mysqli_insert_id(db::$con) . "' WHERE id = '" . (int) $attempt['id'] . "'");
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_event.php');
+    pg_order_refund_announce($order_id, $amount);
+
     return true;
 }
 

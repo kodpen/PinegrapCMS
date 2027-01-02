@@ -45,8 +45,20 @@ function answered(array $answer) { db::$answer = $answer; }
 function no_clear_answer() { answered(array('success' => false, 'unclear' => true, 'error' => 'No answer.', 'raw' => array('message' => 'Timed out'))); }
 function older($seconds) { db("UPDATE order_refund_attempts SET created_at = created_at - " . (int) $seconds); }
 
+// What order.refunded told since the shop was opened: it adds up to the
+// order's refunded amount whenever an outcome is read.
+$off = array();
+
+function told_events() { return array_values(array_filter(db::$events, function ($event) { return $event['event'] === 'order.refunded'; })); }
+
 function booked($done)
 {
+	$told = array_sum(array_column(told_events(), 'amount'));
+
+	if ($told !== (int) the_order()['refunded_amount']) {
+		$GLOBALS['off'][] = array(debug_backtrace()[0]['line'], $told, (int) the_order()['refunded_amount'], array_column(told_events(), 'amount'));
+	}
+
 	return array('ok' => $done['ok'], 'code' => $done['code'], 'calls' => count(db::$keys), 'refunded' => (int) the_order()['refunded_amount'], 'status' => the_order()['status'],
 		'amounts' => array_map('intval', db_values("SELECT amount_cents FROM order_refunds ORDER BY id")), 'notes' => db_values("SELECT notes FROM order_refunds ORDER BY id"),
 		'attempts' => array_column(attempts(), 'status'), 'mails' => db::$mails, 'cancels' => db::$cancels) + held();
@@ -239,6 +251,7 @@ send($lines);
 $held = held();
 $out['back'] = came_back() + array('untouched' => ($held === held()));
 $out['back_again'] = came_back();
+$out['back_told'] = told_events();
 $out['back_offered'] = (int) (pg_refund_attempt_to_send_again(the_order())['id'] ?? 0);
 // The return it was made for.
 db("UPDATE order_refund_attempts SET return_id = 7");
@@ -255,6 +268,7 @@ $out['back_return'][] = pg_refund_attempt_return_came_back($of_return);
 $out['back_return_names'] = db_value("SELECT refund_reference FROM order_returns WHERE id = 7");
 $out['again'] = booked($again) + array('row' => last_attempt(), 'untouched' => ($held === held()), 'offered' => pg_refund_attempt_to_send_again(the_order()));
 $out['again_twice'] = pg_refund_attempt_send_again(1, 9)['code'];
+$out['again_told'] = told_events();
 
 shop();
 send(array('cents' => 100));
@@ -463,4 +477,4 @@ foreach (array('again_cards_goods' => array(12 => 2), 'again_cards_empty' => arr
 	$out[$name] = booked(pg_refund_attempt_send_again(1, 9));
 }
 
-echo '@@RESULT@@' . json_encode($out);
+echo '@@RESULT@@' . json_encode($out + array('told_off' => $off));

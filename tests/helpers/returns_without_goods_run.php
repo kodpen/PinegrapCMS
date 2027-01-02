@@ -56,10 +56,13 @@ class db
 	public static $worth = null;
 	public static $paid_back = 0;
 	public static $follows = false;
+	public static $told = array();
 }
 
 // Of an order cancelled meanwhile: tests/helpers/order_refund_attempts_run.php.
 function pg_order_cancelled_paid_back($order_id, $reference) {}
+function pg_order_refund_announce($order_id, $amount, $units = array(), $return_id = 0) { db::$told[] = array($order_id, $amount, $units, $return_id); }
+function pg_order_refund_return_units($return) { return \pg_order_refund_return_units($return); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 
@@ -281,7 +284,7 @@ function shop(array $return = array(), array $items = array(11 => 2), $status = 
 {
 	db::$con = new \PDO('sqlite::memory:');
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-	db::$log = db::$mails = db::$events = db::$locks = array();
+	db::$log = db::$mails = db::$events = db::$locks = db::$told = array();
 	db::$busy = false;
 	db::$keeps = true;
 	db::$meanwhile = null;
@@ -326,7 +329,7 @@ function told($answer)
 		'without' => pg_return_without_goods($loaded), 'refundable' => pg_return_can_refund($loaded), 'actions' => pg_return_staff_actions($row['status'], $loaded),
 		'due' => pg_return_refund_due($loaded, 'complete', 5000), 'held' => pg_return_held(5), 'touched' => (int) $row['updated_at'] > 0,
 		'audit' => array_map(function ($line) { return json_decode($line['after_json'], true); }, db_items("SELECT after_json FROM audit_log ORDER BY id")),
-		'events' => db::$events, 'log' => array_column(db::$log, 0), 'mails' => array_map(function ($mail) { return array($mail['subject'], $mail['body']); }, db::$mails),
+		'events' => db::$events, 'refunds_told' => db::$told, 'log' => array_column(db::$log, 0), 'mails' => array_map(function ($mail) { return array($mail['subject'], $mail['body']); }, db::$mails),
 		'refunds' => array_map(function ($line) { return array((int) $line['amount_cents'], $line['refund_type']); }, db_items("SELECT * FROM order_refunds")),
 		'customer' => array_intersect_key($view, array_flip(array('status', 'without_goods', 'carrier_code', 'can_mark_sent', 'refund_deadline', 'label_url', 'shipping', 'send_to'))) + array('how' => pg_return_how($view)),
 	);

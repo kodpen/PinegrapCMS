@@ -105,6 +105,7 @@ function pg_event_tickets_return_refunded($order_id, $units, $return = null) { r
 function pg_referral_order_refunded($order_id) {}
 function pg_review_order_refunded($order_id) {}
 function pg_delivery_told_order($order_id) {}
+function pg_order_refund_announce($order_id, $amount, $units = array(), $return_id = 0) {}
 function pg_order_auto_receipt_back($order_id) {}
 // Money of the sale that pays another invoice: tests/refund_money_elsewhere_test.php.
 function pg_refund_elsewhere($order_id, $cents) { return array('amount' => 0, 'currency' => '', 'invoices' => array()); }

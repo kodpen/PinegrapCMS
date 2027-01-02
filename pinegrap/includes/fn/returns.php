@@ -7833,6 +7833,13 @@ function pg_return_refund_book(array $c)
         pg_review_order_refunded($return['order_id']);
     }
 
+    // The payment money alone: what gift cards paid is not in the order's
+    // refunded amount. Under the lock, which keeps that amount this refund's.
+    if ($written) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_event.php');
+        pg_order_refund_announce((int) $return['order_id'], (int) $split['payment'], pg_order_refund_return_units($return), (int) $return['id']);
+    }
+
     $release();
 
     // The order was cancelled while this refund was on its way.

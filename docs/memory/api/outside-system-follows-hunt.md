@@ -36,7 +36,6 @@ module: shipping, order_status, returns_kept, subscriptions, contact_merge_move,
 - A subscription held for an unclear charge has no event; it is listed with `next_charge_at` null.
 
 ## What was left?
-- No event for a refund of an order without a return, nor for one that came back: #24148.
 - A contact deleted or merged in the panel or erased, and an order deleted, are told by no event and no `GET /changes/deleted`: #24149.
 - Not tried: two orders on one invoice, a refund from the ERP card, a change of a subscription's product or address, the same event delivered twice or out of order (read in `webhook-delivery-hunt.md`), marketplace orders, a real delivery over HTTPS.
 

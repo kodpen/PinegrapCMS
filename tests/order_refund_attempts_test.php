@@ -510,3 +510,20 @@ function test_refund_of_all_that_was_owed_ends_the_wait_of_an_order_cancelled_me
 	$release = strpos($book, '$release();' . "\n\n    // The order was cancelled while");
 	pg_assert_true(($release !== false) && (strpos($book, 'pg_order_cancelled_paid_back(', $release) !== false), 'a return\'s refund asks it too, its locks let go');
 }
+
+// Every outcome this file reads is checked in the helper: the amounts of the
+// order.refunded events told until then add up to the refunded amount.
+function test_refund_attempts_tell_what_the_order_gave_back()
+{
+	$run = order_refund_attempts_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $run['told_off'], 'line, told, refunded amount, events');
+	pg_assert_same(array(array(300, 300), array(-300, 0)), array_map(function ($event) { return array($event['amount'], $event['refunded_amount']); }, $run['back_told']), 'came back, told a second time by the service');
+	pg_assert_same($run['back_told'][0]['items'], $run['back_told'][1]['items'], 'the lines of its refund');
+	pg_assert_same(array(300, 7, array(array('order_item_id' => 12, 'quantity' => 2))), array($run['again_told'][2]['amount'], $run['again_told'][2]['return_id'], $run['again_told'][2]['items']), 'sent again for its return');
+	pg_assert_same(3, count($run['again_told']), 'a second press tells nothing');
+}

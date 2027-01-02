@@ -47,11 +47,13 @@ function api_webhook_core_events() {
 	return array(
 		// What no event tells stands at the line a receiver starts from, with
 		// the read that finds it.
-		'order.created'        => 'A new order was placed. No order event tells of a payment recorded later or taken back, of a refund made without a return, or of refunded money that came back to the shop: GET /orders with modified_since lists the order each time',
+		'order.created'        => 'A new order was placed. No order event tells of a payment recorded later or taken back: GET /orders with modified_since lists the order each time. Money given back is told by order.refunded',
 		'order.status_changed' => 'An order moved to another status, or a cancelled one was restored (not an export of the orders list or a download by ShipWorks, which mark many orders at once as exported; those orders are listed by GET /orders?modified_since=)',
 		'order.shipped'        => 'A tracking number was recorded for an order',
 		'order.delivered'      => 'The last goods of an order arrived at an address',
 		'order.cancelled'      => 'An order was cancelled',
+		// A booking on orders.refunded_amount (includes/fn/order_refund_event.php).
+		'order.refunded'       => 'Money given back on an order was booked, or came back to the shop later (amount below 0): by amount or by line, through a return, as store credit, or a refund without a clear answer once it is known to be paid. The amounts add up to refunded_amount of GET /orders/{id}, so follow the money by this event alone. Not sent for what is not in refunded_amount: a payment a cancellation gives back whole (order.cancelled says refunded), a cancelled order marked as refunded by hand, and the part gift cards or store credit paid',
 		// A parcel checked on the Pack screen (includes/fn/pack.php): every
 		// unit of the address scanned into the box. id is the order's; the
 		// address, its wave, the packer and the units follow, never the
@@ -73,7 +75,7 @@ function api_webhook_core_events() {
 		'order.return.requested' => 'A return was requested for an order: by the customer in My Account, recorded by staff on the panel, or recorded through the API (a withdrawn request is not announced)',
 		'order.return.approved'  => 'A return request was approved, one event per request a bulk approval takes (a rejection is not announced)',
 		'order.return.received'  => 'The goods of a return arrived back at the shop (the customer saying the parcel left is not announced)',
-		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit). A refund the service gave no clear answer to is announced once it is known to be paid, so unclear is always false (closing a return, and a refund that comes back to the store later, are not announced)',
+		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit). A refund the service gave no clear answer to is announced once it is known to be paid, so unclear is always false (closing a return is not announced). Follow the money of the order by order.refunded alone, which is sent for this refund too: do not add the two',
 		// A buyer's statement of withdrawal (includes/fn/withdrawal_staff.php).
 		// id is the order's. Announced by the model, so from the public page,
 		// the panel, the API and a cancelled order alike; the same statement
@@ -397,6 +399,7 @@ function api_webhook_core_event_scopes() {
 		'order.shipped'                  => 'orders:read',
 		'order.delivered'                => 'orders:read',
 		'order.cancelled'                => 'orders:read',
+		'order.refunded'                 => 'orders:read',
 		'order.packed'                   => 'orders:read',
 		'order.pack_short'               => 'orders:read',
 		'order.return.requested'         => 'orders:read',

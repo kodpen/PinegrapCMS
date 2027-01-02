@@ -813,6 +813,14 @@ function pg_refund_attempt_came_back($driver, array $refund)
             if (!$written) {
                 return array('busy' => true);
             }
+
+            // What left the order's refunded amount, which never goes below
+            // 0. A void that wrote no such amount has no row and tells none.
+            if ((int) $attempt['order_refund_id'] > 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_event.php');
+                pg_order_refund_announce($order_id, -min((int) $attempt['amount'], max(0, (int) ($order['refunded_amount'] ?? 0))),
+                    pg_order_refund_attempt_units($attempt), (int) $attempt['return_id']);
+            }
         }
     } finally {
         pg_payment_refund_locks_release(array($lock));
@@ -1086,6 +1094,9 @@ function pg_refund_attempt_book_again(array $attempt, array $order, array $how, 
             db("UPDATE order_returns SET refund_reference = '" . e($how['reference']) . "'" . (($less > 0) ? ", refund_amount = refund_amount - LEAST(refund_amount, " . (int) $less . ")" : '') . pg_return_touch_sql() . "
                 WHERE (id = '" . (int) $attempt['return_id'] . "') AND (refund_method = 'driver') AND (refunded_at > 0)");
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_event.php');
+        pg_order_refund_announce((int) $order['id'], (int) $attempt['amount'], pg_order_refund_attempt_units($attempt), (int) $attempt['return_id']);
     }
 
     return $written;

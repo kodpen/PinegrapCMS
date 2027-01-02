@@ -81,6 +81,7 @@ function pg_referral_order_refunded($id) {}
 function pg_shipment_rows_ready() { return false; }
 function pg_credit_refund_cancel_owed($order, $owed) { return array('sent' => min($GLOBALS['case']['order']['paid_back'] ?? 0, $owed['payment'])); }
 function pg_review_order_refunded($id) { $GLOBALS['sql'][] = 'reviews ' . $id; }
+function pg_announce($event, $payload, $options) { $GLOBALS['sql'][] = $event . ' ' . $payload['amount']; }
 require $pg_dir . '/includes/fn/order_refund.php';
 $done = pg_order_refund_send(9, $case['ask']);
 echo json_encode(array('ok' => $done['ok'], 'code' => $done['code'], 'field' => $done['field'], 'error' => $done['error'], 'unclear' => $done['unclear'], 'reference' => $done['reference'], 'calls' => $calls, 'sql' => $sql, 'lines' => $lines));
@@ -98,7 +99,7 @@ function test_order_refund_service_books_what_the_service_paid()
 	pg_assert_contains('refunded_amount = COALESCE(refunded_amount, 0) + 1000', $run['sql'][1]);
 	pg_assert_contains("'1000', 'refund', 're_7'", $run['sql'][2]);
 	pg_assert_same(array('START TRANSACTION', 'COMMIT'), array($run['sql'][0], $run['sql'][3]), 'as one write');
-	pg_assert_same('released', end($run['sql']), 'the lock is let go last');
+	pg_assert_same(array('order.refunded 1000', 'released'), array_slice($run['sql'], -2), 'told under the lock, which is let go last');
 }
 
 function test_order_refund_service_refuses_before_money_moves()

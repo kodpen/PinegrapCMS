@@ -206,6 +206,11 @@ function webhook_payloads_test_builders()
 		'pg_customer_rhythm_reorder_payload' => function () {
 			return pg_customer_rhythm_reorder_payload(array('contact_id' => 4, 'stage' => 1, 'stage_before' => 0, 'interval_days' => 30, 'last_order_at' => 1000, 'updated_at' => 90000, 'chance' => 80, 'expected_value' => 100, 'last_order_id' => 3), '1001', array(array('product_id' => 7, 'quantity' => 2, 'due' => 5000)), array(7 => array('P', 'Product')), 'https://example.com/p/reorder.php?p=7-2');
 		},
+		'pg_order_refund_event_payload' => function () {
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_event.php');
+
+			return pg_order_refund_event_payload(array('id' => 3, 'order_number' => '1001', 'refunded_amount' => 100), 100, array(9 => 1));
+		},
 		'pg_pack_event_payload' => function () {
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_pack.php');
 

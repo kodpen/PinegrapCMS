@@ -66,6 +66,7 @@ class db
 	public static $cancel_lock = false;
 	public static $cancelling = null;
 	public static $restoring = null;
+	public static $events = array();
 }
 
 function escape($value) { return e($value); }
@@ -110,6 +111,8 @@ function pg_referral_order_refunded($order_id) {}
 function pg_shipment_rows_ready() { return false; }
 function pg_review_order_refunded($order_id) {}
 function pg_delivery_told_order($order_id) {}
+function pg_announce($event, $payload, $options = array()) { db::$events[] = array('event' => $event) + $payload; }
+function pg_return_load($id) { return array('id' => $id, 'items' => array(array('order_item_id' => 12, 'quantity' => 1), array('order_item_id' => 12, 'quantity' => 1))); }
 // The folders whose rights no order gives or takes.
 function pg_folders_right_refused_ids($ids, $user) { return array_values(array_intersect($ids, db::$refused)); }
 function prepare_form_data_for_output($value, $type) { return $value; }
@@ -320,7 +323,7 @@ function pg_order_rights_lock($order_id)
 	return function () {};
 }
 
-foreach (array('order_membership_back', 'order_refund_rights', 'order_rights_waiting', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_cancel_settled', 'order_refund_processed', 'order_refund') as $module) {
+foreach (array('order_membership_back', 'order_refund_rights', 'order_rights_waiting', 'order_refund_attempts', 'order_return_paid', 'order_refund_stock', 'order_cancel_settled', 'order_refund_processed', 'order_refund_event', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m', '/^function pg_order_rights_lock\(/m'), array('', '', 'function shop_refund_source(', 'function shop_rights_lock('), $source);
 	eval('namespace PgRefundRights; ' . $source);
@@ -348,7 +351,7 @@ function shop(array $order = array())
 	db::$con->$function('GREATEST', 'max');
 	db::$con->$function('LEAST', 'min');
 	db::$con->$function('UNIX_TIMESTAMP', function ($date) { return strtotime($date); }, 1);
-	db::$log = db::$locks = db::$asked = db::$answer = db::$refused = db::$mails = db::$cancels = db::$result = db::$keys = array();
+	db::$log = db::$locks = db::$asked = db::$answer = db::$refused = db::$mails = db::$cancels = db::$result = db::$keys = db::$events = array();
 	db::$cannot = db::$broken = '';
 	db::$during = null;
 	db::$busy = '';

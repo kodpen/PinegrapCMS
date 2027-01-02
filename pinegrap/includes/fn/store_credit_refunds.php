@@ -634,6 +634,10 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
         return $fail(lang('The store credit could not be written.'));
     }
 
+    // The cards' part is not in the order's refunded amount.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_event.php');
+    pg_order_refund_announce((int) $order['id'], $payment + (int) $owed['sent']);
+
     $release();
 
     log_activity(lang(array(
