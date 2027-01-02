@@ -29,6 +29,7 @@ description: An order sold before its product had a cost, or its feed price an e
 
 ## Why can Profit and loss still differ from the orders' sum?
 - Profit and loss costs an order without an invoice at today's average (`erp-profit-report.md`), the order keeps the cost it met first; they part once a later purchase moves the average.
+- A line costed at a supplier feed's buy price (#24423): Profit and loss reads the feed's price and the exchange rate of today, the order keeps the feed cost it met first; they part once the price or the rate changes, or a purchase invoice gives the product an average. Before, the report counted such a line at no cost at all.
 
 ## Which tests cover it?
 - `tests/erp_order_profit_cost_later_test.php`.
