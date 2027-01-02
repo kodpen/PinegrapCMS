@@ -1173,6 +1173,7 @@
 - site-keeper-second-old-sentences.md: Site keeper: the second check asks no source for the sentences a live article already had before the change (site_keeper_second_stood.php), how code finds them, and what counts as new [decision: here]
 - site-keeper-second-pictures.md: What the Site keeper's second check is given of a change's pictures (site_keeper_pictures.php), and which pictures wait for a person because their words cannot be read [decision: here]
 - site-keeper-second-sources.md: Site keeper: the source addresses and the AI note that end a live article; which count as old for the second check, and why a change that takes a source away waits for a person [decision: here]
+- site-keeper-second-spelling.md: Site keeper: a sentence of a live article whose spelling or punctuation alone is mended is put to the second check as a question, not asked for a source; what code sorts out first, at most three [decision: here]
 - site-keeper-second-try.md: Site keeper: the one second try of a new article refused for sentences no source holds (site_keeper_second_try.php), what may go, and why nothing else rests on the kind; #23679
 - site-keeper-second-twice-count.md: The count of 2026-12-31 on the Site keeper's second check asking twice (#23792): what two yeses let through, why that missed the wrong dates a real run passes, what clean articles lost, the cost
 - site-keeper-second-ways.md: Which ways of reading of a Site keeper's run count as sources for its second check (ws_keeper_facts_ways()); what a new tool or kind has to name
