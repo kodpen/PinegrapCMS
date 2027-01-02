@@ -22,7 +22,7 @@ module: agent_guide_designer
 - No Bootstrap button class in a worked list: the push checks (`check_bs6.php`, `check_look.php`) read `includes/fn/` as panel markup.
 
 ## How big is it?
-- 4,094 bytes with every module on (limit 4,096). The recipes' line (#15257) and "A designer sees it in the Compare window." in ops (`designer/designer-proposal-compare.md`) were paid for by shortening the topic's own lines. A new line needs another one shortened; lines shared with the prompt stay.
+- 4,085 bytes with every module on (limit 4,096). The recipes' line (#15257) and "Give the person compare_url" in ops (`api/design-proposal-compare-url.md`) were paid for by shortening the topic's own lines. A new line needs another one shortened; lines shared with the prompt stay.
 - Its recipes are sub-topics `designer/<name>`: `designer/assistant-recipes.md`.
 
 ## What does design_designs_list give for an agent?

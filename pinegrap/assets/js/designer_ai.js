@@ -2040,6 +2040,7 @@
                 right: { tree: after, name: _sdT('After'), detail: _sdT('with the proposal applied'), widgets: (canvas && after) ? b.widgets(after) : [] },
                 fields: (st === 'refused') ? [] : C.fields(resp.details, canvas ? nowDetails : { page: resp.details_before || {} }, compareLabels()),
                 refused: reason,
+                note: (resp && resp.dropped && resp.dropped.length) ? t('dropped', { list: resp.dropped.join(', ') }) : '',
                 foot: {
                     text: function (read, n) {
                         if (st === 'refused') return _sdT('The proposal cannot be applied to the page as it is.');

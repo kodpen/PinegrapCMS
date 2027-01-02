@@ -53,6 +53,7 @@ function api_design_proposals_reader_load()
 		'pg_design_ai_request'     => 'return $GLOBALS["reads"]["requests"][func_get_arg(0)] ?? null;',
 		'pg_design_ai_proposal'    => 'return $GLOBALS["reads"]["proposals"][func_get_arg(0)] ?? null;',
 		'pg_design_ai_proposal_present' => '$row = func_get_arg(0); return array("page_name" => "", "applied_to" => "", "whole_page" => false, "ops" => array(), "steps" => array(), "dropped" => array(), "removed" => array(), "check" => null, "browser_result" => null) + $row;',
+		'pg_design_ai_compare_path' => 'return (func_get_arg(0)["status"] === "pending") ? "editor?ai_proposal=" . func_get_arg(0)["id"] : "";',
 		'pg_design_ai_workspace'   => 'return true;',
 		'ws_channel'               => 'return $GLOBALS["reads"]["channels"][func_get_arg(0)] ?? null;',
 		'ws_rights'                => 'return func_get_arg(0);',
@@ -71,6 +72,8 @@ function api_design_proposals_reader_load()
 	foreach ($copied as $name) {
 		$code .= pg_test_function_source($name) . "\n";
 	}
+
+	$code = str_replace("URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/'", "'https://x.test/panel/'", $code);
 
 	eval(preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', array_merge($copied, array_keys($answers))) . ')\(/', 'reads_$1(', $code));
 }
@@ -178,6 +181,20 @@ function test_api_design_proposals_reader_list_and_get()
 	// One the caller reads and did not make keeps the apply's own refusal.
 	api_design_proposals_reader_site(4, 9);
 	pg_assert_same('proposal_not_yours', api_design_proposals_reader_call('api_design_proposals_apply', array('id' => 12))['reads_api_fail'][1]);
+}
+
+// The answer's link is the site's full address; a decided proposal has none.
+function test_api_design_proposals_reader_compare_url()
+{
+	api_design_proposals_reader_site(5, 7);
+	$GLOBALS['reads']['proposals'][14]['status'] = 'applied';
+	$urls = array();
+
+	foreach (array(14, 15) as $id) {
+		$urls[] = api_design_proposals_reader_call('api_design_proposals_get', array('id' => $id))['reads_api_ok'][0]['compare_url'];
+	}
+
+	pg_assert_same(array(null, 'https://x.test/panel/editor?ai_proposal=15'), $urls, 'compare_url');
 }
 
 // The site's own assistant made 21 (a talk), 22 (a public channel), 23 (a

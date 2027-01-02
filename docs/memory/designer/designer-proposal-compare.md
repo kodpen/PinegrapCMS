@@ -20,7 +20,7 @@ description: An Assistant proposal compared in the Compare window as Now against
 ## How does the window read?
 - Titled "Compare the proposal" with the page's name. Left "Now", "as it is in the designer" (a page not on the canvas: "as it is saved"); right "After", "with the proposal applied". Look with Slider, Side by side, Desktop and Phone; Code; "What changed". No side choosers, no "Load this revision". Under 768 px the slider alone.
 - Details a proposal changes (page or design) are the first rows of "What changed": the field's name, before and after.
-- Foot: "N changes between the page now and the proposal.", Close and Apply. Cannot be applied: the Now picture alone, Apply's own reason, Apply off. Changes nothing: "The proposal changes nothing on this page.", Apply off.
+- Foot: "N changes between the page now and the proposal.", Close and Apply. Cannot be applied: the Now picture alone, Apply's own reason, Apply off. Over the foot, "Left out for safety: …" as on the card. Changes nothing: "The proposal changes nothing on this page.", Apply off.
 
 ## Which file holds each part?
 - The preview actions `ai_preview` / `ai_preview_page`, the API dry run and the refusal codes: `designer-assistant-apply-preview.md`.
@@ -28,7 +28,7 @@ description: An Assistant proposal compared in the Compare window as Now against
 - The card's "Compare", which preview it asks, the window's Apply, the details rows, the two states: `designer-proposal-compare-card.md`.
 - "Compare in the designer" in a channel, the `ai_compare=1` link, the linked card, a page somebody else has open: `designer-proposal-compare-channel.md`.
 - The window itself (Look, slider, frames, foot): `designer-compare-look-tab.md`; the Assistant as a whole: `designer-assistant-overview.md`.
-- The agent guide's designer topic names the window in one line, "A designer sees it in the Compare window." (`api/agent-guide-designer.md`).
+- The address the API gives a client for this window: `api/design-proposal-compare-url.md`.
 
 ## What was left out?
 - No picture of the change in the channel and no apply from the channel: the window lives in the Studio.

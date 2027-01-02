@@ -32,6 +32,7 @@
  * with, and the pair brings its foot's sentence and one action button,
  * the details rows drawn first in "What changed" (opts.fields) and, when
  * the proposal cannot be applied, the reason (opts.refused: Now alone).
+ * opts.note is a line over the foot, in every view: what was left out.
  * Such a pair has no side choosers and no "Load this revision".
  *
  * Not needed to open a page: the core runs this file the first time
@@ -365,6 +366,7 @@ StyleDesigner.definePart('compare', function (K) {
                     '</div>' +
                     '<div class="sd-rev-view sd-rev-view-code" hidden><pre class="sd-rev-diff"></pre></div>' +
                 '</div>' +
+                ((w.given && typeof o.note === 'string' && o.note) ? '<div class="sd-cmp-left-out"><span class="bi bi-shield-exclamation" aria-hidden="true"></span> ' + esc(o.note) + '</div>' : '') +
                 '<div class="sd-fr-footer">' +
                     '<span class="sd-rev-summary sd-cmp-foot">' + esc(_sdT('Reading the two versions…')) + '</span>' +
                     '<button type="button" class="sd-fr-btn sd-cmp-swap" data-cmp="list" hidden></button>' +

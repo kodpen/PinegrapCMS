@@ -20,4 +20,5 @@ description: Compare's given side (#15373): a side that is a tree handed to _sdC
 ## What is its foot?
 - `opts.foot.text`: a string, or a function of the reader's state and count; empty keeps the window's own sentence.
 - `opts.foot.action` `{ label, run, off }`: one accent button beside Close. `off` true or a text turns it off; a text is its title, the reason. A click closes the window, then runs `run()`. No label or no `run`: no button (`footOf()`).
+- `opts.note`: a text over the foot in every view, for what was left out of the proposal (`.sd-cmp-left-out`, #24425); empty draws nothing.
 - Tests: `tests/designer_compare_look_test.php` (`test_compare_look_given_side`, `test_compare_look_given_foot`).

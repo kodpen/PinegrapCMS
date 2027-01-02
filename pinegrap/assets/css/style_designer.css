@@ -6173,6 +6173,8 @@ label.sd-dv-item { justify-content: flex-start; gap: 6px; margin: 0; cursor: poi
 .sd-cmp-seg button.is-active { background: #2d3648; color: #e5e7eb; }
 .sd-cmp-seg button:focus-visible, .sd-cmp-choose:focus-visible { outline: 2px solid #60a5fa; outline-offset: -2px; }
 .sd-cmp-note { padding: 6px 14px; font-size: .8rem; color: #e5e7eb; background: #1e293b; border-bottom: 1px solid #2d3648; }
+/* What was left out of a proposal for safety, over the foot in every view. */
+.sd-cmp-left-out { flex: none; padding: 8px 14px; font-size: .8rem; line-height: 1.45; color: var(--sd-warning); border-top: 1px solid #2d3648; overflow-wrap: anywhere; }
 .sd-cmp-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .sd-cmp-scroll { position: absolute; inset: 0; overflow: auto; padding: 16px; }
 .sd-cmp-pics { position: relative; margin: 0 auto; cursor: ew-resize; }

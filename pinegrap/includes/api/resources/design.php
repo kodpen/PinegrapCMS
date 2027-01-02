@@ -1078,6 +1078,8 @@ function api_design_proposal_out($row) {
 
 	}
 
+	$compare = pg_design_ai_compare_path($row, $out);
+
 	return array(
 		'id'         => $out['id'],
 		'request_id' => ($out['request_id'] > 0) ? $out['request_id'] : null,
@@ -1100,6 +1102,7 @@ function api_design_proposal_out($row) {
 		// Studio has checked it.
 		'browser'    => $out['browser_result'],
 		'message_id' => ((int)$row['message_id'] > 0) ? (int)$row['message_id'] : null,
+		'compare_url' => ($compare !== '') ? URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . $compare : null,
 		'created_at' => api_time($out['created_at']),
 		'decided_at' => ($out['decided_at'] > 0) ? api_time($out['decided_at']) : null
 	);
@@ -1127,6 +1130,7 @@ function api_design_proposal_schema() {
 		'check'      => 'object?',
 		'browser'    => 'object?',
 		'message_id' => 'integer?',
+		'compare_url' => 'string?',
 		'created_at' => 'datetime?',
 		'decided_at' => 'datetime?'
 	);
