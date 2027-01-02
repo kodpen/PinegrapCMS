@@ -372,7 +372,17 @@ function pg_import_shopify_stock($row)
  */
 function pg_import_shopify_weight($row)
 {
-    return pg_import_measure($row['variant grams'] ?? '', 'g', 'weight');
+    $grams = trim((string) ($row['variant grams'] ?? ''));
+
+    // A spreadsheet program saves 1200.5 as "1200,5" or "1,200.5". A lone dot
+    // stays a decimal one: Shopify writes a pound as 453.592.
+    if (preg_match('/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/D', $grams)) {
+        $grams = str_replace(',', '', $grams);
+    } elseif (preg_match('/^(\d+|[1-9]\d{0,2}(\.\d{3})+),\d+$/D', $grams)) {
+        $grams = str_replace(array('.', ','), array('', '.'), $grams);
+    }
+
+    return pg_import_measure($grams, 'g', 'weight');
 }
 
 /**

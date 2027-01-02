@@ -126,3 +126,14 @@ function test_import_platforms_webflow_taxable()
 
     pg_assert_same(null, pg_import_webflow_product(array($row), 2)['data']['taxable'] ?? null, 'a file without the column leaves it to the import\'s answer');
 }
+
+function test_import_platforms_decimal_comma_weight()
+{
+    pg_test_import_platforms_load();
+
+    foreach (array('1200.5' => '1200.5', '1200,5' => '1200.5', '1,200' => '1200', '1.200,5' => '1200.5', '1,200.5' => '1200.5', '250,0' => '250') as $cell => $grams) {
+        pg_assert_same(pg_import_measure($grams, 'g', 'weight'), pg_import_shopify_weight(array('variant grams' => $cell)), 'grams written ' . $cell);
+    }
+
+    pg_assert_same('', pg_import_shopify_weight(array('variant grams' => 'abc')), 'no number');
+}
