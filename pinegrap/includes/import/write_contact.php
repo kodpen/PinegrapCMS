@@ -138,7 +138,7 @@ function pg_import_contact_from_columns($columns, $pairs)
 
 /**
  * Whether a subscription status cell says the person subscribed: only
- * "Subscribed" (or yes, true, 1); unsubscribed, never subscribed, not set
+ * "Subscribed" (or a plain yes: yes, true, 1, WAHR); unsubscribed, never subscribed, not set
  * and pending are no consent. Pure.
  *
  * @param string $cell
@@ -146,7 +146,7 @@ function pg_import_contact_from_columns($columns, $pairs)
  */
 function pg_import_contact_subscribed($cell)
 {
-    return in_array(mb_strtolower(trim((string) $cell)), array('subscribed', 'yes', 'true', '1'), true);
+    return (mb_strtolower(trim((string) $cell)) === 'subscribed') || (pg_opt_in_answer($cell, true) === true);
 }
 
 /**
@@ -158,7 +158,7 @@ function pg_import_contact_subscribed($cell)
  */
 function pg_import_contact_unsubscribed($cell)
 {
-    return in_array(mb_strtolower(trim((string) $cell)), array('unsubscribed', 'no', 'false', '0'), true);
+    return (mb_strtolower(trim((string) $cell)) === 'unsubscribed') || (pg_opt_in_answer($cell, true) === false);
 }
 
 /**

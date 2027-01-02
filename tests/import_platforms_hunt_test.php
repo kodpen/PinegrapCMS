@@ -57,3 +57,40 @@ function test_import_platforms_old_address_opens_the_choice_of_variations()
         'a product without variations opens its own page'
     );
 }
+
+// The readers and what they call, loaded once.
+function pg_test_import_platforms_load()
+{
+    foreach (array('fn/importers', 'import/shopify', 'import/squarespace', 'import/webflow', 'import/wix', 'import/write_contact', 'import/write_record', 'import/write_product') as $file) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
+    }
+}
+
+function test_import_platforms_translated_true_and_false()
+{
+    pg_test_import_platforms_load();
+
+    foreach (array(array('DOĞRU', 'YANLIŞ'), array('WAHR', 'FALSCH'), array('VRAI', 'FAUX'), array('VERDADERO', 'FALSO')) as $words) {
+        list($yes, $no) = $words;
+        $shopify = array('handle' => 'tee', 'title' => 'Tee', 'status' => 'active', 'variant price' => '5.00');
+        $item = pg_import_shopify_product(array($shopify + array('published' => $no, 'variant taxable' => $no, 'variant requires shipping' => $no)));
+        pg_assert_same(array(false, false, false), array($item['data']['enabled'], $item['data']['taxable'], $item['data']['shippable']), 'Shopify, ' . $no);
+        pg_assert_true(pg_import_shopify_yes($yes), 'Shopify, ' . $yes);
+
+        $wix = array('handleid' => 'a', 'fieldtype' => 'Product', 'name' => 'Tee', 'price' => '5', 'visible' => $no);
+        pg_assert_same(false, pg_import_wix_product(array($wix), 2)['data']['enabled'], 'a hidden Wix product, ' . $no);
+        pg_assert_same(true, pg_import_wix_product(array(array('visible' => $yes) + $wix), 2)['data']['enabled'], 'a shown one, ' . $yes);
+
+        $webflow = array('product handle' => 'kit', 'product name' => 'Kit', 'product type' => 'Physical', 'variant price' => '3', 'requires shipping' => $no);
+        $item = pg_import_webflow_product(array($webflow + array('product archived' => $yes)), 2);
+        pg_assert_same(array(false, false), array($item['data']['enabled'], $item['data']['shippable']), 'an archived Webflow product, ' . $yes);
+        pg_assert_same(true, pg_import_webflow_product(array($webflow + array('product archived' => $no)), 2)['data']['enabled'], 'one on sale, ' . $no);
+
+        pg_assert_true(pg_import_contact_subscribed($yes), 'consent, ' . $yes);
+        pg_assert_same(array(false, true), array(pg_import_contact_subscribed($no), pg_import_contact_unsubscribed($no)), 'no consent, ' . $no);
+    }
+
+    foreach (array('Never subscribed', 'Pending', 'Not set', '', '-') as $status) {
+        pg_assert_same(array(false, false), array(pg_import_contact_subscribed($status), pg_import_contact_unsubscribed($status)), 'no answer: ' . $status);
+    }
+}

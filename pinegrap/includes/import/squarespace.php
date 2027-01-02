@@ -454,7 +454,7 @@ function pg_import_squarespace_money($row)
 
     $money['price'] = $cents['price'];
 
-    if ((mb_strtolower((string) ($row['on sale'] ?? '')) === 'yes') && ($cents['sale price'] !== null) && ($cents['price'] !== null) && ($cents['sale price'] < $cents['price'])) {
+    if ((pg_opt_in_answer($row['on sale'] ?? '', true) === true) && ($cents['sale price'] !== null) && ($cents['price'] !== null) && ($cents['sale price'] < $cents['price'])) {
         $money['price'] = $cents['sale price'];
         $money['compare_at'] = $cents['price'];
     }
@@ -614,7 +614,7 @@ function pg_import_squarespace_product($rows, $line)
         'shippable'     => ($type !== 'service'),
         'sku'           => $simple ? $base['sku'] : $stem,
         'name'          => $title,
-        'enabled'       => (mb_strtolower((string) ($first['visible'] ?? '')) === 'yes'),
+        'enabled'       => (pg_opt_in_answer($first['visible'] ?? '', true) === true),
         'description'   => pg_import_squarespace_description($first['description'] ?? ''),
         'details'       => '',
         'keywords'      => implode(', ', array_filter(array_map('trim', explode(',', (string) ($first['tags'] ?? ''))), 'strlen')),

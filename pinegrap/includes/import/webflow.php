@@ -493,17 +493,7 @@ function pg_import_webflow_categories($cell)
  */
 function pg_import_webflow_shippable($cell, $type)
 {
-    $cell = mb_strtolower(trim((string) $cell));
-
-    if (in_array($cell, array('true', 'yes', '1'), true)) {
-        return true;
-    }
-
-    if (in_array($cell, array('false', 'no', '0'), true)) {
-        return false;
-    }
-
-    return ($type !== 'service');
+    return pg_opt_in_answer($cell, true) ?? ($type !== 'service');
 }
 
 /**

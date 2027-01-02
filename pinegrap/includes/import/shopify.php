@@ -237,14 +237,15 @@ function pg_import_shopify_row($header, $cells)
 }
 
 /**
- * A yes/true cell. Pure.
+ * A yes/true cell; a spreadsheet program saves TRUE as its own language's
+ * word (WAHR, DOĞRU). Pure.
  *
  * @param string $cell
  * @return bool
  */
 function pg_import_shopify_yes($cell)
 {
-    return in_array(mb_strtolower(trim((string) $cell)), array('yes', 'true', '1', 'y'), true);
+    return pg_opt_in_answer($cell, true) === true;
 }
 
 /**
@@ -262,7 +263,7 @@ function pg_import_shopify_flag($row, $column, $empty)
         return null;
     }
 
-    if (in_array(mb_strtolower(trim((string) $row[$column])), array('no', 'false', '0', 'n'), true)) {
+    if (pg_opt_in_answer($row[$column], true) === false) {
         return false;
     }
 
