@@ -18854,7 +18854,10 @@ const StyleDesigner = (function () {
         // the address, under the card's restricted one. Its amount is read when
         // the row is drawn, in the currency known by then.
         'shipping.items': [
-            { __item_short_description: _sdT('Ceramic Mug'), __item_qty: '1', get __item_total() { return _sdMoney(_sdOrderAmounts().total2); }, __item_restriction: '', __item_remove_url: '' }
+            { __item_short_description: _sdT('Ceramic Mug'), __item_qty: '1', get __item_total() { return _sdMoney(_sdOrderAmounts().total2); }, __item_restriction: '', __item_remove_url: '',
+              __item_name: 'PRD-1002', __item_short_text: _sdT('Ceramic Mug'), __item_description_html: _sdT('Ceramic Mug'),
+              __item_price_html: _sdMoneyNowrap(150), __item_amount_html: _sdMoneyNowrap(150), __item_stock_html: '',
+              __item_event: '', __item_event_dates_html: '', __item_row_class: '' }
         ],
         'cart.offers': [
             { __offer_code: 'SHIP500', __offer_text: _sdT('Free shipping over 500') }
@@ -82251,7 +82254,10 @@ const StyleDesigner = (function () {
     var _SD_LIST_CARD_SAMPLES = {
         'cart.offers': { __offer_code: 'SHIRTS10', __offer_text: _sdT('10% off all shirts') },
         'cart.periods': { __period_name: _sdT('Monthly'), __period_subtotal: _sdMoney(19.9) },
-        'shipping.items': { __item_restriction: _sdT('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.'), __item_remove_url: '#' },
+        'shipping.items': { __item_restriction: _sdT('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.'), __item_remove_url: '#' ,
+            __item_short_text: _sdT('Linen Shirt'), __item_description_html: _sdT('Linen Shirt'),
+            __item_price_html: _sdMoneyNowrap(450), __item_amount_html: _sdMoneyNowrap(900),
+            __item_stock_html: _sdT('This product is out of stock right now.'), __item_event: _sdT('Yoga Workshop'), __item_event_dates_html: '30.06.2026', __item_row_class: 'danger' },
         'account.past_bookings': {
             __booking_id: '4', __booking_service: _sdT('Haircut'), __booking_status: 'done', __booking_status_label: _sdT('Done'),
             __booking_tone: 'secondary', __booking_details: '22.09.2026 10:00 – 10:45 (Europe/Istanbul) · ' + _sdT('Sam Carter'), __booking_manage_url: '',
