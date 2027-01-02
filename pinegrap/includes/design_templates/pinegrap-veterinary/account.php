@@ -587,7 +587,7 @@ $account_widgets = array(
             $field('vt-post-summary', lang('Summary'), pg_cf_with_role($textarea('vt-post-summary', 'summary', 3), 'description')),
             $field('vt-post-species', lang('Which pets is it about?'), pg_cf_with_role($select('vt-post-species', 'species', lang('Choose the pets…'), $species_titles, false), 'category')),
             $field('vt-post-cover', lang('Cover Image'), pg_cf_with_role($file('vt-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
-            $field('vt-post-content', lang('Content'), $textarea('vt-post-content', 'content', 14)),
+            $field('vt-post-content', lang('Content'), $textarea('vt-post-content', 'content', 14, true, array('wysiwyg' => true))),
             $submit(lang('Publish'), 'btn btn-primary px-4'),
             $loop(array()),
         )),

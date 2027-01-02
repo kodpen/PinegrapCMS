@@ -593,7 +593,7 @@ $account_widgets = array(
             $field('mn-post-title', lang('Title'), pg_cf_with_role($input('mn-post-title', 'text', 'title', 'off'), 'title')),
             $field('mn-post-summary', lang('Summary'), pg_cf_with_role($textarea('mn-post-summary', 'summary', 3), 'description')),
             $field('mn-post-cover', lang('Cover Image'), pg_cf_with_role($file('mn-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
-            $field('mn-post-content', lang('Content'), $textarea('mn-post-content', 'content', 14)),
+            $field('mn-post-content', lang('Content'), $textarea('mn-post-content', 'content', 14, true, array('wysiwyg' => true))),
             $submit(lang('Publish')),
             $loop(array()),
         )),

@@ -588,7 +588,7 @@ $ac_widgets = array(
             $field('sp-post-title', lang('Title'), pg_cf_with_role($input('sp-post-title', 'text', 'title', 'off'), 'title')),
             $field('sp-post-summary', lang('Summary'), pg_cf_with_role($textarea('sp-post-summary', 'summary', 3), 'description')),
             $field('sp-post-cover', lang('Cover Image'), pg_cf_with_role($file('sp-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
-            $field('sp-post-content', lang('Content'), $textarea('sp-post-content', 'content', 14)),
+            $field('sp-post-content', lang('Content'), $textarea('sp-post-content', 'content', 14, true, array('wysiwyg' => true))),
             $submit(lang('Publish')),
             $loop(array()),
         )),
