@@ -30,6 +30,8 @@ module: legacy_to_designer_plan
 - At most 3,000 pixels that differ by more than 24 of 255, a different height counted whole. Classic against itself gave up to 1,028 (the CAPTCHA question); a line one pixel lower gave 2,771 at most; the next value was 8,511. A sample of both verdicts was looked at.
 - Three copies of each site: classic, moved without the types, moved with them. The middle one tells the move's own changes from the types'.
 - Random numbers fixed, animation off, outside addresses blocked except jQuery, jQuery UI and flexslider, served from local copies. The clock has to run and the shot to wait 3.5 s: card layouts and sliders are laid out by script, and an early shot differs from page to page by chance. A page that differs is shot again, classic twice.
+- A shift of 1 px or less on a phone that comes from a picture's `srcset` file rounding to another height is not counted as a difference.
+- A shot counts only after the page has settled, about 3.5 s after load.
 - Status, title, links, fields and pictures were compared too.
 
 ## Not measured?

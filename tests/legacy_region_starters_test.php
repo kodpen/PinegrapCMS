@@ -82,14 +82,15 @@ function test_lrs_menu_draws_the_classic_list()
 	} finally {
 		pg_sw_finish_close();
 	}
-	$html = preg_replace(array('/ data-pg-bind="[^"]*"/', '/>\s+</'), array('', '><'), $html);
+	// Nothing stands between two elements, as in the classic menu.
+	$html = preg_replace('/ data-pg-bind="[^"]*"/', '', $html);
 	$base = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
 	pg_assert_same('<li class="top_level current first"><a class="top_level current first" href="' . $base . 'p10">Home</a></li>'
 		. '<li class="top_level parent"><a class="top_level parent" href="javascript:void(0)">Shop</a><ul>'
 		. '<li class="first parent"><a class="first parent" href="#shoes">Shoes</a><ul>'
 		. '<li class="first parent"><a class="first parent" href="' . $base . 'p40">Boots</a><ul>'
 		. '<li class="first parent"><a class="first parent" href="' . $base . 'p50">Red</a><ul>'
-		. '<li class="first"><a class="first" href="' . $base . 'p60">Deep</a></li></ul></li></ul></li></ul></li></ul></li>', trim($html));
+		. '<li class="first"><a class="first" href="' . $base . 'p60">Deep</a></li></ul></li></ul></li></ul></li></ul></li>', $html);
 }
 
 // An accordion's parents lead nowhere; a widget without the list as before.

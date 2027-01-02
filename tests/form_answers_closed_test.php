@@ -77,7 +77,8 @@ function test_the_page_and_its_post_ask_the_one_rule()
 	pg_assert_true($gate < strpos($edit, 'pg_submitted_form_delete('), 'before the deletion');
 
 	$view = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_form_item_view.php');
-	pg_assert_true(strpos($view, 'pg_form_answers_closed(') < strpos($view, "\$_GET['edit_submitted_form'] == 'true'"), 'the page asks before it draws the edit form');
+	pg_assert_contains('pg_form_answers_closed(', pg_test_function_source('pg_classic_record_editing'), 'the rule asks the form\'s switch');
+	pg_assert_true(strpos($view, 'pg_classic_record_edits(') < strpos($view, "\$_GET['edit_submitted_form'] == 'true'"), 'the page asks before it draws the edit form');
 	pg_assert_contains('pg_form_answers_closed_sentence()', $view, 'and says why');
 
 }

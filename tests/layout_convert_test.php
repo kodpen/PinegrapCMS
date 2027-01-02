@@ -174,12 +174,12 @@ function test_lc_form_item_view_template()
 {
 	$r = pg_layout_convert('form item view', _test_lc_template('form item view'), array('row' => array(array('type' => 'content', 'props' => array('contentType' => 'paragraph', 'text' => 'r'), 'children' => array()))));
 	pg_assert_same(true, $r['ok']);
-	// No widget state tells the submitter from another reader, nor gives a
-	// way back: both branches of the first and the Back button are reported.
-	pg_assert_same(array('$auto_registration_for_submitter', 'else', '$back_button_url'), array_map(function ($d) { return $d['piece']; }, $r['dropped']));
-	pg_assert_same(array('has_new_account', 'can_edit'), _test_lc_flags($r['tree']));
+	// No widget state tells the submitter from another reader: both branches
+	// are reported.
+	pg_assert_same(array('$auto_registration_for_submitter', 'else'), array_map(function ($d) { return $d['piece']; }, $r['dropped']));
+	pg_assert_same(array('has_new_account', 'has_back_button', 'can_edit'), _test_lc_flags($r['tree']));
 	$links = array_values(array_filter(_test_lc_nodes($r['tree']['children']), function ($n) { return ($n['props']['contentType'] ?? '') === 'link'; }));
-	pg_assert_same(array('__edit_url'), array_map(function ($n) { return $n['props']['_bindings']['href'] ?? ''; }, $links), 'addresses are bound, never typed');
+	pg_assert_same(array('__back_url', '__edit_url'), array_map(function ($n) { return $n['props']['_bindings']['href'] ?? ''; }, $links), 'addresses are bound, never typed');
 	$loops = _test_lc_of_type($r['tree'], 'loop_area');
 	pg_assert_same('r', $loops[0]['children'][0]['props']['text'], 'the record is the loop area');
 }

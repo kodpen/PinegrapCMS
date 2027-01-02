@@ -226,7 +226,7 @@ function test_record_view_filters_every_reader_passes_the_status_rule()
 		foreach (explode("\n", $text) as $line) {
 			if (!preg_match('/pg_sw_record_(filter_state|passes_filters)\(.*pg_sw_record_view_filters\(/', $line)) continue;
 			$calls++;
-			pg_assert_same(1, preg_match('/pg_sw_record_(view|draw)_complete_only\(/', $line), $file->getFilename() . ': ' . trim($line));
+			pg_assert_same(1, preg_match('/pg_sw_record_(view|draw|asked)_complete_only\(/', $line), $file->getFilename() . ': ' . trim($line));
 		}
 	}
 	pg_assert_same(8, $calls, 'the readers of the state');

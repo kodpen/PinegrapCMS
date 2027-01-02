@@ -18,16 +18,12 @@ priority: 7
 - An access or personal-data fault is written on GitHub as the rule and a count only.
 
 ## Which steps are there? (claim as `[plan:legacy-types-unchanged] LT3 — …`)
-- Landed: LT1 the sign-in address, LT2 the RSS icon, LT3 the sender-only setting and the tax boxes, LT4 the example `<system>` text and `site-search`, LT9 the account profile's security block and the comments.
-- LT7 (M, ready) the shop list's breadcrumb; the product page's added blocks, category menu, reviews and preselected option.
-- LT8 (M, ready) a page opened outside its flow answers as classic (message or sign-in).
-- LT5 (M) the page's own record layout is read (column `layout` of the two form view tables).
-- LT6 (M) after LT5: the calendar's month grid; the order form's columns, price heading and payment schedule.
+- Landed: LT1 the sign-in address, LT2 the RSS icon, LT3 the sender-only setting and the tax boxes, LT4 the example `<system>` text and `site-search`, LT5 the record layout, LT7 the shop list and product page, LT8 and LT8b pages outside their flow, LT9 the account's security block and the comments, LT10 the starter layouts, LT12 the share buttons.
+- LT5b (S) who sees the Edit link and an unfinished record on a converted record page: as classic.
+- LT6 (M, ready) the calendar's month grid; the order form's columns, price heading and payment schedule.
 - LT9b (M) after LT6: the items table of order preview and shipping method.
-- LT10 (S) the move checks a starter layout as a widget layout, with the existing check.
-- LT12 (M) the share buttons above or under the System region stay, in their place and on classic's condition, as elements a designer can remove.
-- LT7b (M) after LT7, on a `classic_page` page only, each with a trial on content made for it: a search lists what classic lists (no group, no single variant); a mixed group keeps classic's order; a missing product gives classic's words and status; the old `<page id>_query` address takes the word; a product group's address opens; a product page opened without a product draws the comment form.
-- LT8b (S) after LT8: the set-password form and the email preferences come under the limit; a missing record or event address shows the site's error page with classic's status, on a `classic_page` page only.
+- LT7b (M, ready) on a `classic_page` page only, each with a trial on content made for it: a search lists what classic lists (no group, no single variant); a mixed group keeps classic's order; a missing product gives classic's words and status; the old `<page id>_query` address takes the word; a product group's address opens; a product page opened without a product draws the comment form.
+- LT7c (S) after LT7b, on a `classic_page` page only: the stock layout's words are in the site's language; the RSS icon stands above the comments on a product group's address. In the same PR if a few lines, else after the release as known differences: `#catalog-top` stays on group links; a member without a display name sees the sign-in name in the review form.
 - LT13 (S) the content move puts no extra `<div>` around a region's content, leaves plain text beside an element aligned as before and puts no line end between menu items.
 - LT11 (M) last: the list holds pairs, a kind and where its layout comes from (own file taken whole, or the stock layout); a page of another pair stays `look`. The measurement is run again on the settled page, LT7b's cases with it; a shift of 1 px or less from a thumbnail's size on a phone is no difference. The pairs that are the same enter.
 

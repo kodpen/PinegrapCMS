@@ -255,6 +255,7 @@
 - content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows [decision: here]
 - converted-page-content-blocks.md: What a classic page converted to a widget keeps once it has content or a signed-in member: the account's security block, the comments; what the move must not do to the comment e-mails
 - converted-page-type-settings.md: A page converted to design elements keeps its page type's settings; a page with a setting its widget cannot hold is not converted and stays classic; the flag of the checkout's two tax boxes [decision: here]
+- converted-record-edit-link.md: Who sees the Edit link, the edit form and an incomplete record on a converted record page: the people its classic page shows them to; a hand-made record widget keeps its own rule
 - converted-record-own-layout.md: A converted form list or form item view page draws each record with the page's own layout: elements where they fit, its own HTML where not; what the widget's setting classic_row does
 - converted-shop-answers.md: What a shop list or product page built from its classic page (classic_page) lists and answers: searches, mixed groups, missing items, old and group addresses; the trials, what still differs
 - converted-shop-pages.md: A classic shop list or product page turned into a widget (setting classic_page) draws what classic drew: blocks, options, groups, comments; the measurement; what still differs
@@ -1405,7 +1406,7 @@
 - legacy-layouts-output-pass.md: Where a Bootstrap 5.3.8 design's page prints its page type's 5.3.8 names (LL3, #9143): the gate, the part mapped, the code tab's line, the sandbox pictures
 - legacy-layouts-shapes.md: The names a page type's markup took from its tag or parent in Bootstrap 3 and the layout pass writes on a bootstrap5 design (LL4, #9170): rules, what stays by hand
 - legacy-materialize-trial.md: The LB1b hand trial: a Legacy design whose theme loads Materialize, Bootstrap 5.3.8 beside it as a trial design loads it; names both own, what each sheet does to the other [decision: decisions-made-product-48.md]
-- legacy-move-own-changes.md: What the bulk move changes on a page whose type it does not convert: a div around content, text as a span, line breaks in menus, srcset rounding; pages and sizes
+- legacy-move-own-changes.md: What the bulk move adds to a page by itself: no div around content, no span around text, no line break in menus or beside inline parts (_bare, _tight); what is left is srcset rounding [decision: here]
 - legacy-moved-look.md: A classic page keeps its look after the bulk move: menu, login and cart widgets draw the classic region's markup, photos stay bare, videos keep {path}; what a site moved earlier does
 - legacy-one-door.md: One door for a classic style (LE3): every open lands on the move screen ticked, dry run in three groups, Convert, "Open the design" [decision: decisions-made-product-174.md]
 - legacy-overview.md: Start file for moving classic styles to the visual designer: owner decisions, the Legacy design of a set, which file holds each step (LD, LG1-LG7, LE1-LE12), the rules kept, what is open [decision: decisions-made-product-21.md, decisions-made-product-23.md, decisions-made-product-407.md, decisions-made-product-43.md]

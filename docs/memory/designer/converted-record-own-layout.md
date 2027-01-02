@@ -10,10 +10,11 @@ module: classic_record_layout, classic_record_row, layouts
 - The record's layout is read from collection A; a design on collection B is not handled.
 
 ## How does the HTML become elements?
-- `pg_classic_layout_nodes()` builds a piece, draws it and compares it with what the site wrote (`_pg_crl_canon()`, once with every condition met and once with none). Not the same: the piece is opened and its parts are tried. A part with no element stays as a Custom HTML block.
-- What stays HTML: words beside an element on one line (an element of their own would be a `<span>` the site did not write), and the whole layout when it holds `{if}` or a condition that closes an element opened before it.
+- `pg_classic_layout_nodes()` builds a piece, draws it as the widget does, conditions in place (`_pg_crl_draw()`), and compares it with what the site wrote (`_pg_crl_canon()`, once with every condition met and once with none). Not the same: the piece is opened and its parts are tried. A part with no element stays as a Custom HTML block.
+- Words beside an element on one line are elements too: bare text, printed without a `<span>` or an added space (`legacy-move-own-changes.md`), with a condition as well (#24384).
+- What stays HTML: two elements with nothing between them (each is written on its own line, a space the site did not write), and the whole layout when it holds `{if}` or a condition that closes an element opened before it.
 - `[[with ^^field^^||without]]` around whole elements becomes "Show only when" (has a value, is empty); inside a text it stays in the text.
-- On the two starting sites 46 layouts a site: 20 (Turkish) and 21 (English) wholly elements, one kept as one block, the others elements with some HTML blocks.
+- Measured 2027-01-02, the 180 stored layouts of both starting sites (collections A and B): 154 wholly elements. Printed with every condition met and with none, all are as written but one Turkish blog layout, where an empty link's space stands on its other side.
 - PHP in the layout (`<?`): the page stays classic, "PHP in the record layout" in the dry run.
 
 ## What does the setting `classic_row` do?
@@ -24,8 +25,7 @@ module: classic_record_layout, classic_record_row, layouts
 - The list also keeps its page's order: numbers as numbers (`order_by_numeric`), equal records oldest first, oldest first with no order set; its links (`/<list>/<name>?send_to=…`); its words for an empty list (an element shown under `no_records`); no staff pencil on a record.
 
 ## What is not done?
-- Who sees the Edit link and an incomplete record: a page with "Allow submitter to edit" stays classic ([[converted-page-type-settings]]). The Edit link of a converted record page opens the panel's screen, for staff.
-- The Back button a classic record page shows for `send_to`.
 - The Advanced Search layout (`search_advanced_layout`): such a page stays classic.
+- Done elsewhere: the Edit link, the Back button and who sees an incomplete record, [[converted-record-edit-link]].
 
 Related: docs/memory/designer/legacy-types-causes.md, docs/memory/designer/layout-type-converter.md, docs/memory/ui/form-item-view-variables.md

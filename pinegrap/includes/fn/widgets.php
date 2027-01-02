@@ -3325,9 +3325,20 @@ function pg_sw_record_view_complete_only($cfg)
 // The same for the record being drawn now: a widget drawn in the Preview takes
 // its record from pg_preview_as_record_target(), which picks a Complete one
 // unless the operator chose another they may edit.
-function pg_sw_record_draw_complete_only($cfg)
+function pg_sw_record_draw_complete_only($cfg, $record = null)
 {
-    return !pg_preview_as_current() && pg_sw_record_view_complete_only($cfg);
+    return !pg_preview_as_current() && pg_sw_record_asked_complete_only($cfg, $record);
+}
+
+// The same for one record and the person asking: a converted classic page
+// shows a record that is not Complete to whom the classic page shows it.
+// $record: id, page_id, reference_code, user_id, form_editor_user_id, complete.
+function pg_sw_record_asked_complete_only($cfg, $record)
+{
+    if (!pg_sw_record_view_complete_only($cfg)) return false;
+    if (empty($cfg['classic_row']) || !is_array($record) || !empty($record['complete'])) return true;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_shown.php');
+    return !pg_classic_record_sees(pg_classic_record_widget_view($cfg), pg_classic_record_widget_row($record));
 }
 
 // The condition that holds a query over `forms` to the records a record view
@@ -3622,7 +3633,7 @@ function pg_sw_record_staff_preview_panel_button($url)
  * Returns null when the page carries no such widget, otherwise
  * array('custom_form_page_id', 'access_control', 'form' => row or null,
  * 'visible' => bool, 'staff_preview' => bool). The row carries id, page_id, reference_code, user_id,
- * form_editor_user_id, form_editor_username, form_editor_email_address and
+ * complete, form_editor_user_id, form_editor_username, form_editor_email_address and
  * elsewhere (the other pages with comments on the record,
  * pg_comment_elsewhere_sql()).
  */
@@ -3659,7 +3670,7 @@ function pg_sw_record_comment_context($page_id, $form_id = 0, $email = false)
     $form = null;
     if ($custom_form_page_id > 0 && $where !== '') {
         $form = db_item(
-            "SELECT forms.id, forms.page_id, forms.reference_code, forms.address_name, forms.user_id, forms.form_editor_user_id,
+            "SELECT forms.id, forms.page_id, forms.reference_code, forms.address_name, forms.user_id, forms.form_editor_user_id, forms.complete,
                     user.user_username AS form_editor_username, user.user_email AS form_editor_email_address,
                     " . pg_comment_elsewhere_sql($page_id) . " AS elsewhere
              FROM forms
@@ -3674,7 +3685,7 @@ function pg_sw_record_comment_context($page_id, $form_id = 0, $email = false)
         $found,
         $found && pg_sw_submitted_form_visible($form, $access, $page_id),
         $email,
-        $found ? pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form['id'], $page_id, pg_sw_record_draw_complete_only($cfg)) : 'none',
+        $found ? pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form['id'], $page_id, pg_sw_record_draw_complete_only($cfg, $form)) : 'none',
         pg_sw_edit_chips_on(),
         function () use ($custom_form_page_id) {
             return pg_sw_can_edit_submitted_forms($custom_form_page_id);
@@ -4283,7 +4294,7 @@ function pg_sw_record_by_address($form_page_id, $address_name)
     $address_name = trim((string)$address_name);
     if ($form_page_id <= 0 || $address_name === '') return null;
     $row = db_item(
-        "SELECT id, reference_code, address_name FROM forms
+        "SELECT id, page_id, reference_code, address_name, user_id, form_editor_user_id, complete FROM forms
          WHERE page_id = '" . $form_page_id . "'
            AND address_name = '" . e($address_name) . "'
          ORDER BY id ASC
@@ -4344,7 +4355,7 @@ function pg_sw_route_record_address($page_id, $segment)
             // who may edit it (pg_sw_record_staff_preview()); for everyone
             // else the name answers like an unknown one.
             if ($record && !pg_sw_record_route_keeps(
-                pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($item_view['cfg']), $record['id'], $page_id, pg_sw_record_view_complete_only($item_view['cfg'])),
+                pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($item_view['cfg']), $record['id'], $page_id, pg_sw_record_asked_complete_only($item_view['cfg'], $record)),
                 pg_sw_edit_chips_on(),
                 function () use ($form_page_id) {
                     return pg_sw_can_edit_submitted_forms($form_page_id);
@@ -4695,7 +4706,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
             true,
             pg_sw_submitted_form_visible($form_row, $access_control, _pg_sw_current_page_id()),
             false,
-            pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form_row['id'], _pg_sw_current_page_id(), pg_sw_record_draw_complete_only($cfg)),
+            pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form_row['id'], _pg_sw_current_page_id(), pg_sw_record_draw_complete_only($cfg, $form_row)),
             pg_sw_edit_chips_on(),
             function () use ($custom_form_page_id) {
                 return pg_sw_can_edit_submitted_forms($custom_form_page_id);
@@ -4754,6 +4765,15 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         pg_sw_record_view_seen((int)$form_row['id'], _pg_sw_current_page_id());
     }
 
+    // A page converted from the classic type: its Back and Edit buttons lead
+    // where the classic page's do, and its edit form is the classic page's.
+    $classic_buttons = null;
+    if (!empty($cfg['classic_row']) && $found_and_allowed && $email_record_id === 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_record_shown.php');
+        $classic_buttons = pg_classic_record_widget_buttons($cfg, $form_row);
+        if ($classic_buttons !== null && $classic_buttons['form'] !== '') return $classic_buttons['form'];
+    }
+
     // No record to show: the record's layout would print as a column of
     // empty fields. Unless the widget is set to keep it, the record template
     // keeps only what is meant for this state, and a design that shows the
@@ -4808,6 +4828,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
             '__new_account_password' => '',
             '__new_account_set_password_url' => '',
             '__edit_url'             => '',
+            '__back_url'             => '',
         ) + pg_sw_entity_values('form_record', null);
         // No record: the page's record is not found (page_facts.php).
         pg_page_record_publish('form_record', null);
@@ -4893,7 +4914,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         // The record's edit link, for whoever may edit this form's
         // submissions: the designer on this page and record where the
         // person may change the page there, else the panel's screen.
-        $panel_edit_url = pg_sw_can_edit_submitted_forms($custom_form_page_id)
+        $panel_edit_url = ($classic_buttons === null && pg_sw_can_edit_submitted_forms($custom_form_page_id))
             ? pg_sw_backend_edit_url('edit_submitted_form.php', (int)$form_row['id']) : '';
         $designer_url = ($panel_edit_url !== '') ? pg_rec_site_record_link((int)$form_row['id']) : '';
         $extra = array(
@@ -4907,7 +4928,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
             // Empty unless the link is live and the viewer sent the form.
             '__new_account_set_password_url' => h($new_account_link),
             // A design's own Edit button gives the pencil chip's link.
-            '__edit_url'             => h(pg_rec_site_edit_url($designer_url, $panel_edit_url)),
+            '__edit_url'             => h($classic_buttons === null ? pg_rec_site_edit_url($designer_url, $panel_edit_url) : $classic_buttons['edit_url']),
+            '__back_url'             => h($classic_buttons['back_url'] ?? ''),
         );
 
         // The record's allow-listed values (widgets_entity_fields.php): the
@@ -4950,7 +4972,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     // assistant cannot open a page behind a sign-in (the widget's own access
     // setting or the page's folder) nor a record only staff are shown, and an
     // e-mail has no page of its own.
-    $ai_page_url = ($found_and_allowed && !$staff_preview && $access_control === 'public' && empty($sw_ctx['email']) && $self_url !== ''
+    $ai_page_url = ($found_and_allowed && !$staff_preview && (empty($cfg['classic_row']) || !empty($form_row['complete'])) && $access_control === 'public' && empty($sw_ctx['email']) && $self_url !== ''
         && pg_sw_feed_page_access(_pg_sw_current_page_id()) === 'public')
         ? pg_sw_ai_page_url($self_url) : '';
     $extra = array_merge($extra, pg_sw_ai_tokens($ai_page_url, $cfg));
@@ -5005,6 +5027,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         'record_not_found'       => !$found_and_allowed,
         'submitted_this_session' => $found_and_allowed && in_array((string)$form_row['reference_code'], array_map('strval', $own_codes), true),
         'can_edit'               => $found_and_allowed && $extra['__edit_url'] !== '',
+        'has_back_button'        => $found_and_allowed && $extra['__back_url'] !== '',
         'has_ai_links'           => $ai_page_url !== '',
         // Read by the like's own marks while its switch is on.
         'record_has_likes'       => $likes['count'] > 0,
@@ -5013,7 +5036,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     // The pencil on the record itself, for a design that places no Edit
     // button of its own: the designer on this page and record where the
     // person may change the page there, else the panel's screen.
-    if ($flags['can_edit'] && strpos($loop_template . $static_html, '^^__edit_url^^') === false) {
+    if ($flags['can_edit'] && $classic_buttons === null && strpos($loop_template . $static_html, '^^__edit_url^^') === false) {
         $rendered = ($designer_url !== '')
             ? pg_sw_add_edit_chip($rendered, $designer_url, lang('Edit record'), 'forms')
             : pg_sw_add_edit_chip($rendered, $panel_edit_url, lang('Edit the record'), 'forms');
@@ -5027,7 +5050,13 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     if ($found_and_allowed) {
         $rendered = pg_account_opening_alert(pg_account_opening_form_told((int)$form_row['id'])) . $rendered;
     }
-    $drawn = _pg_sw_resolve_visibility(($static === '') ? $rendered : str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags + array('pg_record_like_ok' => $likes['ok']));
+    $closed = (string)($classic_buttons['closed'] ?? '');
+    // Above the buttons of the classic page's built-in layout, below a layout file.
+    if ($closed !== '' && strpos($static, '<div class="software_form_item_view">') !== false) {
+        $rendered .= $closed;
+        $closed = '';
+    }
+    $drawn = _pg_sw_resolve_visibility(($static === '') ? $rendered : str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags + array('pg_record_like_ok' => $likes['ok'])) . $closed;
     return ($like_mode === '') ? $drawn : pg_record_like_finish($drawn, $likes['count'] > 0, $likes['liked'], $like_mode === 'press' && $likes['ok']);
 }
 
