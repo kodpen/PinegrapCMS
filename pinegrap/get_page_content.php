@@ -1267,13 +1267,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // A later page of a large product group is an address of its own, on the home
     // page too: the page shown, so a number past the end names the last. Only the
     // classic catalog, which fills the page's own system region, is asked: the
-    // designed Catalog widget pages by a number of items of its own. A group that is
-    // not there or not on sale, and a shop switched off, list nothing.
-    if (!$email && ($page_type == 'catalog') && !$pg_item_gone && !pg_shop_off_page_feed($page_type)
-        && ((strpos($content, '<system></system>') !== false) || (strpos($content, '<system>' . $page_name . '</system>') !== false))
-    ) {
+    // designed Catalog widget pages by a number of items of its own, unless it was
+    // built from the classic page. A group that is not there or not on sale, and a
+    // shop switched off, list nothing.
+    if (!$email && ($page_type == 'catalog') && !$pg_item_gone && !pg_shop_off_page_feed($page_type) && isset($_GET['page_number'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
-        $pg_catalog_later_page = pg_catalog_browse_later_page($page_id, (string) ($_GET['page'] ?? ''));
+        $pg_catalog_later_page = ((strpos($content, '<system></system>') !== false) || (strpos($content, '<system>' . $page_name . '</system>') !== false)
+                || pg_catalog_browse_widget($page_id))
+            ? pg_catalog_browse_later_page($page_id, (string) ($_GET['page'] ?? '')) : array('page' => 0);
 
         if ($pg_catalog_later_page['page'] > 0) {
             $query_string = '?page_number=' . $pg_catalog_later_page['page'];

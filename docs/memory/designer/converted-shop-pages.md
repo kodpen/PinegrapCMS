@@ -11,7 +11,7 @@ module: catalog_classic_page, layout_convert, widgets_catalog
 
 ## What does classic_page change in the shop list?
 - Order by the shop's order then SKU, 120 a page, no filter chips, classic's price markup, `previous_url_id` in every card's address (the product page's back button reads it).
-- The category menu is one flat list in the theme's own `<ul>` (`pg_classic_page_groups()`), in both widgets.
+- The category menu is one flat list in the theme's own `<ul>` (`pg_classic_page_groups()`), in both widgets; a search marks no group.
 
 ## And in the product page?
 - A group shows its own words, picture and price range until one variant is chosen; a variant's own address shows that product alone.
@@ -30,6 +30,6 @@ module: catalog_classic_page, layout_convert, widgets_catalog
 - Serve jQuery from a local copy: classic pages load it from `code.jquery.com`, and with every other host blocked classic runs no script (no picture, no cross-sell, no option choice). Animations need a clock that runs.
 
 ## How does a converted shop page list and answer?
-- As the classic page, in six cases where the widget has its own way: a search's result, a group of sub-groups and products, a missing product, an old search address, a product group's address, the product page without a product.
+- As the classic page (#24379), in cases the widget has its own way for: [[converted-shop-answers]], with the trials the last measurement takes over.
 
-Related: docs/memory/designer/layout-type-converter-catalog.md, docs/memory/designer/layout-type-converter-catalog-detail.md
+Related: docs/memory/designer/converted-shop-answers.md, docs/memory/designer/layout-type-converter-catalog.md, docs/memory/designer/layout-type-converter-catalog-detail.md

@@ -6,7 +6,8 @@
  * classic_page, put there by pg_layout_convert()) draws as that page did:
  * the catalog's groups as one flat list, a product group's own words until a
  * variant is chosen, the option rows, and the classic page's option and
- * cross-sell scripts. Loaded by the two catalog widgets when they need it.
+ * cross-sell scripts; what the shop page lists, in which order; and the answer
+ * of a product page whose address shows nothing. Loaded by the two catalog widgets when they need it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -194,6 +195,19 @@ function pg_classic_page_values($p, $group_id, $discounted, $product_ids)
     return $out;
 }
 
+// The lines of a group's products ($lines, one for each of $products) with
+// their prices as the classic page prints them; none where the visitor types
+// the amount. $base: product id => price before an offer.
+function pg_classic_page_line_prices($lines, $products, $base, $discounted)
+{
+    foreach ($products as $i => $product) {
+        $id = (int)$product['id'];
+        $lines[$i]['__product_line_price_html'] = ($product['amount_asked'] === '1') ? ''
+            : pg_product_price_output($id, $base[$id] ?? 0, isset($discounted[$id]), $discounted[$id] ?? null, 'html');
+    }
+    return $lines;
+}
+
 // The recipients as the classic page lists them: none chosen until the
 // visitor picks one. Pure.
 function pg_classic_page_recipients($options, $picked)
@@ -308,8 +322,7 @@ function pg_classic_page_groups_read($groups)
  */
 function pg_classic_page_groups($url, $root, $current)
 {
-    if ((int)$root <= 0) $root = (int)db_value("SELECT id FROM product_groups WHERE parent_id = '0'");
-    return pg_classic_page_groups_html(get_product_groups(array('id' => (int)$root, 'display_type' => 'browse', 'status' => 'enabled', 'address' => true)),
+    return pg_classic_page_groups_html(get_product_groups(array('id' => pg_classic_page_root($root), 'display_type' => 'browse', 'status' => 'enabled', 'address' => true)),
         rtrim($url, '/') . '/', '?previous_url_id=' . urlencode(pg_catalog_back_id()), $current);
 }
 
@@ -325,4 +338,166 @@ function pg_classic_page_groups_html($groups, $url, $query, $current)
             . (!empty($group['level']) ? ' style="padding-left: ' . (2 * (int)$group['level']) . 'em"' : '') . '> ' . h($group['name']) . ' </a></li>';
     }
     return $out;
+}
+
+// The group a classic shop page is set to, the shop's top one for 0.
+function pg_classic_page_root($group_id)
+{
+    return ((int)$group_id > 0) ? (int)$group_id : (int)db_value("SELECT id FROM product_groups WHERE parent_id = '0'");
+}
+
+// The text searched for by the address a classic shop page took (<page id>_query,
+// in older links and a product's keywords), its search box on or not; '' when
+// the address gives the widget its own.
+function pg_classic_page_old_query($page_id, $search_on)
+{
+    return ($search_on && isset($_GET['query'])) ? '' : pg_catalog_search_term((int)$page_id, get_layout_type((int)$page_id));
+}
+
+// The names a classic shop page's own search form sends: the search box of
+// the widget takes their place. Pure.
+function pg_classic_page_search_names($page_id)
+{
+    return array_map(function ($name) use ($page_id) {
+        return (int)$page_id . '_' . $name;
+    }, array('query', 'submit', 'clear', 'simple_submit', 'simple_clear'));
+}
+
+/**
+ * What the classic shop page lists on one page: the groups and products of a
+ * group in the one order the shop gave them, or a search's best matches.
+ *
+ * @param int    $group_id
+ * @param string $query    the text searched for, '' while browsing
+ * @param int    $page
+ * @param int    $per_page
+ * @return array 'items' (type and id, in order), 'groups' and 'products'
+ *               (their ids), 'listed' (on all pages), 'total' (found),
+ *               'limited' (a search that found more than it lists), 'cards'
+ */
+function pg_classic_page_list($group_id, $query, $page, $per_page)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
+    if ($query !== '') {
+        $best = pg_catalog_search_best(pg_shop_search_items(get_catalog_search_results($query, $group_id, false), $query));
+        $listed = count($best['items']);
+        $at = pg_catalog_browse_page((string)$page, $listed, $per_page)['page'];
+        return pg_classic_page_list_of(array_slice($best['items'], ($at - 1) * $per_page, $per_page), $listed, $best['total']);
+    }
+    $browse = pg_catalog_browse_read($group_id, (string)$page, $per_page);
+    return pg_classic_page_list_of($browse['rows'], $browse['total'], $browse['total']);
+}
+
+// pg_classic_page_list() of the rows read. Pure.
+function pg_classic_page_list_of($rows, $listed, $total)
+{
+    $out = array('items' => array(), 'groups' => array(), 'products' => array(), 'listed' => (int)$listed, 'total' => (int)$total,
+        'limited' => $total > $listed, 'cards' => array());
+    foreach ($rows as $row) {
+        $out['items'][] = array('type' => $row['type'], 'id' => (int)$row['id']);
+        $out[($row['type'] === 'product') ? 'products' : 'groups'][] = (int)$row['id'];
+    }
+    return $out;
+}
+
+// The drawn cards of a pg_classic_page_list(), in its order. Pure.
+function pg_classic_page_cards($list)
+{
+    $html = '';
+    foreach ($list['items'] as $item) $html .= $list['cards'][$item['type']][$item['id']] ?? '';
+    return $html;
+}
+
+// The sentence the classic page prints over a search that found more than it
+// lists; '' otherwise.
+function pg_classic_page_best_note($list, $query)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+    return $list['limited'] ? '<div style="margin-bottom: 1em; font-weight: bold">' . pg_catalog_search_best_text(count($list['items']), $query) . '</div>' : '';
+}
+
+/**
+ * What the address of a converted product page names, as the classic page
+ * reads it: a group of any kind before a product.
+ *
+ * @return array 'refusal' (pg_catalog_item_refusal()) and 'group_id', 0 for
+ *               a product or a refusal
+ */
+function pg_classic_page_item()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+    $item = get_catalog_item_from_url();
+    $refusal = pg_catalog_item_refusal($item);
+    return array('refusal' => $refusal, 'group_id' => ($refusal === '' && $item['type'] === 'product group') ? (int)$item['id'] : 0);
+}
+
+/**
+ * The classic product page's answer for an address that names no item, or one
+ * that is off sale: its words, 404 or 410, the link to the shop page and,
+ * where the widget's tree holds them, the page's comments under it. Null where
+ * no visitor opens the page (pg_converted_page()): the widget says it in its
+ * own words.
+ *
+ * @param string $refusal   pg_catalog_item_refusal()
+ * @param string $tree_json
+ * @return string|null HTML
+ */
+function pg_classic_page_refused($refusal, $tree_json)
+{
+    $words = ($refusal === 'missing') ? lang('This product is no longer in our shop, or its address is not complete.') : lang('This product is not on sale at the moment.');
+    $answer = pg_classic_page_gone('catalog_item_view', $words, ($refusal === 'missing') ? 404 : 410);
+    if ($answer === null) return null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
+    return pg_catalog_gone_answer_html(new liveform('catalog_detail'), $answer) . pg_classic_page_shop_link()
+        . ((strpos((string)$tree_json, 'comments_block') !== false) ? '<!--pg-comments-block-->' : '');
+}
+
+// The classic shop page's answer for an address that names no group, or one
+// that is switched off or off sale; null where it lists the group, and where
+// no visitor opens the page.
+function pg_classic_page_group_refused()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+    $group = db_item("SELECT id, enabled FROM product_groups WHERE address_name = '" . e(pg_catalog_address_from_page_parameter($_GET['page'] ?? '')) . "'");
+    $refusal = pg_catalog_group_refusal($group ?: null, (int)($group['id'] ?? 0), true);
+    if ($refusal === '') return null;
+    $words = array('missing' => lang('Sorry, the item could not be found.'), 'off' => lang('Sorry, the item is not currently available.'), 'off sale' => lang('This product is not on sale at the moment.'));
+    $answer = pg_classic_page_gone('catalog_listing', $words[$refusal], ($refusal === 'missing') ? 404 : 410);
+    return ($answer === null || $refusal !== 'off sale') ? $answer : $answer . pg_classic_page_shop_link();
+}
+
+// The classic pages' box with $words and its status, the head naming nothing
+// of the address; null where no visitor opens the page.
+function pg_classic_page_gone($kind, $words, $code)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/converted_page.php');
+    if (pg_converted_page($kind) === null) return null;
+    pg_sw_item_missing(true, $code);
+    return error($words, $code);
+}
+
+// The link to the shop under such an answer: the page the classic one links
+// to, as a converted shop page keeps its type.
+function pg_classic_page_shop_link()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
+    $shop = pg_page_type_live_row('catalog', 'page_name');
+    return pg_catalog_item_gone_link_html($shop ? PATH . encode_url_path((string)$shop['page_name']) : pg_wishlist_widget_shop_url(0));
+}
+
+// A product's row with nothing in it, for a group that has no product.
+// $columns: the SQL of the columns the page reads.
+function pg_classic_page_no_product($columns)
+{
+    $row = db_item("SELECT $columns FROM (SELECT 1 AS one) AS one LEFT JOIN products ON products.id = 0");
+    return is_array($row) ? array_merge(array_map('strval', $row), array('id' => 0)) : null;
+}
+
+// The flags of a group's page that has no product: neither a line of one nor
+// a way to order it. Pure.
+function pg_classic_page_no_product_flags()
+{
+    return array('has_products' => false, 'no_products' => true, 'has_product_row' => false, 'has_product_choice' => false,
+        'no_product_choice' => true, 'has_recipient_choice' => false, 'can_notify' => false);
 }

@@ -30,11 +30,12 @@ if (!defined('PG_CATALOG_BROWSE_PER_PAGE')) {
  *
  * @param mixed $requested the address value (page_number)
  * @param int   $total     how many items the group lists
+ * @param int   $per_page  how many a page lists
  * @return array page and pages, both 1 or more
  */
-function pg_catalog_browse_page($requested, $total)
+function pg_catalog_browse_page($requested, $total, $per_page = PG_CATALOG_BROWSE_PER_PAGE)
 {
-    $pages = max(1, (int) ceil((int) $total / PG_CATALOG_BROWSE_PER_PAGE));
+    $pages = max(1, (int) ceil((int) $total / $per_page));
 
     return array(
         'page' => max(1, min($pages, pg_canonical_page_number($requested))),
@@ -95,13 +96,14 @@ function pg_catalog_browse_total($group_id)
  *
  * @param int   $group_id
  * @param mixed $requested the address value (page_number)
+ * @param int   $per_page  how many a page lists
  * @return array rows (each with 'type' 'product group' or 'product'), total,
  *               page and pages
  */
-function pg_catalog_browse_read($group_id, $requested)
+function pg_catalog_browse_read($group_id, $requested, $per_page = PG_CATALOG_BROWSE_PER_PAGE)
 {
     $total = pg_catalog_browse_total($group_id);
-    $shown = pg_catalog_browse_page($requested, $total);
+    $shown = pg_catalog_browse_page($requested, $total, $per_page);
     $rows = array();
 
     if ($shown['pages'] === 1) {
@@ -113,7 +115,7 @@ function pg_catalog_browse_read($group_id, $requested)
 
         $rows = pg_catalog_browse_sort($rows);
     } else {
-        $keys = pg_catalog_browse_keys($group_id, ($shown['page'] - 1) * PG_CATALOG_BROWSE_PER_PAGE);
+        $keys = pg_catalog_browse_keys($group_id, ($shown['page'] - 1) * $per_page, $per_page);
         $ids = array('product group' => array(), 'product' => array());
 
         foreach ($keys as $key) {
@@ -162,9 +164,10 @@ function pg_catalog_browse_products($group_id, $requested)
  *
  * @param int $group_id
  * @param int $offset
+ * @param int $per_page
  * @return array
  */
-function pg_catalog_browse_keys($group_id, $offset)
+function pg_catalog_browse_keys($group_id, $offset, $per_page = PG_CATALOG_BROWSE_PER_PAGE)
 {
     $charset = pg_list_search_connection_charset();
     $selects = array();
@@ -180,7 +183,7 @@ function pg_catalog_browse_keys($group_id, $offset)
         "SELECT listed.is_product, listed.id
         FROM (" . implode(' UNION ALL ', $selects) . ") AS listed
         ORDER BY listed.sort_order ASC, listed.name ASC, listed.is_product ASC, listed.id ASC
-        LIMIT " . PG_CATALOG_BROWSE_PER_PAGE . " OFFSET " . (int) $offset) or output_error(lang('Query failed.'));
+        LIMIT " . (int) $per_page . " OFFSET " . (int) $offset) or output_error(lang('Query failed.'));
     $keys = array();
 
     while ($row = mysqli_fetch_assoc($result)) {
@@ -318,6 +321,22 @@ function pg_catalog_browse_links_html($page, $pages, $address, $name = 'page_num
     // site whose own style has no rule for these classes.
     return '<div style="clear: both"></div><nav class="software_pagination" style="word-spacing: 0.75em" aria-label="' . h(lang('Page navigation')) . '">'
         . implode(' ', $links) . '</nav>';
+}
+
+/**
+ * Whether the page's Catalog widget was built from its classic page (setting
+ * classic_page) and still lists as many items a page: a later page of it is
+ * then the classic one's in the head too. Not while the widget searches.
+ *
+ * @param int $page_id
+ * @return bool
+ */
+function pg_catalog_browse_widget($page_id)
+{
+    $cfg = _pg_find_system_widget_on_page($page_id, 'catalog_listing')['cfg'] ?? array();
+
+    return !empty($cfg['classic_page']) && ((int) ($cfg['items_per_page'] ?? 0) === PG_CATALOG_BROWSE_PER_PAGE)
+        && (empty($cfg['search_enabled']) || !is_string($_GET['query'] ?? null) || (trim($_GET['query']) === ''));
 }
 
 /**

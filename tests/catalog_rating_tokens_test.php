@@ -272,7 +272,7 @@ function test_catalog_rating_listing_source()
 	pg_assert_same(2, substr_count($listing, '_pg_catalog_card_templates('), 'with and without a loop area');
 }
 
-// The product page reads the columns in its three product queries and the
+// The product page reads the columns in its product queries (one list) and the
 // variant query, fills the same keys found or not, passes the rating to the
 // variant swap, and resolves the flags once the product is known (both
 // states kept for the variant script when the variants differ in rating).
@@ -284,13 +284,8 @@ function test_catalog_rating_item_view_source()
 	pg_assert_contains('$_civ_rating_cols = _pg_catalog_rating_columns(pg_reviews_ready());', $view);
 	pg_assert_contains("\$_civ_var_rating_cols = _pg_catalog_rating_columns(pg_reviews_ready(), 'product_');", $view);
 
-	$selects = _catalog_rating_selects($view, 'products.seo_score');
-
-	pg_assert_same(3, count($selects), 'three product queries');
-
-	foreach ($selects as $i => $select) {
-		pg_assert_contains('$_civ_rating_cols', $select, 'product query ' . ($i + 1));
-	}
+	pg_assert_same(1, preg_match('/\$_civ_columns = "products\.id,[^;]*products\.seo_score, \$_civ_rating_cols/', $view), 'one list of columns');
+	pg_assert_same(5, substr_count($view, '$_civ_columns'), 'read by three product queries and for a group without a product');
 
 	$variants = _catalog_rating_selects($view, 'AS product_cf4');
 

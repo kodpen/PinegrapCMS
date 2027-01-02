@@ -15,7 +15,7 @@ module: converted_page
 - Set password with a missing, unknown or old token: the error page. Somebody who may edit the page sees the form without a token.
 - E-mail preferences signed out: `registration_entrance.php` with `send_to`; a link that is not good: the error page; a good link whose person has another address by now: the unsubscribe card.
 - Record page with no record: the error page with 404; somebody who may edit the page sees it with 200. Event page with no event: the error page with 404 (classic sent 200; architect 2026-12-25 chose 404).
-- Product page with no product: the classic sentence and its link in place of the product, 404 and `noindex`.
+- Product page with no product: the classic sentence and its link in place of the product, 404 and `noindex`. With the setting `classic_page` also the page's comments under it, and the same for a missing product ([[converted-shop-answers]]).
 - `from=control_panel` draws the shipping steps, event and product pages, as on the classic pages.
 
 ## What does a page built in the designer answer?
@@ -26,7 +26,6 @@ module: converted_page
 
 ## What still differs from classic?
 - An address that names an unknown record or event: 404 with the widget's not-found text, where classic ends in the error page.
-- The review form classic draws under the product page's message.
 
 Tests: `tests/converted_page_outside_flow_test.php`.
 
