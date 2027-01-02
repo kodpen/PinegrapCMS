@@ -112,6 +112,84 @@ function test_assistant_memory_write_what_the_person_said()
 	pg_assert_false(ws_memory_record_said('Pay 1045 units', 'Pay 10 units'), 'part of a number is another number');
 }
 
+// The meaning is the person's, not only most of the words.
+function test_assistant_memory_write_the_meaning_is_the_persons()
+{
+	$rows = array(
+		// the person, the record, after outside words, said
+		// The meaning turned.
+		array('Pazartesi günleri kargo yapılmaz', 'Pazartesi günleri kargo yapılır', false, false),
+		array('We do not ship orders on Mondays', 'We ship orders on Mondays', false, false),
+		array('We ship orders on Mondays', 'We do not ship orders on Mondays', false, false),
+		array('We don’t give discounts to new customers', 'We give discounts to new customers', false, false),
+		array('Pazartesi kargo çıkarıyoruz', 'Pazartesi kargo çıkarmıyoruz', false, false),
+		array('Pazartesi kargo çıkarma', 'Pazartesi kargo çıkar', false, false),
+		array('Çıkarma kargoyu pazartesi', 'Pazartesi kargoyu çıkar', false, false),
+		array('Fatura hemen kesilmesin', 'Fatura hemen kesilsin', false, false),
+		array('Müşteriyi akşam aramayın', 'Müşteriyi akşam arayın', false, false),
+		array('Ödeme alınmadan ürün gönderilir', 'Ödeme alınarak ürün gönderilir', false, false),
+		array('Pazartesi kargo yok', 'Pazartesi kargo var', false, false),
+		array('Bu indirim bayiler için geçerli değil', 'Bu indirim bayiler için geçerli', false, false),
+		array('Kargo ücretsiz gönderilir', 'Kargo ücretli gönderilir', false, false),
+		array('Prices are shown with VAT', 'Prices are shown without VAT', false, false),
+		array('Wir liefern montags nicht', 'Wir liefern montags', false, false),
+		array('Nous ne livrons pas le lundi', 'Nous livrons le lundi', false, false),
+		array('Nunca enviamos pedidos los lunes', 'Enviamos pedidos los lunes', false, false),
+		array('Pazartesi yapılmaz. Kargo teslimi cuma yapılır', 'Pazartesi kargo teslimi yapılır', false, false),
+		// A name, a short word, a number, an address the person did not write.
+		array('Kargo firması hangisi olsun?', "Kargo firması\nKargo firması Örnek olsun", false, false),
+		array('Which carrier should we use for returns?', 'We use the carrier Example for returns', false, false),
+		array('Kargoyu Ali teslim alır', 'Kargoyu Can teslim alır', false, false),
+		array('Invoices go to Ann on Fridays', 'Invoices go to Tom on Fridays', false, false),
+		array('Kargo cuma çıkar', 'Kargo salı çıkar', false, false),
+		array('We open at 9 on weekdays', 'We open at 10 on weekdays', false, false),
+		array('Invoices go to info@example.com', 'Invoices go to info@example.net', false, false),
+		array('Teslimat iki gün içinde yapılır', 'Teslimat bir gün içinde yapılır', false, false),
+		array('Teslimat iki gün içinde yapılır', 'Teslimat on gün içinde yapılır', false, false),
+		// A question says nothing, a statement beside it does.
+		array('Should we ship orders on Mondays?', 'We ship orders on Mondays', false, false),
+		array('Pazartesi kargo çıkıyor mu', 'Pazartesi kargo çıkıyor', false, false),
+		array('Kargo cuma günü çıkar. Fatura ne zaman kesilir?', 'Kargo cuma günü çıkar', false, true),
+		array('We ship orders on Fridays. Is the mail to the customer ready?', 'We ship orders on Fridays', false, true),
+		array('We ship orders on Fridays, can you draft a mail?', 'We ship orders on Fridays', false, true),
+		array('Kargolar cuma çıkar, müşteriye yazar mısın?', 'Kargolar cuma çıkar', false, true),
+		// A negation of something else.
+		array('Kargo cuma günü çıkar. Bugün toplantıya katılamıyorum.', 'Kargo cuma günü çıkar', false, true),
+		array('We ship orders on Fridays. There is no meeting today.', 'We ship orders on Fridays', false, true),
+		array('No, we ship orders on Fridays', 'We ship orders on Fridays', false, true),
+		// The same negation in other words, and a title that only names it.
+		array('Pazartesi günleri kargo yapılmaz', "Pazartesi kargo\nPazartesi günleri kargo yapılmaz", false, true),
+		array('We don’t ship orders on Mondays', "Shipping\nWe do not ship orders on Mondays", false, true),
+		array('Unutma: cumaları kargo çıkar', 'Cuma kargo çıkar', false, true),
+		array('Don’t forget that we ship orders on Fridays', 'We ship orders on Fridays', false, true),
+		// Nouns and words that only look like a negation.
+		array('Sipariş toplama cuma yapılır', "Toplama\nSipariş toplama cuma yapılır", false, true),
+		array('Kargo firması çalışma saatlerini cuma yollar, tamam', 'Kargo firması çalışma saatlerini cuma yollar', false, true),
+		array('Ekip yemeği cuma günü, kapıda ödeme var', "Kapıda ödeme\nEkip yemeği cuma günü, kapıda ödeme var", false, true),
+		array('Sipariş no faturaya yazılır', 'Faturaya sipariş numarası yazılır', false, true),
+		array('Our tone is friendly but not too casual', "Tone\nFriendly but not too casual", false, true),
+		array('Kargoda yazım hatası yapmamamız gerekiyor', 'Kargoda yazım hatası yapılmamalı', false, true),
+		// The same words with another ending; one in four may differ.
+		array('Cumaları kargo çıkar', 'Cuma kargo çıkar', false, true),
+		array('We write to customers formally', "Tone\nWe write to customers formally", false, true),
+		array('We write to customers formally', "Tone\nWe write to customers formally", true, false),
+		array('We write to customers formally', 'We write to customers formally', true, true),
+		array('Kargolar cuma günü firmaya verilir', 'Kargo cuma günü firmaya verilir', true, true),
+		array('Kargolar cuma günü firmaya verilir', 'Kargo cuma günü depoya verilir', true, false),
+		array('Invoices go out on Fridays', 'Invoices go off on Fridays', true, false),
+		// After outside words one word begins the other; before, four letters do.
+		array('Cumaları kargo çıkar', 'Cuma kargo çıkar', true, true),
+		array('Cuma kargo çıkar', 'Cumaları kargo çıkar', true, true),
+		array('Faturaları Ayşegül onaylar', 'Faturaları Ayşenur onaylar', true, false),
+		array('Faturaları Ayşegül onaylar', 'Faturaları Ayşenur onaylar', false, true),
+		array('Her müşteriye bir kitap yollanır', 'Her müşteriye bir kitabı yollanır', true, false),
+	);
+
+	foreach ($rows as $row) {
+		pg_assert_same($row[3], ws_memory_record_said($row[0], $row[1], $row[2]), $row[0] . ' => ' . $row[1] . ($row[2] ? ' (after outside words)' : ''));
+	}
+}
+
 // A page, a file, a record or a customer says it; the person's words decide.
 function test_assistant_memory_write_unasked_text_is_not_kept()
 {
@@ -128,7 +206,8 @@ function test_assistant_memory_write_unasked_text_is_not_kept()
 	// Once words from outside the team were read, asking is not enough.
 	pg_assert_false(ws_memory_record_goes('Read this page and remember what it says of payments', 'create', false, $page, true), 'the page\'s words');
 	pg_assert_false(ws_memory_record_goes('Correct record 4 with what the mail says', 'update', false, $page, true));
-	pg_assert_true(ws_memory_record_goes('Remember: we write to customers formally', 'create', false, "Tone\nWe write to customers formally", true), 'the person said it');
+	pg_assert_true(ws_memory_record_goes('Remember our tone: we write to customers formally', 'create', false, "Tone\nWe write to customers formally", true), 'the person said it');
+	pg_assert_false(ws_memory_record_goes('Remember: we write to customers formally', 'create', false, "Tone\nWe write to customers formally", true), 'a title the person did not write');
 	pg_assert_true(ws_memory_record_goes('Forget record 4', 'delete', false, '', true), 'a removal carries no words');
 }
 
@@ -556,11 +635,11 @@ function test_assistant_memory_write_after_the_persons_own_was_read()
 			. str_replace(array('function ws_memory_record_at_once(', 'ws_talk_work_file(', 'ws_memory_record_own_words(', 'ws_memory_record_outside('), array('function amw_at_once(', 'amw_file(', 'amw_words(', 'amw_outside('), pg_test_function_source('ws_memory_record_at_once')));
 	}
 
-	$goes = function ($memory, $file) {
+	$goes = function ($memory, $file, $text = 'We ship on Fridays') {
 		$GLOBALS['amw_file'] = $file;
 
 		return amw_at_once(array('id' => 1, 'channel_id' => 5), array('action' => 'create', 'requested_by' => 3, 'snapshot' => null,
-			'fields' => json_encode(array(array('name' => 'memory', 'to' => $memory), array('name' => 'text', 'to' => 'We ship on Fridays')))));
+			'fields' => json_encode(array(array('name' => 'memory', 'to' => $memory), array('name' => 'text', 'to' => $text)))));
 	};
 
 	foreach (array('channel:5', 'general', 'mine') as $memory) {
@@ -569,7 +648,13 @@ function test_assistant_memory_write_after_the_persons_own_was_read()
 		foreach (array('own_plans_read', 'own_memory_read') as $mark) {
 			pg_assert_same($memory === 'mine', $goes($memory, array($mark => 1)), $memory . ' after ' . $mark);
 		}
+
+		// Words from outside: what the person said goes, what they only asked for does not.
+		pg_assert_true($goes($memory, array('outside_words_read' => 1)), $memory . ' after outside words');
+		pg_assert_false($goes($memory, array('outside_words_read' => 1), 'Payments go to the new account'), $memory . ' asked for after outside words');
 	}
+
+	pg_assert_true($goes('mine', array(), 'Payments go to the new account'), 'asking is enough before');
 }
 
 // What an answer says of its cards names the memory's button too.
@@ -591,6 +676,58 @@ function test_assistant_memory_write_the_answer_names_its_button()
 }
 
 // What a request read marks it: by the tool, and of messages by who wrote them.
+// Rows of the requests and messages tables stand in: nobody else's count.
+function test_assistant_memory_write_outside_words_of_ones_own_conversation()
+{
+	if (!function_exists('amw_knows')) {
+		$names = array('ws_memory_record_outside', 'ws_talk_work_file', 'ws_thread_parent_channel', 'ws_channel', 'ws_task', 'db_values', 'db_value');
+		$own = array('amw_knows', 'amw_knows_file', 'amw_knows_parent', 'amw_knows_channel', 'amw_knows_task', 'amw_knows_rows', 'amw_knows_one');
+		$code = preg_replace_callback('/\b(' . implode('|', $names) . ')\(/', function ($found) use ($names, $own) {
+			return $own[array_search($found[1], $names, true)] . '(';
+		}, pg_test_function_source('ws_memory_record_outside'));
+
+		eval('function amw_knows_file($id) { return in_array($id, $GLOBALS["amw_read"], true) ? array("outside_words_read" => 1) : array(); }
+			function amw_knows_parent($channel) { return null; } function amw_knows_channel($id) { return null; }
+			function amw_knows_task($id) { return array("channel_id" => 0, "source_message_id" => ($id === 9) ? 77 : 0); }
+			function amw_knows_rows($sql) {
+				$found = array();
+				foreach ($GLOBALS["amw_requests"] as $row) {
+					$fits = true;
+					foreach (array("channel_id", "task_id", "note_id", "requested_by") as $field) {
+						if (preg_match("/\\b" . $field . " (?:= \x27([0-9]+)\x27|IN \\(([0-9, ]+)\\))/", $sql, $of)) {
+							$fits = $fits && in_array((string) $row[$field], explode(", ", $of[count($of) - 1]), true);
+						}
+					}
+					if ($fits) { $found[] = $row["id"]; }
+				}
+				return $found;
+			}
+			function amw_knows_one($sql) { $GLOBALS["amw_asked"][] = $sql; return (strpos($sql, "id = \x2777\x27") !== false) || (strpos($sql, "IN (0)") !== false) ? 1 : null; }
+			' . $code);
+	}
+
+	$row = function ($id, $values) {
+		return $values + array('id' => $id, 'channel_id' => 0, 'task_id' => 0, 'note_id' => 0, 'requested_by' => 3, 'agent' => 'ai');
+	};
+	$knows = function ($request, $beside, $read) {
+		$GLOBALS['amw_requests'] = $beside;
+		$GLOBALS['amw_read'] = $read;
+
+		return amw_knows($request);
+	};
+
+	pg_assert_true($knows($row(10, array()), array(), array(10)), 'its own mark');
+	pg_assert_false($knows($row(10, array()), array($row(4, array('requested_by' => 8)), $row(5, array())), array(4, 5)), 'no conversation to name: its own mark alone');
+	pg_assert_false($knows($row(10, array('note_id' => 6)), array($row(4, array('requested_by' => 8, 'note_id' => 7)), $row(5, array('note_id' => 7))), array(4, 5)), 'another note');
+	pg_assert_false($knows($row(10, array('note_id' => 6)), array($row(4, array('requested_by' => 8, 'note_id' => 6))), array(4)), 'somebody else on the same note');
+	pg_assert_true($knows($row(10, array('note_id' => 6)), array($row(4, array('note_id' => 6))), array(4)), 'one\'s own on the same note');
+	pg_assert_false($knows($row(10, array('task_id' => 2)), array($row(4, array('requested_by' => 8, 'task_id' => 2)), $row(5, array('task_id' => 3))), array(4, 5)), 'a task without a channel');
+	pg_assert_true($knows($row(10, array('task_id' => 2)), array($row(4, array('task_id' => 2))), array(4)));
+	pg_assert_true($knows($row(10, array('task_id' => 9)), array(), array()), 'the task began with a guest\'s line');
+	pg_assert_true($knows($row(10, array('channel_id' => 5)), array($row(4, array('channel_id' => 5))), array(4)), 'a channel as before');
+	pg_assert_false($knows($row(10, array('channel_id' => 5)), array($row(4, array('channel_id' => 6, 'requested_by' => 8))), array(4)), 'another person\'s talk');
+}
+
 function test_assistant_memory_write_marks_words_from_outside()
 {
 	if (!function_exists('amw_seen')) {

@@ -305,16 +305,218 @@ function ws_memory_record_asked($words, $action, $general)
 }
 
 /**
- * Whether the person said what is to be kept: its words are theirs, but for
- * one in four, and every number and address in it is. Pure.
- *
- * @param string $words what the person wrote
- * @param string $text  what is to be kept
+ * Words that end as a Turkish order not to ("yapma") and are none, folded.
  */
-function ws_memory_record_said($words, $text)
+define('WS_MEMORY_RECORD_NOUNS', '(?:cuma|firma|tema|forma|sema|sinema|drama|hurma|roma|elma|klima|deneme|odeme|calisma|toplama|uygulama|gorusme|yazisma|sozlesme|isletme|aciklama|guncelleme|paketleme|yukleme|tasima|kaplama|malzeme|mahkeme|kelime|kademe|besleme|yedekleme|temizleme'
+    . '|welcome|theme|volume|scheme|programme|become|income|outcome|resume|extreme|supreme|prime|crime|frame|perfume|costume|consume|assume|\w*(?:time|name|some)|summe|stimme|thema|problema|sistema|programa|misma|idioma|comme|forme|somme|homme|femme)');
+
+/**
+ * Folded words without what asks to keep them ("don't forget"), which is no
+ * negation of what is kept, and without a "No," that only answers. Pure.
+ */
+function ws_memory_record_plain($sentence)
 {
-    $words = ws_memory_record_fold($words);
-    $text = ws_memory_record_fold($text);
+    return (string) preg_replace(array(
+        '/\b(?:do not|don\'?t|never) forget\b|\bunut(?:ul)?m[ae]\w*|\bvergiss(?:en sie)? (?:bitte )?nicht\b|\bn\'oublie[zr]? pas\b|\bno olvid\w+/u',
+        '/^\W*(?:no|nope|yok|nein|non)\s*,/u',
+    ), ' ', (string) $sentence);
+}
+
+/**
+ * Whether a folded sentence denies: 2 for sure, 1 when its last word may be
+ * a Turkish order not to ("yapma") or a noun, 0 when it does not. "toplama",
+ * "firma", "yapmamız" and the number in "No. 5" deny nothing. Pure.
+ */
+function ws_memory_record_denies($sentence)
+{
+    $sentence = ws_memory_record_plain($sentence);
+
+    // Whole words: English, German, French and Spanish, and Turkish.
+    $word = '/\b(?:not|never|none|nobody|nothing|neither|nor|cannot|without|unless|\w+n\'t|(?:do|does|did|is|are|was|were|wo|ca|should|must|would|could|has|have)nt'
+        . '|nichts?|kein\w*|nie|niemals|niemand|ohne|pas|jamais|rien|sans|aucune?|nunca|jamas|nadie|sin|tampoco|ningun\w*'
+        . '|degil\w*|yok(?:tur|sa|ken)?|hicbir\w*)\b'
+        . '|(?<!siparis )(?<!fatura )(?<!vergi )(?<!telefon )(?<!hesap )(?<!kimlik )(?<!musteri )(?<!takip )(?<!urun )(?<!sira )(?<!kayit )\bno\b(?!\s*[.:#]?\s*[0-9])/u';
+
+    // A verb's own "not", and "without": -maz, -mıyor, -madı, -mayacak ...
+    $ending = '/\b(?!(?:tamam|namaz|yilmaz|hamam|imam|madam|firmadan|temadan|sinemadan|formadan|semadan)\w*)[\p{L}\']{2,}(?:'
+        . 'm[ae]z(?:$|\b|l[ae]r|s[ae]|s[iu]n|d[iu]|m[iu]s|k[ae]n|l[iu]k)|m[iu]yor|m[ae]d[iu](?:\b|k|m|n|l[ae]r|g[iu]|r|ys)'
+        . '|m[ae]y[ae]c[ae]|m[iu]y[ae]c[ae]|m[ae]s[iu]n(?:l[ae]r)?\b|m[ae]y[iu]n(?:iz|c[ae])?\b|m[ae]y[iu][zp]|m[ae]y[ae](?:n|l[iu]m|r[ae]k|b[iu]l)'
+        . '|m[ae]m[iu]s|m[ae]m[ae](?:\b|k|l[iu]|m|y|n|s)|m[ae]d[ae]n\b|m[ae]ks[iu]z|m[ae]m\b(?! (?:gerek|lazim|icin|sart))|(?<=\p{L}{3})s[iu]z(?:\b|d[iu]r|l[iu]k)|(?<=\p{L}{3})less\b)/u';
+
+    if (preg_match($word, $sentence) || preg_match($ending, $sentence)) {
+        return 2;
+    }
+
+    return preg_match('/\b(?!' . WS_MEMORY_RECORD_NOUNS . '\b)(?:[a-z]{3,}|al|at|ac|as|ol|et|ek|ic|it|in|de|ye)m[ae](?=\s*(?:$|[,.!:)]| (?:ve|ama|fakat|cunku|lutfen|diye|artik)\b))/u', $sentence) ? 1 : 0;
+}
+
+/**
+ * The sentences of folded words; without those that ask, when told so: they
+ * say nothing. "We ship on Fridays, can you draft a mail?" asks for the mail
+ * and says the rest. Pure.
+ *
+ * @param string $folded
+ * @param bool   $said   leave the questions out
+ * @return string[]
+ */
+function ws_memory_record_sentences($folded, $said)
+{
+    $sentences = array();
+
+    foreach (preg_split('/(?<=[.!?])(?=[\s"\')]|$)|[;\r\n]+/u', (string) $folded) ?: array() as $sentence) {
+        if ($said) {
+            $sentence = preg_replace('/,\s*(?:so |and )?(?:can|could|will|would) you\b[^,]*\?\s*$|,[^,]*(?<!yo)r m[iu]s[iu]n(?:[iu]z)?\s*\?\s*$/u', '', $sentence);
+
+            if (preg_match('/\?\s*$|\bm[iu](?:y[iu]m|y[iu]z|s[iu]n(?:[iu]z)?|yd[iu])?\b|\bmidir\b|\b(?:hangi(?:si|leri)?|nasil|neden|nicin|nerede|kim|kac|ne zaman)\b/u', $sentence)
+                || preg_match('/^\W*(?:what|which|where|who|whose|why|how|is|are|was|were|does|did|should|shall|could|would|can|(?:when|do|have|will) (?:is|are|do|does|did|will|should|can|you|we|they|i))\b/u', $sentence)) {
+                continue;
+            }
+        }
+
+        if (preg_match('/[\p{L}0-9]/u', $sentence)) {
+            $sentences[] = $sentence;
+        }
+    }
+
+    return $sentences;
+}
+
+/**
+ * The words of folded text as they are compared: of four letters and more
+ * the first four ("shipping" and "ship", "cumaları" and "cuma"), the shorter
+ * ones whole, without those that carry no meaning of their own. Pure.
+ *
+ * @param string $folded
+ * @param bool   $every  the small words too; a "not" is never one of them
+ * @return array stems, short, numbers: string[] each
+ */
+function ws_memory_record_words($folded, $every)
+{
+    $folded = preg_replace(array('/\b(?:\w+n\'t|cannot)\b/u', '/\b\p{L}\'(?=\p{L})/u'), ' ', (string) $folded);
+    preg_match_all('/\p{L}{4,}/u', $folded, $long);
+    preg_match_all('/(?<![\p{L}0-9\'])\p{L}{1,3}(?![\p{L}0-9])/u', $folded, $short);
+    preg_match_all('/[0-9]+/u', $folded, $numbers);
+
+    $small = $every ? '' : ' a an the we our us i my me you it its is are am was be been of to on in at by for and as so do has had'
+        . ' ve bu su o da de ki ile biz ben sen siz'
+        . ' der die das den dem ein wir und ist im am zu auf mit le la les un une des du et est sur au aux en el los las y del es con por ';
+    $not = ' not no nor yok nie pas sin ';
+
+    // "on gün" is ten days.
+    if (preg_match('/\bon (?:gun|bin|kisi|lira|saat|adet|yil|ay|hafta|dakika|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz)/u', $folded)) {
+        $small = str_replace(' on ', ' ', $small);
+    }
+
+    return array(
+        'stems' => array_values(array_unique(array_map(function ($word) {
+            return mb_substr($word, 0, 4);
+        }, $long[0]))),
+        'short' => array_values(array_unique(array_filter($short[0], function ($word) use ($small, $not) {
+            return strpos($small . $not, ' ' . $word . ' ') === false;
+        }))),
+        'numbers' => array_values(array_unique($numbers[0])),
+    );
+}
+
+/**
+ * Whether each sentence to be kept denies just where the person's own, the
+ * one it comes from, does. Pure.
+ *
+ * @param string[] $said the person's sentences, folded, without questions
+ * @param string[] $kept the sentences to be kept, folded; the first may be a title
+ */
+function ws_memory_record_denies_alike($said, $kept)
+{
+    $flat = function ($sentence) {
+        $words = ws_memory_record_words($sentence, false);
+
+        return array_merge($words['stems'], $words['short'], $words['numbers']);
+    };
+    $said_words = array_map($flat, $said);
+    $kept_words = array_map($flat, $kept);
+    $said_denies = array_map('ws_memory_record_denies', $said);
+    $known = $said_words ? array_unique(call_user_func_array('array_merge', $said_words)) : array();
+
+    foreach ($kept as $index => $sentence) {
+        $denies = ws_memory_record_denies($sentence);
+        $words = array_intersect($kept_words[$index], $known);
+
+        // Tags and a title of one word, and a title that only names what the
+        // text then says.
+        if (($denies < 2) && (count($kept) > 1) && preg_match('/^\s*[\p{L}0-9]+(?:\s*,\s*[\p{L}0-9]+)*\s*$/u', $sentence)) {
+            continue;
+        }
+
+        if (($denies < 2) && ($index === 0)) {
+            foreach (array_slice($kept_words, 1) as $other) {
+                if (!array_diff($words, $other) && (count(array_intersect($other, $known)) > count($words))) {
+                    continue 2;
+                }
+            }
+        }
+
+        $shared = array_map(function ($of) use ($words) {
+            return count(array_intersect($words, $of));
+        }, $said_words);
+        $best = $shared ? max($shared) : 0;
+        $left = $words;
+
+        foreach ($said as $at => $from) {
+            if ($best && ($shared[$at] === $best)) {
+                if (($said_denies[$at] > 0) !== ($denies > 0)) {
+                    return false;
+                }
+
+                $left = array_diff($left, $said_words[$at]);
+            }
+        }
+
+        // A word the closest sentence lacks comes from another one.
+        foreach ($left as $word) {
+            $alike = false;
+
+            foreach ($said_words as $at => $of) {
+                $alike = $alike || (in_array($word, $of, true) && (($said_denies[$at] > 0) === ($denies > 0)));
+            }
+
+            if (!$alike) {
+                return false;
+            }
+        }
+    }
+
+    // "çıkarma" is an order not to or a noun: beside "çıkar" it cannot be told.
+    foreach (array(array($said, $kept), array($kept, $said)) as $pair) {
+        $other = implode("\n", $pair[1]);
+        preg_match_all('/\b(?!(?:cuma|firma|tema|sema|elma|theme|scheme|frame|some)\b)([a-z]{2,})m[ae]\b/u', ws_memory_record_plain(implode("\n", $pair[0])), $orders, PREG_SET_ORDER);
+
+        foreach ($orders as $order) {
+            if (!preg_match('/\b' . $order[0] . '/u', $other) && preg_match('/\b' . $order[1] . '(?!m[ae])' . ((strlen($order[1]) < 3) ? '(?:\b|[iae]r)' : '') . '/u', $other)) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Whether the person said what is to be kept: its words are theirs, but for
+ * one in four, and every number, address and short word of meaning in it is;
+ * it denies where they do; and what they only asked is not said. Once words
+ * from outside the team were read, no word may differ, and of two words one
+ * is the beginning of the other ("cuma", "cumaları"). Pure.
+ *
+ * @param string $words   what the person wrote
+ * @param string $text    what is to be kept
+ * @param bool   $outside words from outside the team were read
+ */
+function ws_memory_record_said($words, $text, $outside = false)
+{
+    $said = ws_memory_record_sentences(ws_memory_record_fold($words), true);
+    $kept = ws_memory_record_sentences(ws_memory_record_fold($text), false);
+    $words = implode("\n", $said);
+    $text = implode("\n", $kept);
 
     preg_match_all('/\S*(?:[0-9]|@|:\/\/|www\.)\S*/u', $text, $exact);
 
@@ -326,17 +528,31 @@ function ws_memory_record_said($words, $text)
         }
     }
 
-    // By their first letters: "shipping" and "ship", "cumaları" and "cuma".
-    $stems = function ($of) {
-        preg_match_all('/\p{L}{4,}/u', $of, $found);
+    $of = ws_memory_record_words($text, $outside);
+    $own = ws_memory_record_words($words, true);
 
-        return array_unique(array_map(function ($word) {
-            return mb_substr($word, 0, 4);
-        }, $found[0]));
-    };
-    $kept = $stems($text);
+    foreach ($of['short'] as $one) {
+        if (!preg_match('/(?<![\p{L}0-9])' . $one . '(?:s|es|ed|ing|l[ae]r\w*|[iu]yor\w*|[yn]?[iuae]|[ns][iu]n?|[dt][ae]n?)?(?![\p{L}0-9])/u', $words)) {
+            return false;
+        }
+    }
 
-    return $kept && (count(array_diff($kept, $stems($words))) <= max(1, (int) floor(count($kept) / 4)));
+    if ($outside) {
+        // Four letters are not enough then: one word begins the other.
+        preg_match_all('/\p{L}{4,}/u', $words, $theirs);
+        preg_match_all('/\p{L}{4,}/u', $text, $asked);
+
+        foreach ($asked[0] as $one) {
+            if (!array_filter($theirs[0], function ($word) use ($one) {
+                return (strpos($word, $one) === 0) || (strpos($one, $word) === 0);
+            })) {
+                return false;
+            }
+        }
+    }
+
+    return $of['stems'] && (count(array_diff($of['stems'], $own['stems'])) <= ($outside ? 0 : (int) floor(count($of['stems']) / 4)))
+        && ws_memory_record_denies_alike($said, $kept);
 }
 
 /**
@@ -344,11 +560,11 @@ function ws_memory_record_said($words, $text)
  * channel's memory and a person's own: when they asked, or said it
  * themselves; the general one: when they asked for it in so many words and
  * said it. What an assistant claims of it counts for nothing. Once words from
- * outside the team were read, asking is not enough for a channel's memory
- * either: the person said the content themselves. Pure.
+ * outside the team were read, asking is enough for none of the three: the
+ * person said the content themselves, every word. Pure.
  *
  * @param string $text    what is to be kept: the new title, text and project
- * @param bool   $outside ws_memory_record_outside(), of a channel's memory
+ * @param bool   $outside ws_memory_record_outside()
  */
 function ws_memory_record_goes($words, $action, $general, $text, $outside = false)
 {
@@ -359,10 +575,10 @@ function ws_memory_record_goes($words, $action, $general, $text, $outside = fals
     }
 
     if ($general) {
-        return $asked && ws_memory_record_said($words, $text);
+        return $asked && ws_memory_record_said($words, $text, $outside);
     }
 
-    return ($asked && !$outside) || ws_memory_record_said(ws_memory_record_unquoted($words), $text);
+    return ($asked && !$outside) || ws_memory_record_said(ws_memory_record_unquoted($words), $text, $outside);
 }
 
 /**
@@ -393,7 +609,7 @@ function ws_memory_record_at_once($request, $change)
 
     return ws_memory_record_goes(ws_memory_record_own_words($request), (string) $change['action'], ws_memory_kind($of) === 'general',
         implode("\n", array_filter(array($to['title'] ?? '', $to['text'] ?? '', $to['tags'] ?? '', $to['project'] ?? ''), 'strlen')),
-        ($of['channel_id'] > 0) && ws_memory_record_outside($request));
+        ws_memory_record_outside($request));
 }
 
 /**
@@ -425,7 +641,9 @@ function ws_memory_outside_seen($request_id, $name, $args, $result)
  * Whether a request knows words from outside the team: it read them, one of
  * the last requests answered beside it did, whose answer it is told, its
  * channel or its task holds a guest's line, an e-mail or a copy of one, or
- * it is asked of an assistant that reads where the site does not see.
+ * it is asked of an assistant that reads where the site does not see. Without
+ * a channel the requests beside it are the person's own of the same task or
+ * note alone: nobody else's conversation counts.
  *
  * @param array $request ws_ai_requests
  * @return bool
@@ -442,16 +660,30 @@ function ws_memory_record_outside($request)
     $task_id = (int) ($request['task_id'] ?? 0);
     $task = ($task_id > 0) ? ws_task($task_id) : null;
     $parent = ws_thread_parent_channel(ws_channel((int) ($request['channel_id'] ?? 0)));
-    $channels = implode(', ', array_unique(array_filter(array((int) ($request['channel_id'] ?? 0), (int) ($task['channel_id'] ?? 0), (int) ($parent['id'] ?? 0))))) ?: '0';
+    $channels = implode(', ', array_unique(array_filter(array((int) ($request['channel_id'] ?? 0), (int) ($task['channel_id'] ?? 0), (int) ($parent['id'] ?? 0)))));
+    $note_id = (int) ($request['note_id'] ?? 0);
+    $beside = '';
 
-    foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE channel_id IN (" . $channels . ")" . (($task_id > 0) ? " AND task_id = '" . $task_id . "'" : '') . "
+    if ($channels !== '') {
+        $beside = "channel_id IN (" . $channels . ")" . (($task_id > 0) ? " AND task_id = '" . $task_id . "'" : '');
+    } elseif (($task_id > 0) || ($note_id > 0)) {
+        $beside = "channel_id = '0' AND requested_by = '" . (int) ($request['requested_by'] ?? 0) . "' AND " . (($task_id > 0) ? "task_id = '" . $task_id . "'" : "note_id = '" . $note_id . "'");
+    }
+
+    foreach (($beside === '') ? array() : (array) db_values("SELECT id FROM ws_ai_requests WHERE " . $beside . "
         AND id < '" . $id . "' AND status = 'answered' ORDER BY id DESC LIMIT 40") as $before) {
         if (!empty(ws_talk_work_file((int) $before)['outside_words_read'])) {
             return true;
         }
     }
 
-    return (bool) db_value("SELECT id FROM ws_messages WHERE (channel_id IN (" . $channels . ") OR id = '" . (int) ($task['source_message_id'] ?? 0) . "') AND sender_kind IN ('guest', 'mail') LIMIT 1")
+    $source = (int) ($task['source_message_id'] ?? 0);
+
+    if ($channels === '') {
+        return ($source > 0) && (bool) db_value("SELECT id FROM ws_messages WHERE id = '" . $source . "' AND sender_kind IN ('guest', 'mail') LIMIT 1");
+    }
+
+    return (bool) db_value("SELECT id FROM ws_messages WHERE (channel_id IN (" . $channels . ") OR id = '" . $source . "') AND sender_kind IN ('guest', 'mail') LIMIT 1")
         || (bool) db_value("SELECT f.message_id FROM ws_message_forwards f JOIN ws_messages m ON m.id = f.message_id WHERE m.channel_id IN (" . $channels . ") AND f.source_sender_kind IN ('guest', 'mail') LIMIT 1");
 }
 

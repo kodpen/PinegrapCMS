@@ -1037,6 +1037,13 @@ function pg_sw_raw_token_keys()
         '__return_decision_note_html',
         '__return_exchange_html',
         '__return_actions_html',
+        // Shipping method: the recipient's items as the classic page's table
+        // prints them (pg_sm_list_rows()).
+        '__item_description_html',
+        '__item_price_html',
+        '__item_amount_html',
+        '__item_stock_html',
+        '__item_event_dates_html',
         // Order view: a proof's note and answer with their line breaks.
         '__proof_note_html',
         '__proof_answer_note_html',
@@ -1071,6 +1078,16 @@ function pg_sw_raw_token_keys()
         '__line_amount_html',
         '__line_stock_html',
         '__line_forms_html',
+        '__line_description_html',
+        '__line_event_dates_html',
+        '__line_gift_message_html',
+        '__answer_info_html',
+        '__answer_html',
+        '__answer_label_html',
+        '__period_subtotal_html',
+        '__period_tax_html',
+        '__period_total_html',
+        '__gift_card_balance_html',
         // Ad Region widget: the ad's own markup.
         '__ad_content_html',
         '__ad_caption_html',
