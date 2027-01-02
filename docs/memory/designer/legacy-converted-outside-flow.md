@@ -27,9 +27,6 @@ module: converted_page
 ## Does the 404 fill the 404 log?
 - No: a live page's own address is not logged (`pg_not_found_log_decide()`), tried on both starting sites.
 
-## What still differs from classic?
-- The review form classic draws under the product page's message.
-
 Tests: `tests/converted_page_outside_flow_test.php`.
 
 Related: docs/memory/visitors/item-view-bare-noindex.md, docs/memory/designer/legacy-types-step.md, docs/memory/designer/legacy-converted-account-look.md

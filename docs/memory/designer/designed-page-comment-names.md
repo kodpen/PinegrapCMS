@@ -17,7 +17,7 @@ module: comments
 - A posted `name_type` the member is not offered (empty, unknown, an array, `full_name` without a last name) counts as no choice: the select-off name. The posted `name` field is never read for them.
 
 ## How is a designed page told?
-- `pg_sw_page_is_visual($page_id)` (`includes/fn/widgets_account.php`): a visual design style or a stored page tree. The comment's own page decides (the posted `page_id`; in the form `$system_region_properties['page_id']`), also in a region showing another page's comments. No page row: legacy rule.
+- `pg_comment_page_designed($page_id)` (`includes/fn/comments.php`): in a visual design and no converted shop page (`classic_page`), which keeps the username. The comment's own page decides (the posted `page_id`; in the form `$system_region_properties['page_id']`), also in a region showing another page's comments. No page row: legacy rule.
 
 ## Which language is a stored "Member" in?
 - The posting form's: a page drawn in another site language adds `pg_lang` to every POST form (`includes/translate/render.php`) and `init.php` answers in it; on a source-language page both use the software language ([[software-text-in-site-languages]]). A mismatch is possible only when the router drew the page in another language than the config's (`?local=`, or no `DEFAULT_SOFTWARE_LANGUAGE`). Editors fix a name under Comments -> Edit Comment.

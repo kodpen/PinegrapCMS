@@ -3382,6 +3382,15 @@ function _pg_lc_text_flags($n, $map)
     $text = preg_replace('~%5[eE]%5[eE](__[a-z0-9_]+)%5[eE]%5[eE]~', '^^$1^^', (string)$n['props']['text']);
     // An "otherwise" branch's marker carries an attribute more.
     $re = '~<pg-vis data-flag="([a-z0-9_]+)"[^>]*>(.*?)</pg-vis>~s';
+    // A bold or italic word around flagged words alone goes inside each of
+    // them: the spans below would leave it empty beside them.
+    $moved = 0;
+    $text = preg_replace_callback('~<(strong|b|em|i|small)((?:\s[^>]*)?)>\s*((?:<pg-vis [^>]*>(?:(?!</?pg-vis).)*</pg-vis>\s*)+)</\1>~s', function ($w) {
+        return preg_replace_callback('~(<pg-vis [^>]*>)(.*?)(</pg-vis>)~s', function ($v) use ($w) {
+            $words = preg_replace('~^\s*<span>([^<]*)</span>\s*$~', '$1', $v[2]);
+            return $v[1] . '<' . $w[1] . $w[2] . '>' . $words . '</' . $w[1] . '>' . $v[3];
+        }, $w[3]);
+    }, $text, -1, $moved);
     preg_match_all($re, $text, $m);
     $flags = array_values(array_unique($m[1]));
     $opposite = (string)($map['opposite'][$flags[0]] ?? '');
@@ -3399,7 +3408,9 @@ function _pg_lc_text_flags($n, $map)
         // italic word) is read into the span's elements.
         $span = (strpos($part, '<') === false) ? pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => '', 'text' => $part))
             : pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => ''), array_map(function ($k) use ($map) { return _pg_lc_bind($k, $map); }, _pg_lfc_parse($part)));
-        $span = _pg_lc_text_level($span, $map);
+        // The word moved inside its flag needs no span around it, which a
+        // theme may style (vertical-align).
+        $span = ($moved && $flag !== '' && count($span['children'] ?? array()) === 1) ? $span['children'][0] : _pg_lc_text_level($span, $map);
         $kids[] = ($flag !== '') ? _pg_lc_flag($span, $flag) : _pg_lc_bind($span, $map);
     }
     if (($n['type'] ?? '') === 'content') {

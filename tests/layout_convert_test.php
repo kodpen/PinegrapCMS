@@ -616,6 +616,10 @@ function test_lc_catalog_template()
 	pg_assert_same(array(), $r['dropped']);
 	$json = json_encode($r['tree']);
 	foreach (array('Found ^^__result_count^^ items for: ^^__search_query^^', 'Found ^^__result_count^^ item for: ^^__search_query^^', 'No items were found for: ^^__search_query^^') as $line) pg_assert_contains($line, $json);
+	// The count is bold as in the layout: its <strong> stands around the words
+	// in each flagged span, none is left empty beside them.
+	pg_assert_same(2, preg_match_all('~"tag":"strong"[^{}]*"text":"Found ~', $json), 'the count line is bold');
+	pg_assert_same(0, preg_match_all('~"tag":"strong"[^{}]*"text":""[^{}]*\}~', $json), 'no empty bold word');
 	pg_assert_contains('has_back_button', _test_lc_flags($r['tree']));
 }
 

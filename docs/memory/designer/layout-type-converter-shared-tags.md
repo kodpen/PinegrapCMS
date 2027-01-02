@@ -19,7 +19,4 @@ module: layout_convert
 - `test_lc_no_condition_inside_its_opposite` (`tests/layout_convert_test.php`) converts all 142 mapped layout files of the two starting sites: no node under a flag stands inside one under the opposite flag (opposites read from the maps' `else`).
 - Of the shipped layouts with a pair of this shape: express order 256 is the widget's own section and shipping method 145 skips its protected row, so neither was affected; 881 belongs to a standard page, which is not converted.
 
-## What still differs on a converted shop page?
-- The RSS icon under the list; the rest: [[converted-shop-pages]].
-
 Related: docs/memory/designer/layout-type-converter.md, docs/memory/designer/layout-type-converter-catalog.md
