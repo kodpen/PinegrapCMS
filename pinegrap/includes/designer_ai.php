@@ -140,6 +140,10 @@ define('PG_DESIGN_AI_FIND_AROUND', 200);
 /** The most word changes a proposal keeps for its card's before and after. */
 define('PG_DESIGN_AI_WORDS_KEPT', 30);
 
+// The elements get_page_content.php fills in rather than prints, a <menu>
+// without an attribute beside them; a part of a pattern.
+define('PG_DESIGN_AI_REGION_TAGS', 'pregion|system|cregion|dregion|menu_sequence|login|ad|cart|tcloud|mobile_switch|pdf|if|else|stylesheet|meta_tags|rss');
+
 /* ---------------------------------------------------------------------------
    Readiness and the page
    --------------------------------------------------------------------------- */
@@ -2145,6 +2149,10 @@ function _pg_dai_harden(&$node, $ctx)
         return;
     }
 
+    if (pg_design_ai_node_as_markup($node)) {
+        $ctx->dropped[] = 'code';
+    }
+
     if (isset($node['props']['text']) && is_string($node['props']['text']) && isset($node['type']) && ($node['type'] === 'content')) {
         $node['props']['text'] = pg_design_ai_clean_inline($node['props']['text'], $ctx->dropped);
     }
@@ -2152,6 +2160,131 @@ function _pg_dai_harden(&$node, $ctx)
     if (!empty($node['children']) && is_array($node['children'])) {
         foreach ($node['children'] as &$child) {
             _pg_dai_harden($child, $ctx);
+        }
+
+        unset($child);
+    }
+}
+
+/**
+ * The parts of a piece of markup the page render acts on rather than
+ * prints: PHP tags, its own <!--pg-...--> comments, region tags. Pure.
+ *
+ * @param string $html
+ * @return array the parts, as written
+ */
+function pg_design_ai_code_in($html)
+{
+    $found = preg_match_all('~<\?.*?(?:\?>|\z)|<!--/?pg-(?:[^-]++|-(?!->))*+(?:-->)?|<menu\s*>|<(?:' . PG_DESIGN_AI_REGION_TAGS . ')(?=[\s>])[^>]*>~is', (string) $html, $parts);
+
+    // A text the pattern gives up on is taken as one part.
+    return ($found === false) ? array((string) $html) : $parts[0];
+}
+
+/**
+ * Markup that came in with a proposal, with the parts the page render acts
+ * on made what a browser makes of them: a comment, an element without a
+ * meaning, or the characters as text. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_design_ai_as_markup($html)
+{
+    if (!pg_design_ai_code_in($html)) {
+        return $html;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
+
+    // The tags go before the comments and PHP are read again: what is left
+    // around one that goes may make a new mark.
+    $html = pg_di_content_tags_as_text(pg_di_content_code_as_text($html));
+    $html = pg_defuse_php_tags(preg_replace('~<!--(?=/?pg-)~i', '<!-- ', $html));
+
+    return preg_replace('~<(?=menu\s*>|(?:' . PG_DESIGN_AI_REGION_TAGS . ')[\s>])~i', '&lt;', $html);
+}
+
+/**
+ * One node a proposal made or changed, kept to markup. Its words and its
+ * raw HTML are the props drawn unescaped, its tag the one that names an
+ * element; the renderer escapes the rest. Code the node already held is the
+ * designer's: it stays, and a change that reaches into it is not made.
+ *
+ * @param array      $node
+ * @param array|null $was the same node before the proposal
+ * @return bool whether something was not taken as it was written
+ */
+function pg_design_ai_node_as_markup(&$node, $was = null)
+{
+    $type = $node['type'] ?? '';
+    $touched = false;
+
+    if ($type === 'content') {
+        foreach (array('text', 'html') as $key) {
+            $value = $node['props'][$key] ?? null;
+            $then = $was['props'][$key] ?? null;
+
+            if (!is_string($value) || ($value === $then)) {
+                continue;
+            }
+
+            $held = is_string($then) ? pg_design_ai_code_in($then) : array();
+
+            if (!array_diff(pg_design_ai_code_in($value), $held)) {
+                continue;
+            }
+
+            $node['props'][$key] = $held ? $then : pg_design_ai_as_markup($value);
+            $touched = true;
+        }
+    } elseif ($type === 'semantic') {
+        $acts = function ($one) {
+            $tag = strtolower((string) ($one['props']['tag'] ?? ''));
+
+            if ($tag === 'menu') {
+                return empty($one['props']['cssClass']) && empty($one['props']['id']) && empty($one['props']['_attrs']);
+            }
+
+            return (bool) preg_match('~^(?:' . PG_DESIGN_AI_REGION_TAGS . ')$~', $tag);
+        };
+
+        if (!$acts($node) || ($was && ($node['props'] === $was['props']))) {
+            return false;
+        }
+
+        $touched = true;
+
+        if ($was && $acts($was)) {
+            $node['props'] = $was['props'];
+        } elseif (strtolower($node['props']['tag']) === 'menu') {
+            _pg_dai_set_attr($node['props'], 'role', 'list');
+        } else {
+            $node['props']['tag'] = 'bdi';
+        }
+    }
+
+    return $touched;
+}
+
+/**
+ * Every node of a tree the operations of a proposal gave, kept to markup
+ * (pg_design_ai_node_as_markup()), whichever operation wrote it. The page's
+ * own CSS block is filtered by pg_design_ai_clean_css().
+ *
+ * @param array $node
+ * @param array $before  id => node, the tree before the operations
+ * @param array $dropped what was not taken as written, collected
+ */
+function pg_design_ai_tree_as_markup(&$node, $before, &$dropped)
+{
+    if (empty($node['props']['_aiCss']) && pg_design_ai_node_as_markup($node, $before[(string) ($node['_id'] ?? '')] ?? null)) {
+        $dropped[] = 'code';
+    }
+
+    if (!empty($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as &$child) {
+            pg_design_ai_tree_as_markup($child, $before, $dropped);
         }
 
         unset($child);
@@ -2464,6 +2597,8 @@ function pg_design_ai_apply_ops($tree, $ops)
 
         $work = $kept['tree'];
     }
+
+    pg_design_ai_tree_as_markup($work, $before, $out['dropped']);
 
     // Whatever the page carried that runs rather than shows, and is not
     // there any more, is named: it is the part of a change that is easiest
