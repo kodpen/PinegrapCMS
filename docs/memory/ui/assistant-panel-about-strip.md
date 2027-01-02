@@ -12,7 +12,7 @@ module: assistant_panel
 ## What happens with a long line?
 - The words (`.pg-assistant-about-name`) fold to three lines (`.is-clamped`, `-webkit-line-clamp: 3`). Under them the look's `.pg-gather-toggle` reads "More" with a chevron, and "Less" when it is open (`aria-expanded`, `aria-controls` on the name). The words are `about_more` / `about_less` of `pg_assistant_panel_words()`.
 - `fold()` measures the folded name (`scrollHeight > clientHeight + 1`); the toggle shows only when the words pass three lines. It runs again on a window resize and on `resume()` (a column shut while it was drawn measured nothing). Open or folded is kept while the strip is redrawn as the field gets focus.
-- A talk read at its newest line stays there when the strip grows or shrinks (`keepFoot()`).
+- A talk read at its newest line stays there when the strip grows or shrinks (`keepFoot()`), and when anything else takes its room (a waiting file, a reply, a field of several lines, "Watching this screen"): `holdFoot()` watches the scroller's own height (#24403).
 
 ## What was the fault of #16869?
 - Symptom (2026-12-19, seen at 1440 and 390): a list screen whose line wrapped to two to four lines seemed to lie over the top of the talk; the first lines sat under the strip.

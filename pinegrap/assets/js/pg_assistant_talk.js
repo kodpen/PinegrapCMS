@@ -150,6 +150,32 @@
         return (status < 300) || (status === 502) || (status === 504) || ((status >= 520) && (status < 530));
     }
 
+    // What stands over or under the talk takes room from it: a waiting file,
+    // a reply, a field of several lines, "Watching this screen". Read at its
+    // newest line (atEnd() says so) the talk stays there; hidden, it has no
+    // height and no place. What comes back says whether the box still has the
+    // height last seen: in a row that opens by steps a scroll is told when
+    // the next step has already taken its room, and reads as scrolled up.
+    function holdFoot(box, atEnd) {
+        var seen = 0;
+
+        if (!window.ResizeObserver) {
+            return function () {
+                return true;
+            };
+        }
+        new window.ResizeObserver(function () {
+            seen = box.clientHeight;
+            if (seen && atEnd()) {
+                box.scrollTop = box.scrollHeight;
+            }
+        }).observe(box);
+
+        return function () {
+            return box.clientHeight === seen;
+        };
+    }
+
     // Sends lines, each under a key of its own (workspace_send_key.js):
     // without an answer a line goes once more by itself, and the same line
     // sent again by hand goes under the same key, so the server answers with
@@ -568,9 +594,12 @@
         say.setAttribute("aria-live", "polite");
         talkBox.appendChild(log);
         talkBox.appendChild(say);
+        var settled = holdFoot(talkBox, function () {
+            return atEnd;
+        });
         talkBox.addEventListener("scroll", function () {
             // Hidden, it has no height and no place.
-            if (talkBox.clientHeight) {
+            if (talkBox.clientHeight && settled()) {
                 atEnd = (talkBox.scrollHeight - talkBox.scrollTop - talkBox.clientHeight) < 4;
             }
         }, {passive: true});

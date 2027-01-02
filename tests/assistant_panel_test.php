@@ -681,6 +681,41 @@ function test_assistant_panel_box_says_that_the_question_waits()
 	}
 }
 
+function test_assistant_panel_newest_line_stays_over_a_taller_box()
+{
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	// The field shows what is written in it, up to its greatest height.
+	pg_assert_same(1, preg_match('/\.pg-assistant-box \.pg-assistant-field \{[^}]*\}/', $css, $rule));
+	pg_assert_contains('field-sizing: content;', $rule[0], 'the field grows with its words');
+
+	// A waiting file, a reply or the line "Watching this screen" takes room
+	// from the talk: read at its newest line it stays there.
+	pg_assert_same(1, preg_match('/    function holdFoot\(.*?\n    \}\n/s', $talk, $found), 'the talk watches its own height');
+	pg_assert_contains('holdFoot(talkBox, function () {', $talk);
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	@exec('node --version 2>&1', $version, $status);
+
+	if ($status !== 0) {
+		return;
+	}
+
+	$script = 'var tell, window = {ResizeObserver: function (told) { tell = told; this.observe = function () {}; }};'
+		. $found[0]
+		. 'var end = true, box = {scrollTop: 10, scrollHeight: 90, clientHeight: 40}; var settled = holdFoot(box, function () { return end; });'
+		. 'tell(); var out = [box.scrollTop, settled()]; box.clientHeight = 30; out.push(settled()); tell(); end = false; box.scrollTop = 20; tell(); out.push(box.scrollTop);'
+		. 'end = true; box.clientHeight = 0; tell(); out.push(box.scrollTop); window = {}; out.push(holdFoot(box, null)()); console.log(out.join());';
+	$out = array();
+	@exec('node -e ' . escapeshellarg($script) . ' 2>&1', $out);
+
+	pg_assert_same('90,true,false,20,20,true', implode("\n", $out), 'at its end it stays there, read further up or hidden it is left alone');
+}
+
 function test_assistant_panel_box_stays_open_while_it_works()
 {
 	$words = pg_assistant_panel_words();

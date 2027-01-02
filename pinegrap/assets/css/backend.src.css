@@ -6822,6 +6822,7 @@ body.toolbar {
   width: 100%;
   min-height: 40px;
   max-height: 10rem;
+  field-sizing: content;
   padding: 0;
   border: 0;
   outline: 0;
