@@ -15,19 +15,18 @@ description: Y5 widget offer beside a custom layout: page type to widget kind, c
 ## What does the editor do with it?
 - The Region panel of the page's own (unnamed) `system` node (`_sdLegacyRegionOwn()`) on a page in `layoutWidgets` shows "Put a "{kind}" widget beside it" (`_sdLayoutWidgetPropsHtml()`, `style_designer.js`). `_sdLayoutWidgetPlace()` creates the row (`_sdLayoutWidgetCfg()`: the carried settings, then `_swTypeDefaults()`; `_buildStarterTree(kind)`) and puts its `shared_ref` right after the region, one undo step. The region stays.
 - Once the page tree places a widget of that kind anywhere (`_sdLayoutWidgetPlaced()`, shared components not searched), the button becomes "Remove the classic region": a confirm, then `onDelete()` (undo brings it back). The layout file, the page type and its type row stay.
-- Never automatic, one page at a time; a named system region (another page's) gets nothing.
+- Never automatic; a named system region (another page's) gets nothing.
 
 ## Which settings are carried?
 - `pg_layout_widget_seed($type, $row, $field_names)` (pure), from the page's type row:
   - catalog: `product_group_id`, `detail_page_id` (catalog detail page), `search_enabled`.
   - catalog detail: `next_page_id` when set.
   - form list view (`collection = 'a'` row): `form_page_id`, `detail_page_id`, `max_results`, `items_per_page`, `search_enabled`, `search_label`, the four viewer filters, sorts 1 and 2 (the submitted date and the record statistics as they are, a form field by its name, `descending_*` = DESC; random, reference code, submitter… are dropped).
-  - form item view: `form_page_id`. The others: [[converted-page-type-settings]].
+  - form item view: `form_page_id`. The others: [[converted-page-type-settings]]. Both: [[converted-record-own-layout]].
 - Into the layout: the catalog's columns and image size; held by neither: `pg_layout_widget_held()` ([[legacy-stock-types]]). The cart gets its words, next pages, quick add and offer code settings from the seed ([[layout-type-converter-cart]]); the other widgets read their page's type row themselves (checkout steps, express order, order form, gallery) or need nothing.
 - The editor fills the rest with `_swTypeDefaults()` after the seed. Each offer is `{kind, cfg, tree, held}` (held as words).
 
 ## Are 301s needed?
-- Not while the page keeps its `page_type`: `get_page.php` resolves `/<catalog>/<group>` and `/<form list>/<address>` by the page's type, and the widgets link the same way (`/<listing page>/<address_name>`, `/<detail page>/<address_name>`). A 301 is needed only if a step ever changes the type or deletes the type row.
+- Not while the page keeps its `page_type`: `get_page.php` resolves `/<catalog>/<group>` and `/<form list>/<address>` by the page's type, and the widgets link the same way (`/<listing page>/<address_name>`, `/<detail page>/<address_name>`). A 301 is needed only if a step changes the type or deletes the type row.
 
-## Tests?
-- `tests/layout_widget_offer_test.php`.
+## Tests? `tests/layout_widget_offer_test.php`
