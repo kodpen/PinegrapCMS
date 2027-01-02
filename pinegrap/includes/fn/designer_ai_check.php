@@ -393,6 +393,24 @@ function pg_design_ai_check_css_urls($css)
 }
 
 /**
+ * An address as the page prints it: {path} and {software_directory} filled
+ * in any letter case, as get_page_content.php fills them last, so a file
+ * kept as "{path}team.jpg" is looked up by its name. Pure.
+ *
+ * @param string $address
+ * @param array  $env pg_link_resolve_env()
+ * @return string
+ */
+function pg_design_ai_check_address($address, $env)
+{
+    return str_ireplace(
+        array('{path}', '{software_directory}'),
+        array((string) ($env['path'] ?? '/'), (string) ($env['software_directory'] ?? '')),
+        (string) $address
+    );
+}
+
+/**
  * The names a collection's links and files are looked up by.
  *
  * @param array $found pg_design_ai_check_collect()
@@ -404,7 +422,7 @@ function pg_design_ai_check_items($found, $env)
     $items = array();
 
     foreach (array_merge($found['links'], $found['files']) as $one) {
-        $parsed = pg_link_parse($one[isset($one['href']) ? 'href' : 'src'], $env);
+        $parsed = pg_link_parse(pg_design_ai_check_address($one[isset($one['href']) ? 'href' : 'src'], $env), $env);
 
         if (($parsed['result'] === null) && ($parsed['item'] !== '')) {
             $items[$parsed['item']] = true;
@@ -473,7 +491,7 @@ function pg_design_ai_check_findings($found, $known)
     // or an archived folder, a file in the Recycle Bin, or a product or
     // product group off sale leads nowhere (pg_link_seo_verdict()).
     $resolve = function ($address) use ($maps, $env, $languages) {
-        $parsed = pg_link_parse($address, $env);
+        $parsed = pg_link_parse(pg_design_ai_check_address($address, $env), $env);
 
         if ($parsed['result'] !== null) {
             return $parsed['result'];
