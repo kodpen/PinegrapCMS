@@ -1483,6 +1483,7 @@
     "Only an active application agent, with its own key, may use this endpoint.": "Nur ein aktiver Anwendungsagent mit eigenem Schlüssel darf diesen Endpunkt verwenden.",
     "Only an active repeat can change its till.": "Nur eine aktive Wiederholung kann ihre Kasse ändern.",
     "Only an administrator can add MCP servers.": "Nur ein Administrator kann MCP-Server hinzufügen.",
+    "Only an administrator can add it: System Status on the dashboard, Web Server Rules, Fix.": "Nur ein Administrator kann sie hinzufügen: Systemstatus auf dem Dashboard, Webserver-Regeln, Beheben.",
     "Only an administrator can change a role.": "Nur ein Administrator kann eine Rolle ändern.",
     "Only an administrator can change a user.": "Nur ein Administrator kann einen Benutzer ändern.",
     "Only an administrator can change the agents.": "Nur ein Administrator kann die Agenten ändern.",

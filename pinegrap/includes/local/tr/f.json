@@ -1179,6 +1179,7 @@
     "Fix": "Onar",
     "Fix 1 problem": "1 sorunu çöz",
     "Fix 1 problem?": "1 sorun çözülsün mü?",
+    "Fix adds every missing rule to the file, not only this one.": "Onar, yalnız bunu değil, dosyadaki eksik kuralların hepsini ekler.",
     "Fix the date": "Tarihi düzelt",
     "Fix the details": "Ayrıntıları netleştirin",
     "Fix the flow before it is published: {var:1}": "Akışı yayımlamadan önce düzeltin: {var:1}",

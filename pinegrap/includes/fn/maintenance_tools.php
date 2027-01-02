@@ -113,6 +113,63 @@ function pg_maintenance_tool_job($action, $icon, $label, $busy, $failed, $confir
 }
 
 /**
+ * The Fix of the web server rules, for every place that offers it. Pure but
+ * for lang().
+ *
+ * @return array pg_maintenance_tool_job()
+ */
+function pg_maintenance_tools_rules_job()
+{
+    return pg_maintenance_tool_job('server_config_repair', 'bi-wrench-adjustable', lang('Fix'), lang('Writing'), lang('The rules could not be written.'),
+        lang('The missing rules will be added to the web server configuration file. A copy of the current file is kept first.'),
+        lang('Adds the missing rules to the web server configuration file in the web root. Nothing already in the file is changed, and a copy is kept first.'), true);
+}
+
+/**
+ * Whether the web server's file refuses an application that connects by
+ * sign-in: it hides dot files and has no rule that lets /.well-known/
+ * through. A file that is missing or cannot be read says nothing. Pure.
+ *
+ * @param array $scan pg_server_config_scan()
+ * @return bool
+ */
+function pg_maintenance_tools_sign_in_refused($scan)
+{
+    return $scan['exists'] && $scan['readable'] && $scan['valid']
+        && in_array('hidden', $scan['present'], true)
+        && in_array('well-known', array_column($scan['missing'], 'key'), true);
+}
+
+/**
+ * The notice on a screen that gives out the address for connecting by
+ * sign-in, while pg_maintenance_tools_sign_in_refused(): what is wrong, and
+ * the Fix for an administrator, whom alone the endpoint answers. Pure but for
+ * lang().
+ *
+ * @param int    $role   0 administrator ... 3 basic user
+ * @param string $prefix the start of the button's ids
+ * @return string HTML
+ */
+function pg_maintenance_tools_sign_in_notice($role, $prefix)
+{
+    $text = lang('The web server refuses an application that connects by sign-in (403): a rule is missing from its configuration file.') . ' ';
+    $fix = '';
+
+    if ((int) $role === 0) {
+        $text .= lang('Fix adds every missing rule to the file, not only this one.');
+        $fix = implode('', pg_maintenance_tools_fixes(array(array('key' => 'Web Server Rules', 'tool' => true, 'action' => pg_maintenance_tools_rules_job())), $prefix));
+    } else {
+        $text .= lang('Only an administrator can add it: System Status on the dashboard, Web Server Rules, Fix.');
+    }
+
+    return '
+            <div class="alert theme-warning d-flex gap-3 align-items-start mb-3 small">
+                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                <div class="flex-grow-1 min-w-0">' . h($text) . $fix . '</div>
+            </div>';
+}
+
+/**
  * The lines in the order they are drawn: a failing check first, then a
  * warning, then the tools, then what has nothing to report, last the storage
  * readings. Pure but for lang().
@@ -159,9 +216,7 @@ function pg_maintenance_tools_list($facts, $role, $hosted = null, $mailboxes = t
             // administrator, as the endpoint: it writes the file that decides
             // what the whole site hands out.
             if (((int) $facts['server_rules']['todo'] > 0) && $facts['server_rules']['valid'] && ($role === 0)) {
-                $action = pg_maintenance_tool_job('server_config_repair', 'bi-wrench-adjustable', lang('Fix'), lang('Writing'), lang('The rules could not be written.'),
-                    lang('The missing rules will be added to the web server configuration file. A copy of the current file is kept first.'),
-                    lang('Adds the missing rules to the web server configuration file in the web root. Nothing already in the file is changed, and a copy is kept first.'), true);
+                $action = pg_maintenance_tools_rules_job();
                 $tool = true;
             }
 
