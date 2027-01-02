@@ -62219,6 +62219,7 @@ const StyleDesigner = (function () {
             ['shipping_method_protected',  _sdT('Row: the shipping method is offered to some members only')],
             ['shipping_method_not_protected', _sdT('Row: the shipping method is offered to everyone')],
             ['has_several_shipping_methods', _sdT('More than one shipping method can be chosen')],
+            ['no_several_shipping_methods', _sdT('At most one shipping method can be chosen')],
             ['recipient_has_company',      _sdT('The recipient\'s address has a company')],
             ['recipient_has_address_2',    _sdT('The recipient\'s address has a second line')],
             ['has_currency_choice', _sdT('The site offers more than one currency')]

@@ -985,6 +985,10 @@ function test_lc_shipping_method_parts()
 	$tables = array_filter(_test_lc_nodes($r['tree']['children']), function ($n) { return _pg_lfc_tag($n) === 'table'; });
 	pg_assert_same(2, count($tables), 'the items table and the methods table');
 	pg_assert_contains('^^__change_address_url^^', json_encode($r['tree'], JSON_UNESCAPED_SLASHES), 'the Update link\'s address');
+	$words = json_encode($r['tree']);
+	pg_assert_contains('"text":"Shipping Methods"', $words, 'the plural is one word');
+	pg_assert_contains('"text":"Shipping Method"', $words, 'and its singular under the opposite flag');
+	pg_assert_contains('no_several_shipping_methods', _test_lc_flags($r['tree']));
 	$items = $methods = null;
 	foreach (_test_lc_of_type($r['tree'], 'loop_area') as $n) {
 		if (($n['props']['source'] ?? '') === 'shipping.items') $items = $n; else $methods = $n;

@@ -10442,6 +10442,7 @@
     "At most a day": "Máximo por día",
     "At most one filled button in a view.": "Como máximo un botón relleno por vista.",
     "At most one reorder reminder per customer in these days.": "Como máximo un recordatorio de reposición por cliente en estos días.",
+    "At most one shipping method can be chosen": "Se puede elegir un método de envío como máximo",
     "At most {var:1} KB is read from each address. Only these addresses; the assistant cannot go to another address.": "Se leen como máximo {var:1} KB de cada dirección. Solo estas direcciones; el asistente no puede ir a otra.",
     "At most {var:1} KB is read from each address. Without web search, the assistant can go to no other address.": "De cada dirección se leen {var:1} KB como máximo. Sin la búsqueda web, el asistente no puede ir a ninguna otra dirección.",
     "At most {var:1} MB. On a phone the camera can take it.": "Como máximo {var:1} MB. En un teléfono puede tomarla la cámara.",

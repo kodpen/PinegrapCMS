@@ -63,6 +63,7 @@ function pg_sm_flags($has_recipient, $multi_recipient, $methods, $has_arrival, $
         'has_currency_choice'  => count((array)$currencies) > 1,
         // A classic layout's address lines and its plural heading.
         'has_several_shipping_methods' => $has_recipient && $methods > 1,
+        'no_several_shipping_methods'  => !($has_recipient && $methods > 1),
         'recipient_has_company'        => $has_recipient && $line('company'),
         'recipient_has_address_2'      => $has_recipient && $line('address_2'),
     );

@@ -1705,6 +1705,7 @@ function _pg_lc_shipping_method_map($none)
         'flag_list' => true,
         // The address stands beside the arrival date, or alone.
         'pairs' => array('item_image' => 'item_no_image', 'has_arrival_date' => 'no_arrival_date'),
+        'opposite' => array('has_several_shipping_methods' => 'no_several_shipping_methods'),
         'text_level' => 'font',
     );
 }
@@ -3420,6 +3421,15 @@ function _pg_lc_text_flags($n, $map)
         $without['props']['text'] = preg_replace($re, '', $text);
         return array(_pg_lc_flag(_pg_lc_bind($with, $map), $flags[0]), _pg_lc_flag(_pg_lc_bind($without, $map), $opposite));
     }
+    // Letters under a flag that end a word ("Method<pg-vis>s</pg-vis>"): the
+    // words before them stand in both branches, as two spans would be drawn
+    // with a space between them.
+    foreach ($flags as $f) {
+        $opposite = (string)($map['opposite'][$f] ?? '');
+        if ($opposite === '') continue;
+        $text = preg_replace('~(?<![^>])([^<>]*[^\s<>])<pg-vis data-flag="' . $f . '"[^>]*>([^\s<][^<]*)</pg-vis>~',
+            '<pg-vis data-flag="' . $f . '">$1$2</pg-vis><pg-vis data-flag="' . $opposite . '">$1</pg-vis>', $text);
+    }
     $kids = array();
     foreach (preg_split('~(<pg-vis data-flag="[a-z0-9_]+"[^>]*>.*?</pg-vis>)~s', $text, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) as $b) {
         $flag = preg_match('~^<pg-vis data-flag="([a-z0-9_]+)"[^>]*>(.*)</pg-vis>$~s', $b, $x) ? $x[1] : '';
@@ -3427,7 +3437,12 @@ function _pg_lc_text_flags($n, $map)
         // A span's text is plain: a part holding markup (a line break, an
         // italic word) is read into the span's elements.
         $span = (strpos($part, '<') === false) ? pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => '', 'text' => $part))
-            : pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => ''), array_map(function ($k) use ($map) { return _pg_lc_bind($k, $map); }, _pg_lfc_parse($part)));
+            : pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => ''), array_map(function ($k) use ($map) {
+                // Bare words beside the markup stay on the line too.
+                $bare = ($k['props']['contentType'] ?? '') === 'span' && ($k['type'] ?? '') === 'content';
+                $k = _pg_lc_bind($k, $map);
+                return $bare ? _pg_lc_text_level($k, $map) : $k;
+            }, _pg_lfc_parse($part)));
         $span = _pg_lc_text_level($span, $map);
         $kids[] = ($flag !== '') ? _pg_lc_flag($span, $flag) : _pg_lc_bind($span, $map);
     }
