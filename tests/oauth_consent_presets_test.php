@@ -442,6 +442,17 @@ function test_oauth_consent_preset_sentences()
 	pg_assert_same(count($sentences), count(array_unique($sentences)), 'one sentence a preset');
 	pg_assert_contains('no card comes', $sentences['workspace']);
 	pg_assert_contains('no card comes', $sentences['writes']);
+
+	// A person without the reads of a preset, or a site without its module,
+	// gets the Workspace's boxes alone: no card can come for a record.
+	$base = oauth_consent_presets_test_site();
+
+	foreach (array_keys($sentences) as $key) {
+		pg_assert_same($sentences['workspace'], pg_oauth_authorize_preset_sentence($key, $base['workspace']['scopes']), $key . ' with no record to read');
+		pg_assert_same($sentences['workspace'], pg_oauth_authorize_preset_sentence($key, array_merge($base['workspace']['scopes'], array('meta:read', 'content_review:read'))), $key . ' with the reads everybody has');
+	}
+
+	pg_assert_same($sentences['design'], pg_oauth_authorize_preset_sentence('design', array_merge($base['workspace']['scopes'], array('pages:read'))), 'one record is enough');
 }
 
 // What the preset left unticked is named with its reason, only while its box
