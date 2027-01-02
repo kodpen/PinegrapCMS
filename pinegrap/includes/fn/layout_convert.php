@@ -2098,6 +2098,7 @@ function _pg_lc_account_form_map($type, $none)
     );
     $map['loop'] = array('$contact_groups as $contact_group' => 'list');
     $map['flag_list'] = true;
+    $map['text_level'] = true;
     unset($map['record']);
     // The classic page's script shows the lists once the opt-in is ticked;
     // the widget always shows them.
@@ -3164,7 +3165,7 @@ function _pg_lc_finish($nodes, $row, $map = array())
             $flag = (string)_pg_lfc_attr($n, 'data-flag');
             // Words alone in the branch: a span holds them.
             if (!$kids && trim((string)($n['props']['text'] ?? '')) !== '') {
-                $kids = array(_pg_lc_bind(pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => '', 'text' => trim((string)$n['props']['text']))), $map));
+                $kids = array(_pg_lc_text_level(_pg_lc_bind(pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => '', 'text' => trim((string)$n['props']['text']))), $map), $map));
             }
             foreach ($kids as $k) $out[] = _pg_lc_flag($k, $flag, !empty($map['flag_list']));
             continue;
@@ -3176,9 +3177,21 @@ function _pg_lc_finish($nodes, $row, $map = array())
             foreach (_pg_lc_text_flags($n, $map) as $t) $out[] = $t;
             continue;
         }
-        $out[] = _pg_lc_bind($n, $map);
+        $n = _pg_lc_bind($n, $map);
+        // Words the layout prints with no element of their own.
+        if (($n['props']['contentType'] ?? '') === 'span' && ($n['type'] ?? '') === 'content') $n = _pg_lc_text_level($n, $map);
+        $out[] = $n;
     }
     return $out;
+}
+
+// A span the conversion put around bare words stays on their line ($map
+// 'text_level'): a theme that moves every span (vertical-align) would draw
+// them lower than the classic page does.
+function _pg_lc_text_level($n, $map)
+{
+    if (!empty($map['text_level'])) _pg_lfc_set_attr($n, 'style', 'vertical-align:baseline');
+    return $n;
 }
 
 // A held section's node: the block's one element bound to the section, or
