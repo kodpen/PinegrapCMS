@@ -383,6 +383,8 @@ function erp_profit_goods_lost_held(array $lines, array $sales)
  */
 function erp_profit_goods_lost_fold(array $lines, array $counts, array $picks, $currency, array $suppliers = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php');
+
     $lost = array(
         'months' => array(), 'total' => 0, 'uncosted' => 0, 'supplier' => 0,
         'returns' => array('amount' => 0, 'rows' => 0, 'unfit' => 0, 'held' => 0),
