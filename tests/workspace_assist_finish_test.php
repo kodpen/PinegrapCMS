@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_finish.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/job_looks.php');
 
 /**
  * Runs a script in a world of one job (1) with one open request (1) of an
@@ -151,7 +152,7 @@ function ws_assist_tools_api_keep() {
 $busy = false; $advanced = 0; $brings = array();
 $code = '';
 foreach (array('assist_finish' => null, 'assist_claude' => array('ws_assist_claude_answer'),
-	'assist_jobs' => array('ws_assist_log', 'ws_assist_log_lines', 'ws_assist_log_line', 'ws_assist_answered', 'ws_assist_answer_summary', 'ws_assist_finishing', 'ws_assist_cut_once', 'ws_assist_finishes_where', 'ws_assist_apply_at_once')) as $file => $names) {
+	'job_looks' => array('ws_assist_finishes_where'), 'assist_jobs' => array('ws_assist_log', 'ws_assist_log_lines', 'ws_assist_log_line', 'ws_assist_answered', 'ws_assist_answer_summary', 'ws_assist_finishing', 'ws_assist_cut_once', 'ws_assist_apply_at_once')) as $file => $names) {
 	foreach (pg_test_functions_of_file('includes/workspace/' . $file . '.php') as $name => $text) {
 		if ((($names === null) || in_array($name, $names, true)) && !function_exists($name)) { $code .= "\n" . $text; }
 	}

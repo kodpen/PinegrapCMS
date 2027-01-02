@@ -235,6 +235,8 @@ function ws_assist_finish($request_id)
 /** The general job's part: the finishes that ended processes left behind. */
 function ws_assist_finishes_run()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/job_looks.php');
+
     foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE " . ws_assist_finishes_where(time()) . " ORDER BY id LIMIT 50") as $id) {
         ws_assist_finish((int) $id);
     }

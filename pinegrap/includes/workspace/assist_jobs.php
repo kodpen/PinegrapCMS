@@ -3230,18 +3230,6 @@ function ws_assist_cut_once($job, $change_id)
 }
 
 /**
- * The answered requests of jobs whose finish was cut (assist_finish.php):
- * the condition of the general job's look and pass. Pure.
- *
- * @param int $now
- * @return string SQL
- */
-function ws_assist_finishes_where($now)
-{
-    return "status = 'answered' AND assist_job_id > 0 AND answered_at > '" . ((int) $now - 259200) . "' AND ai_state LIKE '%\"assist_finish\":%'";
-}
-
-/**
  * Whether a request of the job is open, or the finish of an answer is still
  * to be run by another process than this one: the job moves on after it.
  *
@@ -3250,6 +3238,8 @@ function ws_assist_finishes_where($now)
  */
 function ws_assist_job_at_work($job_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/job_looks.php');
+
     return (bool) db_value("SELECT id FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job_id . "' AND (status IN ('queued', 'sent', 'running')
         OR (id <> '" . (int) (ws_assist_finishing()['request'] ?? 0) . "' AND " . ws_assist_finishes_where(time()) . ")) LIMIT 1");
 }
