@@ -510,7 +510,8 @@ function pg_design_ai_place_fields($component, $fields)
             return array('values' => array(), 'error' => 'fields: "' . $field['label'] . '" takes ' . (($field['kind'] === 'shown') ? 'true or false' : (($field['kind'] === 'picture') ? 'a picture\'s address' : 'text')) . '.');
         }
 
-        $values[$field['id']] = $clean;
+        // A text may be drawn as markup, as the component's own is.
+        $values[$field['id']] = ($field['kind'] === 'text') ? pg_design_ai_as_markup($clean) : $clean;
     }
 
     return array('values' => pg_co_clean_place($values), 'error' => '');
