@@ -52,7 +52,8 @@ function test_opl_section_loop_once()
 		. '<div class="b"><?php foreach($recipients as $recipient): ?><p>y</p><?php endforeach ?></div>';
 	$r = pg_layout_convert('order preview', $code, array());
 	pg_assert_same(array(), $r['dropped']);
-	pg_assert_same(array('order_recipients'), _test_opl_bound($r['tree'], 'section'));
+	pg_assert_same(array(), _test_opl_bound($r['tree'], 'section'));
+	pg_assert_same(2, substr_count(json_encode($r['tree']), '"checkout.ship_tos"'), 'each of the layout\'s loops its own list');
 }
 
 // A flag inside a tag's attributes: kept when the map says so, else dropped.

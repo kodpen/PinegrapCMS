@@ -22,13 +22,15 @@ function test_widget_lists_checkout_sources()
 {
 	$sources = pg_sw_list_checkout_sources();
 	pg_assert_same(array('checkout.offers', 'checkout.suggestions', 'checkout.gift_cards', 'checkout.recipients', 'checkout.periods',
-		'checkout.ship_tos', 'checkout.lines', 'checkout.line_gift_cards'), array_keys($sources));
+		'checkout.ship_tos', 'checkout.lines', 'checkout.line_gift_cards', 'checkout.line_cards', 'checkout.line_forms', 'checkout.answers'), array_keys($sources));
 	foreach ($sources as $name => $d) {
 		pg_assert_same('checkout', $d['family'], $name);
-		pg_assert_same($name === 'checkout.line_gift_cards' ? '__line_key' : '__ship_to_key', $d['key'], $name);
+		$keys = array('checkout.line_gift_cards' => '__line_key', 'checkout.line_cards' => '__line_key', 'checkout.line_forms' => '__line_key', 'checkout.answers' => '__answers_key');
+		pg_assert_same($keys[$name] ?? '__ship_to_key', $d['key'], $name);
 	}
 	pg_assert_same(array(), pg_sw_kind_lists('order_view') ? array_intersect(array_keys(pg_sw_kind_lists('order_view')), array_keys($sources)) : array(), 'only the express order and the order preview');
-	pg_assert_same(array('checkout.offers', 'checkout.gift_cards', 'checkout.periods', 'checkout.ship_tos', 'checkout.lines', 'checkout.line_gift_cards'),
+	pg_assert_same(array('checkout.offers', 'checkout.gift_cards', 'checkout.periods', 'checkout.ship_tos', 'checkout.lines', 'checkout.line_gift_cards',
+		'checkout.line_cards', 'checkout.line_forms', 'checkout.answers'),
 		array_keys(pg_sw_kind_lists('order_preview')), 'the order preview: its offers, gift cards, payment periods and recipients');
 }
 
@@ -68,11 +70,11 @@ function test_widget_lists_checkout_rows()
 		array('__offer_text' => 'Free gift', '__offer_action_url' => '', '__offer_action_label' => ''),
 	), $rows['checkout.suggestions'][0], 'raw values, a page only when one is named');
 	pg_assert_same(array(
-		array('__gift_card_code' => '************1234', '__gift_card_amount' => '₺30,00', '__gift_card_balance' => '₺0,00',
+		array('__gift_card_code' => '************1234', '__gift_card_amount' => '₺30,00', '__gift_card_balance' => '₺0,00', '__gift_card_balance_html' => '<span style="white-space: nowrap">₺0,00</span>',
 			'__gift_card_remove_url' => '/software/remove_gift_card_from_order.php?applied_gift_card_id=4&send_to=%2Fcheckout&token=t'),
-		array('__gift_card_code' => '603628*****67890*', '__gift_card_amount' => '₺10,00', '__gift_card_balance' => '₺40,00',
+		array('__gift_card_code' => '603628*****67890*', '__gift_card_amount' => '₺10,00', '__gift_card_balance' => '₺40,00', '__gift_card_balance_html' => '<span style="white-space: nowrap">₺40,00</span>',
 			'__gift_card_remove_url' => '/software/remove_gift_card_from_order.php?applied_gift_card_id=5&send_to=%2Fcheckout&token=t'),
-		array('__gift_card_code' => '************EFT1', '__gift_card_amount' => '', '__gift_card_balance' => '₺7,00',
+		array('__gift_card_code' => '************EFT1', '__gift_card_amount' => '', '__gift_card_balance' => '₺7,00', '__gift_card_balance_html' => '<span style="white-space: nowrap">₺7,00</span>',
 			'__gift_card_remove_url' => '/software/remove_gift_card_from_order.php?applied_gift_card_id=6&send_to=%2Fcheckout&token=t'),
 	), $rows['checkout.gift_cards'][0], 'a card the order takes nothing from: with Remove, without an amount');
 	pg_assert_same(array('9', '1', 'Home', 'İzmir', '2'), array($rows['checkout.recipients'][0][0]['__ship_to_key'], $rows['checkout.recipients'][0][0]['__recipient_index'],

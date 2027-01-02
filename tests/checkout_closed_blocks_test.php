@@ -107,16 +107,19 @@ function checkout_blocks_test_order()
 function test_checkout_blocks_list_rows()
 {
 	$rows = pg_op_list_rows(checkout_blocks_test_order());
-	pg_assert_same(array('checkout.offers', 'checkout.gift_cards', 'checkout.periods', 'checkout.ship_tos', 'checkout.lines', 'checkout.line_gift_cards'), array_keys($rows));
+	pg_assert_same(array('checkout.offers', 'checkout.gift_cards', 'checkout.periods', 'checkout.ship_tos', 'checkout.lines', 'checkout.line_gift_cards',
+		'checkout.line_cards', 'checkout.line_forms', 'checkout.answers'), array_keys($rows));
 	pg_assert_same(array(
 		array('__offer_code' => 'WELCOME10', '__offer_text' => '10% off your first order'),
 		array('__offer_code' => 'SHIP', '__offer_text' => 'Free shipping & returns'),
 	), $rows['checkout.offers'][0], 'the offers, raw');
 	pg_assert_same(array(array(
-		'__gift_card_code' => '************1234', '__gift_card_amount' => '₺25,00', '__gift_card_balance' => '₺50,00',
+		'__gift_card_code' => '************1234', '__gift_card_amount' => '₺25,00', '__gift_card_balance' => '₺50,00', '__gift_card_balance_html' => checkout_blocks_test_price('&#8378;50,00'),
 		'__gift_card_remove_url' => '/software/remove_gift_card_from_order.php?applied_gift_card_id=7&send_to=%2Fcheckout&token=t',
 	)), $rows['checkout.gift_cards'][0], 'the card the order takes from, amounts as text');
-	pg_assert_same(array(array('__period_name' => 'Monthly', '__period_subtotal' => '₺49,90', '__period_tax' => '₺9,98', '__period_total' => '₺59,88')),
+	pg_assert_same(array(array('__period_name' => 'Monthly', '__period_subtotal' => '₺49,90', '__period_tax' => '₺9,98', '__period_total' => '₺59,88',
+		'__period_stored' => 'Monthly', '__period_subtotal_html' => checkout_blocks_test_price('&#8378;49,90'),
+		'__period_tax_html' => checkout_blocks_test_price('&#8378;9,98'), '__period_total_html' => checkout_blocks_test_price('&#8378;59,88'))),
 		$rows['checkout.periods'][0], 'the period the order has');
 
 	$none = pg_op_list_rows(array('applied_offers' => array(), 'applied_gift_cards' => array(), 'payment_periods' => array()));

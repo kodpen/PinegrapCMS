@@ -290,9 +290,10 @@
 - assistant-looks-in-the-past.md: An assistant finds what was said in the person's earlier conversations: search_past_talks, Claude's /talk/past, when it is offered, of which conversations it gives a word, the marks it takes over [decision: decisions-made-schema-132.md]
 - assistant-made-where-asked-hunt.md: Bug hunt of what an assistant makes in a channel, on a task and in a note (2026-12-28), with a voice message in the own talk: what was fixed (#22543), what read clean, what was left
 - assistant-mail-hunt.md: Bug hunt of Pinegrap AI working in the shared mailbox (2026-12-28, #22579): close, hand on, answer, send, undo; what was fixed, what read clean, what was left
+- assistant-memory-brief-reads.md: What a request to an assistant reads of the memory: the index without the texts, then the texts that may be given whole, a few at a time; time and peak memory before and after
 - assistant-memory-digest.md: What an assistant is given of the three memories with a request: the one builder, which window gets which memory, the pinned general texts and their budget, the tool read_memory and Claude's route
 - assistant-memory-hunt.md: Bug hunt of the assistants' three kinds of memory (a person's own, a channel's, the general one): the faults fixed (#22467), what read clean, what was left
-- assistant-memory-outside.md: Words from outside the team and an assistant's memory: when a request counts as knowing them, why a channel's memory then asks, and when a flow job given a record or a note counts as knowing them too
+- assistant-memory-outside.md: Words from outside the team and an assistant's memory: when a request counts as knowing them, why each of the three memories then asks, and which flow jobs count as knowing them [decision: here]
 - assistant-memory-overview.md: The three kinds of lasting memory for assistants and MCP agents (a channel's, a person's, the general one), start here: why, the rules, which file holds what, ME1 to ME10 with PRs [decision: decisions-made-product-405.md, decisions-made-schema-129.md]
 - assistant-memory-switch-off.md: "Use my memory" off and an assistant is asked to keep something: what is refused, what it is told, when the general memory still gets its card, off or no memory at all
 - assistant-memory-undo.md: What Undo brings back of a memory record an assistant wrote, corrected or removed, what the change record keeps for it and when its words go
@@ -583,7 +584,7 @@
 - channel-memory-kinds.md: The three kinds of memory in ws_channel_memory (a channel's, a person's own, the general one): how they are told apart, who reads and writes each, which readers leave a person's out
 - channel-memory-mark.md: The decision mark on a message by a person or an agent (ws_messages.marked_by_kind): who marks, what is markable, naming the marker
 - channel-memory-note.md: The system note when a channel's or the general memory changes (#10546): text, writer, the burst rule, the write path, no agent woken [decision: here]
-- channel-memory-search.md: Memory search (search= on the two memory lists) and GET /workspace/memory/projects: word match, page, snippet, the measure that kept it without an index
+- channel-memory-search.md: Memory search (search= on the two memory lists) and GET /workspace/memory/projects: word match, page, snippet, the measure that kept it without an index [decision: here]
 - channel-memory-secrets.md: What no Workspace memory keeps (passwords, keys, card numbers; where others read, e-mails and phones): the doors, where each line is drawn, the code memory_not_kept, the System Status tile [decision: here]
 - channel-memory-tags.md: Which characters a memory record's tag may hold (Hindi, Thai, Arabic marks, the Japanese long mark), how a composed and a decomposed tag compare, what the refusal says (#22489)
 - channel-memory.md: A channel's memory (ws_channel_memory) and the decision mark by a person or an agent (ws_messages.marked_by_kind): rows, routes, the index in the brief, the Memory tab [decision: decisions-made-schema-27.md, decisions-made-workspace-39.md, decisions-made-workspace-63.md, decisions-made-workspace-7.md]
