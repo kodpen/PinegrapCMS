@@ -1404,7 +1404,7 @@
 - legacy-layouts-output-pass.md: Where a Bootstrap 5.3.8 design's page prints its page type's 5.3.8 names (LL3, #9143): the gate, the part mapped, the code tab's line, the sandbox pictures
 - legacy-layouts-shapes.md: The names a page type's markup took from its tag or parent in Bootstrap 3 and the layout pass writes on a bootstrap5 design (LL4, #9170): rules, what stays by hand
 - legacy-materialize-trial.md: The LB1b hand trial: a Legacy design whose theme loads Materialize, Bootstrap 5.3.8 beside it as a trial design loads it; names both own, what each sheet does to the other [decision: decisions-made-product-48.md]
-- legacy-move-own-changes.md: What the bulk move changes on a page whose type it does not convert: a div around content, text as a span, line breaks in menus, srcset rounding; pages and sizes
+- legacy-move-own-changes.md: What the bulk move adds to a page by itself: no div around content, no span around text, no line break in menus or beside inline parts (_bare, _tight); what is left is srcset rounding [decision: here]
 - legacy-moved-look.md: A classic page keeps its look after the bulk move: menu, login and cart widgets draw the classic region's markup, photos stay bare, videos keep {path}; what a site moved earlier does
 - legacy-one-door.md: One door for a classic style (LE3): every open lands on the move screen ticked, dry run in three groups, Convert, "Open the design" [decision: decisions-made-product-174.md]
 - legacy-overview.md: Start file for moving classic styles to the visual designer: owner decisions, the Legacy design of a set, which file holds each step (LD, LG1-LG7, LE1-LE12), the rules kept, what is open [decision: decisions-made-product-21.md, decisions-made-product-23.md, decisions-made-product-407.md, decisions-made-product-43.md]
@@ -1570,6 +1570,7 @@
 - product-questions-hunt.md: Bug hunt of product questions and answers (2026-12-12, #15169): the questions widget's count and paging, the asker's mail on a later publish, what read clean, what was left
 - product-questions-output.md: Product questions outside the widget: the asker's mail when answered, API kind and answer_of, the Question/Answer JSON-LD on the Product, the templates' questions widget
 - product-questions.md: Product questions on the comments system: kind question/answer and answer_of, the widget Shows choice and its own claim, the answer box, the unanswered filter [decision: decisions-made-product-19.md]
+- proposal-markup-stays-markup.md: Markup that comes in with a design proposal is never run as code; what a designer writes in the editor is unchanged
 - proposal-take-back-details.md: Take back of an applied Assistant proposal that wrote page details (title, address, noindex): what is kept in steps, when it is refused because somebody changed a detail since, what older rows do
 - prototype-approval-events.md: Prototype review's events (PA6): prototype.approved, prototype.changes_requested, prototype.commented, the guest's words as data, the Workspace start events, the two read-only API routes and MCP tools
 - prototype-approval-fingerprints.md: Approve this page and Request changes on a prototype share link, pure rules (PA1a): draft and node fingerprints, what changed, a verdict's state, Answer by, mail timing
