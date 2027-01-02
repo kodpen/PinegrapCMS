@@ -610,7 +610,7 @@ $account_widgets = array(
             $field('gl-post-topic', lang('Topic'), $select('gl-post-topic', 'topic', lang('Choose a topic…'), $topic_titles)),
             $field('gl-post-summary', lang('Summary'), pg_cf_with_role($textarea('gl-post-summary', 'summary', 3), 'description')),
             $field('gl-post-cover', lang('Cover Image'), pg_cf_with_role($file('gl-post-cover', 'cover_image', 'public', 'image/*'), 'media')),
-            $field('gl-post-content', lang('Content'), $textarea('gl-post-content', 'content', 14)),
+            $field('gl-post-content', lang('Content'), $textarea('gl-post-content', 'content', 14, true, array('wysiwyg' => true))),
             $submit(lang('Publish')),
             $loop(array()),
         )),

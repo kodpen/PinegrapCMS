@@ -185,7 +185,7 @@ $online_price = function ($key) use ($services) {
 
 return array(
     'name'        => lang('Beauty Salon'),
-    'version'     => '1.5.18',
+    'version'     => '1.5.19',
     // Switched on at the first Publish where they are off: the forms the
     // booking and contact pages are, the shop the gift cards are sold in,
     // and the map of the contact page.

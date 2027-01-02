@@ -440,7 +440,7 @@ $standard_widgets = array(
                                 $photo('post', 1200, 675), lang('Cover Image')),
                             $para(lang('A short summary of the post. It is what makes a visitor open it, so two sentences are enough.'), 'lead mb-4', $bind('summary')),
                             $el('div', 'fs-6 lh-lg', lang('Post Content'), array(), array_merge(
-                                array('text' => lang('The body of the post. Write it on the staff page; line breaks are kept.')), $bind('content'))),
+                                array('text' => lang('The body of the post. Write it on the staff page; headings, links, tables and pictures are kept.')), $bind('content'))),
                             $el('div', 'border-top d-flex flex-wrap align-items-center gap-2 small pt-4 mt-5', lang('Note'), array(
                                 $icon('bi-easel2', 'text-primary'),
                                 $span(lang('See the works in person: the exhibitions now on are open with free entry.'), '', lang('Text')),
