@@ -5302,6 +5302,7 @@
     "Country is required.": "Ülke alanı zorunludur.",
     "Country list (filled by the backend)": "Ülke Listesi (sunucu doldurur)",
     "Country of Origin": "Menşe ülkesi",
+    "Country, in capitals once the address is verified": "Ülke, adres doğrulanınca büyük harfle",
     "Counts": "Sayaçlar",
     "Counts as a conversion": "Dönüşüm sayılır",
     "Counts failed sign-ins against both the visitor's address and the account being tried, and locks that pair out for a while once the limit is passed. Successful sign-ins are never counted.": "Başarısız girişleri hem ziyaretçinin adresine hem de denenen hesaba yazar; sınır aşılınca o ikiliyi bir süre kilitler. Başarılı girişler sayılmaz.",

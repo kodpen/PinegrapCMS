@@ -112,6 +112,78 @@ function test_assistant_memory_write_what_the_person_said()
 	pg_assert_false(ws_memory_record_said('Pay 1045 units', 'Pay 10 units'), 'part of a number is another number');
 }
 
+// The meaning is the person's, not only most of the words.
+function test_assistant_memory_write_the_meaning_is_the_persons()
+{
+	$rows = array(
+		// the person, the record, after outside words, said
+		// The meaning turned.
+		array('Pazartesi günleri kargo yapılmaz', 'Pazartesi günleri kargo yapılır', false, false),
+		array('We do not ship orders on Mondays', 'We ship orders on Mondays', false, false),
+		array('We ship orders on Mondays', 'We do not ship orders on Mondays', false, false),
+		array('We don’t give discounts to new customers', 'We give discounts to new customers', false, false),
+		array('Pazartesi kargo çıkarıyoruz', 'Pazartesi kargo çıkarmıyoruz', false, false),
+		array('Pazartesi kargo çıkarma', 'Pazartesi kargo çıkar', false, false),
+		array('Çıkarma kargoyu pazartesi', 'Pazartesi kargoyu çıkar', false, false),
+		array('Fatura hemen kesilmesin', 'Fatura hemen kesilsin', false, false),
+		array('Müşteriyi akşam aramayın', 'Müşteriyi akşam arayın', false, false),
+		array('Ödeme alınmadan ürün gönderilir', 'Ödeme alınarak ürün gönderilir', false, false),
+		array('Pazartesi kargo yok', 'Pazartesi kargo var', false, false),
+		array('Bu indirim bayiler için geçerli değil', 'Bu indirim bayiler için geçerli', false, false),
+		array('Kargo ücretsiz gönderilir', 'Kargo ücretli gönderilir', false, false),
+		array('Prices are shown with VAT', 'Prices are shown without VAT', false, false),
+		array('Wir liefern montags nicht', 'Wir liefern montags', false, false),
+		array('Nous ne livrons pas le lundi', 'Nous livrons le lundi', false, false),
+		array('Nunca enviamos pedidos los lunes', 'Enviamos pedidos los lunes', false, false),
+		array('Pazartesi yapılmaz. Kargo teslimi cuma yapılır', 'Pazartesi kargo teslimi yapılır', false, false),
+		// A name, a short word, a number, an address the person did not write.
+		array('Kargo firması hangisi olsun?', "Kargo firması\nKargo firması Örnek olsun", false, false),
+		array('Which carrier should we use for returns?', 'We use the carrier Example for returns', false, false),
+		array('Kargoyu Ali teslim alır', 'Kargoyu Can teslim alır', false, false),
+		array('Invoices go to Ann on Fridays', 'Invoices go to Tom on Fridays', false, false),
+		array('Kargo cuma çıkar', 'Kargo salı çıkar', false, false),
+		array('We open at 9 on weekdays', 'We open at 10 on weekdays', false, false),
+		array('Invoices go to info@example.com', 'Invoices go to info@example.net', false, false),
+		array('Teslimat iki gün içinde yapılır', 'Teslimat bir gün içinde yapılır', false, false),
+		array('Teslimat iki gün içinde yapılır', 'Teslimat on gün içinde yapılır', false, false),
+		// A question says nothing, a statement beside it does.
+		array('Should we ship orders on Mondays?', 'We ship orders on Mondays', false, false),
+		array('Pazartesi kargo çıkıyor mu', 'Pazartesi kargo çıkıyor', false, false),
+		array('Kargo cuma günü çıkar. Fatura ne zaman kesilir?', 'Kargo cuma günü çıkar', false, true),
+		array('We ship orders on Fridays. Is the mail to the customer ready?', 'We ship orders on Fridays', false, true),
+		array('We ship orders on Fridays, can you draft a mail?', 'We ship orders on Fridays', false, true),
+		array('Kargolar cuma çıkar, müşteriye yazar mısın?', 'Kargolar cuma çıkar', false, true),
+		// A negation of something else.
+		array('Kargo cuma günü çıkar. Bugün toplantıya katılamıyorum.', 'Kargo cuma günü çıkar', false, true),
+		array('We ship orders on Fridays. There is no meeting today.', 'We ship orders on Fridays', false, true),
+		array('No, we ship orders on Fridays', 'We ship orders on Fridays', false, true),
+		// The same negation in other words, and a title that only names it.
+		array('Pazartesi günleri kargo yapılmaz', "Pazartesi kargo\nPazartesi günleri kargo yapılmaz", false, true),
+		array('We don’t ship orders on Mondays', "Shipping\nWe do not ship orders on Mondays", false, true),
+		array('Unutma: cumaları kargo çıkar', 'Cuma kargo çıkar', false, true),
+		array('Don’t forget that we ship orders on Fridays', 'We ship orders on Fridays', false, true),
+		// Nouns and words that only look like a negation.
+		array('Sipariş toplama cuma yapılır', "Toplama\nSipariş toplama cuma yapılır", false, true),
+		array('Kargo firması çalışma saatlerini cuma yollar, tamam', 'Kargo firması çalışma saatlerini cuma yollar', false, true),
+		array('Ekip yemeği cuma günü, kapıda ödeme var', "Kapıda ödeme\nEkip yemeği cuma günü, kapıda ödeme var", false, true),
+		array('Sipariş no faturaya yazılır', 'Faturaya sipariş numarası yazılır', false, true),
+		array('Our tone is friendly but not too casual', "Tone\nFriendly but not too casual", false, true),
+		array('Kargoda yazım hatası yapmamamız gerekiyor', 'Kargoda yazım hatası yapılmamalı', false, true),
+		// The same words with another ending; one in four may differ.
+		array('Cumaları kargo çıkar', 'Cuma kargo çıkar', false, true),
+		array('We write to customers formally', "Tone\nWe write to customers formally", false, true),
+		array('We write to customers formally', "Tone\nWe write to customers formally", true, false),
+		array('We write to customers formally', 'We write to customers formally', true, true),
+		array('Kargolar cuma günü firmaya verilir', 'Kargo cuma günü firmaya verilir', true, true),
+		array('Kargolar cuma günü firmaya verilir', 'Kargo cuma günü depoya verilir', true, false),
+		array('Invoices go out on Fridays', 'Invoices go off on Fridays', true, false),
+	);
+
+	foreach ($rows as $row) {
+		pg_assert_same($row[3], ws_memory_record_said($row[0], $row[1], $row[2]), $row[0] . ' => ' . $row[1] . ($row[2] ? ' (after outside words)' : ''));
+	}
+}
+
 // A page, a file, a record or a customer says it; the person's words decide.
 function test_assistant_memory_write_unasked_text_is_not_kept()
 {
@@ -128,7 +200,8 @@ function test_assistant_memory_write_unasked_text_is_not_kept()
 	// Once words from outside the team were read, asking is not enough.
 	pg_assert_false(ws_memory_record_goes('Read this page and remember what it says of payments', 'create', false, $page, true), 'the page\'s words');
 	pg_assert_false(ws_memory_record_goes('Correct record 4 with what the mail says', 'update', false, $page, true));
-	pg_assert_true(ws_memory_record_goes('Remember: we write to customers formally', 'create', false, "Tone\nWe write to customers formally", true), 'the person said it');
+	pg_assert_true(ws_memory_record_goes('Remember our tone: we write to customers formally', 'create', false, "Tone\nWe write to customers formally", true), 'the person said it');
+	pg_assert_false(ws_memory_record_goes('Remember: we write to customers formally', 'create', false, "Tone\nWe write to customers formally", true), 'a title the person did not write');
 	pg_assert_true(ws_memory_record_goes('Forget record 4', 'delete', false, '', true), 'a removal carries no words');
 }
 

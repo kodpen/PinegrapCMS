@@ -18854,7 +18854,10 @@ const StyleDesigner = (function () {
         // the address, under the card's restricted one. Its amount is read when
         // the row is drawn, in the currency known by then.
         'shipping.items': [
-            { __item_short_description: _sdT('Ceramic Mug'), __item_qty: '1', get __item_total() { return _sdMoney(_sdOrderAmounts().total2); }, __item_restriction: '', __item_remove_url: '' }
+            { __item_short_description: _sdT('Ceramic Mug'), __item_qty: '1', get __item_total() { return _sdMoney(_sdOrderAmounts().total2); }, __item_restriction: '', __item_remove_url: '',
+              __item_name: 'PRD-1002', __item_short_text: _sdT('Ceramic Mug'), __item_description_html: _sdT('Ceramic Mug'),
+              __item_price_html: _sdMoneyNowrap(150), __item_amount_html: _sdMoneyNowrap(150), __item_stock_html: '',
+              __item_event: '', __item_event_dates_html: '', __item_row_class: '' }
         ],
         'cart.offers': [
             { __offer_code: 'SHIP500', __offer_text: _sdT('Free shipping over 500') }
@@ -23532,6 +23535,7 @@ const StyleDesigner = (function () {
             __ship_to_key: '1', __ship_to_name: _sdT('Myself'), __ship_to_item_count: '2',
             __recipient_id: '1', __recipient_count: '1', __recipient_name: _sdT('Myself'),
             __recipient_full_name: ship[0] + ' ' + ship[1], __recipient_salutation: _sdT('Ms.'),
+            __recipient_salutation_printed: _sdT('Ms.'), __recipient_country_printed: ship[8],
             __recipient_first_name: ship[0], __recipient_last_name: ship[1], __recipient_address_1: ship[3],
             __recipient_address_2: ship[4], __recipient_city: ship[5], __recipient_state: ship[6], __recipient_zip: ship[7],
             __recipient_country: ship[8], __recipient_address_type: _sdT('Residential'),
@@ -54492,6 +54496,7 @@ const StyleDesigner = (function () {
         '__comment_message_html', '__comment_seller_reply_html',
         '__field_value_html', '__field_info_html', '__gift_card_message_html',
         '__return_customer_note_html', '__return_decision_note_html', '__return_exchange_html', '__return_actions_html',
+        '__item_description_html', '__item_price_html', '__item_amount_html', '__item_stock_html', '__item_event_dates_html',
         '__proof_note_html', '__proof_answer_note_html', '__withdrawal_reason_html',
         '__volunteer_shift_actions_html', '__volunteer_offer_actions_html', '__volunteer_hours_form_html',
         '__volunteer_document_form_html', '__volunteer_calls_form_html', '__volunteer_moves_html',
@@ -56137,6 +56142,8 @@ const StyleDesigner = (function () {
             ['__recipient_country',          _sdT('Country')],
             ['__requested_arrival_date',     _sdT('Requested arrival date')],
             ['__no_shipping_methods_message', _sdT('Why no shipping method can be offered')],
+            ['__recipient_salutation_printed', _sdT('Salutation, in capitals once the address is verified')],
+            ['__recipient_country_printed',  _sdT('Country, in capitals once the address is verified')],
             ['__recipient_items_count',      _sdT('Number of items')]
         ]},
         { label: _sdT('Shipping Method (loop_area)'), tokens: [
@@ -62207,8 +62214,12 @@ const StyleDesigner = (function () {
             ['has_shipping_methods',       _sdT('At least one shipping method can be chosen')],
             ['no_shipping_methods',        _sdT('No shipping method can ship to this recipient')],
             ['has_arrival_date',           _sdT('The recipient asked for an arrival date')],
+            ['no_arrival_date',            _sdT('The recipient asked for no arrival date')],
             ['shipping_method_discounted', _sdT('Row: an offer lowers the shipping cost')],
+            ['shipping_method_protected',  _sdT('Row: the shipping method is offered to some members only')],
+            ['shipping_method_not_protected', _sdT('Row: the shipping method is offered to everyone')],
             ['has_several_shipping_methods', _sdT('More than one shipping method can be chosen')],
+            ['no_several_shipping_methods', _sdT('At most one shipping method can be chosen')],
             ['recipient_has_company',      _sdT('The recipient\'s address has a company')],
             ['recipient_has_address_2',    _sdT('The recipient\'s address has a second line')],
             ['has_currency_choice', _sdT('The site offers more than one currency')]
@@ -81694,7 +81705,20 @@ const StyleDesigner = (function () {
                 ['__item_qty',               _sdT('Quantity')],
                 ['__item_total',             _sdT('Row total')],
                 ['__item_restriction',       _sdT('Why the item cannot be sent to the address (empty when it can)')],
-                ['__item_remove_url',        _sdT('Remove from cart URL')]
+                ['__item_remove_url',        _sdT('Remove from cart URL')],
+                ['__item_take_out_url',      _sdT('Remove from cart URL, on every item')],
+                ['__item_name',              _sdT('Product name (products.name)')],
+                ['__item_short_text',        _sdT('Short description, as stored')],
+                ['__item_description_html',  _sdT('Full description (HTML)')],
+                ['__item_image',             _sdT('Image URL')],
+                ['__item_no_image',          _sdT('Has no image (1 or empty)')],
+                ['__item_price_html',        _sdT('Price (HTML)')],
+                ['__item_amount_html',       _sdT('Amount (HTML)')],
+                ['__item_stock_html',        _sdT('Out of stock message (HTML)')],
+                ['__item_preorder_label',    _sdT('Pre-order note')],
+                ['__item_event',             _sdT('Event')],
+                ['__item_event_dates_html',  _sdT('Event dates')],
+                ['__item_row_class',         _sdT('Row class (danger when the item cannot be sent to the address)')]
             ]
         },
         'checkout.offers': {
@@ -82231,7 +82255,10 @@ const StyleDesigner = (function () {
     var _SD_LIST_CARD_SAMPLES = {
         'cart.offers': { __offer_code: 'SHIRTS10', __offer_text: _sdT('10% off all shirts') },
         'cart.periods': { __period_name: _sdT('Monthly'), __period_subtotal: _sdMoney(19.9) },
-        'shipping.items': { __item_restriction: _sdT('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.'), __item_remove_url: '#' },
+        'shipping.items': { __item_restriction: _sdT('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.'), __item_remove_url: '#' ,
+            __item_short_text: _sdT('Linen Shirt'), __item_description_html: _sdT('Linen Shirt'),
+            __item_price_html: _sdMoneyNowrap(450), __item_amount_html: _sdMoneyNowrap(900),
+            __item_stock_html: _sdT('This product is out of stock right now.'), __item_event: _sdT('Yoga Workshop'), __item_event_dates_html: '30.06.2026', __item_row_class: 'danger' },
         'account.past_bookings': {
             __booking_id: '4', __booking_service: _sdT('Haircut'), __booking_status: 'done', __booking_status_label: _sdT('Done'),
             __booking_tone: 'secondary', __booking_details: '22.09.2026 10:00 – 10:45 (Europe/Istanbul) · ' + _sdT('Sam Carter'), __booking_manage_url: '',

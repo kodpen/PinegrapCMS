@@ -1214,8 +1214,10 @@ function pg_layout_convert_state($type, $row)
         );
     }
     if (in_array((string)$type, array('billing information', 'shipping address and arrival', 'shipping method'), true)) {
-        // The button's words, and the billing step's required marks.
+        // The button's words, the billing step's required marks and which
+        // description the shipping method step's items show.
         return array(
+            'full_description'        => (string)($row['product_description_type'] ?? '') === 'full_description',
             'submit_button_label'     => trim((string)($row['submit_button_label'] ?? '')),
             'custom_field_1_required' => !empty($row['custom_field_1_required']),
             'custom_field_2_required' => !empty($row['custom_field_2_required']),
@@ -1314,12 +1316,12 @@ function pg_layout_type_code($page_id, $facts)
     return pg_layout_type_stock_code($facts['type']);
 }
 
-// The stock layout of the shop list, the product page and the order form,
-// whose widgets are built from it as from a page's own file: the starter
+// The stock layout of the shop list, the product page, the order form and the
+// shipping method page, whose widgets are built from it as from a page's own file: the starter
 // layout holds blocks the classic page has not. Null for another type.
 function pg_layout_type_stock_code($type)
 {
-    if (!in_array((string) $type, array('catalog', 'catalog detail', 'order form'), true)) {
+    if (!in_array((string) $type, array('catalog', 'catalog detail', 'order form', 'shipping method'), true)) {
         return null;
     }
 

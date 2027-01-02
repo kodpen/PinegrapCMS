@@ -69,6 +69,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `form-list-*`: 15 files; start at `form-list-overview.md`.
 - `layout-type-*`: 18 files; start at `layout-type-overview.md`.
 - `legacy-bootstrap-*`: 14 files; start at `legacy-bootstrap-overview.md`.
+- `legacy-converted-*`: 6 files.
 - `legacy-layouts-*`: 8 files.
 - `legacy-to-*`: 8 files.
 - `options-panel-*`: 7 files.

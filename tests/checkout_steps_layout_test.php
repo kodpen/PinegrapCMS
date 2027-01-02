@@ -47,6 +47,7 @@ function test_csl_shipping_method_flags()
 	pg_assert_false($f['recipient_has_address_2'], 'a blank second line');
 	$f = pg_sm_flags(true, false, 1, false);
 	pg_assert_false($f['has_several_shipping_methods'], 'one method');
+	pg_assert_true($f['no_several_shipping_methods'], 'its opposite');
 	pg_assert_false($f['recipient_has_company']);
 	pg_assert_false(pg_sm_flags(false, false, 3, false, array(), array('company' => 'Kodpen'))['recipient_has_company'], 'no recipient');
 }

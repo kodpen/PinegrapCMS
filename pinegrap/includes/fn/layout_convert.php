@@ -833,7 +833,8 @@ function pg_layout_convert_types()
  * held inside the section's node, its first submit button bound to the
  * action 'button' names; 'drop' takes a 'code' to report it with; 'wrap' => markup holding it at '%s', 'inner' the
  * same inside its flags, 'flag' as for 'token'). A 'flag' inside a tag's
- * attributes is dropped, or with 'in_tag' => 'keep' drawn always.
+ * attributes is dropped, or with 'in_tag' => 'keep' drawn always, or with any
+ * other 'in_tag' written as that attribute (its value a token of the row).
  * 'token' (a block the widget prints whole as the
  * value 'token': an element holding it stands in its place, under 'flag'
  * when one is given).
@@ -1627,8 +1628,9 @@ function _pg_lc_shipping_address_map($none)
 }
 
 // The shipping method step (widgets_shipping_method.php): the recipient's
-// address by its parts, the recipient's items the widget's section, the
-// methods the widget's list, the rest under pg_sm_flags().
+// address by its parts, the recipient's items its list shipping.items in the
+// layout's own table and row, the methods the widget's list, the rest under
+// pg_sm_flags().
 function _pg_lc_shipping_method_map($none)
 {
     $flag = function ($f) { return array('becomes' => 'flag', 'flag' => $f); };
@@ -1646,8 +1648,25 @@ function _pg_lc_shipping_method_map($none)
         "\$shipping_method['cost_info']" => 'token:__shipping_method_cost',
         "h(\$shipping_method['description'])" => 'token:__shipping_method_description',
         'h($submit_button_label)' => 'state:submit_button_label',
+        "h(\$item['name'])" => 'token:__item_name',
+        "h(\$item['short_description'])" => 'token:__item_short_text',
+        "\$item['full_description']" => 'token:__item_description_html',
+        "h(\$item['image_url'])" => 'token:__item_image',
+        "\$item['out_of_stock_message']" => 'token:__item_stock_html',
+        "h(\$item['preorder_label'])" => 'token:__item_preorder_label',
+        "h(\$item['calendar_event']['name'])" => 'token:__item_event',
+        "\$item['calendar_event']['date_and_time_range']" => 'token:__item_event_dates_html',
+        'h($product_restriction_message)' => 'token:__item_restriction',
+        "number_format(\$item['quantity'])" => 'token:__item_qty',
+        "pg_format_number(\$item['quantity'], 0)" => 'token:__item_qty',
+        "\$item['price_info']" => 'token:__item_price_html',
+        "\$item['amount_info']" => 'token:__item_amount_html',
+        "h(\$item['remove_url'])" => 'token:__item_take_out_url',
+        // In capitals once the address is verified.
+        'h($salutation)' => 'token:__recipient_salutation_printed',
+        'h($country)' => 'token:__recipient_country_printed',
     );
-    foreach (array('salutation', 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'country') as $part) {
+    foreach (array('first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state') as $part) {
         $echo['h($' . $part . ')'] = 'token:__recipient_' . $part;
     }
     $echo['h($zip_code)'] = 'token:__recipient_zip';
@@ -1662,22 +1681,35 @@ function _pg_lc_shipping_method_map($none)
             '$address_2' => $flag('recipient_has_address_2'),
             '$number_of_shipping_methods > 1' => $flag('has_several_shipping_methods'),
             '!$shipping_methods' => $flag('no_shipping_methods'),
-            // A method only some members get: the widget lists it as any.
-            "\$shipping_method['protected']" => array('becomes' => 'widget'),
+            // A method only some members get: its row stands out.
+            "\$shipping_method['protected']" => $flag('shipping_method_protected'),
             '$currency' => $flag('has_currency_choice'),
+            "\$product_description_type == 'full_description'" => array('becomes' => 'keep', 'state' => array('full_description')),
+            // Opens the picture's columns in one block and closes them in a
+            // later one ('pairs').
+            "\$item['image_url']" => $flag('item_image'),
+            "\$item['image_url'] and (\$product_description_type == 'full_description')" => $flag('item_image') + array('state' => array('full_description')),
+            "\$item['show_out_of_stock_message']" => $flag('item_stock_html'),
+            "\$item['preorder_label']" => $flag('item_preorder_label'),
+            "\$item['calendar_event']" => $flag('item_event'),
+            "\$item['product_restriction']" => $flag('item_restriction') + array('in_tag' => 'class="^^__item_row_class^^"'),
         ),
         'else' => array(
             "\$arrival_date['custom']" => 'widget',
             '!$shipping_methods' => 'has_shipping_methods',
-            "\$shipping_method['protected']" => 'keep',
+            "\$shipping_method['protected']" => 'shipping_method_not_protected',
+            "\$product_description_type == 'full_description'" => 'unless',
         ),
         'loop' => array(
-            // The recipient's items: the widget's list of them, whole.
-            '$items as $item' => 'section:recipient_items',
+            '$items as $item' => 'source:shipping.items',
             '$shipping_methods as $shipping_method' => 'list',
         ),
         'forms' => 'strip',
         'flag_list' => true,
+        // The address stands beside the arrival date, or alone.
+        'pairs' => array('item_image' => 'item_no_image', 'has_arrival_date' => 'no_arrival_date'),
+        'opposite' => array('has_several_shipping_methods' => 'no_several_shipping_methods'),
+        'text_level' => 'font',
     );
 }
 
@@ -2556,6 +2588,8 @@ function pg_layout_convert($type, $code, $ctx = array())
                 if ($in_tag()) {
                     // An attribute the widget's flag cannot hold.
                     if (($p['in_tag'] ?? '') === 'keep') return array('mode' => 'keep', 'key' => $p['key']);
+                    // An attribute a value of the row fills.
+                    if (isset($p['in_tag'])) return array('mode' => 'skip', 'key' => $p['key'], 'lead' => (string)$p['in_tag']);
                     break;
                 }
                 $open = $close = '';
@@ -2997,7 +3031,8 @@ function _pg_lc_flag_wrap($text, $open, $close)
 
 // The marked text of a flagged "if" that is one half of a pair ($map
 // 'pairs'): a block that opens wrappers, or the later one on the same flag
-// that holds their closing tags alone. Null for any other block. $pairs
+// that first closes them, whatever it adds beside them. Null for any other
+// block. $pairs
 // collects the halves (flag, the opposite's, whether it was closed).
 function _pg_lc_pair_mark($top, $opposites, &$pairs)
 {
@@ -3012,7 +3047,7 @@ function _pg_lc_pair_mark($top, $opposites, &$pairs)
     }
     $i = count($pairs) - 1;
     if ($i < 0 || $pairs[$i]['closed'] || $pairs[$i]['flag'] !== $flag || $net !== -$pairs[$i]['net']
-        || !preg_match('~^\s*(?:</[a-z][a-z0-9-]*\s*>\s*)+$~i', $text)) return null;
+        || !preg_match('~^\s*</[a-z]~i', $text)) return null;
     $pairs[$i]['closed'] = true;
     return '<!--pg-pair ' . $i . 'c-->' . $text . '<!--pg-pair ' . $i . 'd-->';
 }
@@ -3400,6 +3435,15 @@ function _pg_lc_text_flags($n, $map)
         $without['props']['text'] = preg_replace($re, '', $text);
         return array(_pg_lc_flag(_pg_lc_bind($with, $map), $flags[0]), _pg_lc_flag(_pg_lc_bind($without, $map), $opposite));
     }
+    // Letters under a flag that end a word ("Method<pg-vis>s</pg-vis>"): the
+    // words before them stand in both branches, as two spans would be drawn
+    // with a space between them.
+    foreach ($flags as $f) {
+        $opposite = (string)($map['opposite'][$f] ?? '');
+        if ($opposite === '') continue;
+        $text = preg_replace('~(?<![^>])([^<>]*[^\s<>])<pg-vis data-flag="' . $f . '"[^>]*>([^\s<][^<]*)</pg-vis>~',
+            '<pg-vis data-flag="' . $f . '">$1$2</pg-vis><pg-vis data-flag="' . $opposite . '">$1</pg-vis>', $text);
+    }
     $kids = array();
     foreach (preg_split('~(<pg-vis data-flag="[a-z0-9_]+"[^>]*>.*?</pg-vis>)~s', $text, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) as $b) {
         $flag = preg_match('~^<pg-vis data-flag="([a-z0-9_]+)"[^>]*>(.*)</pg-vis>$~s', $b, $x) ? $x[1] : '';
@@ -3407,7 +3451,12 @@ function _pg_lc_text_flags($n, $map)
         // A span's text is plain: a part holding markup (a line break, an
         // italic word) is read into the span's elements.
         $span = (strpos($part, '<') === false) ? pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => '', 'text' => $part))
-            : pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => ''), array_map(function ($k) use ($map) { return _pg_lc_bind($k, $map); }, _pg_lfc_parse($part)));
+            : pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => ''), array_map(function ($k) use ($map) {
+                // Bare words beside the markup stay on the line too.
+                $bare = ($k['props']['contentType'] ?? '') === 'span' && ($k['type'] ?? '') === 'content';
+                $k = _pg_lc_bind($k, $map);
+                return $bare ? _pg_lc_text_level($k, $map) : $k;
+            }, _pg_lfc_parse($part)));
         // The word moved inside its flag needs no span around it, which a
         // theme may style (vertical-align).
         $span = ($moved && $flag !== '' && count($span['children'] ?? array()) === 1) ? $span['children'][0] : _pg_lc_text_level($span, $map);
@@ -3614,12 +3663,13 @@ function _pg_lc_merge_loops($nodes)
     return $out;
 }
 
-// The first loop area kept, every later one removed ($seen counts all).
+// The first loop area kept, every later one removed ($seen counts all). One
+// with a source repeats a list of its own and is never counted.
 function _pg_lc_first_loop($nodes, &$seen)
 {
     $out = array();
     foreach ($nodes as $n) {
-        if (($n['type'] ?? '') === 'loop_area') {
+        if (($n['type'] ?? '') === 'loop_area' && empty($n['props']['source'])) {
             $seen++;
             unset($n['props']['_kinds']);
             if ($seen > 1) continue;
