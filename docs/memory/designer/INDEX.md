@@ -1570,6 +1570,7 @@
 - product-questions-hunt.md: Bug hunt of product questions and answers (2026-12-12, #15169): the questions widget's count and paging, the asker's mail on a later publish, what read clean, what was left
 - product-questions-output.md: Product questions outside the widget: the asker's mail when answered, API kind and answer_of, the Question/Answer JSON-LD on the Product, the templates' questions widget
 - product-questions.md: Product questions on the comments system: kind question/answer and answer_of, the widget Shows choice and its own claim, the answer box, the unanswered filter [decision: decisions-made-product-19.md]
+- proposal-markup-stays-markup.md: Markup that comes in with a design proposal is never run as code; what a designer writes in the editor is unchanged
 - proposal-take-back-details.md: Take back of an applied Assistant proposal that wrote page details (title, address, noindex): what is kept in steps, when it is refused because somebody changed a detail since, what older rows do
 - prototype-approval-events.md: Prototype review's events (PA6): prototype.approved, prototype.changes_requested, prototype.commented, the guest's words as data, the Workspace start events, the two read-only API routes and MCP tools
 - prototype-approval-fingerprints.md: Approve this page and Request changes on a prototype share link, pure rules (PA1a): draft and node fingerprints, what changed, a verdict's state, Answer by, mail timing
