@@ -43,6 +43,7 @@ function log_activity($text, $user = '') { db::$log[] = $text; }
 function mysqli_affected_rows($con) { return db::$changed; }
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
 function pg_db_guard_wait_back($seconds) { }
+function pg_command_line() { return true; }
 function pg_shipment_labels_link_returns() { return true; }
 
 function db_q($sql, array $params = array())

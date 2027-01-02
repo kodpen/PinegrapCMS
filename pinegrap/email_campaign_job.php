@@ -346,7 +346,7 @@ if (!pg_email_retry_ready()) {
             // connection: the mark is the only write left to make here, and the
             // next recipient is locked and read again before it is mailed.
             if (function_exists('pg_db_guard_wait_back')) {
-                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+                pg_db_guard_wait_back(pg_command_line() ? 120 : 20);
             }
 
             // mark e-mail recipient as complete and set reference code
@@ -504,7 +504,7 @@ if (!pg_email_retry_ready()) {
             // would leave the recipient claimed and not mailed, and the mail
             // would go out again after fifteen minutes.
             if (function_exists('pg_db_guard_wait_back')) {
-                pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+                pg_db_guard_wait_back(pg_command_line() ? 120 : 20);
             }
 
             db(

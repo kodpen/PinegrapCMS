@@ -1150,7 +1150,7 @@ function ws_assist_outside_mcp_run($job, $servers, $args, $item)
         return array('error' => 'The service could not be asked now. Go on without it.');
     }
 
-    $conn = ws_mcp_connection($server['server'], (PHP_SAPI === 'cli') ? WS_MCP_ASK_TIMEOUT_JOB : WS_MCP_ASK_TIMEOUT, (int) $job['actor_id']);
+    $conn = ws_mcp_connection($server['server'], pg_command_line() ? WS_MCP_ASK_TIMEOUT_JOB : WS_MCP_ASK_TIMEOUT, (int) $job['actor_id']);
     $out = pg_mcp_client_call_tool($conn, (string) $tool['name'], json_decode($arguments));
 
     // A token the service no longer takes is renewed once (OAuth servers).

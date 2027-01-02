@@ -45,6 +45,7 @@ function db($sql) { did(array('db' => $sql)); return true; }
 function email($mail) { did(array('email' => $mail)); return !in_array($mail['to'], $GLOBALS['site']['refuse'], true); }
 function pg_config_text($name) { return '+1 555 0100'; }
 function pg_db_guard_wait_back($seconds) { did(array('wait' => $seconds)); }
+function pg_command_line() { return true; }
 function erp_overdue_notify_followups_ready() { return $GLOBALS['site']['ready']; }
 function erp_overdue_orders($rows) { return $GLOBALS['orders']; }
 function erp_overdue_sms_queue($by_account, $now) { did(array('text' => array_map(function ($rows) { return array_column($rows, 'id'); }, $by_account))); return count($by_account); }

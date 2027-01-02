@@ -93,7 +93,7 @@ define('WS_AI_CALL_TIMEOUT_JOB', 240);
  */
 function ws_ai_call_timeout()
 {
-    return (PHP_SAPI === 'cli') ? max(WS_AI_CALL_TIMEOUT, WS_AI_CALL_TIMEOUT_JOB) : WS_AI_CALL_TIMEOUT;
+    return pg_command_line() ? max(WS_AI_CALL_TIMEOUT, WS_AI_CALL_TIMEOUT_JOB) : WS_AI_CALL_TIMEOUT;
 }
 
 /**
@@ -340,7 +340,7 @@ function ws_ai_license_problem()
 function ws_ai_database_back()
 {
     if (function_exists('pg_db_guard_wait_back')) {
-        pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+        pg_db_guard_wait_back(pg_command_line() ? 120 : 20);
     }
 }
 

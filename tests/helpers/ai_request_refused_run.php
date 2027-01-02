@@ -63,6 +63,8 @@ function db_item($sql) { return db_items($sql)[0] ?? ''; }
 function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function db_value($sql) { return db_values($sql)[0] ?? ''; }
 function e($value) { return str_replace("'", "''", (string) $value); }
+function pg_command_line() { return true; }
+
 function lang($text)
 {
 	if (!is_array($text)) {

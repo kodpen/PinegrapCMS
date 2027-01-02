@@ -49,6 +49,7 @@ function mysqli_affected_rows($con) { return db::$changed; }
 function mysqli_fetch_assoc($result) { return $result->fetch(\PDO::FETCH_ASSOC); }
 function register_shutdown_function() { }
 function pg_db_guard_wait_back($seconds) { }
+function pg_command_line() { return true; }
 function pg_schema_has($table, $column = '') { return false; }
 
 function db_q($sql, array $params = array())
