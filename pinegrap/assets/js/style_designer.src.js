@@ -88185,7 +88185,7 @@ const StyleDesigner = (function () {
                                 opCheck('threedsecure', 'op_threedsecure', _sdT('Pay with 3-D Secure'), 'has_threedsecure')
                             ])
                         ]),
-                        opCheck('terms', 'op_terms', _sdT('I agree to the <a href="{var:1}" target="_blank">terms and conditions</a>.').replace('{var:1}', '#'), 'has_terms', [
+                        opCheck('terms', 'op_terms', _sdT('I agree to the terms and conditions.'), 'has_terms', [
                             createNode('content', { contentType: 'link', text: _sdT('Read the terms'), href: '#', cssClass: 'ms-1',
                                 target: '_blank', _bindings: { href: '__terms_url' } })
                         ]),
