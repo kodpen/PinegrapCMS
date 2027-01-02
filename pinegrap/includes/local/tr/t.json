@@ -8650,6 +8650,7 @@
     "The page on the site was changed since this version was started.": "Sitedeki sayfa, bu sürüm başlatıldıktan sonra değiştirildi.",
     "The page on the site was published since the copy was made. Carry the changes into the draft and say so, or choose Replace anyway or Leave out when the bundle is published.": "Sitedeki sayfa, kopya alındıktan sonra yayımlandı. Değişiklikleri taslağa taşıyıp bunu bildirin ya da paket yayımlanırken Yine de değiştir veya Dışarıda bırak seçin.",
     "The page opens as soon as every digit is entered.": "Tüm rakamlar girildiği anda sayfa açılır.",
+    "The page prints the share buttons of the site settings here (Features, Social Networking).": "Sayfa burada site ayarlarındaki paylaşım düğmelerini yazar (Özellikler, Sosyal Ağ).",
     "The page regions go into each page's own tree: their content is edited in the page in the Page Design Studio, no longer on the site itself.": "Sayfa bölgeleri her sayfanın kendi ağacına girer: içerikleri artık sitenin üzerinde değil, Sayfa Tasarım Stüdyosu'nda sayfanın içinde düzenlenir.",
     "The page regions of \"{var:1}\" are now part of its tree.": "\"{var:1}\" sayfasının sayfa bölgeleri artık ağacının parçası.",
     "The page sent as the e-mail.": "E-posta olarak gönderilen sayfa.",

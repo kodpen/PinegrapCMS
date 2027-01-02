@@ -1274,7 +1274,7 @@ function pg_ltd_type_file_dropped($page_id, $facts)
     $code = pg_ltd_type_file_code($page_id, $facts);
     if ($code === null) return null;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
-    $r = pg_layout_convert((string)$facts['type'], $code, array('state' => (array)($facts['state'] ?? array())));
+    $r = pg_layout_convert((string)$facts['type'], $code, array('state' => (array)($facts['state'] ?? array())) + (array)($facts['record'] ?? array()));
     return $r['ok'] ? $r['dropped'] : null;
 }
 
@@ -1514,9 +1514,10 @@ function pg_ltd_plan_type_kinds($plan)
  *                     (pg_page_type_box()) where the type has one
  * @param int   &$count  1 when it was replaced
  * @param array $after  nodes put right behind it
+ * @param array $before nodes put right before it
  * @return array
  */
-function pg_ltd_type_splice($tree, $node, &$count, $after = array())
+function pg_ltd_type_splice($tree, $node, &$count, $after = array(), $before = array())
 {
     if (!is_array($tree) || $count > 0 || (string)($tree['type'] ?? '') === 'shared_ref') return $tree;
     if (!isset($tree['children']) || !is_array($tree['children'])) return $tree;
@@ -1526,11 +1527,11 @@ function pg_ltd_type_splice($tree, $node, &$count, $after = array())
             && (string)($child['props']['regionType'] ?? '') === 'system'
             && (string)($child['props']['regionName'] ?? '') === '') {
             if (!empty($child['_id'])) $node['_id'] = $child['_id'];
-            array_splice($tree['children'], $i, 1, array_merge(array($node), $after));
+            array_splice($tree['children'], $i, 1, array_merge($before, array($node), $after));
             $count = 1;
             break;
         }
-        $tree['children'][$i] = pg_ltd_type_splice($child, $node, $count, $after);
+        $tree['children'][$i] = pg_ltd_type_splice($child, $node, $count, $after, $before);
     }
     return $tree;
 }

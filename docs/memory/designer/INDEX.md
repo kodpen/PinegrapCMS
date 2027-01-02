@@ -255,6 +255,7 @@
 - content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows [decision: here]
 - converted-page-content-blocks.md: What a classic page converted to a widget keeps once it has content or a signed-in member: the account's security block, the comments; what the move must not do to the comment e-mails
 - converted-page-type-settings.md: A page converted to design elements keeps its page type's settings; a page with a setting its widget cannot hold is not converted and stays classic; the flag of the checkout's two tax boxes [decision: here]
+- converted-record-own-layout.md: A converted form list or form item view page draws each record with the page's own layout: elements where they fit, its own HTML where not; what the widget's setting classic_row does
 - converted-shop-pages.md: A classic shop list or product page turned into a widget (setting classic_page) draws what classic drew: blocks, options, groups, comments; the measurement; what still differs
 - converted-sign-in-address.md: A login page converted to its widget leaves other pages' sign-in addresses alone: the site's page of the asked kind, classic or converted, comes before a converted login page (#24347) [decision: here]
 - copied-pages-links.md: Pages copied together (Duplicate Folder, a File Manager paste, a design's Duplicate) lead to one another: which settings move to the copies, what still names the original, the record comments left out
@@ -1380,8 +1381,10 @@
 - legacy-bootstrap-trial.md: The LB1 hand trial (#8940): a Legacy page with Bootstrap 5.3.8 in place of the classic sheet, how it was made, what broke, how near it came; pictures beside the plan
 - legacy-bootstrap-twins.md: Theme parts as designer twins on a trial design (LB6, #9308): photo backgrounds, sliders as carousels, lightbox as Fancybox; what stays with its script, rows switched off
 - legacy-content-tags-text.md: A region tag written inside page or common region content (an example such as <system>page</system>) stays text when the content moves into a tree; a style's region tags without a name in the move [decision: here]
+- legacy-converted-account-look.md: How a page converted from the classic set password, change password or e-mail preferences type keeps the classic look: password rules, the note above locked boxes, the mailing list rows; what differed
 - legacy-converted-outside-flow.md: What a page converted from a classic page type answers outside its flow (shipping steps, set password, e-mail preferences) and a converted record, event or product page with no item [decision: here]
 - legacy-converted-rss-icon.md: The RSS icon under a page converted by the move's types step: its elements, the page fact __page_feed, the feed link in the head, the box around a list or calendar
+- legacy-converted-share-buttons.md: Share buttons (Social networking) of classic and converted pages: the one function, the element in the tree, what is read at draw time, the RSS icon inside them
 - legacy-design-framework.md: The legacy framework key of a classic style moved into the editor (LG3): registry entry and flags, who writes it, the 11.0.187 data step, the Legacy / Eski badge on Designs
 - legacy-design-theme-hunt.md: Bug hunt of the theme file of a design moved from a classic style and the style source viewer (2026-12-08): one fix (a site file name decoded to a path), what read clean, what is left
 - legacy-design-theme.md: The theme file of a design moved from a classic style: the activated theme the classic head printed, on the site, the canvas and the Theme file hint; the dry run's warning (LG1, #8694)

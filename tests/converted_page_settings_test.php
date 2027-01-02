@@ -24,9 +24,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_plan.php');
 
 function test_converted_record_page_keeps_its_settings()
 {
-	pg_assert_same(array('form_page_id' => 5, 'access_control' => 'submitter_only'),
+	pg_assert_same(array('classic_row' => true, 'form_page_id' => 5, 'access_control' => 'submitter_only'),
 		pg_layout_widget_seed('form item view', array('custom_form_page_id' => '5', 'submitter_security' => '1')), 'the setting is carried');
-	pg_assert_same(array('form_page_id' => 5),
+	pg_assert_same(array('classic_row' => true, 'form_page_id' => 5),
 		pg_layout_widget_seed('form item view', array('custom_form_page_id' => '5', 'submitter_security' => '0')), 'without it the widget\'s own: public');
 
 	$off = array('submitter_security' => '1', 'submitted_form_editable_by_registered_user' => '0', 'submitted_form_editable_by_submitter' => '0', 'hook_code' => '');

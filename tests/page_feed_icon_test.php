@@ -132,7 +132,7 @@ function test_page_feed_icon_follows_the_widget()
 	pg_assert_same('software_rss_link', $out['children'][1]['props']['cssClass']);
 
 	$run = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
-	pg_assert_contains('pg_ltd_type_splice($trees[$page_id], pg_page_type_box($type, $ref), $count, pg_page_feed_icon_nodes($type));', $run);
+	pg_assert_contains('pg_ltd_type_splice($trees[$page_id], pg_page_type_box($type, $ref), $count, $around[\'after\'], $around[\'before\']);', $run);
 }
 
 // A theme spaces the icon by the classic box before it.

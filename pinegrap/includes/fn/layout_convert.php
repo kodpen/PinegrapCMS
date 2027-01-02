@@ -891,8 +891,8 @@ function pg_layout_convert_types()
  * wrappers one block under the flag opens and a later one closes are drawn
  * under it, what stands between them alone under the opposite),
  * 'text_level' => true (words the layout prints with no element of their own
- * stay on their line: _pg_lc_text_level()), 'text_font' => true (and keep the
- * font of the element around them: _pg_lc_text_font()).
+ * stay on their line; 'font': and in the font of the element around them:
+ * _pg_lc_text_level()).
  *
  * @param string $type
  * @return array|null
@@ -918,7 +918,8 @@ function pg_layout_piece_map($type)
                     // Words asking to browse or search first, while the
                     // list waits for it: the widget always lists.
                     '$browse_or_search_required' => array('becomes' => 'drop', 'state' => array('required')),
-                    '$number_of_forms == 0' => array('becomes' => 'empty'),
+                    // The words for an empty list, as the layout writes them.
+                    '$number_of_forms == 0' => array('becomes' => 'flag', 'flag' => 'no_records'),
                     // "Found N results" after a search: no widget flag says
                     // a search is in force.
                     '$browse_active or $search_active' => array('becomes' => 'drop', 'state' => array('browse', 'search')),
@@ -1080,8 +1081,7 @@ function _pg_lc_order_form_map($none)
         'submits' => array('__skip_button' => 'submit_skip'),
         'media' => array('__image_url' => 'order_form_has_image'),
         'pairs' => array('order_form_has_image' => 'order_form_no_image'),
-        'text_level' => true,
-        'text_font' => true,
+        'text_level' => 'font',
     );
 }
 
@@ -2113,6 +2113,7 @@ function _pg_lc_account_form_map($type, $none)
     );
     $map['loop'] = array('$contact_groups as $contact_group' => 'list');
     $map['flag_list'] = true;
+    $map['text_level'] = true;
     unset($map['record']);
     // The classic page's script shows the lists once the opt-in is ticked;
     // the widget always shows them.
@@ -2774,7 +2775,6 @@ function pg_layout_convert($type, $code, $ctx = array())
     $row = array_values((array)($ctx['row'] ?? array()));
     $nodes = _pg_lc_finish($nodes, $row, $map);
     foreach ((array)($map['media'] ?? array()) as $token => $flag) $nodes = _pg_lc_media($nodes, $token, $flag);
-    if (!empty($map['text_font'])) $nodes = _pg_lc_text_font($nodes);
     if (!empty($map['when'])) $nodes = _pg_lc_when($nodes, (array)$map['when']);
     if (strpos($html, '^^__pg_unlinked^^') !== false) $nodes = _pg_lc_unlink($nodes);
     foreach ((array)($map['page_links'] ?? array()) as $token => $key) $nodes = _pg_lc_page_link($nodes, $token, (int)($state[$key] ?? 0));
@@ -2829,7 +2829,8 @@ function pg_layout_convert($type, $code, $ctx = array())
  */
 function pg_layout_type_file_convert($facts, $code, $starter)
 {
-    return pg_layout_convert((string)($facts['type'] ?? ''), (string)$code, array(
+    // A record page's row, header and footer are its own (pg_classic_record_facts()).
+    return pg_layout_convert((string)($facts['type'] ?? ''), (string)$code, (array)($facts['record'] ?? array()) + array(
         'state' => (array)($facts['state'] ?? array()),
         'row'   => pg_layout_convert_row(pg_layout_widget_tree_apply(is_array($starter) ? $starter : array(), (array)($facts['tree'] ?? array()))),
     ));
@@ -3249,25 +3250,13 @@ function _pg_lc_finish($nodes, $row, $map = array())
 
 // A span the conversion put around bare words stays on their line ($map
 // 'text_level'): a theme that moves every span (vertical-align) would draw
-// them lower than the classic page does.
+// them lower than the classic page does. 'font': and in the font of the
+// element around it, for a theme with a weight for every span.
 function _pg_lc_text_level($n, $map)
 {
-    if (!empty($map['text_level'])) _pg_lfc_set_attr($n, 'style', 'vertical-align:baseline');
+    $level = $map['text_level'] ?? false;
+    if ($level) _pg_lfc_set_attr($n, 'style', ($level === 'font' ? 'font:inherit;' : '') . 'vertical-align:baseline');
     return $n;
-}
-
-// The spans _pg_lc_text_level() marked take the font of the element around
-// them: a theme with a weight for every span would draw the words of a
-// table's heading lighter than the classic page does.
-function _pg_lc_text_font($nodes)
-{
-    foreach ($nodes as $i => $n) {
-        if ((string)_pg_lfc_attr($n, 'style') === 'vertical-align:baseline') {
-            _pg_lfc_set_attr($nodes[$i], 'style', 'font:inherit;vertical-align:baseline');
-        }
-        if (!empty($n['children'])) $nodes[$i]['children'] = _pg_lc_text_font($n['children']);
-    }
-    return $nodes;
 }
 
 // A held section's node: the block's one element bound to the section, or

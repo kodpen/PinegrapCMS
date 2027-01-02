@@ -182,7 +182,8 @@ function pg_page_type_box($page_type, $node)
  * The RSS icon as elements of a page: the classic page's box, link and
  * picture. The box is shown only while the page has a feed and the link is
  * bound to its address, so the icon comes and goes as on the classic page
- * and a designer can move it or take it away.
+ * and a designer can move it or take it away. While the page shows its share
+ * buttons the icon stands in them (pg_page_share_buttons_html()), not here.
  *
  * @param string $page_type
  * @return array  nodes, none for a type with no feed
@@ -202,6 +203,6 @@ function pg_page_feed_icon_nodes($page_type)
 
     return array(array('type' => 'semantic', 'props' => array(
         'tag' => 'div', 'cssClass' => 'software_rss_link', 'inlineStyle' => 'margin-top: .5em; margin-bottom: .5em',
-        '_bindings' => array('show_if' => '__page_feed'),
-        '_bindParams' => array('show_if' => array('op' => 'not_empty'))), 'children' => array($link)));
+        '_bindings' => array('show_if' => '__page_feed', 'show_if_2' => '__page_share'),
+        '_bindParams' => array('show_if' => array('op' => 'not_empty'), 'show_if_2' => array('op' => 'empty'))), 'children' => array($link)));
 }
