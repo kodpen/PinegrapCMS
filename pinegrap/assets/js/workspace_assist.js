@@ -431,6 +431,8 @@
                 // "Approve all" carries no choice: one that is set is said to stay behind.
                 var set = wrap.querySelector('[data-ws-choice]:checked');
                 var left = set ? ' ' + set.getAttribute('data-alone') : '';
+                // So is what was cut off while it was written.
+                left += button.getAttribute('data-cut') ? ' ' + button.getAttribute('data-cut') : '';
                 // The changes the card names now, not one proposed while the question stands.
                 var listed = Array.prototype.map.call(wrap.querySelectorAll('[data-ws-assist="apply"]'), function (one) { return one.getAttribute('data-change'); }).join(',');
 
@@ -438,7 +440,7 @@
                     if (yes) {
                         send(all(), view, h, 'ws_assist_decide_all', { job_id: card.job_id, decision: 'apply', listed: listed }, function (answer) {
                             // Not every yes wrote something: refused, waiting, or nothing to change.
-                            h.toast(answer.text, answer.left || answer.failed || answer.waiting || answer.nothing || answer.refused ? 'warning' : 'success');
+                            h.toast(answer.text, answer.left || answer.failed || answer.waiting || answer.nothing || answer.refused || answer.cut ? 'warning' : 'success');
                         });
                     }
                 });

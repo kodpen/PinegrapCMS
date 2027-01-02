@@ -2255,6 +2255,7 @@
     "{var:1} left in the period": "{var:1} übrig im Zeitraum",
     "{var:1} left on the account": "{var:1} offen auf dem Konto",
     "{var:1} left on the disk": "{var:1} frei auf dem Datenträger",
+    "{var:1} left out: cut off while being written, to be approved on its own row.": "{var:1} ausgelassen: beim Schreiben unterbrochen, in der eigenen Zeile zu genehmigen.",
     "{var:1} left out: {var:2}.": "{var:1} ausgelassen: {var:2}.",
     "{var:1} left the channel": "{var:1} hat den Kanal verlassen",
     "{var:1} left the channel: the account was deleted.": "{var:1} hat den Kanal verlassen: Das Konto wurde gelöscht.",

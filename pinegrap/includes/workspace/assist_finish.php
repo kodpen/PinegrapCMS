@@ -311,13 +311,15 @@ function ws_assist_finish_turn_back($job)
         return;
     }
 
+    // The line comes first: "Approve all" knows the change by it
+    // (ws_assist_cut_ids()), so it never waits without its mark.
+    if ($half || ((string) $change['status'] === 'pending')) {
+        ws_assist_log((int) $job['id'], 'not_applied', $values + array('why' => 'cut'), ($at > 0) ? ws_assist_second_item($job, $change) : 0);
+    }
+
     // Only while it is taken: ws_change_sweep_stuck() may be at it too.
     if ($at > 0) {
         db("UPDATE ws_ai_changes SET status = 'pending', decided_by = 0, decided_at = 0 WHERE id = '" . $at . "' AND status = 'applying'");
-    }
-
-    if ($half || ((string) $change['status'] === 'pending')) {
-        ws_assist_log((int) $job['id'], 'not_applied', $values + array('why' => 'cut'), ($at > 0) ? ws_assist_second_item($job, $change) : 0);
     }
 }
 

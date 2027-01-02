@@ -17,7 +17,7 @@ description: An outside assistant's answer to a flow's job is written in one tra
 - `assist_finish` in the request's `ai_state`: `logged` (the last change that had its line), `tries`, `text`, `at` (the change being applied), `cut` (those turned back). A page design has a negative number there: it has no `applying` state of its own.
 
 ## What happens to a change that was being applied?
-- It is never applied a second time: it goes from `applying` back to `pending` by a conditional update, with the line `not_applied`, why `cut`, and waits for a person, past the decision time too. The job then waits and the next step does not run.
+- It is never applied a second time: it goes from `applying` back to `pending` by a conditional update, after the line `not_applied`, why `cut`, and waits for a person, past the decision time too. "Approve all" leaves it out ([[assist-job-cut-approve-all]]). The job then waits and the next step does not run.
 - The sweep that fails old `applying` rows may come first; one it made `failed` stays so. Applied but its `decided` line lost: the line is written.
 
 ## Why is nothing done twice?
