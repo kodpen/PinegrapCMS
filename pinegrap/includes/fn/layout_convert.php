@@ -1710,11 +1710,12 @@ function _pg_lc_shipping_method_map($none)
     );
 }
 
-// The order preview (widgets_order_preview.php): the recipients and their
-// items the widget's section, drawn once (the recurring part's second
-// loop over them writes nothing); the offers and gift cards its lists, the
-// payment periods its section; the billing address by its parts and the
-// payment methods under pg_op_flags(). The widget draws its own form.
+// The order preview (widgets_order_preview.php): the recipients, their items
+// and what hangs on an item the widget's lists in the layout's own tables and
+// rows, read in both tables (today's and the recurring charges) under the
+// row's flags; the offers, gift cards and payment periods its lists too; the
+// billing address by its parts and the payment methods under pg_op_flags().
+// The widget draws its own form.
 function _pg_lc_order_preview_map($none)
 {
     $flag = function ($f) { return array('becomes' => 'flag', 'flag' => $f); };
@@ -1770,6 +1771,55 @@ function _pg_lc_order_preview_map($none)
         "h(\$number_of_applied_gift_cards > 1 ? lang('Applied Gift Cards') : lang('Applied Gift Card'))" => 'text:Applied Gift Cards',
         "h(\$number_of_applied_offers > 1 ? lang('Applied Offers') : lang('Applied Offer'))" => 'text:Applied Offers',
     );
+    $echo += array(
+        "h(\$recipient['ship_to_name'])" => 'token:__ship_to_name',
+        "h(\$recipient['update_url'])" => 'token:__ship_to_update_url',
+        "h(\$recipient['name'])" => 'token:__ship_to_person',
+        "h(\$recipient['address'])" => 'token:__ship_to_address',
+        "h(\$recipient['form_title'])" => 'token:__ship_to_form_title',
+        "get_absolute_time(array('timestamp' => strtotime(\$recipient['arrival_date']), 'type' => 'date', 'size' => 'long'))" => 'token:__ship_to_arrival',
+        "h(\$recipient['arrival_date_name'])" => 'token:__ship_to_arrival',
+        "h(\$recipient['shipping_method_name'])" => 'token:__ship_to_method',
+        "h(\$recipient['shipping_method_description'])" => 'token:__ship_to_method_description',
+        "\$recipient['shipping_cost_info']" => 'token:__ship_to_cost_html',
+        "h(\$field['label'])" => 'token:__answer_label',
+        "\$field['label']" => 'token:__answer_label_html',
+        "\$field['data_info']" => 'token:__answer_html',
+        "\$field['information']" => 'token:__answer_info_html',
+        "h(\$item['name'])" => 'token:__line_name',
+        "h(\$item['short_description'])" => 'token:__line_short_text',
+        "\$item['full_description']" => 'token:__line_description_html',
+        "h(\$item['image_url'])" => 'token:__line_image',
+        "\$item['out_of_stock_message']" => 'token:__line_stock_html',
+        "h(\$item['preorder_label'])" => 'token:__line_preorder_label',
+        "h(\$item['customer_quantity_label'])" => 'token:__line_customer_quantity_label',
+        "h(\$item['calendar_event']['name'])" => 'token:__line_event',
+        "\$item['calendar_event']['date_and_time_range']" => 'token:__line_event_dates_html',
+        "h(\$item['recurring_payment_period'])" => 'token:__line_period',
+        "h(\$item['payment_period'])" => 'token:__line_product_period',
+        "get_absolute_time(array('timestamp' => strtotime(\$item['recurring_start_date']), 'type' => 'date', 'size' => 'long'))" => 'token:__line_start',
+        "number_format(\$item['recurring_number_of_payments'])" => 'token:__line_payments',
+        "pg_format_number(\$item['recurring_number_of_payments'], 0)" => 'token:__line_payments',
+        "number_format(\$item['quantity'])" => 'token:__line_qty',
+        "pg_format_number(\$item['quantity'], 0)" => 'token:__line_qty',
+        "\$item['price_info']" => 'token:__line_price_html',
+        "\$item['amount_info']" => 'token:__line_amount_html',
+        "h(\$item['form_title'])" => 'token:__line_form_title',
+        "\$form['quantity_number']" => 'token:__line_form_number',
+        "\$item['number_of_forms']" => 'token:__line_form_count',
+        "h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array(\$form['quantity_number'], \$item['number_of_forms']))))" => 'token:__line_form_number_text',
+        "\$gift_card['quantity_number']" => 'token:__line_gift_number',
+        "\$item['number_of_gift_cards']" => 'token:__line_card_count',
+        "h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array(\$gift_card['quantity_number'], \$item['number_of_gift_cards']))))" => 'token:__line_gift_number_text',
+        "h(\$gift_card['recipient_email_address'])" => 'token:__line_gift_email',
+        "h(\$gift_card['from_name'])" => 'token:__line_gift_from',
+        "nl2br(h(\$gift_card['message']))" => 'token:__line_gift_message_html',
+        "get_absolute_time(array('timestamp' => strtotime(\$gift_card['delivery_date']), 'type' => 'date', 'size' => 'long'))" => 'token:__line_gift_delivery',
+        "h(\$payment_period['name'])" => 'token:__period_stored',
+        "\$payment_period['subtotal_info']" => 'token:__period_subtotal_html',
+        "\$payment_period['tax_info']" => 'token:__period_tax_html',
+        "\$payment_period['total_info']" => 'token:__period_total_html',
+    );
     foreach (array('salutation', 'first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'country') as $part) {
         $echo['h($billing_' . $part . ')'] = 'token:__billing_' . $part;
     }
@@ -1778,8 +1828,52 @@ function _pg_lc_order_preview_map($none)
         'if' => array(
             '!$recipients' => $flag('cart_empty'),
             '$recurring_items' => $flag('has_recurring'),
-            // Opens the items' column in one block and closes it in another.
-            '$nonrecurring_items' => $keep,
+            // Opens the items' column in one block and closes it in a later
+            // one ('pairs').
+            '$nonrecurring_items' => $flag('has_nonrecurring'),
+            // The lists' rows: which table a recipient and an item stand in,
+            // and what each of them has.
+            "\$recipient['in_nonrecurring']" => $flag('ship_to_today'),
+            "!\$recipient['in_nonrecurring']" => $flag('ship_to_recurring_only'),
+            "\$recipient['in_recurring']" => $flag('ship_to_recurring'),
+            "\$recipient['non_donations_in_nonrecurring']" => $flag('ship_to_today_products'),
+            "\$recipient['non_donations_in_recurring']" => $flag('ship_to_recurring_products'),
+            "\$recipient['ship_to_heading']" => $flag('ship_to_heading'),
+            "ECOMMERCE_RECIPIENT_MODE == 'multi-recipient'" => $flag('is_multi_recipient'),
+            "\$recipient['update_url'] !== ''" => $flag('ship_to_update_url'),
+            "\$recipient['address']" => $flag('ship_to_address'),
+            "\$recipient['name']" => $flag('ship_to_person'),
+            "\$recipient['form']" => $flag('ship_to_form'),
+            "\$recipient['form_data']" => $flag('ship_to_answered'),
+            "\$recipient['form_title']" => $flag('ship_to_form_title'),
+            '$arrival_dates' => $flag('has_arrival_dates'),
+            // A custom day or a named date: the widget's one value.
+            "\$recipient['arrival_date_custom']" => $keep,
+            "\$recipient['shipping'] and \$recipient['complete']" => $flag('ship_to_complete'),
+            "\$recipient['shipping_method_description']" => $flag('ship_to_method_description'),
+            "\$field['type'] == 'information'" => $flag('answer_is_info'),
+            "\$item['in_nonrecurring']" => $flag('line_today'),
+            "\$item['in_recurring']" => $flag('line_in_recurring'),
+            "\$product_description_type == 'full_description'" => $keep + array('state' => array('full_description')),
+            "\$item['image_url']" => $flag('line_image'),
+            "\$item['image_url'] and (\$product_description_type == 'full_description')" => $flag('line_image') + array('state' => array('full_description')),
+            "\$item['show_out_of_stock_message']" => $flag('line_has_stock_note'),
+            "\$item['preorder_label']" => $flag('line_preorder_label'),
+            "\$item['customer_quantity_label']" => $flag('line_customer_quantity_label'),
+            "\$item['calendar_event']" => $flag('line_event'),
+            "\$item['recurring_schedule']" => $flag('line_schedule'),
+            "\$item['recurring_schedule'] and !\$item['in_nonrecurring']" => $flag(array('line_recurring_only', 'line_schedule')),
+            "\$item['recurring_number_of_payments']" => $flag('line_payments'),
+            '$start_date' => $flag('has_start_date'),
+            "\$item['gift_card']" => $flag('line_gift_card'),
+            "\$item['form']" => $flag('line_form'),
+            "\$item['form'] and !\$item['in_nonrecurring']" => $flag(array('line_recurring_only', 'line_form')),
+            "\$item['number_of_gift_cards'] > 1" => $flag('line_several_cards'),
+            "\$gift_card['delivery_date'] == '0000-00-00'" => $flag('line_gift_now'),
+            "\$item['form_title']" => $flag('line_form_title'),
+            "\$item['number_of_forms'] > 1" => $flag('line_several_forms'),
+            "\$item['selection_type'] != 'donation'" => $flag('line_has_price'),
+            "\$payment_period['tax_info']" => $flag('period_tax'),
             '$show_subtotal' => $flag('shows_subtotal'),
             '$discount_info' => $flag('has_discount'),
             '$tax_info' => $flag('has_tax'),
@@ -1844,10 +1938,20 @@ function _pg_lc_order_preview_map($none)
             '$number_of_applied_gift_cards > 1' => 'widget',
             '$number_of_payment_methods == 1' => 'many_payment_methods',
             '$total_with_surcharge_info' => 'no_surcharge',
+            "\$recipient['arrival_date_custom']" => 'widget',
+            "\$field['type'] == 'information'" => 'answer_is_field',
+            "\$product_description_type == 'full_description'" => 'unless',
+            "\$item['recurring_number_of_payments']" => 'line_no_limit',
+            "\$gift_card['delivery_date'] == '0000-00-00'" => 'line_gift_delivery',
         ),
         'loop' => array(
-            '$recipients as $recipient' => 'section:order_recipients',
-            '$payment_periods as $payment_period' => 'section:recurring_payments',
+            '$recipients as $recipient' => 'source:checkout.ship_tos',
+            "\$recipient['items'] as \$item" => 'source:checkout.lines',
+            "\$recipient['fields'] as \$field" => 'source:checkout.answers',
+            "\$item['gift_cards'] as \$gift_card" => 'source:checkout.line_cards',
+            "\$item['forms'] as \$form" => 'source:checkout.line_forms',
+            "\$form['fields'] as \$field" => 'source:checkout.answers',
+            '$payment_periods as $payment_period' => 'source:checkout.periods',
             '$fields as $field' => 'section:billing_form',
             '$applied_offers as $offer' => 'source:checkout.offers',
             '$applied_gift_cards as $gift_card' => 'source:checkout.gift_cards',
@@ -1856,6 +1960,13 @@ function _pg_lc_order_preview_map($none)
         ),
         'forms' => 'strip',
         'flag_list' => true,
+        // The totals stand beside today's items, or alone; an item's words
+        // beside its picture, or alone.
+        'pairs' => array('has_nonrecurring' => 'no_nonrecurring', 'line_image' => 'line_no_image'),
+        // "UPS; within 5 days": one piece, as two would stand a space apart.
+        'replace' => array('^^__ship_to_method^^<pg-vis data-flag="ship_to_method_description">'
+            => '<pg-vis data-flag="ship_to_method_alone">^^__ship_to_method^^</pg-vis><pg-vis data-flag="ship_to_method_description">^^__ship_to_method^^'),
+        'text_level' => 'font',
         'record' => true,
     );
 }
@@ -3410,6 +3521,10 @@ function _pg_lc_listed($kids)
 function _pg_lc_text_flags($n, $map)
 {
     $text = preg_replace('~%5[eE]%5[eE](__[a-z0-9_]+)%5[eE]%5[eE]~', '^^$1^^', (string)$n['props']['text']);
+    // A list in the line, or a flag inside another's words.
+    if (strpos($text, '<pg-source') !== false || preg_match('~<pg-vis [^>]*>(?:(?!</pg-vis>).)*<pg-vis ~s', $text)) {
+        return array(_pg_lc_text_holder($n, _pg_lc_text_parts($text, $map)));
+    }
     // An "otherwise" branch's marker carries an attribute more.
     $re = '~<pg-vis data-flag="([a-z0-9_]+)"[^>]*>(.*?)</pg-vis>~s';
     preg_match_all($re, $text, $m);
@@ -3446,6 +3561,12 @@ function _pg_lc_text_flags($n, $map)
         $span = _pg_lc_text_level($span, $map);
         $kids[] = ($flag !== '') ? _pg_lc_flag($span, $flag) : _pg_lc_bind($span, $map);
     }
+    return array(_pg_lc_text_holder($n, $kids));
+}
+
+// The element of a line of text holding these nodes in the text's place.
+function _pg_lc_text_holder($n, $kids)
+{
     if (($n['type'] ?? '') === 'content') {
         // A text block draws no children: the element of its tag holds
         // the spans instead, its class and bindings kept.
@@ -3454,11 +3575,50 @@ function _pg_lc_text_flags($n, $map)
         foreach (array('_bindings', '_bindParams', 'id') as $k) {
             if (isset($n['props'][$k])) $props[$k] = $n['props'][$k];
         }
-        return array(pg_di_mk('semantic', $props, $kids));
+        return pg_di_mk('semantic', $props, $kids);
     }
     $n['props']['text'] = '';
     $n['children'] = $kids;
-    return array($n);
+    return $n;
+}
+
+// A line of text whose markers stand in one another as its nodes: words
+// outside them in a span, a flag's in a span under the flag, a list's as the
+// row of its list ("<p>title<br><list>label: answer<br></list></p>").
+function _pg_lc_text_parts($text, $map)
+{
+    $kids = array();
+    $words = function ($part) use ($map, &$kids) {
+        if (trim($part) === '') return;
+        foreach (_pg_lfc_parse($part) as $k) {
+            $bare = ($k['props']['contentType'] ?? '') === 'span' && ($k['type'] ?? '') === 'content';
+            $k = _pg_lc_bind($k, $map);
+            $kids[] = $bare ? _pg_lc_text_level($k, $map) : $k;
+        }
+    };
+    $depth = 0;
+    $from = 0;
+    $open = '';
+    preg_match_all('~<(/?)pg-(?:vis|source)\b[^>]*>~', $text, $marks, PREG_OFFSET_CAPTURE | PREG_SET_ORDER);
+    foreach ($marks as $m) {
+        $at = (int)$m[0][1];
+        $closes = ($m[1][0] === '/');
+        if (!$closes && $depth++ === 0) {
+            $words((string)substr($text, $from, $at - $from));
+            $open = $m[0][0];
+            $from = $at + strlen($open);
+        } elseif ($closes && $depth > 0 && --$depth === 0) {
+            $inner = _pg_lc_text_parts((string)substr($text, $from, $at - $from), $map);
+            $from = $at + strlen($m[0][0]);
+            if (preg_match('~data-source="([a-z0-9_.]+)"~', $open, $x)) {
+                $kids[] = pg_di_mk('loop_area', array('source' => $x[1]), $inner);
+            } elseif (preg_match('~data-flag="([a-z0-9_]+)"~', $open, $x)) {
+                $kids[] = _pg_lc_flag(_pg_lc_text_level(pg_di_mk('semantic', array('tag' => 'span', 'cssClass' => ''), $inner), $map), $x[1], true);
+            }
+        }
+    }
+    $words((string)substr($text, $from));
+    return $kids;
 }
 
 // A node shown only under $flag; one that holds the list is entered

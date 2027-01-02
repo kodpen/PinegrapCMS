@@ -25,6 +25,10 @@
 //   checkout.ship_tos, checkout.lines, checkout.line_gift_cards
 //                         the order preview's recipients, their items and
 //                         each item's gift cards (its only);
+//   checkout.line_cards, checkout.line_forms, checkout.answers
+//                         every gift card of an item, its product forms and
+//                         a form's answers, a recipient's or an item's: what
+//                         a classic page's own tables print (its only);
 //   shipping.items        the items of the one recipient the Shipping
 //                         Method widget is about, a family of its own.
 //

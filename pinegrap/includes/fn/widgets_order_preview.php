@@ -57,6 +57,13 @@ function pg_op_flags($d, $currencies = array())
         'surcharge_message'         => $on('surcharge_message'),
         'has_currency_disclaimer'   => $on('total_disclaimer'),
         'has_recurring'             => $on('recurring_items'),
+        // A classic layout's two tables: what is charged today has its own
+        // column beside the totals, which stand alone without it.
+        'has_nonrecurring'          => $on('nonrecurring_items'),
+        'no_nonrecurring'           => !$on('nonrecurring_items'),
+        'has_arrival_dates'         => $on('arrival_dates'),
+        'has_start_date'            => $on('start_date'),
+        'is_multi_recipient'        => defined('ECOMMERCE_RECIPIENT_MODE') && ECOMMERCE_RECIPIENT_MODE == 'multi-recipient',
         'has_applied_offers'        => !empty($d['number_of_applied_offers']),
         'has_payment'               => $on('payment'),
         'has_gift_card_code'        => $on('gift_card_code'),
@@ -689,13 +696,156 @@ function pg_op_review_fields_html($fields)
 }
 
 /**
+ * A reviewed custom form's fields as the rows of the checkout.answers list:
+ * every field in its order, an information field as its own text, as a
+ * classic layout's loop over them prints.
+ *
+ * @param array $fields get_form_review_info()'s fields
+ * @return array
+ */
+function pg_op_answer_rows($fields)
+{
+    $rows = array();
+    foreach ((array)$fields as $field) {
+        if (!is_array($field)) continue;
+        $info = (($field['type'] ?? '') === 'information');
+        $rows[] = array(
+            '__answer_is_info'   => $info ? '1' : '',
+            '__answer_is_field'  => $info ? '' : '1',
+            '__answer_info_html' => $info ? (string)($field['information'] ?? '') : '',
+            '__answer_label'     => $info ? '' : (string)($field['label'] ?? ''),
+            // A layout that prints the label as markup.
+            '__answer_label_html' => $info ? '' : (string)($field['label'] ?? ''),
+            '__answer_html'      => $info ? '' : (string)($field['data_info'] ?? ''),
+        );
+    }
+    return $rows;
+}
+
+/**
+ * What a classic layout's two tables (today's and the recurring charges)
+ * read of a recipient beside pg_op_list_rows()'s own values: which of the
+ * tables it stands in, its shipping row and its custom shipping form.
+ *
+ * @param array $r a recipient of get_order_preview()'s data
+ * @return array token => value
+ */
+function pg_op_table_recipient($r)
+{
+    $on = function ($k) use ($r) { return !empty($r[$k]) ? '1' : ''; };
+    return array(
+        '__ship_to_today'              => $on('in_nonrecurring'),
+        '__ship_to_today_products'     => $on('non_donations_in_nonrecurring'),
+        '__ship_to_recurring'          => $on('in_recurring'),
+        '__ship_to_recurring_products' => $on('non_donations_in_recurring'),
+        '__ship_to_recurring_only'     => empty($r['in_nonrecurring']) ? $on('in_recurring') : '',
+        '__ship_to_complete'           => !empty($r['shipping']) ? $on('complete') : '',
+        '__ship_to_method_description' => (string)($r['shipping_method_description'] ?? ''),
+        '__ship_to_method_alone'       => (string)($r['shipping_method_description'] ?? '') === '' ? '1' : '',
+        '__ship_to_form'               => $on('form'),
+        '__ship_to_form_title'         => !empty($r['form']) ? (string)($r['form_title'] ?? '') : '',
+        '__ship_to_answered'           => !empty($r['form']) ? $on('form_data') : '',
+        // Ends in 1 for a recipient, in 2 for an item's form.
+        '__answers_key'                => (string)((int)($r['id'] ?? 0) * 10 + 1),
+    );
+}
+
+/**
+ * The same of an item: the tables it stands in, its two descriptions, its
+ * picture, its event's dates, its payment schedule and how many gift cards
+ * and forms it has.
+ *
+ * @param array $item an item of a recipient of get_order_preview()'s data
+ * @return array token => value
+ */
+function pg_op_table_line($item)
+{
+    $on = function ($k) use ($item) { return !empty($item[$k]) ? '1' : ''; };
+    $payments = (int)($item['recurring_number_of_payments'] ?? 0);
+    $start = (string)($item['recurring_start_date'] ?? '');
+    $cards = !empty($item['gift_card']) ? (int)($item['number_of_gift_cards'] ?? 0) : 0;
+    $forms = !empty($item['form']) ? (int)($item['number_of_forms'] ?? 0) : 0;
+    return array(
+        '__line_today'            => $on('in_nonrecurring'),
+        '__line_in_recurring'     => $on('in_recurring'),
+        '__line_recurring_only'   => empty($item['in_nonrecurring']) ? $on('in_recurring') : '',
+        '__line_short_text'       => (string)($item['short_description'] ?? ''),
+        '__line_description_html' => (string)($item['full_description'] ?? ''),
+        '__line_image'            => (string)($item['image_url'] ?? ''),
+        '__line_no_image'         => (string)($item['image_url'] ?? '') === '' ? '1' : '',
+        '__line_event_dates_html' => !empty($item['calendar_event']) ? (string)($item['calendar_event']['date_and_time_range'] ?? '') : '',
+        '__line_schedule'         => $on('recurring_schedule'),
+        // The period as stored on the order, and the product's own, in the
+        // words the classic page prints them.
+        '__line_period'           => (string)($item['recurring_payment_period'] ?? ''),
+        '__line_product_period'   => (string)($item['payment_period'] ?? ''),
+        '__line_payments'         => $payments > 0 ? pg_format_number($payments, 0) : '',
+        '__line_no_limit'         => $payments > 0 ? '' : '1',
+        '__line_start'            => ($start !== '' && !empty($item['recurring_schedule'])) ? pg_op_long_date($start) : '',
+        '__line_gift_card'        => $on('gift_card'),
+        '__line_card_count'       => (string)$cards,
+        '__line_several_cards'    => $cards > 1 ? '1' : '',
+        '__line_form'             => $on('form'),
+        '__line_form_title'       => !empty($item['form']) ? (string)($item['form_title'] ?? '') : '',
+        '__line_form_count'       => (string)$forms,
+        '__line_several_forms'    => $forms > 1 ? '1' : '',
+    );
+}
+
+/**
+ * The rows of the lists under an item: every gift card it has, its product
+ * forms and each form's answers (pg_op_answer_rows()) under the form's key.
+ *
+ * @param array $item an item of a recipient of get_order_preview()'s data
+ * @return array 'cards' => rows, 'forms' => rows, 'answers' => array(key => rows)
+ */
+function pg_op_table_line_lists($item)
+{
+    $out = array('cards' => array(), 'forms' => array(), 'answers' => array());
+    $of = function ($number, $count) {
+        return lang(array('string' => '{var:1} of {var:2}', 'vars' => array($number, $count)));
+    };
+    foreach (!empty($item['gift_card']) ? (array)($item['gift_cards'] ?? array()) : array() as $card) {
+        $card = is_array($card) ? $card : array();
+        $number = (string)($card['quantity_number'] ?? '');
+        $date = (string)($card['delivery_date'] ?? '');
+        $out['cards'][] = array(
+            '__line_gift_number'       => $number,
+            '__line_gift_number_text'  => $of($number, (int)($item['number_of_gift_cards'] ?? 0)),
+            '__line_gift_email'        => (string)($card['recipient_email_address'] ?? ''),
+            '__line_gift_from'         => (string)($card['from_name'] ?? ''),
+            '__line_gift_message_html' => nl2br(h((string)($card['message'] ?? ''))),
+            '__line_gift_now'          => $date === '0000-00-00' ? '1' : '',
+            '__line_gift_delivery'     => $date === '0000-00-00' ? '' : pg_op_long_date($date),
+        );
+    }
+    foreach (!empty($item['form']) ? array_values((array)($item['forms'] ?? array())) : array() as $n => $form) {
+        $key = (string)(((int)($item['id'] ?? 0) * 1000 + $n) * 10 + 2);
+        $number = (string)($form['quantity_number'] ?? '');
+        $out['forms'][] = array(
+            '__answers_key'           => $key,
+            '__line_form_number'      => $number,
+            '__line_form_number_text' => $of($number, (int)($item['number_of_forms'] ?? 0)),
+        );
+        $out['answers'][$key] = pg_op_answer_rows($form['fields'] ?? array());
+    }
+    return $out;
+}
+
+// A date as the classic page writes it.
+function pg_op_long_date($value)
+{
+    return get_absolute_time(array('timestamp' => strtotime((string)$value), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text'));
+}
+
+/**
  * The recipients of get_order_preview()'s data and their items, as the
  * order preview shows them: one row per recipient with items, each holding
  * its lines, each line its gift cards. Values are text unless named
  * *_html (markup the classic page prints: prices, a product's description,
  * an out-of-stock note, a custom form's answers). What the recipients
  * section (pg_op_recipients_html()) and the recipient lists
- * (pg_op_list_rows()) both draw.
+ * (pg_op_list_rows()) both draw; 'table' and 'lists' are the lists' alone.
  *
  * @param array $d get_order_preview()'s layout data
  * @return array
@@ -714,6 +864,7 @@ function pg_op_recipient_rows($d)
             'key' => (string)(int)($r['id'] ?? 0), 'heading' => $heading,
             'ship_to_name' => '', 'person' => '', 'name_br' => false, 'address' => '', 'arrival' => '',
             'method' => '', 'cost_html' => null, 'update_url' => '', 'form_html' => '', 'lines' => array(),
+            'table' => pg_op_table_recipient($r), 'answers' => !empty($r['form']) ? pg_op_answer_rows($r['fields'] ?? array()) : array(),
         );
         if ($heading) {
             $row['ship_to_name'] = (string)$r['ship_to_name'];
@@ -742,6 +893,7 @@ function pg_op_recipient_rows($d)
                 'preorder' => (string)($item['preorder_label'] ?? ''),
                 'customer_quantity' => (string)($item['customer_quantity_label'] ?? ''),
                 'event' => '', 'event_dates' => null, 'recurring' => '', 'cards' => array(), 'forms_html' => '',
+                'table' => pg_op_table_line($item), 'lists' => pg_op_table_line_lists($item),
             );
             if (!empty($item['calendar_event']['name'])) {
                 $line['event'] = (string)$item['calendar_event']['name'];
@@ -893,16 +1045,19 @@ function pg_op_list_rows($d)
 {
     $out = array('checkout.offers' => array(0 => array()), 'checkout.gift_cards' => array(0 => array()),
                  'checkout.periods' => array(0 => array()), 'checkout.ship_tos' => array(0 => array()),
-                 'checkout.lines' => array(), 'checkout.line_gift_cards' => array());
+                 'checkout.lines' => array(), 'checkout.line_gift_cards' => array(),
+                 'checkout.line_cards' => array(), 'checkout.line_forms' => array(), 'checkout.answers' => array());
     // The recipients under the whole order, each one's lines under its id,
-    // each line's gift cards under the line's id.
+    // each line's gift cards and forms under the line's id, a form's answers
+    // under the key its row carries.
     foreach (pg_op_recipient_rows($d) as $r) {
         $out['checkout.ship_tos'][0][] = array(
             '__ship_to_key' => $r['key'], '__ship_to_heading' => $r['heading'] ? '1' : '', '__ship_to_name' => $r['ship_to_name'],
             '__ship_to_person' => $r['person'], '__ship_to_address' => $r['address'], '__ship_to_arrival' => $r['arrival'],
             '__ship_to_method' => $r['method'], '__ship_to_cost_html' => (string)$r['cost_html'], '__ship_to_has_cost' => $r['cost_html'] !== null ? '1' : '',
             '__ship_to_update_url' => $r['update_url'], '__ship_to_form_html' => $r['form_html'], '__ship_to_has_form' => $r['form_html'] !== '' ? '1' : '',
-        );
+        ) + $r['table'];
+        if ($r['answers']) $out['checkout.answers'][$r['table']['__answers_key']] = $r['answers'];
         foreach ($r['lines'] as $line) {
             $out['checkout.lines'][$r['key']][] = array(
                 '__line_key' => $line['key'], '__line_title_html' => $line['title_html'], '__line_name' => $line['name'],
@@ -912,7 +1067,10 @@ function pg_op_list_rows($d)
                 '__line_customer_quantity_label' => $line['customer_quantity'] ?? '',
                 '__line_event' => $line['event'], '__line_event_dates' => (string)$line['event_dates'],
                 '__line_recurring' => $line['recurring'], '__line_forms_html' => $line['forms_html'], '__line_has_forms' => $line['forms_html'] !== '' ? '1' : '',
-            );
+            ) + $line['table'];
+            if ($line['lists']['cards']) $out['checkout.line_cards'][$line['key']] = $line['lists']['cards'];
+            if ($line['lists']['forms']) $out['checkout.line_forms'][$line['key']] = $line['lists']['forms'];
+            $out['checkout.answers'] += $line['lists']['answers'];
             foreach ($line['cards'] as $card) {
                 $out['checkout.line_gift_cards'][$line['key']][] = array(
                     '__line_card_number' => $card['number'], '__line_card_email' => $card['email'], '__line_card_from' => $card['from'],
@@ -937,6 +1095,11 @@ function pg_op_list_rows($d)
         $periods[(string)$p['name']] = array('__period_subtotal' => $p['subtotal_info'], '__period_tax' => $p['tax_info'] ?? '', '__period_total' => $p['total_info']);
     }
     $out['checkout.periods'][0] = pg_sw_list_period_rows($periods);
+    // The classic page's own words and prices beside the list's.
+    foreach (array_keys($periods) as $n => $name) {
+        $out['checkout.periods'][0][$n] += array('__period_stored' => $name, '__period_subtotal_html' => (string)$periods[$name]['__period_subtotal'],
+            '__period_tax_html' => (string)$periods[$name]['__period_tax'], '__period_total_html' => (string)$periods[$name]['__period_total']);
+    }
     return $out;
 }
 
@@ -1138,7 +1301,10 @@ function _pg_op_page_settings($page_id, $cfg)
 // Sections: order_recipients, applied_gift_cards, recurring_payments,
 // applied_offers, billing_form, installment_table, card_installments.
 // Lists (pg_op_list_rows()): checkout.offers, checkout.gift_cards,
-// checkout.periods; key ^^__ship_to_key^^ (0).
+// checkout.periods, checkout.ship_tos; key ^^__ship_to_key^^ (0). Inside a
+// recipient checkout.lines, inside an item checkout.line_gift_cards,
+// checkout.line_cards and checkout.line_forms, inside a recipient or a form
+// checkout.answers (key ^^__answers_key^^).
 // Controls by name: payment_method (radios with the method's value),
 // card_number, expiration, card_verification_number, installment,
 // threedsecure, gift_card_code with the submit_apply_gift_card button, terms,
