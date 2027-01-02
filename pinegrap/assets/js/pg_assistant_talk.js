@@ -2147,8 +2147,11 @@
         }
         // The assistant's picture and name; with two, the picker. The other
         // talk is drawn afresh: the box's words and file go with it.
-        function picked(key) {
+        function keepBox() {
             drafts[opts.id || ""] = {text: field.value, staged: staged, guide: guiding};
+        }
+        function picked(key) {
+            keepBox();
             (opts.onPick || function () {})(key);
         }
         var who = cards ? cards.picker(data.assistants || [assistant], assistant, words, picture, picked) : el("span", "pg-assistant-who", assistant.name);
@@ -3268,6 +3271,9 @@
                 draw(false);
             },
             pause: pause,
+            // The box's words and file wait for the talk the holder draws
+            // next in its place.
+            keepBox: keepBox,
             leave: function () {
                 pause();
                 gone = true;

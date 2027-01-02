@@ -912,6 +912,7 @@
                 if ((other && state) || (fresh && (state === "drawn"))) {
                     if (talk) {
                         talk.pause();
+                        talk.keepBox();
                     }
                     talk = null;
                     state = null;

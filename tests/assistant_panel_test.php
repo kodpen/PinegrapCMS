@@ -530,6 +530,12 @@ function test_assistant_panel_picker_keeps_the_draft()
 	pg_assert_contains('opts.onPick || function () {}', $talk, 'the holder\'s own pick still runs');
 	pg_assert_contains('cards.picker(data.assistants || [assistant], assistant, words, picture, picked)', $talk, 'the picker calls through it');
 	pg_assert_contains('var draft = drafts[opts.id || ""];', $talk, 'taken back by the new box');
+
+	// The dashboard card's question has the column read its talk again: what
+	// stood in the column's own box goes with it the same way.
+	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+	pg_assert_contains('keepBox: keepBox,', $talk, 'the talk lets its holder keep the box');
+	pg_assert_true(preg_match('/open: function \(from, fresh, key\) \{.*?talk\.pause\(\);\s+talk\.keepBox\(\);.*?talk = null;/s', $panel) === 1, 'kept before the talk is read again');
 }
 
 function test_assistant_panel_phone_keeps_the_focus()
