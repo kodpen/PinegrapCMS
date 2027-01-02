@@ -25397,6 +25397,15 @@
                                 self.sync();
                             }).catch(function (error) {
                                 fail(error);
+                                // A refusal that leaves the proposal as it was
+                                // (the page is open in an editor) brings no new
+                                // card: this one is pressed again.
+                                buttons.forEach(function (other) { other.disabled = false; });
+
+                                if (!document.activeElement || (document.activeElement === document.body)) {
+                                    b.focus();
+                                }
+
                                 self.sync();
                             });
                         });
